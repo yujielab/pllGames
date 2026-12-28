@@ -44,7 +44,7 @@ final class RoomCourse: Course {
 
     func build() {
         guard let r = client.room, let g = r.g else { return }
-        seat = r.you; length = Double(g.dur) / 1000; orders = g.orders.compactMap(Order.init); gold = Order(g.gold.o).map { ($0, g.gold.w < 0 ? .silent : .over) }
+        table.isPractice = practice != nil; seat = r.you; length = Double(g.dur) / 1000; orders = g.orders.compactMap(Order.init); gold = Order(g.gold.o).map { ($0, g.gold.w < 0 ? .silent : .over) }
         if let p = r.seats[seat] { table.me = Chef(wire: p.ch); if p.aid == 1 { table.kitchen = Kitchen(rules: Rules.standard.withLifeRing) } }
         if let p = r.seats[1 - seat], p.ch >= 0 { table.rival = Chef(wire: p.ch) } else if table.rival == table.me { table.rival = Chef.allCases.first { $0 != table.me } ?? .keel }
         readClock(0)
@@ -62,7 +62,7 @@ final class RoomCourse: Course {
     func update(_ dt: Double) {
         hints?.update(dt, isRunning: isRunning)
         guard result == nil else { return leaveSoon(dt) }
-        if case .closed(let why) = client.state { result = Wire.Result(w: -1, why: .away, tide: 0, serves: [0, 0], best: [0, 0], landed: [0, 0]); isGone = true; return flow.explain(why) }
+        if case .closed(let why) = client.state { return close(why) }
         readClock(dt); tellTime()
         rest -= dt; while rest <= 0, !news.isEmpty, result == nil { hear(news.removeFirst()) }
         guard result == nil, let g = client.room?.g else { return }
@@ -70,6 +70,11 @@ final class RoomCourse: Course {
         client.pose(act: act.rawValue, layers: table.kitchen.layers.count, patties: table.kitchen.spots.count { $0 != nil })
         if table.clock >= length { settle(dt) }
         if news.isEmpty, let r = g.res { finish(r) }                                  // the report came before this screen was there
+    }
+    /// Nothing more comes from the room. If I have left it myself (`left`, also the computer's room when my friend comes), the way on is chosen already.
+    private func close(_ why: RoomClient.Reason) {
+        result = Wire.Result(w: -1, why: .away, tide: 0, serves: [0, 0], best: [0, 0], landed: [0, 0]); isGone = true
+        if practice == nil, why != .left { flow.explain(why) }
     }
     private func readClock(_ dt: Double) {
         table.clock = client.matchTime.map { $0 / 1000 } ?? table.clock + dt; table.left = max(0, min(length, length - table.clock))
@@ -185,11 +190,13 @@ final class RoomCourse: Course {
 
     private var isFriendAway: Bool { practice == nil && client.room?.seats[1 - seat]?.on != true }
     private func watchPatience() { table.patience = client.patience; table.isRivalElsewhere = client.room?.seats[1 - seat]?.isElsewhere ?? false }
+    /// For players who do not see the sign on the shutter.
+    private func tell(_ p: Phrase) { table.services.announce(table.say(p)) }
     private func watchLines() {
         guard practice == nil else { return }
         let off = client.state != .online, away = off ? table.isRivalAway : isFriendAway; watchPatience()
-        if off != table.isOffline { table.isOffline = off; match.say(.away(.me, off)) }
-        if away != table.isRivalAway { table.isRivalAway = away; match.say(.away(.rival, away)) }
+        if off != table.isOffline { table.isOffline = off; match.say(.away(.me, off)); tell(off ? Say.Net.meLost : Say.Net.back) }
+        if away != table.isRivalAway { table.isRivalAway = away; match.say(.away(.rival, away)); tell(!away ? Say.Net.back : table.isRivalElsewhere ? Say.Net.friendAway : Say.Net.friendLost) }
     }
 
     // MARK: End
@@ -230,6 +237,6 @@ final class RoomCourse: Course {
         pause(true); match.stage.present(MatchMenu(isPractice: practice != nil) { [weak self] in self?.pause(false) })
     }
     /// Nobody can stop a match with a friend.
-    private func pause(_ on: Bool) { if let practice { practice.isPaused = on; table.isPaused = on; match.isPaused = on } }
+    private func pause(_ on: Bool) { if let practice { practice.isPaused = on; table.isPaused = on; match.speed = on ? 0 : 1 } }
     func active(_ on: Bool) { if !on, practice != nil { openMenu() } }
 }

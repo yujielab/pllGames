@@ -33,10 +33,10 @@ struct KitchenPlan {
         let t = l.tray, tu = min(t.w / 156, t.h / 78)
         tray = Stand(at: w.point(t.midX, t.maxY - 30 * tu), unit: tu)
         let b = l.bell, bu = b.h * 1.42 / 206
-        bell = Stand(at: w.point(b.midX - 24 * bu * side, b.maxY - 2 - 182 * bu), unit: bu)
+        bell = Stand(at: w.point(b.midX - 24 * bu * side, b.maxY - (l.isRegular ? 2 : 5) - 182 * bu), unit: bu)
         // the free wood between the edge of the crates and the bell
         let edge = side > 0 ? xs.min() ?? 0 : (xs.max() ?? 0) + l.crates[0].w, wide = abs(b.midX - 24 * bu * side - edge) - 68 * bu
-        parcels = Stand(at: w.point(edge + side * wide * 0.46, b.maxY - 6 * bu), unit: wide / 142)
+        parcels = Stand(at: w.point(edge + side * wide * 0.44, b.maxY - 6 * bu), unit: wide / 166)
 
         let c = l.crates[0], cu = c.w / 133
         crates = l.crates.enumerated().map { i, box in

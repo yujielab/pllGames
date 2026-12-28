@@ -53,7 +53,7 @@ extension Effects {
         case .surf:
             put(Bit(frames: Sprite.splash, fps: 12, size: 0.5 * k, life: 0.56, fadeOut: 0.14))
             for i in 0 ..< (calm ? 3 : 9) {
-                let side = CGFloat(i) / (calm ? 1 : 4) - 1; var bit = drop(Sprite.dripWater, i, 0.9, 1.6)
+                let side = CGFloat(i) / (calm ? 1 : 4) - 1; var bit = drop(Sprite.dripWater, i, 0.5, 1.7)
                 bit.at = CGPoint(x: side * 120 + any(-14, 14), y: any(-6, 26)); bit.speed = CGVector(dx: side * any(180, 420), dy: any(560, 980)); bit.delay = time(0, 0.07); put(bit)
             }
         case .water: spray(7, 25, 155, 280 ... 580) { drop(Sprite.dripWater, $0, 0.6, 1.1) }

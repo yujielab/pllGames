@@ -1,17 +1,18 @@
 import SpriteKit
 
-/// One line of words on a strip of paper. Points; `node` sits in the middle of the strip.
+/// A line of words on a strip of paper, or two. Points; `node` sits in the middle of the strip.
 final class Strip {
     let node = SKNode()
     private var body = SKNode()
     private(set) var size = CGSize.zero
 
-    /// `size` = height of the letters, `width` = widest strip; longer words are made smaller.
-    func write(_ text: String, size s: CGFloat, width: CGFloat) {
+    /// `size` = height of the letters, `width` = widest strip; longer words are made smaller. With `isTall` they rather take a second line than shrink much.
+    func write(_ text: String, size s: CGFloat, width: CGFloat, isTall: Bool = false) {
         body.removeFromParent(); body = SKNode(); node.addChild(body)
-        let words = Lettering(text, size: s, color: Palette.navy, face: .text, maxWidth: width - s * 1.8), k = s / 78
-        size = CGSize(width: words.width + s * 1.8, height: s * 1.75)
-        let paper = Slices.card(width: size.width / k, height: size.height / k); paper.setScale(k); words.node.zPosition = 1
+        let room = width - s * (isTall ? 1.2 : 1.8), line = Lettering(text, size: s, color: Palette.navy, face: .text), isLong = isTall && line.width * 0.92 > room, k = s / 78
+        let words = isLong ? Lettering(text, size: s, color: Palette.navy, face: .text, wrap: room) : line; if !isLong { line.maxWidth = room }
+        size = CGSize(width: min(width, words.width + s * 1.8), height: max(s * 1.75, words.height + s))
+        let paper = Slices.card(width: size.width / k, height: size.height / k); paper.setScale(k); words.node.position.y = isLong ? words.height / 2 : 0; words.node.zPosition = 1
         body.addChild(paper); body.addChild(words.node)
     }
     /// A small hop, so that new words are seen.

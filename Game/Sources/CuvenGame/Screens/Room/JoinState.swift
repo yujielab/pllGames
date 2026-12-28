@@ -31,7 +31,7 @@ public enum JoinState: Equatable, Sendable {
     /// The sentence under the digits, and whether it is bad news.
     var words: Phrase {
         switch self {
-        case .typing: Phrase("朋友屏幕上的那六个数字", "The six digits on your friend's screen")
+        case .typing: Phrase("朋友屏幕上的那六个数字", "The six digits on your friend’s screen")
         case .looking: Say.Join.busy
         case .found: Phrase("找到了！", "Found it!")
         case .resting: Say.Join.many

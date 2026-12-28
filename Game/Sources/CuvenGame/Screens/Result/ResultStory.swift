@@ -25,12 +25,12 @@ public struct ResultStory: Equatable, Sendable {
         reason = switch (outcome, r.why) {
         case (.win, .left): Say.Net.friendGaveUp
         case (.win, .tide): Phrase("你把\(zh)的店淹了", "You sank \(en)’s shop")
-        case (.win, _): Phrase("时间到，潮水停在\(zh)家门口", "Time’s up, and the water stands at \(en)’s door")
-        case (.close, _): Phrase("时间到，只差 \(max(1, abs(r.tide) / 10))% 的潮水", "Time’s up. You were only \(max(1, abs(r.tide) / 10))% of the tide short")
+        case (.win, _): Phrase("时间到，潮水停在\(zh)家门口", "The tide stopped at \(en)’s door")
+        case (.close, _): Phrase("时间到，只差 \(max(1, abs(r.tide) / 10))% 的潮水", "You were only \(max(1, abs(r.tide) / 10))% short")
         case (.lose, .left): Phrase("这局你先收摊了", "You closed up early this time")
         case (.lose, .tide): Phrase("\(zh)把你的店淹了", "\(isPractice ? en : "Your friend") sank your shop")
-        case (.lose, _): Phrase("时间到，潮水停在你家门口", "Time’s up, and the water stands at your door")
-        case (.draw, _): Phrase("时间到，潮水停在正中间", "Time’s up, and the tide stands dead centre")
+        case (.lose, _): Phrase("时间到，潮水停在你家门口", "The tide stopped at your door")
+        case (.draw, _): Phrase("时间到，潮水停在正中间", "The tide stopped right in the middle")
         }
     }
     /// The word on the ribbon.
@@ -42,9 +42,11 @@ public struct ResultStory: Equatable, Sendable {
         case .draw: Say.Result.draw
         }
     }
+    /// What a friend says who has already agreed to another match.
+    static let call = Phrase("再来一局？我准备好了！", "Rematch? I’m ready!")
     /// The whole result in one breath, for VoiceOver.
     public var spoken: Phrase {
-        let head = Phrase("\(title.zh)\(reason.zh)。", "\(title.en) \(reason.en). ")
+        let head = reason == Say.Net.friendGaveUp ? Phrase(reason.zh, "\(reason.en) ") : Phrase("\(title.zh)\(reason.zh)。", "\(title.en) \(reason.en). ")          // the first one already says that I have won
         return Phrase("\(head.zh)出餐 \(served[0]) 对 \(served[1])，最佳汉堡 \(best[0]) 对 \(best[1])，恶作剧 \(pranks[0]) 对 \(pranks[1])。", "\(head.en)Served \(served[0]) to \(served[1]), best burger \(best[0]) to \(best[1]), pranks \(pranks[0]) to \(pranks[1]).")
     }
     /// Pieces of music: one that ends, and the loop after it.

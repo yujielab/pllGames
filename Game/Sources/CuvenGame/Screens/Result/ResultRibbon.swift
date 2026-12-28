@@ -18,12 +18,12 @@ final class ResultRibbon {
     private func wave(_ x: CGFloat) -> CGFloat { isGrey ? -20 + 20 * pow(x / 225, 2) : -8 + 9 * cos(2 * .pi * x / 225) }
 
     private func write(_ text: String) {
-        let signs = Array(text), room: CGFloat = 436
+        let signs = Array(text), room: CGFloat = 446, air: CGFloat = text.unicodeScalars.contains { $0.value > 0x2E80 } ? 0.05 : 0.1           // Latin letters need more room for their outlines
         func make(_ size: CGFloat) -> [(Lettering?, CGFloat)] {
             signs.map { c in
                 if c == " " { return (nil, size * 0.3) }
-                let l = Lettering(String(c), size: size, color: Palette.cream, outline: (Palette.ink, size * 0.1), shadow: (Palette.ink, CGVector(dx: size * 0.05, dy: -size * 0.07)))
-                return (l, l.width + size * 0.05)
+                let l = Lettering(String(c), size: size, color: Palette.cream, face: .hand, outline: (Palette.ink, size * 0.1), shadow: (Palette.ink, CGVector(dx: size * 0.05, dy: -size * 0.07)))
+                return (l, l.width + size * air)
             }
         }
         var row = make(104); let full = row.reduce(0) { $0 + $1.1 }
@@ -49,7 +49,6 @@ final class ResultRibbon {
     }
     /// A finger has pushed it.
     func pull(_ side: Double) { swing.velocity += 1.4 * side }
-    func hop(calm: Bool) { if !calm { for (i, l) in letters.enumerated() { l.node.run(.sequence([.wait(forDuration: Double(i) * 0.05), .squash(amount: 0.3)])) } } }
 
     func step(_ dt: Double, calm: Bool) {
         guard isDown else { return }

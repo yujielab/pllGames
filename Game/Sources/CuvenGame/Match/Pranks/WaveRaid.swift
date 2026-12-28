@@ -36,10 +36,11 @@ final class WaveRaid: Caper {
         if air.hits(-1.5) { s.play("roller", rate: max(0.5, 1.5 / (window + 1.5))) }                  // its crest sounds when the time is up
         if air.hits(-0.5) { s.call(Say.Match.wave, .griddle, hold: window + need + 0.5) }
         crest.isHidden = tail.map { $0.now >= fall } ?? false; guard !crest.isHidden else { return }
-        crest.show(Sprite.roller[tail != nil || left < 0.13 && !isHolding ? 1 : 0]); crest.alpha = CGFloat(Ease.ramp(p, 0, 0.12)) * g.veil
+        crest.alpha = CGFloat(Ease.ramp(p, 0, 0.12)) * g.veil
         crest.position = CGPoint(x: Ease.mix(s.shop.x, foot.x, near), y: Ease.mix(s.shop.y - 30 * u, foot.y, near))
         let tremble = (0.02 * sin(t * 16) + 0.014 * up * sin(t * 47)) * s.swing
-        crest.xScale = wide * CGFloat(Ease.mix(0.2, 1, near)); crest.yScale = wide * CGFloat(Ease.mix(0.14, 0.74, near) + 0.4 * Ease.out(up) + tremble)
+        let picture = Sprite.roller[tail != nil || left < 0.13 && !isHolding ? 1 : 0], most = (s.table.window.height - foot.y - 6) / (picture.height * (1 - picture.anchor.y))         // the foam stays below the edge of the window
+        crest.show(picture); crest.xScale = wide * CGFloat(Ease.mix(0.2, 1, near)); crest.yScale = min(most, wide * CGFloat(Ease.mix(0.14, 0.74, near) + 0.4 * Ease.out(up))) * CGFloat(1 + tremble)
         if t > -0.4, t < window, tail == nil, (air.now * 7).rounded(.down) != (air.last * 7).rounded(.down) { s.fx.drip(Sprite.dripWater, at: CGPoint(x: foot.x + .random(in: -0.45 ... 0.45) * s.table.window.width, y: foot.y + 330 * u * CGFloat(0.7 + 0.4 * up)), size: 1.1) }
     }
     /// The ring asks for a finger, the hands answer it.

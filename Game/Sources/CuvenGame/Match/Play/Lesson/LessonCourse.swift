@@ -37,7 +37,7 @@ final class LessonCourse: Course {
     // MARK: Beginning and end
 
     func build() {
-        table.rival = teacher; table.clock = -2.4; table.kitchen = Kitchen(rules: Self.rules)
+        table.rival = teacher; table.isPractice = true; table.clock = -2.4; table.kitchen = Kitchen(rules: Self.rules)
         view = LessonView(table); match.addChild(view.back); match.addChild(view.front); view.back.zPosition = 499; view.front.zPosition = 799        // over everything of hud and kitchen, under the thief; words over all
         skip = SignButton(table.say(Say.Lesson.skip), .cream, width: 84, height: 44) { [weak self] in self?.end(isSkipped: true) }
         match.add(skip, to: view.front)
@@ -170,5 +170,5 @@ final class LessonCourse: Course {
         guard match.stage.sheets.isEmpty else { return }
         pause(true); match.stage.present(MatchMenu(isPractice: true) { [weak self] in self?.pause(false) })
     }
-    private func pause(_ on: Bool) { table.isPaused = on; match.isPaused = on }
+    private func pause(_ on: Bool) { table.isPaused = on; match.speed = on ? 0 : 1 }
 }

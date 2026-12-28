@@ -22,9 +22,18 @@ function burger(i) {
   return o.join('');
 }
 const POSE = [{ up: 0, rot: 0, jaw: 0, hy: 0, hr: 0, look: [.55, -.15] }, { up: -13, rot: -2.5, jaw: 17, hy: -9, hr: -3, look: [.5, -.25] }, { up: -3, rot: 1, jaw: 3, hy: 4, hr: 2, look: [.55, -.05] }, { up: -15, rot: -1, jaw: -15, hy: -5, hr: -1, look: [.45, -.2] }];
-export function runGull(i = 0, { fx = true } = {}) {
-  const q = POSE[i], F = new Fig({ contour: 3.4, dx: 1.5, dy: 2.2 }), H = frame(112, -392 + q.hy, q.hr, 1);
-  if (fx) for (const [b, x0] of [[0, -170], [2, -176]]) { const k = (i - b + 4) % 4; dust(F, x0 - k * 62, -20 - k * 4, [.72, .94, .98, .96][k], k, b ? -1 : 1); }
+/** What stays behind: dust, speed lines, a slice of pickle and a chip that have tumbled out. */
+export function gullTrail(i = 0) {
+  const F = new Fig({ contour: 3.4, dx: 1.5, dy: 2.2 }); let v = '';
+  for (const [b, x0] of [[0, -170], [2, -176]]) { const k = (i - b + 4) % 4; dust(F, x0 - k * 62, -20 - k * 4, [.72, .94, .98, .96][k], k, b ? -1 : 1); }
+  [[-330, -318, 120, 0], [-310, -196, 84, 2], [-330, -128, 70, 1], [-236, -372, 110, 3], [-110, -424, 90, 1], [-290, -262, 60, 2]].forEach(([x, y, l, o]) => { const k = (i + o) % 4, L = l * [.7, 1.1, .85, .45][k], X = x + 40 - k * 26; v += line([[X, y], [X + L / 2, y - 1], [X + L, y]], [6, 6, 5.5, 4.5][k], { taper: [0, .4], peak: .8 }); });
+  const k1 = i, k2 = (i + 2) % 4;   // a slice of pickle and a chip tumble out and fall behind
+  v += at(-130 - k1 * 58, -190 + [30, 0, 14, 62][k1], -20 - k1 * 55, 1, cel(ellipse(0, 0, 21, [17, 11, 17, 8][k1]), { fill: '#A9D65A', shade: '#4E9A3A', sx: 4, sy: 4, blur: 3, w: 4.2, over: `<ellipse rx="12" ry="${[9, 5, 9, 3][k1]}" fill="none" stroke="#5FA63E" stroke-width="3"/>` })) + fry(-150 - k2 * 62, -104 + [10, -14, 6, 48][k2], 64 - k2 * 70, 46, 13, 4);
+  return at(0, 0, 0, .94, v + F.toString());
+}
+/** `trail` = with what stays behind it, `cross` = it has had enough and does the chasing: brows down, beak wide open. */
+export function runGull(i = 0, { trail = true, cross = false } = {}) {
+  const q = cross ? { ...POSE[i], jaw: [16, 26, 12, 24][i], look: [.62, .02] } : POSE[i], F = new Fig({ contour: 3.4, dx: 1.5, dy: 2.2 }), H = frame(112, -392 + q.hy, q.hr, 1);
   // whirl of feet: five feet on a wheel, a quarter turn a frame; no two drawings alike, blur arcs trail behind the feet
   const cx = -16, cy = -104, rx = 116, ry = 72, on = (a, k = 1) => [cx + Math.cos(a * Math.PI / 180) * rx * k, cy + Math.sin(a * Math.PI / 180) * ry * k];
   const arc = (a0, a1, k0, k1 = k0) => Array.from({ length: 9 }, (_, j) => on(a0 + (a1 - a0) * j / 8, k0 + (k1 - k0) * j / 8));
@@ -50,18 +59,14 @@ export function runGull(i = 0, { fx = true } = {}) {
   U.part(tube([[-22, -262, 30], [-46, -204 + b * .6, 26], [-8, -148 + b, 23], [60, -132 + b, 26]]).d, { ...GREY });
   const o = [], jaw = p => p.map(a => [a[0] - q.jaw * .1, a[1] + q.jaw * Math.max(0, Math.min(1, (a[1] - 40) / 70)) * Math.min(1, (a[0] + 60) / 90), ...a.slice(2)]);
   o.push(eye(-16, -18, 62, 90 + [0, 5, 0, -4][i], { rot: -3, look: q.look, pw: .4, ph: .44 }), eye(44, -20, 54, 84 + [0, 5, 0, -4][i], { rot: 4, look: q.look, pw: .42, ph: .44 }));
-  const br = [0, -9, 3, -3][i]; o.push(line([[-64, -82 + br * .5], [-30, -112 + br], [6, -90 + br]], 18, { taper: [.3, .5] }), line([[42, -96 + br], [72, -110 + br], [96, -78 + br * .5]], 16, { taper: [.5, .3] }));
+  const br = [0, -9, 3, -3][i];
+  if (cross) o.push(cel(C([[-52, -44], [-46, -78], [-10, -84], [22, -52, 'c'], [-14, -48]]), { ...WHITE, w: 4.4, contour: 0 }), cel(C([[18, -52, 'c'], [38, -80], [72, -70], [74, -42], [46, -46]]), { ...WHITE, w: 4.4, contour: 0 }), line([[-72, -92 - br * .5], [-34, -84 - br * .4], [18, -46]], 20, { taper: [.25, .6] }), line([[26, -46], [62, -80 - br * .4], [98, -84 - br * .5]], 18, { taper: [.6, .25] }));
+  else o.push(line([[-64, -82 + br * .5], [-30, -112 + br], [6, -90 + br]], 18, { taper: [.3, .5] }), line([[42, -96 + br], [72, -110 + br], [96, -78 + br * .5]], 16, { taper: [.5, .3] }));
   const mouth = C(jaw([[-54, 26, 'c'], [0, 44], [70, 40], [150, 34, 'c'], [140, 84], [108, 124], [50, 134], [-6, 110], [-42, 66]]));
   o.push(cel(mouth, { fill: P.RED, w: 4.6, detail: dab(C(jaw([[-10, 126], [10, 92 + [0, -6, 2, 4][i]], [48, 82 + [0, 4, -4, 6][i]], [76, 92], [110, 88 + [0, -5, 3, 0][i]], [128, 110], [90, 150]])), P.TON) + dab(C([[-60, 20, 'c'], [0, 40], [70, 30], [156, 20, 'c'], [156, 66, 'c'], [70, 70], [0, 68], [-44, 46]]), '#FFFDF6') + line([[-46, 47], [0, 68], [70, 70], [156, 66]], 3.6, { taper: [1, 1] }) }));
   o.push(cel(C(jaw([[-46, 58, 's'], [-24, 88], [12, 108], [60, 116], [104, 106], [138, 84, 's'], [136, 112], [104, 140], [48, 148], [-8, 130], [-40, 94]])), { ...YEL, over: `<ellipse cx="102" cy="${125 + q.jaw}" rx="18" ry="9" transform="rotate(-24 102 ${125 + q.jaw})" fill="${P.COR}"/>` }));
   o.push(cel(C([[-58, 28, 's'], [-30, 20], [20, 4], [74, 4], [126, 8], [158, 24], [168, 50, 's'], [156, 56, 's'], [142, 45], [76, 46], [0, 50]]), { ...YEL, over: shine(40, 18, 24, 7, -2, .9) }));
   o.push(line([[-52, 10], [-66, 20], [-64, 38]], 5.5, { taper: [.2, .2] })); U.raw(H.g(o.join('')));
   const a = q.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), hx = -10, hy = -150; F.sub(U, { x: hx - hx * c + hy * s, y: q.up + hy - hx * s - hy * c, rot: q.rot });
-  let v = '';
-  if (fx) {
-    [[-330, -318, 120, 0], [-310, -196, 84, 2], [-330, -128, 70, 1], [-236, -372, 110, 3], [-110, -424, 90, 1], [-290, -262, 60, 2]].forEach(([x, y, l, o]) => { const k = (i + o) % 4, L = l * [.7, 1.1, .85, .45][k], X = x + 40 - k * 26; v += line([[X, y], [X + L / 2, y - 1], [X + L, y]], [6, 6, 5.5, 4.5][k], { taper: [0, .4], peak: .8 }); });
-    const k1 = i, k2 = (i + 2) % 4;   // a slice of pickle and a chip tumble out and fall behind
-    v += at(-130 - k1 * 58, -190 + [30, 0, 14, 62][k1], -20 - k1 * 55, 1, cel(ellipse(0, 0, 21, [17, 11, 17, 8][k1]), { fill: '#A9D65A', shade: '#4E9A3A', sx: 4, sy: 4, blur: 3, w: 4.2, over: `<ellipse rx="12" ry="${[9, 5, 9, 3][k1]}" fill="none" stroke="#5FA63E" stroke-width="3"/>` })) + fry(-150 - k2 * 62, -104 + [10, -14, 6, 48][k2], 64 - k2 * 70, 46, 13, 4);
-  }
-  return at(0, 0, 0, .94, v + F.toString());
+  return (trail ? gullTrail(i) : '') + at(0, 0, 0, .94, F.toString());
 }

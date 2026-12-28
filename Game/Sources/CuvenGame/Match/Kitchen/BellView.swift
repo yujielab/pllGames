@@ -17,6 +17,8 @@ final class BellView {
     func ring() { swing.velocity = swing.velocity > 0 ? 7.6 : -7.6; clapper.velocity = -swing.velocity * 0.5; rung = 0; sway.velocity += 2.6 }
     /// A dull knock: it hardly moves, only the clapper does.
     func refuse() { swing.velocity += swing.velocity > 0 ? -2.2 : 2.2; clapper.velocity += clapper.velocity > 0 ? -6 : 6; sway.velocity += 1.2 }
+    /// The counter has come to a stop.
+    func jump() { swing.velocity += 1.7; clapper.velocity -= 4; sway.velocity += 2 }
     /// Look here!
     func call() { beckon = 0; light.velocity += 6 }
 

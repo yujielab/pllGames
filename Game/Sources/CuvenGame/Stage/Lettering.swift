@@ -60,7 +60,7 @@ public final class Lettering {
 
     private func row() -> LetterRow { let r = LetterRow(size: size, color: color, outline: outline, shadow: shadow, align: align); node.addChild(r.node); return r }
     private func write(_ s: String) {
-        text = s; font = face.font(for: s)
+        text = s; font = face.font(for: s); node.accessibilityLabel = s
         let lines = wrap.map { LineBreaks.lines(s, font: font.name, width: $0 / size) } ?? s.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         while rows.count < lines.count { rows.append(row()) }
         let step = font.line * size, full = CGFloat(max(1, lines.count) - 1) * step + (font.top - font.bottom) * size

@@ -10,7 +10,7 @@ extension Chase {
         c.play([
             Cue(0) { $0.cuven.stretch.goal = -0.14; $0.cuven.lean.goal = 0.1; $0.cuven.go(to: $0.cuvenHome - 60, 0.3, Ease.out); $0.gull.go(to: spot, 0.5) },
             Cue(0.34) { $0.cuven.stretch.goal = 0.2; $0.cuven.lean.goal = -0.1; $0.cuven.go(to: spot - 60, 0.2, Ease.into) },
-            Cue(0.18) { $0.brawl.open(at: CGPoint(x: spot, y: -300)); $0.services.play("stun", volume: 0.5, rate: 1, pan: 0); $0.services.play("gull_call_1", volume: 0.4, rate: 1.2, pan: 0) },
+            Cue(0.18) { $0.brawl.open(at: CGPoint(x: spot, y: -300)); $0.burst?(.impact, CGPoint(x: spot, y: -280), 1.5); $0.services.play("stun", volume: 0.5, rate: 1, pan: 0); $0.services.play("gull_call_1", volume: 0.4, rate: 1.2, pan: 0) },
             Cue(0.08) { $0.cuven.node.isHidden = true; $0.gull.node.isHidden = true; $0.cuven.stretch.goal = 0; $0.cuven.lean.goal = 0 },
             Cue(0.4) { $0.bits.toss(.feather[0], from: CGPoint(x: spot, y: -200), CGVector(dx: 260, dy: 720)); $0.bits.toss(.crumb[1], from: CGPoint(x: spot, y: -200), CGVector(dx: -340, dy: 640)); $0.services.play("press_0", volume: 0.4, rate: 1.2, pan: 0) },
             Cue(0.4) { $0.bits.toss(.feather[1], from: CGPoint(x: spot, y: -200), CGVector(dx: -200, dy: 800)); $0.bits.toss(.starLead, from: CGPoint(x: spot, y: -160), CGVector(dx: 420, dy: 700), size: 1.6); $0.services.play("gull_swat", volume: 0.4, rate: 1.1, pan: 0) },

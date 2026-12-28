@@ -5,8 +5,9 @@ import SpriteKit
 /// It drops in, bounces, sways; a finger makes it wobble like jelly. Units: art units, origin = middle of the lettering.
 final class Logo {
     let node = SKNode()
-    private let word = SKNode(), tag = SKNode(), services: any Services, calm: Bool
-    private var drop = Spring(1, frequency: 1.45, damping: 0.42), squash = Spring(0, frequency: 3.1, damping: 0.2), sway = Spring(0, frequency: 0.55, damping: 0.16), hang = Spring(0, frequency: 0.95, damping: 0.1)
+    private let word = SKNode(), tag = SKNode(), services: any Services
+    var calm: Bool { didSet { if calm, !oldValue { squash.jump(to: 0); sway.jump(to: 0); hang.jump(to: 0); word.position.y = 0; word.setScale(1); word.zRotation = 0; tag.zRotation = 0 } } }
+    private var drop = Spring(1, frequency: 1.45, damping: 0.6), squash = Spring(0, frequency: 3.1, damping: 0.2), sway = Spring(0, frequency: 0.55, damping: 0.16), hang = Spring(0, frequency: 0.95, damping: 0.1)
     private var wait = 0.0, clock = 0.0, lastY = 0.0, hasLanded = false
 
     init(_ s: any Services, calm: Bool) {
@@ -17,6 +18,8 @@ final class Logo {
         word.addChild(Sprite.logo.node(z: 2)); word.addChild(tag); node.addChild(word); node.isHidden = true
     }
     func enter(after s: Double) { wait = s }
+    /// From the middle to the tip of the paper boat.
+    static let top = 230.0
     /// The box of the lettering, for the finger.
     let area = CGRect(x: -370, y: -210, width: 740, height: 360)
     func poke(at x: CGFloat) {
@@ -27,9 +30,10 @@ final class Logo {
     func update(_ dt: Double) {
         if wait > 0 { wait -= dt; return }
         node.isHidden = false; clock += dt
-        if calm { drop.jump(to: 0); word.alpha = Ease.clamp(clock / 0.4); return }
+        if calm { drop.jump(to: 0); hasLanded = true; word.alpha = Ease.clamp(clock / 0.4); return }
+        word.alpha = 1
         drop.goal = 0; drop.step(dt)
-        let y = drop.value * 760, speed = (y - lastY) / max(dt, 0.001); lastY = y
+        let y = drop.value * 820, speed = (y - lastY) / max(dt, 0.001); lastY = y
         // The first time it passes its place it hits the end of its ropes: flat for a moment, then jelly.
         if !hasLanded, drop.value <= 0 { hasLanded = true; squash.velocity = -2.6; sway.velocity = 0.10; hang.velocity = 3.4; services.play("land_4", volume: 0.6, rate: 0.9, pan: 0) }
         squash.step(dt); sway.goal = 0.010 * sin(clock * 0.9); sway.step(dt)

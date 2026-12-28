@@ -5,10 +5,11 @@ import SpriteKit
 final class BayShutter {
     let node = SKNode()
     /// 0 = up, 1 = closed.
-    var closed: Double { fall }
+    var closed: Double { max(0, fall) }
     private let slats: [SKSpriteNode], hem = SKSpriteNode(texture: nil, size: .zero), sign = SKNode(), board = Slices.sign(.signCream, width: 340)
-    private let words = [0, 1].map { _ in Lettering("", size: 46, color: Palette.navy, maxWidth: 292) }, ring = Sprite.lifebuoyRed.node(at: CGPoint(x: 178, y: -4), scale: 0.86, z: 2), digits = Lettering("", size: 46, color: Palette.ink, face: .digit, maxWidth: 62)
-    private var fall = 0.0, swing = Spring(0, frequency: 1.1, damping: 0.16), hang = Spring(0, frequency: 2.6, damping: 0.45), isDown = false, time = 0.0
+    private let words = [0, 1].map { _ in Lettering("", size: 46, color: Palette.navy, maxWidth: 244) }, ring = Sprite.lifebuoyRed.node(at: CGPoint(x: 178, y: -4), scale: 0.86, z: 2), digits = Lettering("", size: 46, color: Palette.ink, face: .digit, maxWidth: 62)
+    private(set) var isDown = false
+    private var fall = 0.0, swing = Spring(0, frequency: 1.1, damping: 0.16), hang = Spring(0, frequency: 2.6, damping: 0.45), time = 0.0
 
     /// Lower edge of the awning, under which the shutter comes out. Units above the sill.
     private static let edge: CGFloat = 160, slat: CGFloat = 25, rail: CGFloat = 14
@@ -34,18 +35,19 @@ final class BayShutter {
         hem.texture = SKTexture(rect: CGRect(x: house.anchor.x + r.minX / w, y: house.anchor.y + r.minY / h, width: r.width / w, height: r.height / h), in: house.texture)
         hem.size = r.size; hem.position = r.origin
     }
-    func close(_ on: Bool) { guard on != isDown else { return }; isDown = on; if on { swing.velocity = 1.6; hang.jump(to: 0) } }
+    /// It falls a moment late, so that the cook can pull his head in.
+    func close(_ on: Bool) { guard on != isDown else { return }; isDown = on; if on { fall = min(fall, 0) - 0.22; swing.velocity = 1.6; hang.jump(to: 0) } }
 
     /// One or two lines, and the seconds that are left (nil = no ring).
     func write(_ lines: [String], seconds: Int?) {
-        for (i, w) in words.enumerated() { let t = i < lines.count ? lines[i] : ""; if t != w.text { w.set(t) }; w.node.isHidden = t.isEmpty; w.node.position = CGPoint(x: seconds == nil ? 0 : -12, y: -92 + (lines.count == 1 ? 0 : i == 0 ? 24 : -24)) }
+        for (i, w) in words.enumerated() { let t = i < lines.count ? lines[i] : ""; if t != w.text { w.set(t) }; w.node.isHidden = t.isEmpty; w.node.position = CGPoint(x: seconds == nil ? 0 : -11, y: -92 + (lines.count == 1 ? 0 : i == 0 ? 24 : -24)) }
         ring.isHidden = seconds == nil; if let s = seconds, digits.text != "\(s)" { digits.set("\(s)"); ring.removeAllActions(); ring.run(.squash(0.86, amount: 0.12)) }
     }
     /// Swings as if somebody had knocked at it.
     func knock() { swing.velocity += 2.4 }
 
     func update(_ dt: Double, isCalm: Bool) {
-        time += dt; fall = max(0, min(1, fall + (isDown ? dt / 0.62 : -dt / 0.4))); node.isHidden = fall == 0; guard fall > 0 else { return }
+        time += dt; fall = isDown ? min(1, fall + dt / 0.62) : max(0, fall - dt / 0.4); node.isHidden = fall <= 0; guard fall > 0 else { return }
         let d = isDown ? Ease.bounce(fall) : Ease.inOut(fall), low = Self.edge + (2 - Self.edge) * d
         node.alpha = isCalm ? min(1, fall * 2) : 1
         for (i, n) in slats.enumerated() { let y = (isCalm ? 2 : low) + (i == 0 ? 0 : Self.rail + CGFloat(i - 1) * Self.slat); n.position.y = y; n.isHidden = y > Self.edge }

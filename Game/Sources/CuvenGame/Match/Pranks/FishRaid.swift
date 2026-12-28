@@ -45,12 +45,15 @@ final class FishRaid: Caper {
         if t < window - 0.2, air.every(.pi / 9, from: .pi / 9) { s.play("fish_flop_1", x: board.x, volume: 0.6, rate: .random(in: 0.95 ... 1.1)); s.fx.burst(.water, at: board, power: 0.5) }
         shadow.position = s.shift(board, 0, 6); shadow.alpha = 0.6; shadow.setScale(u * CGFloat(1.1 - hop / 90))
         body.lie(t, leg, winds: wind > 0); body.node.alpha = 1; body.node.zRotation = CGFloat(sin(t * 18) * 0.08 * (1 - wind) - 0.1 * wind) * CGFloat(s.swing); body.node.position = s.shift(board, 0, CGFloat(hop))
-        body.scale(size * CGFloat(1 + (Fish.isFat(leg) ? 0.05 * sin(t * 22) : 0) * s.swing), (0.3 * exp(-t * 9) * cos(t * 30) + 0.1 * wind) * s.swing)
+        body.scale(size * CGFloat(1 + (Fish.isFat(leg) ? 0.05 * sin(t * 22) + 0.2 * wind : 0) * s.swing), (0.3 * exp(-t * 9) * cos(t * 30) + 0.1 * wind) * s.swing)
     }
     /// Too late: the tail hits, stars, a broad grin, and back into the water.
     private func slap(_ k: Beat) {
         let u = s.unit, t = k.now, b = board, hit = s.shift(b, 100, 60)
-        if k.hits(0) { s.play("fish_slap", x: b.x); s.table.services.feel(.heavy); s.fx.burst(.impact, at: hit, power: 1.5, inFront: true); s.fx.burst(.stars, at: hit, power: 1.3, inFront: true); s.fx.burst(.water, at: hit, inFront: true); s.fx.flash(alpha: 0.4, duration: 0.14) }
+        if k.hits(0) {
+            s.play("fish_slap", x: b.x); s.table.services.feel(.heavy); s.fx.burst(.impact, at: hit, power: 1.5, inFront: true); s.fx.burst(.stars, at: hit, power: 1.3, inFront: true); s.fx.burst(.water, at: hit, inFront: true); s.fx.flash(alpha: 0.4, duration: 0.14)
+            if Fish.isFat(leg) { s.fx.burst(.puff, at: s.shift(b, -90, 60), power: 1.5, inFront: true) }                          // all the air goes into the slap
+        }
         if k.hits(0.2) { s.play("stun", x: b.x) }
         // the stars turn over the board for as long as nothing in the kitchen reacts
         let stun = Double(s.table.kitchen.rules.pranks.fish.stun) / 1000, come = s.isCalm ? 1 : Ease.back(Ease.ramp(t, 0.1, 0.3), 2)
@@ -80,7 +83,7 @@ final class Fish {
     func turn(_ time: Double, _ leg: Int, _ p: Double) {
         if Self.isFat(leg) { node.show(.fishPuffed); factor = 1; node.zRotation = CGFloat(-p * 4 * .pi) } else { node.play(Sprite.fishTurn, time, fps: 15); factor = 1.5; node.zRotation = 0 }
     }
-    func lie(_ time: Double, _ leg: Int, winds: Bool) { factor = 1; if winds { node.show(Sprite.fishSlap[0]) } else if Self.isFat(leg) { node.show(.fishPuffed) } else { node.play(Sprite.fishFlop, time, fps: 10) } }
+    func lie(_ time: Double, _ leg: Int, winds: Bool) { factor = 1; if Self.isFat(leg) { node.show(.fishPuffed) } else if winds { node.show(Sprite.fishSlap[0]) } else { node.play(Sprite.fishFlop, time, fps: 10) } }
     func slap() { factor = 1; node.show(Sprite.fishSlap[1]) }
     func scale(_ size: CGFloat, _ k: Double, flipped: Bool = false) { node.squash(size * factor, k, flipped: flipped) }
 }

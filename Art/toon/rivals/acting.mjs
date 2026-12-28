@@ -1,7 +1,7 @@
 // Cuven and Captain Keel in their shop windows, drawn frame by frame. Same coordinates as windowChef(): origin on the sill, middle; nothing of the body is drawn below y = 0.
 //   act(who, pose, frame)   pose 'cook' (4 frames) | 'gloat' 2 | 'soaked' 2 | 'cheer' 2 | 'ouch' 1 | 'serve' 1 | 'blink' 1 (first frame of 'cook' with the eyes shut)
 //   spill(who, frame)       the part of the flood that runs over the front of the sill (belongs to 'soaked')
-//   portFace(who, mood)     bust in the brass porthole of the duel bar (ring 102 wide), origin = middle of the ring
+//   portFace(who, mood)     bust in the brass porthole of the duel bar (ring 102 wide), origin = middle of the ring; { blink: true } with the eyes shut
 import { INK, C, cel, Fig, line, dab, ellipse, poly, tube, soft, uid, at, put, bold } from './ink.mjs';
 import { torso, arm, head, held, swish, HS, U, portrait } from './chefs.mjs';
 import { fist, pump, openHand, pointOut, sillHand, plateHand } from './hands.mjs';
@@ -91,8 +91,8 @@ export function spill(who = 'cuven', i = 0, { water = 330 } = {}) { const id = u
 
 // ---------- the four faces of the duel bar ----------
 const FACE = { cuven: { calm: ['calm', {}], happy: ['happy', {}], panic: ['panic', {}], wet: ['wet', { fish: 0, ear: [0, 0] }] }, keel: { calm: ['calm', {}], happy: ['cheer', {}], panic: ['panic', { noDrops: 1 }], wet: ['wet', { fish: 0 }] } };
-export function portFace(who = 'cuven', mood = 'calm', { r = 42.5, s = .43 } = {}) {
-  const [md, a] = FACE[who][mood], cy = -17, cx = Math.sqrt(r * r - cy * cy), id = uid('pf'), wet = mood === 'wet';
+export function portFace(who = 'cuven', mood = 'calm', { r = 42.5, s = .43, blink = false } = {}) {
+  const [md, more] = FACE[who][mood], a = blink ? { ...more, blink: 1 } : more, cy = -17, cx = Math.sqrt(r * r - cy * cy), id = uid('pf'), wet = mood === 'wet';
   let w = ''; if (wet) { const T = [[-50, 12], [-30, 8], [-12, 14], [8, 8], [28, 14], [50, 9]], b = C(T, false) + 'V60H-50Z', F = [-40, -29, -17, -5, 7, 19, 31, 41];
     w = `<clipPath id="${id}b"><circle r="${r}"/></clipPath><g clip-path="url(#${id}b)"><path d="${b}" fill="#2FB3CB" opacity=".9"/><path d="${C([[-50, 30], [-20, 25], [10, 31], [50, 26]], false)}" fill="none" stroke="#A7ECEC" stroke-width="3" opacity=".8"/>` + F.map((x, i) => `<circle cx="${x}" cy="${10.5 + (i % 2 ? 2.5 : -1)}" r="${6.4 - (i % 3)}" fill="#FFFDF6"/>`).join('') + `<path d="${C(T.map(([x, y]) => [x, y + 6.5]), false)}" fill="none" stroke="#fff" stroke-width="3"/></g>`; }
   // ears hang or stand out over the ring: Cuven's near ear in front, Keel's two behind the head

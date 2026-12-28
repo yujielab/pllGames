@@ -7,6 +7,7 @@ export function castSprites(w) {
   for (const [pose, k] of Object.entries(FRAMES)) { const box = [-290, -390, 580, 400]; if (k > 1) seq(pose, k, box, i => act(w, pose, i)); else o[`${w}_${pose}`] = { draw: () => act(w, pose), box }; }
   seq('spill', 2, [-240, -20, 480, 110], i => spill(w, i));
   for (const m of ['calm', 'happy', 'panic', 'wet']) o[`${w}_face_${m}`] = { draw: () => portFace(w, m), box: [-80, -110, 160, 170], k: 3 };
+  for (const m of w === 'keel' ? ['calm'] : ['calm', 'happy']) o[`${w}_face_${m}_blink`] = { draw: () => portFace(w, m, { blink: true }), box: [-80, -110, 160, 170], k: 3 };   // Keel laughs with his eyes shut
   seq('duel', 2, [-130, 100, 960, 1090], i => bust(w, i), { at: NOSE[w] });
   seq('win', 4, [-420, -860, 880, 900], i => winner(w, i));
   seq('lose', 2, [-330, -620, 660, 680], i => loser(w, i));

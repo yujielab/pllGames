@@ -5,6 +5,8 @@ import { star } from '../toon/duelhud/parts.mjs';
 import { at } from '../lib/toon.mjs';
 import { SET } from '../toon/duelhud/iconset.mjs';
 import * as T from '../toon/duelhud/speech.mjs';
+import * as X from '../toon/duelhud/extras.mjs';
+import { lastTicket, cord } from '../toon/duelhud/lastticket.mjs';
 const box = (w, h = w, x = 0, y = 0) => [x - w / 2, y - h / 2, w, h], one = (draw, b, o = {}) => ({ draw, box: b, ...o });
 const seq = (name, n, draw, b, o) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${name}_${i}`, one(() => draw(i), b, o)]));
 const BTN = box(480, 180);
@@ -12,6 +14,7 @@ export const sprites = {
   // the bar
   bar_glass: one(P.barGlass, box(690, 120)), bar_left: one(() => P.water('left'), box(220, 80)), bar_right: one(() => P.water('right'), box(220, 80)),
   ...seq('bar_wave', 4, i => P.barWave(i / 4), box(250, 130)), ...seq('bar_wave_his', 4, i => P.barWave(i / 4, { his: true }), box(250, 130)),
+  bar_bulge: one(() => P.barBulge(), box(200, 130)), bar_bulge_his: one(() => P.barBulge({ his: true }), box(200, 130)),
   bar_collar: one(P.barCollar, box(50, 100)), bar_rope: one(P.barRope, box(50, 130)),
   porthole: one(() => P.portholeRing(), box(150)), porthole_sea: one(() => P.portholeSea(), box(110)), porthole_glow: one(() => P.portholeGlow(), box(190)), star_lead: one(() => star(0, 0, 17, 3.6), box(60), { k: 3 }),
   lifebuoy: one(() => P.lifebuoy(), box(170)), lifebuoy_red: one(() => P.lifebuoy({ urgent: true }), box(170)),
@@ -20,9 +23,14 @@ export const sprites = {
   ticket: one(() => P.ticketCard(), [-150, -40, 300, 480]), ticket_gold: one(() => P.ticketCard({ golden: true }), [-170, -60, 340, 520]), ticket_small: one(() => P.ticketSmall(), [-90, -30, 180, 220]),
   ticket_rope: one(P.ticketRope, [-30, -40, 500, 90]), peg: one(() => U.peg(0, 0), box(60, 90), { k: 2.5 }), tick: one(() => U.tick(0, 0), box(60), { k: 3 }), cross: one(P.cross, box(60), { k: 3 }), arrow: one(P.pointer, box(60), { k: 3 }),
   cog: one(() => P.roundButton('cog'), box(120), { k: 3 }), pause: one(() => P.roundButton('pause'), box(120), { k: 3 }),
+  // line, floats and points: hook at = eye, post at = knot, the others at = middle
+  line_rope: one(X.lineRope, [0, -16, 88, 32]), line_tie: one(X.lineTie, box(60, 80), { k: 3 }), ...seq('float_foam', 4, X.floatFoam, box(140, 50)), float_hook: one(X.brassHook, box(60, 150), { k: 3 }), line_post: one(X.linePost, box(120, 520)), float_shut: one(X.floatShut, box(200)), armed: one(() => X.smallFloat(true), box(80, 90), { k: 4 }), unarmed: one(() => X.smallFloat(false), box(80, 90), { k: 4 }),
+  ...Object.fromEntries(Object.entries(X.COST).map(([n, draw]) => [`cost_${n}`, one(draw, box(180, 140), { k: 3 })])), gold_coin: one(X.goldCoin, box(90), { k: 3 }),
   // boards
   ...Object.fromEntries(['coral', 'sea', 'cream'].flatMap(c => [[`sign_${c}`, one(() => P.signBoard(c), BTN)], [`sign_${c}_down`, one(() => P.signBoard(c, true), BTN)]])),
   paper: one(() => P.paperSheet(), box(780, 580)), card: one(() => P.plainCard(), box(480, 360)),
+  // the ticket of the last room hangs on the title screen (its name puts it into that atlas): (0, 0) = its hole
+  title_ticket: one(lastTicket, [-180, -60, 370, 340]), cord: one(cord, [-12, 0, 24, 200]),
   // paper that talks: balloon (caps 60) with a loose tail, the note for newcomers, page dots
   balloon: one(() => T.balloon(), box(380, 260)), balloon_tail: one(T.tail, box(180, 180)), note: one(T.note, [-150, -60, 300, 230]), dot_on: one(() => T.dot(true), box(60), { k: 3 }), dot_off: one(() => T.dot(false), box(60), { k: 3 }),
   field: one(() => P.digitField(), box(150, 170)), field_on: one(() => P.digitField(true), box(150, 170)), key: one(() => P.roundKey(), box(160)), key_down: one(() => P.roundKey(true), box(160)),

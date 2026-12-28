@@ -39,7 +39,7 @@ public final class FactsScreen: Screen {
         }
         next("quarters of a single picture") { n in
             for q in 0 ..< 4 {
-                let t = SKSpriteNode(texture: SKTexture(rect: CGRect(x: CGFloat(q % 2) / 2, y: CGFloat(q / 2) / 2, width: 0.5, height: 0.5), in: Sprite.titleBg.texture), size: CGSize(width: 60, height: 40))
+                let t = SKSpriteNode(texture: SKTexture(rect: CGRect(x: CGFloat(q % 2) / 2, y: CGFloat(q / 2) / 2, width: 0.5, height: 0.5), in: Sprite.titleSky.texture), size: CGSize(width: 60, height: 40))
                 t.anchorPoint = .zero; t.position = CGPoint(x: CGFloat(q % 2) * 66 - 63, y: CGFloat(q / 2) * 46 - 40); n.addChild(t)
             }
         }

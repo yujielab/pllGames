@@ -11,7 +11,9 @@ final class Chase {
     }
     let node = SKNode()
     let cuven = Runner(Sprite.titleCuven, phase: 0, shadow: 1), gull = Runner(Sprite.titleGull, phase: 1, shadow: 0.9)
-    let services: any Services, calm: Bool
+    let services: any Services
+    /// Without wild movement: both run on the spot, nobody dashes, jumps or turns round.
+    var calm: Bool { didSet { if calm != oldValue, hasEntered { settle() } } }
     /// Where the two belong, how far they may roam, and where they are out of sight.
     private(set) var cuvenHome = -434.0, gullHome = 98.0, room = 40.0, leftExit = -1200.0, rightExit = 1200.0
     /// Little things in the air and on the ground.
@@ -19,27 +21,38 @@ final class Chase {
     let brawl = Brawl(), fish = Sprite.fishFly[0].node(scale: 1.5)
     /// The gag that is running, nil = the ordinary chase.
     private(set) var isGag = false
-    private var untilGag = 9.0, last = -1, crumb = 0.0, dust = 0.0, step = 0
+    private var untilGag = 9.0, last = -1, crumb = 0.0, dust = 0.0, step = 0, hasEntered = false
+    /// Effects of the house, at a place in the coordinates of `node`.
+    var burst: (@MainActor (Effects.Burst, CGPoint, CGFloat) -> Void)?
 
     init(_ s: any Services, calm: Bool) {
         services = s; self.calm = calm
         gull.node.position.y = -444; cuven.node.position.y = -464; gull.node.zPosition = 2; cuven.node.zPosition = 6; brawl.node.zPosition = 8; bits.node.zPosition = 10; fish.zPosition = 9; fish.isHidden = true
         [gull.node, cuven.node, brawl.node, bits.node, fish].forEach { node.addChild($0) }
-        if calm { cuven.speed = 7; gull.speed = 7 }
+        pace()
     }
+    private func pace() { cuven.speed = calm ? 7 : 11; gull.speed = calm ? 7 : 11 }
     /// `zone` = from the left edge of the window to the signpost; `edge` = both edges of the window, in stage units.
     func layout(zone: ClosedRange<Double>, edge: ClosedRange<Double>) {
         let wide = zone.upperBound - zone.lowerBound, k = min(1.04, (wide - 90) / 1070), slack = wide / k - 1070, middle = (zone.lowerBound + zone.upperBound) / 2 / k
         room = min(130, slack * 0.45); cuvenHome = middle + 220 - 434 - min(60, slack * 0.12); gullHome = middle + 220 + 98 + min(90, slack * 0.12)
         node.setScale(k); node.position.y = (k - 1) * 464
         leftExit = edge.lowerBound / k - 420; rightExit = edge.upperBound / k + 420
-        if !isGag, last >= -1, !cuven.node.isHidden { cuven.x = cuvenHome; gull.x = gullHome }
+        // The window has changed: whatever was going on is over.
+        let new = [zone.lowerBound, zone.upperBound, edge.lowerBound, edge.upperBound]; if new != measures { measures = new; if hasEntered { settle() } }
+    }
+    private var measures: [Double] = []
+    /// Ends whatever is going on and takes up the ordinary chase.
+    private func settle() {
+        node.removeAction(forKey: "script"); brawl.vanish(); fish.removeAllActions(); fish.isHidden = true; isGag = false
+        cuven.reset(at: cuvenHome, speed: calm ? 7 : 11); gull.reset(at: gullHome, speed: calm ? 7 : 11); if !calm { cruise() }
     }
 
     // MARK: The ordinary chase
 
     /// Both come in from the left, the thief first.
     func enter(after s: Double) {
+        hasEntered = true
         guard !calm else { cuven.x = cuvenHome; gull.x = gullHome; node.alpha = 0; node.run(.sequence([.wait(forDuration: s), .fadeIn(withDuration: 0.4)])); return }
         cuven.x = leftExit; gull.x = leftExit; isGag = true
         play([Cue(s) { $0.gull.go(to: $0.gullHome + 60, 0.75, Ease.out); $0.gull.stretch.velocity = 2 }, Cue(0.24) { $0.cuven.go(to: $0.cuvenHome + 40, 0.8, Ease.out); $0.cuven.stretch.velocity = 2; $0.services.play("gull_call_0", volume: 0.3, rate: 1.1, pan: 0) }, Cue(0.8) { $0.cruise() }])
@@ -85,9 +98,9 @@ final class Chase {
 
     func update(_ dt: Double) {
         [cuven, gull].forEach { $0.update(dt) }; bits.update(dt); brawl.update(dt)
-        guard !calm else { return }
         dust -= dt; crumb -= dt
-        if dust <= 0 { dust = 0.17; step += 1; let r = step % 2 == 0 ? cuven : gull; if r.height < 5, abs(r.x) < 1400, !r.node.isHidden, r.speed > 6 { bits.puff(CGPoint(x: r.x - 130 * r.facing, y: r.node.position.y + 6), .random(in: 0.42 ... 0.62), drift: -640 * r.facing) } }
+        if dust <= 0 { dust = calm ? 0.42 : 0.17; step += 1; let r = step % 2 == 0 ? cuven : gull; if r.height < 5, abs(r.x) < 1400, !r.node.isHidden, r.speed > 6 { bits.puff(CGPoint(x: r.x - 130 * r.facing, y: r.node.position.y + 6), .random(in: 0.42 ... 0.62), drift: (calm ? -260 : -640) * r.facing) } }
+        guard !calm else { return }
         if crumb <= 0 { crumb = .random(in: 0.5 ... 1.1); if !gull.node.isHidden, gull.speed > 6 { bits.crumb(from: CGPoint(x: gull.x + 90 * gull.facing, y: -250 + gull.height), drift: -520 * gull.facing) } }
         guard !isGag else { return }
         untilGag -= dt

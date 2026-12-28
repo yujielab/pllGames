@@ -69,9 +69,27 @@ const POSE = [
   { up: -26, lean: -4, far: [[-130, -262, 76], [-74, -196, 62], [-98, -140, 50], [-136, -104, 44]], farB: [-132, 0, 0, false], near: [[-110, -252, 84], [30, -272, 72], [112, -254, 56], [80, -186, 44]], nearB: [12, -84, 36, false],
     armF: [[170, -370, 44], [264, -344, 40], [354, -374, 38], [398, -428, 36]], wristF: [[364, -454, 17], [390, -436, 21], [416, -414, 17]], hand: [392, -444, -28, .4], slF: [[120, -384, 50], [200, -354, 54], [264, -342, 47]],
     arm: [[-110, -496, 41], [-206, -496, 39], [-296, -502, 37], [-352, -550, 35], [-366, -604, 33]], sl: [[40, -430, 74], [-20, -462, 66], [-82, -482, 60], [-150, -492, 52]], fist: [-356, -650, 3, -62, 14], hat: [-236, -846, -16, .84] }];
+// frightened: both hands go up in the air, the spatula is lost and whirls round its middle behind him. palm = [x, y, turn] of the near hand, lost = [x, y, turn] of the spatula
+const FLEE = [
+  { armF: [[170, -370, 44], [256, -420, 40], [312, -500, 38], [334, -566, 36]], wristF: [[300, -588, 17], [334, -590, 21], [368, -580, 17]], hand: [334, -600, -72, .1], slF: [[120, -384, 50], [204, -396, 54], [262, -426, 47]],
+    arm: [[-110, -496, 41], [-190, -528, 39], [-256, -590, 37], [-284, -660, 35]], palm: [-286, -690, -104, .1], sl: [[40, -430, 74], [-20, -462, 66], [-78, -492, 60], [-140, -526, 52]], lost: [-425, -586, -70], hat: [-66, -914, -30, .84] },
+  { armF: [[170, -370, 44], [262, -398, 40], [330, -466, 38], [366, -532, 36]], wristF: [[332, -554, 17], [366, -556, 21], [398, -544, 17]], hand: [368, -566, -58, .5], slF: [[120, -384, 50], [204, -388, 54], [268, -410, 47]],
+    arm: [[-110, -496, 41], [-196, -540, 39], [-244, -616, 37], [-250, -690, 35]], palm: [-250, -720, -88, .5], sl: [[40, -430, 74], [-20, -462, 66], [-80, -500, 60], [-140, -542, 52]], lost: [-606, -560, 20], hat: [-44, -992, -8, .84] },
+  { armF: [[170, -370, 44], [250, -434, 40], [296, -520, 38], [306, -588, 36]], wristF: [[270, -606, 17], [306, -612, 21], [342, -606, 17]], hand: [304, -622, -88, .2], slF: [[120, -384, 50], [202, -400, 54], [256, -436, 47]],
+    arm: [[-110, -496, 41], [-188, -516, 39], [-264, -564, 37], [-306, -626, 35]], palm: [-312, -654, -120, .2], sl: [[40, -430, 74], [-20, -462, 66], [-78, -486, 60], [-142, -512, 52]], lost: [-695, -684, 110], hat: [-86, -944, 10, .84] },
+  { armF: [[170, -370, 44], [260, -408, 40], [322, -482, 38], [350, -550, 36]], wristF: [[316, -572, 17], [350, -574, 21], [384, -562, 17]], hand: [352, -584, -64, .6], slF: [[120, -384, 50], [204, -392, 54], [266, -418, 47]],
+    arm: [[-110, -496, 41], [-192, -534, 39], [-250, -604, 37], [-268, -676, 35]], palm: [-270, -706, -96, .6], sl: [[40, -430, 74], [-20, -462, 66], [-80, -496, 60], [-140, -534, 52]], lost: [-512, -716, 200], hat: [-104, -972, -20, .84] }];
 function leg(F, sp, b, paint) { F.part(tube(sp).d, paint); boot(F, b[0], b[1], b[2], .95, b[3]); }
-export function runCuven(i = 0, { fx = true } = {}) {
-  const q = POSE[i], F = new Fig({ contour: 4.5 }), HIP = [-120, -270], tr = { up: q.up, lean: q.lean };
+/** What stays behind on the ground and in the air: speed lines and dust, no ink on the dust. */
+export function cuvenTrail(i = 0) {
+  // both run to the left, one step a frame; dust is born under the pushing boot in frames 0 and 2
+  let o = [[-440, -640, 170, 0], [-420, -560, 110, 2], [-470, -250, 130, 1], [-330, -935, 150, 3]].map(([x, y, l, o]) => { const k = (i + o) % 4; return line([[x - l * [.8, 1.1, .8, .4][k] - k * 34, y], [x - k * 34 - 40, y - 1], [x - k * 34, y]], [7, 7, 6, 5][k], { taper: [0, .4], peak: .8 }); }).join('');
+  for (const [b, bx] of [[0, -330], [2, -330]]) { const k = (i - b + 4) % 4; o += puff(bx - k * 92, -8 - k * 5, [.62, .8, .84, .8][k], k, b ? -1 : 1); }
+  return g({ s: .92 }, o);
+}
+/** `trail` = with what stays behind him, `scared` = he is the one who runs away. */
+export function runCuven(i = 0, { trail = true, scared = false } = {}) {
+  const q = scared ? { ...POSE[i], ...FLEE[i] } : POSE[i], F = new Fig({ contour: 4.5 }), HIP = [-120, -270], tr = { up: q.up, lean: q.lean };
   const a = tr.lean * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), T = { x: HIP[0] - HIP[0] * c + HIP[1] * s, y: tr.up + HIP[1] - HIP[0] * s - HIP[1] * c, rot: tr.lean };
   const lift = sp => sp.map((p, k) => [p[0], p[1] + tr.up * Math.max(0, 1 - k / 2), ...p.slice(2)]);
   leg(F, lift(q.far), q.farB, TRF);
@@ -99,16 +117,13 @@ export function runCuven(i = 0, { fx = true } = {}) {
   V.part(tube([[-172, -348, 11], [-138, -280, 13], [-76, -228, 14], [4, -212, 13], [78, -238, 10]], { cap0: .5, cap1: .5 }).d, { fill: '#FFE3B0', shade: APR_S, sx: 3, sy: 6, blur: 3, w: 4.5 });
   const arm = tube(q.arm).d; V.part(arm, fur({ sx: 8, sy: 12 }));
   growSleeve(V, q.sl, arm, fur({ sx: 8, sy: 12 }), { top: .1, low: .35, bands: [[0, .1], [.3, .4], [.58, .68], [.85, .95]] });
-  fist(V, q.fist[0], q.fist[1], q.fist[2], 1.02, q.fist[3], q.fist[4]);
-  V.sub(new Fig().sub(roar(i), { x: -PIV[0], y: -PIV[1] }), { x: 140, y: -452, rot: [-4, 0, -5, 0][i], s: .74 });
+  if (scared) { const [x, y, r, k] = q.palm; V.part(tube([-1, 0, 1].map(j => [x + 34 * j * Math.cos((r + 90) * Math.PI / 180) - 14 * Math.cos(r * Math.PI / 180), y + 34 * j * Math.sin((r + 90) * Math.PI / 180) - 14 * Math.sin(r * Math.PI / 180), j ? 17 : 21])).d, gl({ sx: 6, sy: 6, blur: 4 })); grab(V, x, y, r, 1.04, k); }
+  else fist(V, q.fist[0], q.fist[1], q.fist[2], 1.02, q.fist[3], q.fist[4]);
+  V.sub(new Fig().sub(roar(i, { scared }), { x: -PIV[0], y: -PIV[1] }), { x: 140, y: -452, rot: [-4, 0, -5, 0][i], s: .74 });
   F.sub(V, T);
   const H = new Fig({ contour: 4 }); paperBoat(H); F.sub(H, { x: q.hat[0], y: q.hat[1], rot: q.hat[2], s: q.hat[3] });
-  let pre = '', post = '';
-  if (fx) {
-    // speed lines and drops run to the left, one step a frame; dust is born under the pushing boot in frames 0 and 2
-    pre = [[-440, -640, 170, 0], [-420, -560, 110, 2], [-470, -250, 130, 1], [-330, -935, 150, 3]].map(([x, y, l, o]) => { const k = (i + o) % 4; return line([[x - l * [.8, 1.1, .8, .4][k] - k * 34, y], [x - k * 34 - 40, y - 1], [x - k * 34, y]], [7, 7, 6, 5][k], { taper: [0, .4], peak: .8 }); }).join('');
-    for (const [b, bx] of [[0, -330], [2, -330]]) { const k = (i - b + 4) % 4; pre += puff(bx - k * 92, -8 - k * 5, [.62, .8, .84, .8][k], k, b ? -1 : 1); }
-    post = [[190, -850, 1, 0], [120, -890, .78, 2], [-40, -600, .85, 1]].map(([x, y, z, o]) => { const k = (i + o) % 4; return drop(x - k * 50, y - 26 * Math.sin(k / 3 * Math.PI), -66 - k * 12, z * (1 - k * .14)); }).join('');
-  }
-  return g({ s: .92 }, pre, F.toString(), post);
+  let lost = '';
+  if (scared) { const S = new Fig({ contour: 4 }); spatula(S, q.lost[0], q.lost[1], q.lost[2], .98, 0); lost = S.toString(); }
+  const sweat = [[190, -850, 1, 0], [120, -890, .78, 2], [-40, -600, .85, 1], ...(scared ? [[250, -800, .9, 3], [60, -930, .8, 1], [-150, -720, .7, 3]] : [])].map(([x, y, z, o]) => { const k = (i + o) % 4; return drop(x - k * 50, y - 26 * Math.sin(k / 3 * Math.PI), -66 - k * 12, z * (1 - k * .14)); }).join('');
+  return (trail ? cuvenTrail(i) : '') + g({ s: .92 }, lost, F.toString(), sweat);
 }

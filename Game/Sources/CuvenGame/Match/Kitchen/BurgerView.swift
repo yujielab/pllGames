@@ -35,6 +35,8 @@ final class BurgerView {
     /// Where things come to lie, when everything is still.
     var goal: CGPoint { CGPoint(x: home.x, y: home.y + tower.height * size.value * unit) }
     var width: CGFloat { Tower.width * size.value * unit }
+    /// Where the stream of sauce hits it.
+    var tip: CGPoint { CGPoint(x: home.x + jet.foot.x * unit, y: home.y + jet.foot.y * unit) }
     var scale: CGFloat { unit * size.value }
     /// Layers that are shown, without bun and lid.
     var count: Int { tower.floors.count - 1 - (isClosed ? 1 : 0) }
@@ -69,7 +71,7 @@ final class BurgerView {
     }
     /// The picture of a floor as a thing of its own, as large as it was in the stack.
     private func free(_ f: Tower.Floor) -> (node: SKSpriteNode, at: CGPoint) {
-        let at = stand.convert(f.sprite.position, from: tower.node), n = f.sprite; n.removeFromParent(); n.isHidden = false; n.xScale = scale * f.side; n.yScale = scale
+        let at = stand.convert(f.sprite.position, from: tower.node), n = f.sprite; n.removeFromParent(); n.removeAllChildren(); n.isHidden = false; n.xScale = scale * f.side; n.yScale = scale
         return (n, CGPoint(x: home.x + at.x * unit, y: home.y + at.y * unit))
     }
     /// The bell has rung: the burger ducks, then it leaves; a new board comes up.
@@ -173,7 +175,7 @@ final class BurgerView {
     private func duck(_ t: Double) {
         guard let o = old else { return }
         let k = Ease.out(min(1, t / Self.duck)); if let l = o.late { l.lid.position.y = l.y + (calm ? 0 : 150 * pow(1 - min(1, t / Self.duck), 2)) }
-        o.tower.node.xScale = o.size * (1 + 0.16 * k); o.tower.node.yScale = o.size * (1 - 0.3 * k)
+        if !calm { o.tower.node.xScale = o.size * (1 + 0.16 * k); o.tower.node.yScale = o.size * (1 - 0.3 * k) }
         guard t >= Self.duck else { return }
         old = nil; let s = unit * o.size, half = 0.5 * o.tower.height * s, carrier = SKNode()
         o.tower.node.removeFromParent(); o.tower.node.setScale(s); o.tower.node.position = CGPoint(x: 0, y: -half); carrier.addChild(o.tower.node)

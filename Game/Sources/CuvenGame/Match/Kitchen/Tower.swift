@@ -16,8 +16,10 @@ final class Tower {
         fileprivate var ax = 0.0, ay = 0.0, rest = 0.0
         /// It belongs to the stack already, but it is still in the air.
         fileprivate(set) var isComing = false
-        var isWrong = false
-        fileprivate var tilt: Double
+        /// It does not belong on this burger: a red cross springs up at its edge.
+        var isWrong = false { didSet { if isWrong, cross.parent == nil { sprite.addChild(cross); sign = Spring(0, frequency: 3.6, damping: 0.4) } } }
+        fileprivate var tilt: Double, sign = Spring(0)
+        fileprivate let cross = Sprite.cross.node(z: 5)
 
         init(_ s: Sprite, _ food: Food?, height: Double, offset: Double = 0, side: CGFloat = 1) {
             self.food = food; self.height = height; self.offset = offset; self.side = side; sprite = s.node()
@@ -74,7 +76,7 @@ final class Tower {
         for (i, f) in floors.enumerated() { f.rest = lean.value * pow(Double(i) / Double(max(1, floors.count - 1)), 1.3) }
         var left = calm ? 0 : min(dt, 0.1)
         while left > 0 { let h = min(left, 1 / 240); move(h, wind: -rock * 5200); left -= h }
-        draw(calm)
+        draw(dt, calm)
     }
     /// One small step of the chain. Thick floors are softer than thin ones; sideways all of them are alike.
     private func move(_ h: Double, wind: Double) {
@@ -88,9 +90,10 @@ final class Tower {
         }
         for f in floors where !f.isComing { f.vx += f.ax * h; f.vy += f.ay * h; f.x += f.vx * h; f.y += f.vy * h }
     }
-    private func draw(_ calm: Bool) {
+    private func draw(_ dt: Double, _ calm: Bool) {
         var y = 0.0
         for (i, f) in floors.enumerated() where !f.isComing {
+            if f.isWrong { mark(f, i, dt, calm) }
             let low = i > 0 ? floors[i - 1] : nil, q = max(0.5, min(1.45, 1 + (f.y - (low?.y ?? 0)) / f.height))
             // thin things cannot be squeezed much: their picture shows only a part of what the spring does
             let seen = 1 + (q - 1) * min(1, f.height / 24), slope = (f.x + f.rest - (low.map { $0.x + $0.rest } ?? 0)) / max(16, f.height)
@@ -100,6 +103,11 @@ final class Tower {
             y += f.height * q
         }
         top = y
+    }
+    /// The crosses of two neighbours sit at different ends, so that they never cover each other.
+    private func mark(_ f: Floor, _ i: Int, _ dt: Double, _ calm: Bool) {
+        f.sign.goal = 1; f.sign.step(dt); f.cross.setScale(calm ? 1 : max(0.05, f.sign.value)); f.cross.alpha = calm ? min(1, f.sign.value) : 1
+        f.cross.position = CGPoint(x: (i % 2 == 0 ? -112 : 112) * f.side, y: max(8, f.height * 0.5))
     }
     /// What does not belong here sits askew and shivers every now and then.
     private func wrongness(_ i: Int, _ calm: Bool) -> Double {

@@ -84,10 +84,10 @@ extension Flow {
     func explain(_ why: RoomClient.Reason) {
         let home = QuestionSheet.Answer(Say.Result.home, isMain: true) { [weak self] in self?.leave() }
         switch why {
-        case .left: leave()
         case .updateMine: stage.present(QuestionSheet(Say.Version.mine, [.init(Say.Version.update, isMain: true) { [weak self] in self?.openStore(); self?.leave() }, .init(Say.Result.home) { [weak self] in self?.leave() }]))
         case .server: stage.present(QuestionSheet(Say.Net.server, [home]))
         case .replaced: stage.present(QuestionSheet(Say.Net.elsewhere, [home]))
+        case .noRoom, .expired, .full: stage.present(QuestionSheet(Self.powerCut, [home]))        // the server has forgotten the room
         default: stage.present(QuestionSheet(Say.Net.none, detail: Say.Net.perm, [home, .init(Say.Net.settings) { [weak self] in self?.openSettings() }]))
         }
     }

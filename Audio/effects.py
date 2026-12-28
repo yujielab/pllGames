@@ -695,6 +695,37 @@ def ink_clear():
     return x
 
 
+def slats(d, times, seed, up=False):
+    """A roller shutter: wooden slats fold over the drum one by one, tin rattles in the rails."""
+    r = rng(seed)
+    x = np.zeros(samples(d))
+    for k, at in enumerate(times):
+        u = k / max(1, len(times) - 1)
+        f = (430 + 170 * u if up else 610 - 200 * u) * r.uniform(0.94, 1.06)
+        place(x, wood(f, 0.10, 0.045, 0.75, seed + k), at, (0.45 + 0.55 * (1 - u if up else u)) * r.uniform(0.8, 1.0))
+        place(x, smack(0.05, 2600 * r.uniform(0.9, 1.15), 0.7, 0.022, seed + 40 + k), at + 0.006, 0.22)
+    return x
+
+
+@sound("shutter_down", -19, 0.14, tail=0.12)
+def shutter_down():
+    # it falls faster and faster, the bar hits the sill, the rails answer
+    d = 0.98
+    times = [0.62 * (k / 13) ** 0.68 for k in range(13)]
+    roll = band_noise(0.62, glide(0.62, (0, 700), (0.62, 1250)), 1.0, 802, 256) * curve(0.62, (0, 0), (0.06, 0.35), (0.55, 1), (0.62, 0.2))
+    return mix(d, (slats(0.72, times, 803), 0, 0.9), (roll, 0, 0.3), (thump(300, 140, 0.24, 0.03, 4, 0.14), 0.62, 0.4),
+               (wood(335, 0.25, 0.15, 0.7, 830), 0.62, 1.0), (wood(455, 0.2, 0.1, 0.7, 829), 0.624, 0.5), (smack(0.12, 1500, 1.0, 0.07, 831), 0.62, 0.6), (wood(420, 0.14, 0.08, 0.5, 832), 0.715, 0.3))
+
+
+@sound("shutter_up", -21, 0.12, tail=0.1)
+def shutter_up():
+    # somebody pulls the rope: a jerk, the slats run up, a small knock at the drum
+    d = 0.56
+    times = [0.04 + 0.38 * (k / 11) ** 1.25 for k in range(11)]
+    roll = band_noise(0.42, glide(0.42, (0, 800), (0.42, 1700)), 1.0, 841, 256) * curve(0.42, (0, 0), (0.05, 0.8), (0.36, 1), (0.42, 0.1))
+    return mix(d, (slats(0.5, times, 842, True), 0, 0.8), (roll, 0.02, 0.22), (wood(420, 0.14, 0.07, 0.6, 870), 0.43, 0.8), (thump(260, 150, 0.12, 0.02, 2.5, 0.08), 0.43, 0.4))
+
+
 @sound("roller", -17, 0.14, end=0.05, tail=0.1)
 def roller():
     # climbs in level and brightness for the whole time; roller_hit is the break
@@ -820,6 +851,386 @@ def harbour_loop():
         far = mix(2.2, (far, 0, 1), (far, 0.19, 0.4), (far, 0.37, 0.25), (far, 0.58, 0.14))
         place(x, far, at, g * 3.0, True)
     return x
+
+
+# ================================================================ the glutton: the big wave that eats burgers
+
+
+def belch(d, rate, first, second, seed, rough=0.28, breath=0.012):
+    """Air out of a very big belly. A ragged train of pulses, far below a voice, shakes the throat; every
+    second one is weaker, which gives the double beat; the opening mouth moves the two resonances.
+    rate (pulses a second), first, second (hertz): arrays over time."""
+    r = rng(seed)
+    n = samples(d)
+    ph = np.cumsum(rate) / SR
+    count = int(ph[-1]) - 1
+    at = np.interp(np.arange(1, count + 1) + r.uniform(-rough, rough, count), ph, np.arange(n)).astype(int)
+    amp = r.uniform(0.55, 1, count)
+    amp[1::2] *= 0.62
+    train = np.zeros(n)
+    np.add.at(train, at, amp)
+    train = train - 0.72 * np.roll(train, 1) + breath * white(d, seed + 1)
+    axis = clock(d)
+
+    def mouth(f, t):
+        a, b = np.interp(t, axis, first), np.interp(t, axis, second)
+        return 1.0 * hump(f, a, 0.34) + 0.75 * hump(f, b, 0.26) + 0.30 * hump(f, 2700, 0.30) + 0.35 * hump(f, 230, 0.6)
+    x = unit(sculpt(train, mouth, 1024))
+    return np.tanh(2.2 * x)
+
+
+def canyon(x, d, gain=0.34, at=0.27):
+    """The other side of the bay answers twice, each time duller."""
+    y = np.zeros(samples(d))
+    place(y, x, 0)
+    for k in (1, 2):
+        place(y, filt(x, ("lp", 1500 / k), ("hp", 260)), at * k, gain ** k)
+    return y
+
+
+@sound("gulp_0..2", -16.5, 0.14, tail=0.12)
+def gulp(i):
+    # the lip slams down on it, the lump goes down the throat, one bubble comes up again
+    f = [760, 670, 850][i]
+    down = glug(f, 0.17, 900 + i, 0.46)
+    low = harmonics(glide(0.2, (0, f * 0.55), (0.2, f * 0.27)), formants((420, 0.6, 1), (840, 0.4, 0.5), tilt=0.5), 8, 906 + i) * swell(0.2, 0.05, 0.6, 1.0)
+    return mix(0.62, (smack(0.13, 820, 0.9, 0.08, 903 + i, edge=0.7), 0, 0.8), (thump(330, 150, 0.16, 0.03, 4, 0.1), 0.004, 0.35),
+               (down, 0.075, 1.0), (unit(low), 0.12, 0.5), (bubble(f * 0.8, 1.6, slow=1.8), 0.36, 0.55))
+
+
+@sound("chew", -22, 0.08)
+def chew():
+    x = np.zeros(samples(0.66))
+    for k in range(3):
+        at = 0.21 * k
+        place(x, smack(0.09, [620, 540, 580][k], 0.8, 0.055, 910 + k, edge=0.5), at, 0.9)
+        place(x, crackle(0.11, 320, 900, 3600, 914 + k, ring=0.003) * swell(0.11, 0.03), at + 0.02, 0.10)
+        place(x, bubble([360, 410, 330][k], 1.2), at + 0.05, 0.5)
+    return x
+
+
+@sound("burp_big_0..1", -13.5, 0.10, end=0.05, tail=0.1)
+def burp_big(i):
+    # a thunderclap of happiness: the valve gives way, the mouth opens wide, the last air rattles out, the bay echoes
+    d = [1.15, 1.35][i]
+    rate = glide(d, (0, [62, 54][i]), (0.10, [104, 92][i]), (0.45 * d, [84, 98][i]), (0.8 * d, [58, 62][i]), (d, 30))
+    a = glide(d, (0, 330), (0.09, 560), (0.30, 780), (0.75 * d, 640), (d, 380))
+    b = glide(d, (0, 820), (0.09, 1050), (0.30, 1240), (0.75 * d, 1010), (d, 760))
+    env = curve(d, (0, 0), (0.018, 0.9), (0.12, 0.8), (0.34 * d, 1), (0.72 * d, 0.72), (0.93 * d, 0.4), (d, 0))
+    voice = belch(d, rate, a, b, 920 + 7 * i) * env
+    wind = band_noise(0.7, glide(0.7, (0, 420), (0.16, 1500), (0.7, 520)), 0.8, 923 + i, 512) * curve(0.7, (0, 0), (0.05, 1), (0.25, 0.6), (0.7, 0))
+    full = mix(d, (voice, 0, 1), (unit(wind), 0.03, 0.34), (thump(170, 70, 0.4, 0.06, 4, 0.3), 0, 0.6), (bubbles(0.7, 34, 300, 1100, 926 + i), 0.15, 0.5))
+    return canyon(full, d + 0.62)
+
+
+@sound("burp_0..2", -16.5, 0.12, end=0.04, tail=0.12)
+def burp(i):
+    d = [0.52, 0.62, 0.44][i]
+    k = [1.0, 0.88, 1.15][i]
+    rate = glide(d, (0, 70 * k), (0.06, 112 * k), (0.6 * d, 88 * k), (d, 46 * k))
+    a = glide(d, (0, 360), (0.07, 640), (0.6 * d, 700), (d, 430))
+    b = glide(d, (0, 880), (0.07, 1180), (0.6 * d, 1090), (d, 800))
+    voice = belch(d, rate, a, b, 930 + 5 * i) * curve(d, (0, 0), (0.014, 1), (0.6 * d, 0.85), (0.9 * d, 0.4), (d, 0))
+    return canyon(mix(d, (voice, 0, 1), (thump(210, 90, 0.24, 0.04, 3, 0.18), 0, 0.45)), d + 0.4, 0.22, 0.2)
+
+
+@sound("hic_0..1", -18.5, 0.14, tail=0.12)
+def hic(i):
+    # air goes IN with a squeak and is cut off; a moment later one bubble comes out
+    f = [330, 392][i]
+    up = glide(0.085, (0, f), (0.05, f * 2.3), (0.085, f * 2.9))
+    squeak = harmonics(up, formants((900, 0.5, 1), (2100, 0.4, 0.5), tilt=0.7), 10, 945 + i) * curve(0.085, (0, 0), (0.012, 1), (0.07, 0.8), (0.085, 0))
+    return mix(0.62, (unit(squeak), 0, 1), (thump(260, 180, 0.07, 0.01, 3, 0.05), 0.078, 0.8), (wood(300, 0.08, 0.04, 0.3, 947), 0.08, 0.3),
+               (bubble(f * 1.7, 2.0, slow=2.2), 0.36 + 0.05 * i, 0.55), (smack(0.03, 1900, 0.6, 0.015, 948), 0.47 + 0.05 * i, 0.25))
+
+
+@sound("bleh", -16.5, 0.12, tail=0.15)
+def bleh():
+    # the tongue flaps, then it flies out in a high arc
+    d = 0.5
+    rate = glide(d, (0, 34), (0.2, 29), (d, 21))
+    a = glide(d, (0, 420), (0.08, 720), (d, 520))
+    b = glide(d, (0, 1300), (0.08, 1850), (d, 1350))
+    flap = belch(d, rate, a, b, 950, 0.12, 0.03) * curve(d, (0, 0), (0.03, 1), (0.38, 0.8), (d, 0))
+    moan = harmonics(glide(d, (0, 205), (0.12, 176), (d, 128)), formants((620, 0.4, 1), (1750, 0.3, 0.6), tilt=0.6), 18, 952) * curve(d, (0, 0), (0.04, 0.9), (0.4, 0.7), (d, 0))
+    spit = band_noise(0.3, glide(0.3, (0, 2300), (0.3, 800)), 0.8, 953, 256) * curve(0.3, (0, 0), (0.01, 1), (0.3, 0), power=1.5)
+    fly = whistle(glide(0.34, (0, 620), (0.2, 1040), (0.34, 980)), 0.06, 954) * swell(0.34, 0.12)
+    return mix(1.05, (unit(moan), 0, 0.75), (flap, 0.02, 0.7), (unit(spit), 0.50, 0.6), (thump(300, 170, 0.12, 0.02, 3, 0.08), 0.50, 0.6), (fly, 0.56, 0.22))
+
+
+@sound("rumble", -22, 0.12, tail=0.2)
+def rumble():
+    # an empty belly complains: a growl that climbs, turns over and ends in bubbles
+    d = 1.35
+    f = glide(d, (0, 74), (0.35, 118), (0.62, 86), (0.95, 132), (d, 70)) * (1 + 0.05 * drift(d, 18, 960))
+    growl = harmonics(f, formants((330, 0.5, 1), (690, 0.4, 0.7), (1150, 0.3, 0.25), tilt=0.35), 18, 961)
+    env = curve(d, (0, 0), (0.18, 0.7), (0.38, 1), (0.6, 0.35), (0.92, 0.95), (1.2, 0.3), (d, 0)) * (1 + 0.45 * np.sin(TAU * np.cumsum(glide(d, (0, 11), (d, 17))) / SR))
+    x = unit(growl) * env
+    for k, (at, h) in enumerate(((0.50, 260), (0.60, 330), (1.02, 290), (1.12, 370), (1.2, 450))):
+        place(x, glug(h, 0.1, 962 + k, 1.5), at, 0.42)
+    return x
+
+
+@sound("slurp", -20, 0.10)
+def slurp():
+    d = 0.52
+    env = curve(d, (0, 0), (0.08, 0.5), (0.40, 1), (0.46, 0.2), (d, 0))
+    air = band_noise(d, glide(d, (0, 620), (0.45, 2500), (d, 2700)), 0.35, 970, 512) * env
+    wet = bubbles(d, curve(d, (0, 40), (0.4, 130), (0.46, 0), (d, 0)), 700, 2600, 971)
+    pop = tone(glide(0.07, (0, 520), (0.07, 1250))) * decay(0.07, 0.07, 0.003)
+    return mix(d + 0.06, (unit(air), 0, 0.8), (wet, 0, 0.8), (np.tanh(2 * pop), 0.45, 0.7))
+
+
+# ================================================================ teasing: four cooks and their voices
+
+
+def sung(d, pitch, first, second, seed, rough=0.0, growl=27, breath=0.10, third=2850):
+    """A cartoon throat: harmonics of pitch (hertz over time) through a mouth whose two resonances move.
+    rough: how deeply the false folds flutter (0..1), growl times a second."""
+    f = pitch * (1 + 0.010 * drift(d, 28, seed))
+    air = np.asarray(first) * 0 + 1
+    x = harmonics(f, lambda fh, k: (hump(fh, first, 0.36) + 0.62 * hump(fh, second, 0.24) + 0.24 * hump(fh, third * air, 0.22) + 0.02) / k ** 0.35, 24, seed)
+    if rough:
+        x = x * (1 - rough * (0.5 + 0.5 * np.sin(TAU * np.cumsum(growl * (1 + 0.2 * drift(d, 9, seed + 1))) / SR)))
+    return unit(x) + breath * unit(band_noise(d, second, 0.7, seed + 2, 512))
+
+
+def laugh(notes, step, vowel, seed, length=0.115, rough=0.0, fall=0.86, hush=0.35, slow=1.0):
+    """Ha ha ha: each syllable is a puff of air and a vowel whose pitch drops. notes: pitch of each in hertz;
+    step: seconds to the next, slow: how much longer every following pause is; vowel: first and second resonance."""
+    at, parts = 0.0, []
+    for k, f in enumerate(notes):
+        l = length * (1.35 if k == len(notes) - 1 else 1)
+        a, b = vowel
+        voice = sung(l, glide(l, (0, f * 0.93), (l * 0.25, f * 1.06), (l, f * fall)), glide(l, (0, a * 0.8), (l * 0.3, a), (l, a * 0.85)),
+                     glide(l, (0, b), (l, b * 0.94)), seed + 5 * k, rough) * curve(l, (0, 0), (0.018, 1), (l * 0.55, 0.75), (l, 0))
+        parts.append((voice, at + 0.022, 0.96 ** k))
+        parts.append((unit(band_noise(0.05, b * 0.9, 0.8, seed + 5 * k + 3, 256)) * swell(0.05, 0.02), at, hush))
+        at += step * slow ** k
+    return mix(at + length + 0.1, *parts)
+
+
+def razz(d, rate, size, seed):
+    """Tongue between the lips: the air makes it flap. size: 1 for a big dog, more for smaller mouths."""
+    flap = belch(d, glide(d, (0, rate), (0.3 * d, rate * 1.25), (d, rate * 0.7)), glide(d, (0, 480 * size), (0.2, 700 * size), (d, 460 * size)),
+                 glide(d, (0, 1250 * size), (0.2, 1600 * size), (d, 1150 * size)), seed, 0.10, 0.05)
+    spray = unit(band_noise(d, 2300 * size ** 0.5, 0.7, seed + 3, 256)) * (0.6 + 0.4 * np.sin(TAU * np.cumsum(glide(d, (0, rate), (d, rate * 0.7))) / SR))
+    return (flap + 0.16 * spray) * curve(d, (0, 0), (0.025, 1), (0.75 * d, 0.85), (d, 0))
+
+
+def nyah(base, vowel, seed, beat=0.115, rough=0.0):
+    """The oldest teasing song of all playgrounds: high, low, higher, high, low."""
+    tune = [(0, 1), (-3, 1), (2, 0.8), (0, 1), (-3, 1.9)]
+    x, at = np.zeros(samples(beat * 6.2)), 0.0
+    for k, (s, n) in enumerate(tune):
+        l = beat * n * 0.96
+        f = base * 2 ** (s / 12)
+        a, b = vowel
+        place(x, sung(l, glide(l, (0, f * 0.95), (min(0.03, l / 2), f), (l, f * 0.985)), glide(l, (0, a * 0.5), (min(0.05, l * 0.45), a), (l, a * 0.9)),
+                      glide(l, (0, b * 1.35), (min(0.05, l * 0.45), b), (l, b)), seed + 4 * k, rough, breath=0.06) * curve(l, (0, 0), (0.014, 1), (0.8 * l, 0.75), (l, 0)), at)
+        at += beat * n
+    return x
+
+
+# 0 sticks his tongue out, 1 laughs at you, 2 shows off, 3 was poked
+
+@sound("voice_cuven_0..3", [-18, -18, -17.5, -18], 0.12, tail=0.12)
+def voice_cuven(i):
+    if i == 0:                                  # a big wet dog's tongue, and a happy pant after it
+        return mix(0.78, (razz(0.5, 27, 1.0, 1000), 0, 1), *[(unit(band_noise(0.08, 950 + 250 * (k % 2), 0.6, 1006 + k, 256)) * swell(0.08, 0.03), 0.54 + 0.10 * k, 0.4) for k in range(2)])
+    if i == 1:                                  # huh huh huh hyuck
+        return laugh([196, 188, 176, 232], 0.165, (640, 1180), 1010, 0.13, 0.25)
+    if i == 2:                                  # chest out, nose up: a-woooo
+        d = 0.78
+        howl = sung(d, glide(d, (0, 210), (0.10, 262), (0.22, 392), (0.55, 408), (d, 330)) * (1 + 0.012 * np.sin(TAU * 6 * clock(d))),
+                    glide(d, (0, 760), (0.14, 640), (0.24, 420), (d, 370)), glide(d, (0, 1250), (0.14, 1050), (0.26, 800), (d, 720)), 1040, breath=0.05)
+        return howl * curve(d, (0, 0), (0.03, 0.8), (0.25, 1), (0.6, 0.75), (d, 0))
+    d = 0.24                                    # yip!
+    return sung(d, glide(d, (0, 380), (0.06, 840), (d, 430)), glide(d, (0, 500), (0.06, 900), (d, 560)), glide(d, (0, 1300), (0.06, 1750), (d, 1200)), 1050) * curve(d, (0, 0), (0.012, 1), (0.10, 0.8), (d, 0))
+
+
+@sound("voice_keel_0..3", [-18, -18.5, -18, -18], 0.12, tail=0.12)
+def voice_keel(i):
+    if i == 0:                                  # through the nose, as only a captain can
+        return nyah(330, (720, 1750), 1060)
+    if i == 1:                                  # heh heh heh, slow and sly, he has seen your burger
+        return laugh([262, 247, 233, 220, 208], 0.135, (540, 1720), 1080, 0.095, 0.15, hush=0.5, slow=1.05)
+    if i == 2:                                  # brrrr-miaow
+        d = 0.74
+        pitch = glide(d, (0, 250), (0.16, 330), (0.24, 420), (0.44, 520), (d, 300))
+        x = sung(d, pitch, glide(d, (0, 380), (0.20, 420), (0.36, 860), (0.55, 760), (d, 400)), glide(d, (0, 1500), (0.20, 2150), (0.36, 1700), (0.55, 1250), (d, 820)), 1110)
+        roll = 1 - 0.75 * (0.5 + 0.5 * np.sin(TAU * 29 * clock(d))) * curve(d, (0, 1), (0.16, 1), (0.21, 0), (d, 0))
+        return x * roll * curve(d, (0, 0), (0.02, 0.6), (0.18, 0.7), (0.36, 1), (0.6, 0.6), (d, 0))
+    d = 0.27                                    # mrao!, with a hiss at the end
+    x = sung(d, glide(d, (0, 420), (0.07, 690), (d, 350)), glide(d, (0, 420), (0.08, 940), (d, 600)), glide(d, (0, 2000), (0.08, 1650), (d, 1100)), 1120, 0.35, 48) * curve(d, (0, 0), (0.015, 1), (0.13, 0.8), (d, 0))
+    return mix(0.40, (x, 0, 1), (unit(band_noise(0.24, 2900, 0.7, 1125, 256)) * swell(0.24, 0.05, 0.6, 1.2), 0.14, 0.28))
+
+
+@sound("voice_granny_0..3", [-18, -18.5, -18, -18], 0.12, tail=0.12)
+def voice_granny(i):
+    if i == 0:                                  # she does it with the gold tooth: a raspberry that ends in a whistle
+        return mix(0.74, (razz(0.42, 36, 1.22, 1130), 0, 1), (whistle(glide(0.24, (0, 1250), (0.12, 1980), (0.24, 1500)), 0.08, 1136) * swell(0.24, 0.10), 0.42, 0.5))
+    if i == 1:                                  # the cackle that is heard on both sides of the bay
+        return laugh([415, 466, 440, 415, 370, 330], 0.118, (780, 1520), 1140, 0.10, 0.45)
+    if i == 2:                                  # yoo-hoo!
+        x = np.zeros(samples(0.72))
+        for at, l, a, b, k in ((0, 0.24, 392, 523, 0), (0.25, 0.42, 523, 415, 1)):
+            place(x, sung(l, glide(l, (0, a * 0.96), (l * 0.3, a * 1.02), (l * (0.8 if k == 0 else 0.35), b if k == 0 else a), (l, b)) * (1 + (0.014 if k else 0) * np.sin(TAU * 6.5 * clock(l))),
+                          glide(l, (0, 330), (l, 400)), glide(l, (0, 1900 if k == 0 else 900), (l * 0.4, 850), (l, 820)), 1170 + 5 * k, breath=0.07) * curve(l, (0, 0), (0.02, 1), (l * 0.7, 0.8), (l, 0)), at)
+        return x
+    d = 0.26                                    # ooh!
+    return sung(d, glide(d, (0, 440), (0.07, 720), (d, 480)), glide(d, (0, 380), (0.08, 520), (d, 400)), glide(d, (0, 900), (0.08, 1050), (d, 820)), 1180, 0.2) * curve(d, (0, 0), (0.02, 1), (0.14, 0.8), (d, 0))
+
+
+@sound("voice_cook_0..3", [-18.5, -19, -18.5, -18.5], 0.12, tail=0.12)
+def voice_cook(i):
+    if i == 0:                                  # nana-na-nana, quick, she has a brother
+        return nyah(523, (900, 1650), 1190, 0.100)
+    if i == 1:                                  # hee hee hee hee
+        return laugh([622, 659, 622, 587, 554, 523], 0.098, (430, 2350), 1220, 0.082, 0.0, 0.92)
+    if i == 2:                                  # ta-daa!
+        x = np.zeros(samples(0.66))
+        for at, l, f, k in ((0, 0.10, 440, 0), (0.13, 0.50, 587, 1)):
+            place(x, sung(l, glide(l, (0, f * 0.94), (0.03, f), (l, f * (1.0 if k == 0 else 0.99))) * (1 + (0.012 if k else 0) * np.sin(TAU * 6.8 * clock(l))), glide(l, (0, 500), (0.04, 930), (l, 860)),
+                          glide(l, (0, 1900), (0.04, 1500), (l, 1430)), 1250 + 5 * k, breath=0.05) * curve(l, (0, 0), (0.012, 1), (l * 0.6, 0.75), (l, 0)), at)
+            place(x, smack(0.03, 2100, 0.7, 0.015, 1260 + k), at, 0.35)
+        return x
+    d = 0.22                                    # eek!
+    return sung(d, glide(d, (0, 620), (0.05, 1050), (d, 760)), glide(d, (0, 400), (0.05, 520), (d, 420)), glide(d, (0, 2300), (0.05, 2500), (d, 2200)), 1265, breath=0.08) * curve(d, (0, 0), (0.012, 1), (0.12, 0.8), (d, 0))
+
+
+# ================================================================ ducks, hats, streaks, crown
+
+
+@sound("duck_0..1", -18.5, 0.10, tail=0.08)
+def duck(i):
+    # squeezed and let go: the reed speaks twice, up and back
+    f = [620, 740][i]
+    return mix(0.36, (unit(toy_squeak(0.15, f, f * 1.9, f * 1.35, 1300 + i)), 0, 1), (unit(toy_squeak(0.13, f * 1.25, f * 1.45, f * 0.8, 1303 + i)), 0.165, 0.55),
+               (band_noise(0.12, 1500, 0.8, 1306 + i, 256) * swell(0.12, 0.05), 0.15, 0.25))
+
+
+@sound("duck_falls", -17.5, 0.14, tail=0.15)
+def duck_falls():
+    # from the sky: the whistle of all things that fall in cartoons, then it sits round the belly
+    drop = whistle(glide(0.52, (0, 1950), (0.52, 620)), 0.05, 1310) * curve(0.52, (0, 0), (0.06, 0.6), (0.46, 1), (0.52, 0))
+    return mix(1.05, (drop, 0, 0.42), (thump(300, 140, 0.2, 0.025, 4, 0.12), 0.52, 0.8), (unit(duck(0)), 0.535, 0.9), (unit(duck(1)), 0.80, 0.28))
+
+
+def boing(d, f, seed, wag=11.0):
+    """A long steel spring with something heavy on it: the pitch swings around, slower and slower."""
+    t = clock(d)
+    swing = np.exp(-t * 5.0) * np.sin(TAU * wag * t * (1 - 0.18 * t / d))
+    return harmonics(f * (1 + 0.42 * swing), formants((620, 0.7, 1), (1500, 0.5, 0.5), (2600, 0.4, 0.2), tilt=0.5), 14, seed) * decay(d, d * 0.9, 0.003)
+
+
+@sound("hat_on", -16, 0.14, tail=0.12)
+def hat_on():
+    # bonk: a hollow head, and what sits on it wobbles
+    bonk = modes([392, 612, 940, 1380], [1, 0.7, 0.35, 0.15], [0.16, 0.12, 0.08, 0.05], 0.3, 0.0008, 1320)
+    return mix(0.78, (bonk, 0, 1), (thump(320, 180, 0.12, 0.015, 4, 0.08), 0, 0.7), (unit(boing(0.62, 205, 1321)), 0.05, 0.42))
+
+
+@sound("hat_0..7", [-19, -19.5, -19, -20, -19, -19, -19, -19], 0.12, tail=0.10)
+def hat(i):
+    # what each of the eight says when somebody taps it
+    if i == 0:                                  # bucket
+        return mix(0.5, (modes([466, 1010, 1420, 2120, 2890], [1, 0.8, 0.5, 0.3, 0.12], [0.34, 0.26, 0.2, 0.12, 0.08], 0.5, 0.0006, 1330), 0, 0.8), (thump(260, 180, 0.1, 0.02, 3, 0.07), 0, 0.4),
+                   (modes([620, 1330, 2210], [1, 0.5, 0.2], [0.12, 0.08, 0.05], 0.2, 0.0006, 1331), 0.13, 0.3), (modes([600, 1300, 2160], [1, 0.5, 0.2], [0.1, 0.07, 0.04], 0.2, 0.0006, 1332), 0.21, 0.2))
+    if i == 1:                                  # wig of seaweed
+        return mix(0.42, (smack(0.16, 700, 0.9, 0.09, 1335, edge=0.6), 0, 1.0), (bubbles(0.3, 60, 420, 1500, 1336), 0.03, 0.8), (smack(0.12, 520, 0.8, 0.07, 1337, edge=0.5), 0.14, 0.6), (bubble(520, 1.5), 0.24, 0.4))
+    if i == 2:                                  # frying pan with an egg
+        pan = modes([587, 1240, 1610, 2480, 3350], [1, 0.7, 0.55, 0.3, 0.12], [0.55, 0.42, 0.34, 0.2, 0.1], 0.6, 0.0006, 1340)
+        return mix(0.62, (pan, 0, 0.8), (wood(420, 0.1, 0.05, 0.6, 1341), 0, 0.5), (crackle(0.5, 420, 1400, 4600, 1342, ring=0.003) * swell(0.5, 0.08), 0.05, 0.10))
+    if i == 3:                                  # nest: two peeps
+        x = np.zeros(samples(0.44))
+        for k, (at, f) in enumerate(((0, 1), (0.10, 1.12), (0.24, 1.2))):
+            l = 0.075
+            place(x, unit(tone(glide(l, (0, 1750 * f), (l * 0.4, 2350 * f), (l, 1650 * f))) + 0.25 * tone(glide(l, (0, 3500 * f), (l * 0.4, 4700 * f), (l, 3300 * f)))) * swell(l, l * 0.35, 0.6, 0.8), at, 0.9 - 0.12 * k)
+        return x + mix(0.44, (crackle(0.12, 260, 900, 3000, 1345, ring=0.003), 0.02, 0.06))
+    if i == 4:                                  # old boot: leather, a sole that has come loose
+        return mix(0.42, (thump(420, 250, 0.14, 0.02, 4, 0.08), 0, 0.5), (smack(0.12, 720, 0.9, 0.06, 1350, edge=0.7), 0, 1.0), (unit(creak(0.2, glide(0.2, (0, 50), (0.2, 110)), [(420, 1, 0.05), (980, 0.5, 0.03), (1650, 0.2, 0.02)], 1351)) * swell(0.2, 0.1), 0.07, 0.4),
+                   (smack(0.09, 980, 0.8, 0.045, 1352), 0.21, 0.9), (wood(520, 0.08, 0.04, 0.4, 1353), 0.21, 0.35))
+    if i == 5:                                  # octopus: suckers let go one after the other
+        return mix(0.46, *[(np.tanh(2 * tone(glide(0.05, (0, 300 + 70 * k), (0.05, 760 + 150 * k))) * decay(0.05, 0.06, 0.003)), at, g) for k, (at, g) in enumerate(((0, 1), (0.085, 0.8), (0.155, 0.7), (0.215, 0.6)))],
+                   (unit(sung(0.2, glide(0.2, (0, 300), (0.1, 420), (0.2, 280)), glide(0.2, (0, 380), (0.2, 420)), glide(0.2, (0, 800), (0.2, 760)), 1355)) * swell(0.2, 0.08), 0.24, 0.35))
+    if i == 6:                                  # head of a fish: it still has an opinion
+        return mix(0.42, (smack(0.14, 900, 0.8, 0.07, 1360, edge=0.8), 0, 0.9), (glug(560, 0.12, 1361, 0.7), 0.09, 0.9), (glug(470, 0.12, 1362, 0.7), 0.22, 0.6))
+    return mix(0.9, (ship_bell(note(16), 0.9, 0.9, 1365, 0.7), 0, 0.8), (ship_bell(note(16), 0.6, 0.7, 1366, 0.6), 0.26, 0.35), (bubbles(0.5, 26, 300, 900, 1367), 0.1, 0.35))   # bell buoy
+
+
+@sound("hat_off", -17.5, 0.14, tail=0.15)
+def hat_off():
+    # free at last: a cork leaves the bottle, it whirls away and falls into the sea
+    pop = np.tanh(2.2 * tone(glide(0.07, (0, 330), (0.07, 900))) * decay(0.07, 0.07, 0.002))
+    whirl = band_noise(0.6, glide(0.6, (0, 700), (0.2, 1500), (0.6, 600)), 0.5, 1370, 512) * swell(0.6, 0.16) * (1 + 0.6 * np.sin(TAU * np.cumsum(glide(0.6, (0, 16), (0.6, 8))) / SR))
+    return mix(1.15, (pop, 0, 0.9), (whirl, 0.04, 0.7), (smack(0.2, 620, 0.9, 0.11, 1371, edge=0.6), 0.72, 0.8), (thump(240, 110, 0.16, 0.03, 3, 0.1), 0.72, 0.3), (bubbles(0.35, 40, 320, 1100, 1372), 0.76, 0.8), (bubble(420, 1.5), 0.98, 0.35))
+
+
+@sound("streak_0..3", [-19, -18.5, -18, -17], 0.18, tail=0.25)
+def streak(i):
+    # every superb burger in a row adds a rung to the ladder; the fourth is a small triumph
+    rungs = [0, 4, 7, 12, 16, 19][:3 + i]
+    step = 0.062
+    x = chime([r + 12 for r in rungs], [step * k for k in range(len(rungs))], 0.95) * 0.6
+    for k, r in enumerate(rungs):
+        place(x, pluck(note(r + 12), 0.4, 0.35, 0.6, 1380 + k), step * k, 0.30)
+    end = step * (len(rungs) - 1)
+    place(x, ding(note(rungs[-1] + 12), 0.5, 0.45, 0.4, 1390), end, 0.24)
+    if i >= 2:
+        for r in (0, 4, 7):
+            place(x, brass(note(r), 0.34, 1392 + r, 1), end, 0.16 + 0.05 * (i - 2))
+    if i == 3:
+        for k in range(6):
+            place(x, ding(note([24, 28, 31, 24, 28, 31][k] - 12), 0.35, 0.3, 0.25, 1400 + k), end + 0.10 + 0.05 * k, 0.12 * 0.9 ** k)
+    return x
+
+
+@sound("flame", -19, 0.10, tail=0.12)
+def flame():
+    # the gas catches: a soft breath in, a deep fwoomp, the ring of flames settles
+    d = 0.72
+    f = glide(d, (0, 420), (0.07, 300), (0.16, 900), (0.4, 620), (d, 520))
+    roar = band_noise(d, f, 0.9, 1410, 512) * curve(d, (0, 0), (0.05, 0.25), (0.07, 0.15), (0.12, 1), (0.3, 0.5), (d, 0)) * (1 + 0.35 * drift(d, 32, 1411))
+    return mix(d, (unit(roar), 0, 0.9), (thump(210, 85, 0.3, 0.05, 3, 0.2), 0.075, 0.7), (crackle(0.4, 160, 900, 3000, 1412, ring=0.003), 0.14, 0.05))
+
+
+@sound("crown", -17, 0.22, tail=0.35)
+def crown():
+    # three heralds with very small trumpets
+    x = np.zeros(samples(1.15))
+    for at, l, chord, g in ((0, 0.10, (0, 4), 0.8), (0.12, 0.10, (0, 4), 0.8), (0.24, 0.12, (4, 7), 0.9), (0.40, 0.55, (7, 12, 16), 1)):
+        for k, s in enumerate(chord):
+            place(x, brass(note(s), l, 1420 + 7 * k + int(at * 100)), at, g * 0.45)
+    for k, s in enumerate((24, 28, 31, 36, 31)):
+        place(x, ding(note(s - 12), 0.5, 0.4, 0.3, 1440 + k), 0.44 + 0.07 * k, 0.16 * 0.93 ** k)
+    return x + mix(1.15, (thump(190, 110, 0.16, 0.03, 3, 0.12), 0.40, 0.45))
+
+
+@sound("air_crash", -15.5, 0.16, tail=0.2)
+def air_crash():
+    # two pranks meet in the middle: they whistle towards each other, crack, feathers and stars, both fall into the sea
+    a = whistle(glide(0.24, (0, 700), (0.24, 1500)), 0.05, 1450) * swell(0.24, 0.2, 0.8, 0.3)
+    b = whistle(glide(0.24, (0, 1750), (0.24, 1120)), 0.05, 1451) * swell(0.24, 0.2, 0.8, 0.3)
+    x = mix(1.35, (a, 0, 0.35), (b, 0, 0.3), (slapstick(390, 1452), 0.235, 1.05), (unit(gull([(0, 0.13, 700, 1020, 520, 1)], 1455)), 0.29, 0.42), (unit(toy_squeak(0.16, 520, 980, 460, 1456)), 0.40, 0.25),
+            (whistle(glide(0.34, (0, 1500), (0.34, 560)), 0.05, 1457) * swell(0.34, 0.1), 0.52, 0.30), (smack(0.22, 560, 0.9, 0.12, 1458, edge=0.6), 0.88, 0.9), (thump(230, 100, 0.2, 0.03, 3, 0.12), 0.88, 0.4), (bubbles(0.4, 46, 300, 1100, 1459), 0.92, 0.8))
+    for k, s in enumerate((24, 19, 26, 21)):
+        place(x, ding(note(s), 0.35, 0.3, 0.3, 1462 + k), 0.31 + 0.07 * k, 0.2 * 0.88 ** k)
+    return x
+
+
+@sound("buoy", -20, 0.14, tail=0.2)
+def buoy():
+    # somebody nudged the clock: the little bell inside, water slaps against the cork
+    return mix(0.95, (ship_bell(note(12), 0.9, 1.0, 1470, 0.5), 0.02, 0.8), (smack(0.12, 640, 0.8, 0.07, 1471, edge=0.5), 0, 0.5), (ship_bell(note(12), 0.6, 0.8, 1472, 0.4), 0.38, 0.3),
+               (bubble(430, 1.4), 0.16, 0.35), (bubble(560, 1.4), 0.52, 0.22))
+
+
+@sound("poke_0..1", -21, 0.08, tail=0.06)
+def poke(i):
+    # a finger in a soft belly
+    f = [470, 540][i]
+    return mix(0.2, (np.tanh(1.8 * tone(glide(0.13, (0, f), (0.04, f * 0.76), (0.13, f * 1.5))) * swell(0.13, 0.025, 0.6, 1.0)), 0, 0.9), (smack(0.05, 700, 0.6, 0.03, 1480 + i, edge=0.4), 0, 0.35))
 
 
 def main(names):

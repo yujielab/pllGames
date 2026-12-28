@@ -5,14 +5,14 @@ import SpriteKit
 /// The whole card is the button; under the finger the board goes flat and the head in the porthole laughs at you.
 final class RivalCard: Button {
     let skill: PracticeNetwork.Skill, chef: Chef
-    private let frame0 = Slices.card(width: 420, height: 300), porthole: Porthole, stars: [SKSpriteNode], sign: SignButton, who: String, line: String
+    private let frame0 = Slices.card(width: 420, height: 300), porthole: Porthole, stars: [SKSpriteNode], sign: Plate, who: String, line: String
     private var words: [Lettering] = [], deal: Deal
 
     /// `number` = 0, 1, 2 from the left, as many stars as that and one more.
-    init(_ number: Int, _ skill: PracticeNetwork.Skill, _ strength: String, _ look: SignButton.Look, _ c: Chef, line: String, services: any Services, action: @escaping @MainActor () -> Void) {
+    init(_ number: Int, _ skill: PracticeNetwork.Skill, _ strength: String, _ look: Plate.Look, _ c: Chef, line: String, services: any Services, action: @escaping @MainActor () -> Void) {
         self.skill = skill; chef = c; self.line = line; who = services.say(c.name); porthole = Porthole(c); deal = Deal(after: 0.36 + 0.08 * Double(number), number: number)
         stars = (0 ..< 3).map { let s = Sprite.iconStar.node(z: 2); s.color = Palette.hex(0xD9C39A); s.colorBlendFactor = $0 <= number ? 0 : 1; s.alpha = $0 <= number ? 1 : 0.45; return s }
-        sign = SignButton(strength, look) {}; sign.isListening = false; sign.isAccessibilityElement = false; sign.zPosition = 3; porthole.node.zPosition = 3
+        sign = Plate(strength, look, width: 160, height: 48); sign.zPosition = 3; porthole.node.zPosition = 3
         let face = SKNode(); [frame0, porthole.node, sign].forEach { face.addChild($0) }; stars.forEach { face.addChild($0) }
         super.init(face, area: .zero, label: "\(strength). \(who), \(number + 1)/3. \(line)", action: action)
         give = 0.04; alpha = 0
@@ -34,7 +34,7 @@ final class RivalCard: Button {
         says.node.position.y = (top + bottom + says.height) / 2; words = [title, says]
         for l in words { l.node.zPosition = 2; face.addChild(l.node) }
     }
-    override func pressed(_ on: Bool) { sign.press(on); porthole.show(on ? chef.looks.happy : chef.looks.calm) }
+    override func pressed(_ on: Bool) { sign.isDown = on; porthole.show(on ? chef.looks.happy : chef.looks.calm) }
     /// True in the frame in which it is dealt onto the paper.
     func update(_ dt: Double, calm: Bool) -> Bool { let hit = deal.step(dt, calm: calm); deal.apply(to: self); porthole.update(dt, calm: calm); return hit }
 }

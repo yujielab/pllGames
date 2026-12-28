@@ -1,7 +1,7 @@
 {
   "room_opening": [["do", "room opening"], ["wait", "2"]],
   "room_alone": [["do", "room alone"], ["wait", "2"]],
-  "room_copied": [["do", "room alone"], ["wait", "2"], ["do", "room copy"], ["wait", "0.6"]],
+  "room_copied": [["do", "room alone"], ["wait", "1.2"], ["do", "room copy"], ["wait", "0.6"]],
   "room_arrives": [["do", "room alone"], ["wait", "2"], ["do", "room both"], ["wait", "1.2"]],
   "room_met": [["do", "room opening"], ["wait", "2"], ["do", "room both"], ["wait", "1.1"]],
   "room_both": [["do", "room alone"], ["wait", "1"], ["do", "room both"], ["wait", "4"]],

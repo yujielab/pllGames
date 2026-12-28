@@ -20,14 +20,15 @@ final class CodeFields {
         }
         mark.isHidden = true; node.addChild(mark); show([], color: Self.ink)
     }
-    func show(_ new: [Character], color: SKColor, calm: Bool = false) {
+    /// `isOpen` = the next empty box glows and waits for a digit.
+    func show(_ new: [Character], color: SKColor, isOpen: Bool = true, calm: Bool = false) {
         for (i, b) in boxes.enumerated() {
             let c = i < new.count ? String(new[i]) : ""; b.digit.color = color
             if c != b.digit.text {
                 b.digit.set(c); b.body.removeAllActions()
                 if !c.isEmpty, !calm { b.digit.node.setScale(1.7); b.digit.node.run(.pop(duration: 0.22)); b.body.run(.squash(amount: 0.16)) }
             }
-            b.paper.show(i == new.count ? .fieldOn : .field)
+            b.paper.show(isOpen && i == new.count ? .fieldOn : .field)
         }
         text = new
     }

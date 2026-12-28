@@ -34,12 +34,12 @@ final class DuelCook {
         if side == .rival { mark.node.xScale = -1 }
     }
     /// The dark shape dives away; whoever has come runs in from outside.
-    func dive() { change = nil; duck.goal = -1; duck.velocity = -9 }
+    func dive() { change = nil; if isCalm { out.goal = 1200 } else { duck.goal = -1; duck.velocity = -9 } }
     func enter(as c: Chef, isShape shape: Bool) { change = nil; duck.jump(to: 0); put(c, shape); out.jump(to: 1200) }
     /// Another cook takes the place: this one dives, the next one shoots up.
     func become(_ c: Chef, isShape shape: Bool = false, atOnce: Bool = false) {
         guard c != (change?.chef ?? chef) || shape != (change?.isShape ?? isShape) else { return }
-        if atOnce { change = nil; duck.jump(to: 0); put(c, shape) } else { change = (c, shape, 0.15); duck.goal = -1; duck.velocity = -9 }
+        if atOnce { change = nil; duck.jump(to: 0); put(c, shape) } else { change = (c, shape, 0.15); if !isCalm { duck.goal = -1; duck.velocity = -9 } }
     }
     private func put(_ c: Chef, _ shape: Bool) {
         chef = c; isShape = shape; figure.show(c.looks.duel[0]); tint = shape ? 1 : 0; paint()
@@ -61,12 +61,12 @@ final class DuelCook {
     func step(_ dt: Double, push: Double) {
         clock += dt; squash.step(dt)
         if isCalm {
-            // no rushing about: he fades away and stands in his new place
-            let isThere = abs(out.value - out.goal) < 1; fade = Ease.clamp(fade + (isThere ? dt : -dt) * 4)
-            if !isThere, fade <= 0 { out.jump(to: out.goal) }
+            // no rushing about: he fades away and stands in his new place, or somebody else does
+            let isThere = abs(out.value - out.goal) < 1 && change == nil; fade = Ease.clamp(fade + (isThere ? dt : -dt) * 4)
+            if !isThere, fade <= 0 { out.jump(to: out.goal); if let c = change { change = nil; put(c.chef, c.isShape) } }
             node.alpha = CGFloat(fade)
         } else { out.step(dt) }
-        if var c = change { c.after -= dt; change = c; if c.after <= 0 { change = nil; put(c.chef, c.isShape); duck.value = -1; duck.velocity = 0; duck.goal = 0; squash.velocity -= 3 } }
+        if !isCalm, var c = change { c.after -= dt; change = c; if c.after <= 0 { change = nil; put(c.chef, c.isShape); duck.value = -1; duck.velocity = 0; duck.goal = 0; squash.velocity -= 3 } }
         duck.step(dt)
         let own = side == .me ? 1.0 : -1
         // whoever is pushed leans back; a cook who waits alone sways slowly

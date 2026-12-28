@@ -17,7 +17,7 @@ public final class Sheet {
     private unowned let screen: Screen
     private let veil = SKSpriteNode(color: Palette.ink, size: .zero), hang = SKNode(), board = SKNode()
     private let paper: Slices, ropes = [Sprite.rope.node(z: 1), Sprite.rope.node(z: 1)]
-    private var title: SignButton?, cross: IconButton?
+    private var title: Plate?, cross: IconButton?
     private let isClosable: Bool
     private var middle = CGPoint.zero, way: CGFloat = 0
     /// 1 = above the window, 0 = in its place; the turn of the whole thing in radians; the darkness behind it.
@@ -34,7 +34,7 @@ public final class Sheet {
         paper = isCard ? Slices.card(width: 420, height: 300) : Slices.paper(width: 700, height: 500)
         veil.anchorPoint = .zero; veil.alpha = 0; node.addChild(veil); node.addChild(hang); hang.zPosition = 1
         ropes.forEach { hang.addChild($0) }; hang.addChild(board); board.zPosition = 2; board.addChild(paper); board.addChild(content); content.zPosition = 10
-        if let title { let t = SignButton(title, .sea, width: 200, height: 50, share: 0.52) {}; t.isListening = false; t.zPosition = 6; board.addChild(t); self.title = t }
+        if let title { let t = Plate(title, .sea, width: 200, height: 50, share: 0.52); t.zPosition = 6; board.addChild(t); self.title = t }
         if isClosable { let c = IconButton(.iconClose, size: 46, label: screen.services.say(Self.close)) { [weak self] in self?.close() }; c.sound = "ui_back"; c.zPosition = 20; screen.add(c, to: board); cross = c }
         Self.leaving.remove(ObjectIdentifier(screen)); swing.velocity = 0.42; wait = isAbove ? 0.2 : 0
         screen.services.play("ui_whoosh", volume: 0.3, rate: 1.15, pan: 0)

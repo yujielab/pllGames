@@ -8,7 +8,7 @@ final class Larder {
     private struct Item { let node: SKSpriteNode, seed: Double, floor: CGFloat; var give = Spring(0, frequency: 5.2, damping: 0.24), lean = Spring(0, frequency: 5.5, damping: 0.16), isDown = false, age = 9.0, unit: CGFloat = 1, home = CGPoint.zero, isAway = false }
     private var items: [Food: Item] = [:], time = 0.0
     private let shelf = Sprite.shelf.node(z: 9), back = Sprite.shelfBack.node(z: 7), glow = Sprite.floatGlow.node(z: 0)
-    private var shine = Spring(0, frequency: 2, damping: 0.8)
+    private var shine = Spring(0, frequency: 2, damping: 0.8), sinceJump = 9.0
     /// The crate or bottle that the lesson or the life ring wants the player to see.
     var hint: Food? { didSet { if let h = hint, h != oldValue { place(glow, at: h); nextHop = 0 } } }
     private var hop = Faller(gravity: 1500, bounce: 0.3), nextHop = 0.0
@@ -42,11 +42,14 @@ final class Larder {
     func putBack(_ f: Food) { items[f]?.isAway = false; items[f]?.give.velocity = 22; items[f]?.lean.velocity = 3; nudge(f, 1) }
     func isAway(_ f: Food) -> Bool { items[f]?.isAway ?? false }
 
+    /// The counter has come to a stop: the crates hop, one after the other from left to right, the upper ones higher.
+    func jump() { sinceJump = 0 }
     /// `haze` = how much the cook sees stars, 0...1.
     func update(_ dt: Double, haze: Double, calm: Bool, rock: (Double) -> Double) {
-        time += dt; beckon(dt, calm)
-        for f in Food.crates {
+        time += dt; beckon(dt, calm); let before = sinceJump; sinceJump += dt
+        for (n, f) in Food.crates.enumerated() {
             guard var i = items[f] else { continue }
+            let turn = 0.03 * Double(n % 3) + 0.02 * Double(2 - n / 3); if before <= turn, sinceJump > turn { i.give.velocity -= 30 - 6 * Double(n / 3); i.lean.velocity += n % 2 == 0 ? 3 : -3 }
             i.age += dt; i.give.goal = i.isDown ? 0.75 : 0; i.give.step(dt); i.lean.step(dt)
             i.node.show(i.age < 0.13 ? f.crate.hit : f.crate.calm); i.node.isHidden = i.isAway
             let g = calm ? i.give.goal : i.give.value

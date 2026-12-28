@@ -29,6 +29,8 @@ final class WarmTray {
     }
     /// The lowest one has left.
     func pull() { for i in falls.indices { falls[i].height += Self.floor }; tilt.velocity -= 2 }
+    /// The counter has come to a stop.
+    func jump() { dip.velocity += 170; tilt.velocity += 3 }
     /// No room: it shakes its head.
     func shake() { tilt.velocity = tilt.value > 0 ? -7 : 7 }
     /// The top one is gone.

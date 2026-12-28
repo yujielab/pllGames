@@ -23,7 +23,7 @@ public final class World: MatchPart {
     public func mount(on rig: CameraRig) {
         self.rig = rig
         for (i, l) in sky.layers.enumerated() { layers.append(rig.add(l.node, depth: l.depth)); l.node.zPosition = CGFloat(i) }
-        rig.node.addChild(light.node); light.node.zPosition = 15; shop.node.addChild(light.rays); light.rays.zPosition = -2; light.rays.position = CGPoint(x: 40, y: 90)
+        rig.node.addChild(light.node); light.node.zPosition = BaySky.behindLand; sea.back.addChild(light.sparks.node); light.sparks.node.zPosition = 0.6; shop.node.addChild(light.rays); light.rays.zPosition = -2; light.rays.position = CGPoint(x: 40, y: 90)
         for (n, d, z) in [(shop.node, 1, 20), (sea.back, 1.08, 40), (sea.crest, 1.1, 50), (sea.front, 1.5, 60)] as [(SKNode, Double, CGFloat)] { layers.append(rig.add(n, depth: d)); n.zPosition = z }
         wave = layers[layers.count - 2]; rig.node.addChild(edge.node); edge.node.zPosition = 70; rig.hold(edge.node, middle: .zero, unit: 1); rig.node.addChild(edge.awning); edge.awning.zPosition = 90
         for i in 0 ..< 3 { let n = SKNode(); n.zPosition = 75; n.addChild(Sprite.cloud[i].node(scale: [2.3, 2.6, 2.1][i])); haze.append(rig.add(n, depth: [1.7, 2.3, 2.9][i])) }
@@ -37,7 +37,7 @@ public final class World: MatchPart {
 
     public func update(_ real: Double) {
         let dt = real * pace(real); time += dt; later(dt); fall(dt)
-        light.update(dt, isGolden: table.golden != nil || isGoldNear, isHighTide: table.isHighTide, isCalm: table.isCalm)
+        light.update(dt, isGolden: table.golden != nil || isGoldNear, isHighTide: table.isHighTide, isCalm: table.isCalm); sky.warm(light.glow)
         water.goal = max(-1, min(1, table.tide - held)); let t = water.step(dt)
         swell += ((table.isHighTide ? 0.85 : 0.5) + 0.35 * abs(t) - swell) * min(1, dt * 1.5)
         shop.cook.become(table.rival); sky.update(dt, wind: table.isHighTide ? 2.4 : 1); edge.update(dt, away: CGFloat(-(rig?.stance.y ?? 0)))
@@ -60,7 +60,7 @@ public final class World: MatchPart {
         if side == .me {
             // the burger may be in the air still, or in the water already, if the answer of the room took its time
             let k = amount < 0.12 ? 0 : amount < 0.22 ? 1 : 2, d = falling ?? (time - rang < 2 ? 0 : KitchenView.toWater); if time - rang > 2 { bell() }
-            sea.send(Surge.Trip(from: frame.dive, to: CGPoint(x: 0, y: -76), start: 1.1 * size, end: 0.56 * size, duration: [0.62, 0.74, 0.86][k], delay: d, isDud: isDud), arrive: land)
+            sea.send(Surge.Trip(from: frame.dive, to: CGPoint(x: 0, y: -76), start: 1.1 * size, end: 0.56 * size, duration: [0.9, 0.9, 0.95][k], delay: d, isDud: isDud), arrive: land)
             after(d) { [self] in if !isDud { play("tide_\(k)"); sea.wave.kick(0.6 + 2 * amount) } }
         } else {
             // he rings, lets the burger fly and throws up his arms
@@ -116,7 +116,7 @@ public final class World: MatchPart {
         case .countered(_, .rival): cook.feel(.cheers, for: 0.9)
         case .countered(_, .me): cook.feel(.hurts, for: 0.4)
         case .knockOut(let w): play("sink"); w == .me ? drown() : swamp()
-        case .timeUp(let w): play("whistle_end"); held = 0; if w != .me { cook.feel(.cheers, for: .infinity) } else { cook.feel(.hurts, for: 0.9) }
+        case .timeUp(let w): play("whistle_end"); held = 0; cook.feel(w == .rival ? .cheers : w == .me ? .loses : .stares, for: .infinity)
         default: break
         }
     }
@@ -137,11 +137,11 @@ public final class World: MatchPart {
     private func sign(_ dt: Double) {
         let isGone = table.isRivalAway || table.isOffline, s = shop.shutter
         if isGone {
-            if !isShut { isShut = true; shop.cook.duck(true); s.close(true) }
+            if !isShut { isShut = true; shop.shut(true) }
             back = 1.1; s.write(Self.lines(table.say(table.isOffline ? Say.Net.meLost : table.isRivalElsewhere ? Say.Net.friendAway : Say.Net.friendLost)), seconds: table.patience.map { max(0, Int($0.rounded(.up))) })
         } else if isShut {
             if back == 1.1 { s.write([table.say(Say.Net.back)], seconds: nil); s.knock() }
-            back -= dt; if back <= 0 { isShut = false; s.close(false); shop.cook.duck(false) }
+            back -= dt; if back <= 0 { isShut = false; shop.shut(false) }
         }
     }
     /// Two sentences stand on two lines.

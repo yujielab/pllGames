@@ -125,7 +125,7 @@
     "ax": 0.5,
     "ay": 0.3981,
     "k": 4,
-    "hash": "ddf2b6e81bf6"
+    "hash": "72f97d6ff476"
   },
   "granny_face_happy": {
     "w": 85,
@@ -133,7 +133,7 @@
     "ax": 0.5,
     "ay": 0.3953,
     "k": 4,
-    "hash": "16d10b400976"
+    "hash": "0586a21f5f09"
   },
   "granny_face_panic": {
     "w": 90.25,
@@ -141,7 +141,7 @@
     "ax": 0.5069,
     "ay": 0.3846,
     "k": 4,
-    "hash": "f8ad577235d7"
+    "hash": "e856df26baf3"
   },
   "granny_face_wet": {
     "w": 86.25,
@@ -149,7 +149,23 @@
     "ax": 0.5072,
     "ay": 0.3981,
     "k": 4,
-    "hash": "d460e8f11a38"
+    "hash": "585813ff5ac7"
+  },
+  "granny_face_calm_blink": {
+    "w": 85,
+    "h": 106.75,
+    "ax": 0.5,
+    "ay": 0.3981,
+    "k": 4,
+    "hash": "294060fe4203"
+  },
+  "granny_face_happy_blink": {
+    "w": 85,
+    "h": 107.5,
+    "ax": 0.5,
+    "ay": 0.3953,
+    "k": 4,
+    "hash": "1d51420f96c5"
   },
   "granny_duel_0": {
     "w": 753.5,

@@ -84,6 +84,8 @@ public final class Table {
     public let fx: Effects
     public var window: Window, layout: MatchLayout
     public var me: Chef, rival: Chef
+    /// The cook over there is played by the computer (practice, lesson).
+    public var isPractice = false
     /// My griddle, crane and board.
     public var kitchen = Kitchen()
     /// Places on the griddle with a finger resting on them: no gull takes that patty.

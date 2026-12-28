@@ -50,6 +50,10 @@ public final class Director: MatchPart {
             let down = Ease.inOut(Ease.ramp(t, 0.15, 2.8)); stance = CameraRig.Shot(y: -h * 0.3 * down, roll: -0.045 * Ease.ramp(t, 0.1, 1.6) + 0.008 * sin(time * 2.2))
             shot = .mix(shot, CameraRig.Shot(x: x * 0.7, y: y * 0.6 + 20, zoom: 1.22), Ease.inOut(Ease.ramp(t, 0.6, 2.6)))
             flood.update(dt, goal: t < 0.15 ? 0 : min(0.8, 0.5 + ((y - shot.y) * shot.zoom - 62) / (2 * h)), isCalm: table.isCalm)
+        } else if e.winner == .rival {
+            // away from my counter and over the water: he has every reason to laugh
+            let go = Ease.inOut(Ease.ramp(t, 0.4, 2.3)); shot = .mix(shot, CameraRig.Shot(x: x + 10, y: y + 50, zoom: min(1.6, Double(frame.half.width) / 520), roll: 0.012), go)
+            stance = CameraRig.Shot(y: -h * 1.5 * Ease.into(Ease.ramp(t, 0.4, 1.9)), zoom: 1 + 0.12 * go)
         } else {
             let go = Ease.inOut(Ease.ramp(t, 0.25, 2.6)); shot = .mix(shot, CameraRig.Shot(x: x * 0.6, y: y * 0.5 + 20, zoom: 1.16), go)
         }

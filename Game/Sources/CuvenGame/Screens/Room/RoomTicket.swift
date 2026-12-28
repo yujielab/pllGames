@@ -2,7 +2,7 @@ import CuvenCore
 import SpriteKit
 
 /// The ferry ticket with the six digits of the room. The whole ticket is a button that copies the message for the friend.
-/// While the server has not answered, the digits run like in a slot machine and then stop one after the other.
+/// While the server has not answered, the digits run like in a slot machine and then stop one after the other (calm: six dashes that fade into digits).
 final class RoomTicket {
     let button: Button
     private let paper = Sprite.ferryTicket.node(), badge = SKNode(), label: Lettering, tick = Sprite.tick.node(scale: 1.5, z: 3)
@@ -10,11 +10,12 @@ final class RoomTicket {
     private var digits: [Lettering] = [], code: [Character] = [], stopped = 0, clock = 0.0, beat = -1, nextStop = 0.0
     /// Told for every digit that stops.
     var clicked: @MainActor (Int) -> Void = { _ in }
-    private static let places: [CGFloat] = [-161, -114, -67, -5, 42, 89]
+    /// Middles of the six digits.
+    static let places: [CGFloat] = [-161, -114, -67, -5, 42, 89]
 
     init(_ services: any Services, copy: @escaping @MainActor () -> Void) {
         let face = SKNode(); face.addChild(paper); copyWord = services.say(Say.Room.copy)
-        label = Lettering(services.say(Say.Room.code), size: 38, color: Palette.navy, maxWidth: 190); label.node.position = CGPoint(x: -44, y: 59); label.node.zPosition = 1; face.addChild(label.node)
+        label = Lettering(services.say(Say.Room.code), size: 38, color: Palette.navy, face: .hand, maxWidth: 190); label.node.position = CGPoint(x: -44, y: 59); label.node.zPosition = 1; face.addChild(label.node)
         for x in Self.places {
             let d = Lettering("0", size: 85, color: Palette.navy, face: .digit); d.node.position = CGPoint(x: x, y: -14); d.node.zPosition = 1; d.node.alpha = 0.35; digits.append(d); face.addChild(d.node)
         }
@@ -36,13 +37,14 @@ final class RoomTicket {
     /// The message is on the clipboard: a green tick is stamped on the stub.
     func copied() { tick.removeAllActions(); tick.isHidden = false; tick.setScale(3.4); tick.alpha = 1; tick.run(.sequence([.pop(to: 1.7, duration: 0.26), .wait(forDuration: 2.4), .fadeOut(withDuration: 0.25), .hide()])) }
 
-    func step(_ dt: Double) {
-        clock += dt; badge.zRotation = CGFloat(sin(clock * 2.2)) * 0.06
+    func step(_ dt: Double, calm: Bool) {
+        clock += dt; badge.zRotation = calm ? 0 : CGFloat(sin(clock * 2.2)) * 0.06
         guard stopped < digits.count else { return }
         let b = Int(clock * 18)
+        if calm { digits[stopped...].forEach { $0.set("-") }; beat = b }
         if b != beat { beat = b; for i in stopped ..< digits.count { digits[i].set(String((b * (i * 2 + 3) + i * 7) % 10)) } }
         if code.count == digits.count, clock >= nextStop {
-            let d = digits[stopped]; d.set(String(code[stopped])); d.node.alpha = 1; d.node.setScale(1.7); d.node.run(.pop(duration: 0.24)); clicked(stopped)
+            let d = digits[stopped]; d.set(String(code[stopped])); if calm { d.node.run(.fadeIn(withDuration: 0.25)) } else { d.node.alpha = 1; d.node.setScale(1.7); d.node.run(.pop(duration: 0.24)) }; clicked(stopped)
             stopped += 1; nextStop = clock + 0.09; button.isListening = stopped == digits.count
         }
     }

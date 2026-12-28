@@ -6,7 +6,7 @@ import SpriteKit
 /// The screen compares the state of the room from frame to frame and plays what has changed. Fingers and ways out: `Room/RoomScreen+Fingers.swift`.
 public final class RoomScreen: Screen {
     public override var music: String? { "music_room" }
-    public override var pictures: [String] { ["room", "menus", "hud", "fx"] + ([Sprite.roomBg] + Chef.allCases.flatMap(\.looks.duel) + Sprite.burst + Sprite.cloudDust + Sprite.starTurn).map(\.name) }
+    public override var pictures: [String] { Backdrop.pictures(.room) + ["hud", "fx"] + (Chef.allCases.flatMap(\.looks.duel) + Sprite.burst + Sprite.cloudDust + Sprite.starTurn).map(\.name) }
     private(set) var state: RoomState
     /// Replaces the real room in pictures and tests.
     var preview: RoomState?
@@ -120,7 +120,7 @@ public final class RoomScreen: Screen {
         show("ready", two && arrival == nil && !state.isStarting && state.friend?.isHere == true && state.line == .fine, t + (dropWait > 0 ? 0.9 : 0.2)); for (i, k) in ["left", "right"].enumerated() { show(k, !state.me.isReady && notice == nil, t + 0.3 + Double(i) * 0.05) }
         ready.set(services.say(state.me.isReady ? Say.Room.unready : Say.Room.ready), state.me.isReady ? .cream : .coral)
         stand()
-        for c in [mine!, his!] { c.isCalm = calm; c.isAsking = notice == nil }
+        head.isCalm = calm; for c in [mine!, his!] { c.isCalm = calm; c.isAsking = notice == nil }
         mine.isReady = state.me.isReady; mine.isAway = state.line != .fine && state.line != .opening && notice?.ways.first != .own
         his.isReady = state.friend?.isReady ?? false; his.isAway = state.friend?.isHere == false
         drop.goal = two && arrival == nil ? 0 : 1300; if drop.goal > 0 { dropWait = 0 }
@@ -139,8 +139,8 @@ public final class RoomScreen: Screen {
         let s = 13 * plan.grow
         hint.usual = services.say(state.door == .hisIsOld ? RoomWords.hisOld : Say.Room.how)
         head.say(services.say(headline), dots: notice == nil && (state.line != .fine || state.friend?.isHere != true || arrival != nil), atOnce: atOnce)
-        plates[0].say(services.say(state.line == .lost ? RoomWords.offline : state.me.chef.name), size: s, atOnce: atOnce)
-        plates[1].say(services.say(friendLine), size: s, atOnce: atOnce)
+        plates[0].say(services.say(state.line == .lost ? RoomWords.offline : state.me.chef.name), size: s, atOnce: atOnce, calm: calm)
+        plates[1].say(services.say(friendLine), size: s, atOnce: atOnce, calm: calm)
     }
     private var headline: Phrase {
         if let a = arrival { return a.isMine ? RoomWords.opening : RoomWords.wait }                       // the news come with the bump
@@ -169,7 +169,6 @@ public final class RoomScreen: Screen {
         friend(from: old.friend, to: new.friend, isMine: old.line == .opening)
         placeTicket(); arrange(first: false); speak()
         if new.me.isReady, !old.me.isReady, let f = new.friend, !f.isReady { services.announce(services.say(Say.Room.friendChoosing)) }
-        stampIt(0, new.me.isReady && new.friend != nil); stampIt(1, new.friend?.isReady ?? false)
         if new.isStarting, !old.isStarting { mine.puff(); his.puff(); backdrop.punch(0.6) }
         if notice != nil, new.line != old.line || new.door != old.door { sound("ui_error", 0.8); services.feel(.error); services.announce(services.say(sentence)) }
         else if new.line != old.line, new.line != .fine { services.announce(services.say(sentence)) }
@@ -232,7 +231,7 @@ public final class RoomScreen: Screen {
         clock += dt
         if let w = wish { wish = w.left > dt ? (w.isReady, w.left - dt) : nil }
         let now = newest; if now != state { change(from: state, to: now) }
-        if let a = arrival { step(a, dt) }
+        if let a = arrival { step(a, dt) } else if clock > 0.9 { stampIt(0, state.me.isReady && state.friend != nil); stampIt(1, state.friend?.isReady ?? false) }
         let two = state.friend != nil && arrival == nil
         // They push each other to and fro a little, harder when it begins.
         let push = two && !calm ? sin(clock * 1.7) * 9 + sin(clock * 0.63) * 13 + (state.isStarting ? sin(clock * 40) * 3 : 0) : 0
@@ -241,8 +240,8 @@ public final class RoomScreen: Screen {
         stepBurger(dt)
         let isZap = two && drop.value < 20 && state.friend?.isHere == true && state.line == .fine
         zap += ((isZap ? 1 : 0) - zap) * min(1, dt * 7); sparks.isHidden = zap < 0.03
-        sparks.show(Sprite.duelSpark[Int(clock * 12) % 4]); sparks.position = CGPoint(x: CGFloat(push), y: Backdrop.at(768, 388).y - plan.sink); sparks.setScale(CGFloat(zap * ((state.isStarting ? 1.5 : 1) + (calm ? 0 : sin(clock * 9) * 0.06))))
-        ticket.step(dt); head.step(dt, calm: calm); hint.step(dt); props.values.forEach { $0.step(dt, calm: calm) }
+        sparks.show(Sprite.duelSpark[Int(clock * 12) % 4]); sparks.position = CGPoint(x: CGFloat(push), y: Backdrop.at(768, 388).y - plan.sink); sparks.setScale(CGFloat(zap * ((state.isStarting ? 1.18 : 1) + (calm ? 0 : sin(clock * (state.isStarting ? 26 : 9)) * 0.06))))
+        ticket.step(dt, calm: calm); head.step(dt); hint.step(dt); props.values.forEach { $0.step(dt, calm: calm) }
         wiggle -= dt; if wiggle <= 0 { wiggle = 5; if state.friend == nil, notice == nil, !calm { share.face.run(.wiggle(0.03, times: 2)) } }
         stepNotice(dt); if let o = offer { offer = o > dt ? o - dt : nil; if offer == nil { ask() } }
         backdrop.update(dt); fx.update(dt)

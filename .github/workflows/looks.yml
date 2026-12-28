@@ -1,0 +1,82 @@
+name: Looks
+# Every screen in every state on every window in both languages, and whole matches with a test player, in the browser preview.
+# Too much for one desk, so many small machines share it. Runs when looks.txt changes.
+on:
+  push:
+    paths: ['.github/looks.txt', '.github/workflows/looks.yml']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  SWIFT: 6.4.4
+jobs:
+  game:
+    name: Build for the browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Swift and its WebAssembly library
+        run: |
+          base=https://download.swift.org/swift-$SWIFT-release
+          sudo mkdir -p /opt/swift && sudo chown "$USER" /opt/swift
+          curl -fsSL "$base/ubuntu2404/swift-$SWIFT-RELEASE/swift-$SWIFT-RELEASE-ubuntu24.04.tar.gz" | tar xz -C /opt/swift --strip-components=1 &
+          curl -fsSL "$base/wasm-sdk/swift-$SWIFT-RELEASE/swift-$SWIFT-RELEASE_wasm.artifactbundle.tar.gz" -o "$RUNNER_TEMP/swift-${SWIFT}_wasm.artifactbundle.tar.gz"
+          wait
+          /opt/swift/usr/bin/swift sdk install "$RUNNER_TEMP/swift-${SWIFT}_wasm.artifactbundle.tar.gz"
+      - run: Preview/build.sh
+      - run: mkdir game; cp "$(find Preview/.build -name PreviewHost.wasm | head -1)" game/; ls -la game
+      - uses: actions/upload-artifact@v4
+        with: { name: game, path: game, retention-days: 3 }
+      - id: plan
+        run: |
+          echo "pictures=$(grep -v '^#' .github/looks.txt | awk '$1 == "pictures" { print $2, $3 }' | jq -Rnc '[inputs | split(" ") | { device: .[0], lang: .[1] }]')" >> "$GITHUB_OUTPUT"
+          echo "matches=$(grep -v '^#' .github/looks.txt | awk '$1 == "matches" { $1 = ""; print substr($0, 2) }' | jq -Rnc '[inputs | { args: . }]')" >> "$GITHUB_OUTPUT"
+    outputs:
+      pictures: ${{ steps.plan.outputs.pictures }}
+      matches: ${{ steps.plan.outputs.matches }}
+  pictures:
+    name: ${{ matrix.device }} ${{ matrix.lang }}
+    needs: game
+    if: needs.game.outputs.pictures != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.game.outputs.pictures) }}
+    steps:
+      - &code
+        uses: actions/checkout@v5
+      - &tools
+        run: npm install --no-save --no-audit --no-fund playwright@1.63.0 sharp@0.35.5 && npx playwright install --with-deps --only-shell chromium
+      - &download
+        uses: actions/download-artifact@v5
+        with: { name: game, path: Preview/.build/out/Products/Release-webassembly-wasm32 }
+      - run: node Preview/gallery.mjs looks --devices ${{ matrix.device }} --langs ${{ matrix.lang }} --jobs 4 --as jpg --grain; cat looks/problems.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'looks-${{ matrix.device }}-${{ matrix.lang }}', path: looks, retention-days: 7, compression-level: 1 }
+  matches:
+    name: ${{ matrix.args }}
+    needs: game
+    if: needs.game.outputs.matches != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.game.outputs.matches) }}
+    steps:
+      - *code
+      - *tools
+      - *download
+      - run: node Preview/player.mjs ${{ matrix.args }} | tee matches.txt
+      - id: name
+        if: always()
+        run: echo "name=$(echo '${{ matrix.args }}' | tr -cs 'a-zA-Z0-9.\n' '-' | sed 's/^-*//; s/-*$//')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'matches-${{ steps.name.outputs.name }}', path: matches.txt, retention-days: 7 }

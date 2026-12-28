@@ -23,7 +23,7 @@ public final class PracticeSheet: Screen {
         let list: [(PracticeNetwork.Skill, Phrase, SignButton.Look)] = [(.easy, Say.Practice.easy, .cream), (.normal, Say.Practice.normal, .sea), (.hard, Say.Practice.hard, .coral)]
         for (i, (skill, text, look)) in list.enumerated() {
             let c = Self.rival(skill, me: flow.profile.chef), says = Self.boast(c).randomElement().map(services.say) ?? ""
-            let card = RivalCard(i, skill, services.say(text), look, c, line: says, services: services) { [weak self] in self?.flow.practise(skill) }
+            let card = RivalCard(i, skill, services.say(text), look, c, line: says, services: services) { [weak self] in self?.flow.practise(skill, rival: c) }
             card.zPosition = CGFloat(1 + 4 * i); add(card, to: sheet.content); cards.append(card)
         }
         lesson = SignButton(services.say(Say.Practice.lesson), .cream, icon: .iconAgain) { [weak self] in self?.flow.lesson() }; add(lesson, to: sheet.content)

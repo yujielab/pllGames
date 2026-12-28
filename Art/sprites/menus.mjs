@@ -1,6 +1,6 @@
 // Title, character choice, room, result, help pages. All backgrounds are the plate x -407..1943, y 0..1080 of the 1536 x 1080 frame, registration point = its middle (768, 540).
 import { at, soft } from '../lib/toon.mjs';
-import * as T from '../lead/title/title.mjs'; import { signpost, board, tag } from '../lead/title/signpost.mjs'; import { runCuven } from '../lead/title/run_cuven.mjs'; import { runGull } from '../lead/title/run_gull.mjs';
+import * as T from '../lead/title/title.mjs'; import { signpost, board, tag } from '../lead/title/signpost.mjs'; import { runCuven, cuvenTrail } from '../lead/title/run_cuven.mjs'; import { runGull, gullTrail } from '../lead/title/run_gull.mjs';
 import { logo } from '../toon/logo/cuven_logo.mjs';
 import { poster, posterGlow, wall } from '../lead/roster/posters.mjs';
 import { bgRoom, duelBurger } from '../toon/faceoff/faceoff.mjs'; import { duelSpark, ferryTicket } from '../lead/room/pieces.mjs';
@@ -28,8 +28,13 @@ export const sprites = {
   air_boat: { draw: () => defs() + boatSprite(), box: [-60, -100, 120, 170] }, ...seq(2, i => ['air_gull_' + i, { draw: () => defs() + farbird(i), box: [-45, -40, 100, 80], k: 3 }]), ...seq(2, i => ['air_glint_' + i, { draw: () => glint(i), box: [-32, -24, 64, 48], k: 2 }]),
   logo: { draw: () => at(0, 0, 0, .45, logo()), box: [-420, -260, 840, 520], k: 2 },
   logo_tag: { draw: () => tag({ x: 0, y: 0, label: '' }), box: [-160, -110, 330, 190] },
-  ...seq(4, i => ['title_cuven_' + i, { draw: () => at(0, 0, 0, .55, runCuven(i)), box: [-460, -560, 840, 600] }]),
-  ...seq(4, i => ['title_gull_' + i, { draw: () => at(0, 0, 0, .81, runGull(i)), box: [-420, -470, 660, 520] }]),
+  // the two runners; what they leave behind lies on the ground, so it is a picture of its own (they jump). flee = he is chased, cross = the gull does the chasing
+  ...seq(4, i => ['title_cuven_' + i, { draw: () => at(0, 0, 0, .55, runCuven(i, { trail: false })), box: [-460, -560, 840, 600] }]),
+  ...seq(4, i => ['title_cuven_flee_' + i, { draw: () => at(0, 0, 0, .55, runCuven(i, { trail: false, scared: true })), box: [-500, -590, 840, 630] }]),
+  ...seq(4, i => ['title_cuven_trail_' + i, { draw: () => at(0, 0, 0, .55, cuvenTrail(i)), box: [-480, -560, 600, 600] }]),
+  ...seq(4, i => ['title_gull_' + i, { draw: () => at(0, 0, 0, .81, runGull(i, { trail: false })), box: [-420, -470, 660, 520] }]),
+  ...seq(4, i => ['title_gull_cross_' + i, { draw: () => at(0, 0, 0, .81, runGull(i, { trail: false, cross: true })), box: [-420, -470, 660, 520] }]),
+  ...seq(4, i => ['title_gull_trail_' + i, { draw: () => at(0, 0, 0, .81, gullTrail(i)), box: [-520, -470, 660, 520] }]),
   title_shadow: { draw: () => soft(`<ellipse cx="0" cy="0" rx="165" ry="12" fill="#17355E" opacity=".34"/>`, 5), box: [-220, -40, 440, 80] },
   post: { draw: () => signpost(), box: [1160, 330, 260, 700], at: [1270, 992] },
   post_coral: arrow({ tip: 'l', color: 'coral', seed: 3 }, 278, 122), post_sea: arrow({ tip: 'r', color: 'sea', seed: 8 }, 250, 108), post_cream: arrow({ tip: 'l', color: 'cream', seed: 12 }, 194, 92),

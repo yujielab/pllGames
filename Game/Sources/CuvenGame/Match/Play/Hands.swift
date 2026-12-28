@@ -57,7 +57,6 @@ final class Hands {
     func update(_ dt: Double) {
         sinceTap += dt
         for (id, t) in touches where t.grip == .unsure && match.stage.now - t.finger.time > Self.patience { press(at: t.finger.start, id: id, t.finger) }
-        if let d = table.defence, d.age >= 0, d.outcome == nil, touches.values.contains(where: { $0.grip == .intruder }) { match.hit() }
         if latched != nil, table.kitchen.load == nil, table.kitchen.waiting == nil { press(crate: latched!, false); latched = nil }
         for (id, t) in touches { if case .food(let f) = t.grip, !isAtWork(f) { touches[id]?.grip = .idle; press(crate: f, false) } }
     }
@@ -67,7 +66,7 @@ final class Hands {
         touches[f.id] = Touch(grip: .idle, finger: f); sinceTap = 0
         let place = control(at: f.point)
         if place == .menu { hold(.menu, .menu, f.id); return }
-        if isIntruder(at: f.point) { touches[f.id]?.grip = .intruder; match.hit(); return }
+        if isIntruder(at: f.point), hasLanded || !isOnControl(f.point) { touches[f.id]?.grip = .intruder; match.hit(); return }
         if isInked, place != .bell { touches[f.id]?.grip = .unsure; return }
         press(at: f.point, id: f.id, f)
     }
@@ -78,7 +77,8 @@ final class Hands {
         case .unsure:
             if f.travel >= Self.wipe { touches[f.id]?.grip = .wipe; match.rub(from: f.start, to: f.point) }
         case .wipe: match.rub(from: last, to: f.point)
-        case .idle: if isIntruder(at: f.point) { match.hit() }
+        case .idle: if isIntruder(at: f.point) { touches[f.id]?.grip = .intruder; match.hit() }
+        case .intruder: if !isIntruder(at: f.point) { touches[f.id]?.grip = .idle }          // it can hit him again when it comes back
         case .float(let i): slide(f, box: table.layout.tokens[i], .float(i))
         case .menu: slide(f, box: table.layout.menu, .menu)
         default: break
@@ -120,6 +120,7 @@ final class Hands {
         }
         return best
     }
+    private func isOnControl(_ p: CGPoint) -> Bool { controls.contains { $0.box.distance(Double(p.x), Double(table.window.height - p.y)) <= 0 } }
     private func press(at p: CGPoint, id: Int, _ f: Finger) {
         guard let place = control(at: p) else { touches[id]?.grip = .idle; match.nothing(at: p); return }
         guard isOpen else { tooEarly(place, id); return }
@@ -168,10 +169,13 @@ final class Hands {
 
     // MARK: Pranks
 
+    /// Gull or fish under the finger, from the moment on in which a touch can startle them. `Defence` decides what it is worth.
     private func isIntruder(at p: CGPoint) -> Bool {
-        guard let d = table.defence, d.kind == .gull || d.kind == .fish, d.outcome == nil, d.age > -0.25 else { return false }
+        guard let d = table.defence, d.kind == .gull || d.kind == .fish, d.outcome == nil, d.age > -0.6 else { return false }
         return match.pranks.point(.intruder).map { hypot(p.x - $0.x, p.y - $0.y) <= match.pranks.reach } ?? false
     }
+    /// While he is still on his way the control under the finger comes first, else a flip of a patty would be lost.
+    private var hasLanded: Bool { table.defence.map { $0.age > -0.1 } ?? false }
     private var isInked: Bool { table.defence.map { $0.kind == .ink && $0.age >= 0 } ?? false }
 
     // MARK: Before the bell, after the bell

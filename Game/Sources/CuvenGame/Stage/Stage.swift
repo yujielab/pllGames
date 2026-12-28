@@ -34,8 +34,11 @@ public final class Stage: SKScene {
     /// So long the first curtain waits for the room in which the player was when the app was closed.
     private var patience = 0.0
     private let tiny = TinyWindow()
+    private(set) lazy var reader = Reader(self)
     /// True while no curtain is in front of the screen.
     public var isAtRest: Bool { turn == .rest }
+    /// False until the scene stands in its view for the first time.
+    var isBorn: Bool { curtain != nil }
 
     public init(size: CGSize, services: any Services, first: @escaping (Stage) -> Screen) {
         comfort = Comfort(services); self.first = first; window = Window(size: size, safe: .zero)
@@ -50,9 +53,8 @@ public final class Stage: SKScene {
         let c = Curtain(window: window, calm: services.reduceMotion, isClosed: true); c.zPosition = 9000; addChild(c); curtain = c
         tiny.node.zPosition = 9500; addChild(tiny.node); tiny.layout(window, services)
         Textures.shared.prepare(["curtain"]) {}
-        if link == nil { flow.comeBack(); if flow.returning != nil { patience = 1.2 } }
-        go { first(self) }
-        if let link { self.link = nil; Game.open(link, self) }
+        if let link { self.link = nil; Game.open(link, self) } else { flow.comeBack(); if flow.returning != nil { patience = 1.2 } }
+        if screen == nil { go { first(self) } }                                                 // whoever comes by a link sees his room at once and not the title
     }
     public override func didChangeSize(_ oldSize: CGSize) { refreshWindow() }
     /// The app calls this too when only the safe area has changed.
@@ -87,7 +89,7 @@ public final class Stage: SKScene {
         guard let s = coming else { return }
         coming = nil; sheets.forEach { $0.disappeared(); $0.removeFromParent() }; sheets = []
         install(s); s.speed = 0; loads += 1; isLoaded = false; closed = 0; let n = loads
-        load(s) { [weak self] in if let self, n == loads { isLoaded = true; open() } }
+        load(s) { [weak self] in if let self, n == loads { isLoaded = true } }
     }
     private func load(_ s: Screen, then: @escaping @MainActor () -> Void) {
         #if canImport(UIKit)
@@ -96,8 +98,9 @@ public final class Stage: SKScene {
         Textures.shared.prepare(s.pictures) {}; then()                                          // the browser has them already
         #endif
     }
+    /// With the first frame in which everything is ready.
     private func open() {
-        guard turn == .closed, isLoaded, patience <= 0 else { return }
+        guard isLoaded, patience <= 0 else { return }
         turn = .opening; screen?.speed = 1
         curtain?.open { [weak self] in
             guard let self, turn == .opening else { return }
@@ -137,7 +140,7 @@ public final class Stage: SKScene {
 
     public override func update(_ currentTime: TimeInterval) {
         let dt = min(0.1, max(0, currentTime - (last ?? currentTime))); last = currentTime; time += dt; now = currentTime; idle += dt
-        flow.tick(dt)
+        flow.tick(dt); reader.tick(dt)
         if turn == .closed {
             closed += dt; if patience > 0 { patience = flow.returning == nil ? 0 : patience - dt }
             if closed > 3 { isLoaded = true }                                                   // whatever is missing then has to come while the game goes on
@@ -156,8 +159,16 @@ public final class Stage: SKScene {
             guard turn == .rest || turn == .opening, !tiny.isOn, let owner = sheets.last ?? screen else { continue }
             let b = owner.button(at: p); b?.press(true)
             fingers[t] = (f, t.timestamp, b, owner)
-            if b == nil { owner.touch(f) }
+            if b == nil { if !(owner is MatchScreen) { bubble(at: p) }; owner.touch(f) }
         }
+    }
+    private lazy var bubbles = (0 ..< 3).map { Sprite.curtainBubble[$0 % 2].node(z: 8900) }
+    /// Rises where a finger touches nothing: the glass is alive, there is just nothing here. In the match the kitchen answers itself.
+    private func bubble(at p: CGPoint) {
+        let n = bubbles[nextFinger % bubbles.count], time = 0.34, isCalm = services.reduceMotion
+        n.removeAllActions(); if n.parent == nil { addChild(n) }
+        n.position = p; n.alpha = 0.95; n.setScale(isCalm ? 1 : 0.5)
+        n.run(.sequence([.group([SKAction.scale(to: isCalm ? 1 : 1.5, duration: time).eased(Ease.out), .moveBy(x: 0, y: isCalm ? 0 : 16, duration: time), SKAction.fadeOut(withDuration: time).eased(Ease.into)]), .removeFromParent()]))
     }
     public override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { for t in touches { moved(t, .move) } }
     public override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { for t in touches { moved(t, .up) } }

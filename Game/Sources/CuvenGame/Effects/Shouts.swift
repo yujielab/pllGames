@@ -7,37 +7,53 @@ final class Shouts {
         let node = SKNode(), text: String, look: Effects.Shout, hold: Double, isCalm: Bool, room: CGRect?, half: CGSize
         /// Points per art unit of the burst.
         let scale: CGFloat
-        var letters: [(node: SKNode, x: CGFloat)] = [], home = CGPoint.zero, age = 0.0, hasBurst = false
+        var letters: [(node: SKNode, place: CGPoint)] = [], home = CGPoint.zero, age = 0.0, hasBurst = false
         var rect: CGRect { CGRect(x: home.x - half.width, y: home.y - half.height, width: 2 * half.width, height: 2 * half.height) }
 
-        /// The bursts and the room for letters in them, in art units, and the usual size of the letters.
-        private static let bursts: [(sprite: Sprite, room: CGSize)] = zip(Sprite.burst, [CGSize(width: 190, height: 94), CGSize(width: 296, height: 112), CGSize(width: 424, height: 132)]).map { ($0, $1) }
+        /// The bursts and the room for one line and for two lines of letters in them, in art units, and the usual size of the letters.
+        private static let bursts: [(sprite: Sprite, one: CGSize, two: CGSize)] = [
+            (Sprite.burst[0], CGSize(width: 190, height: 94), CGSize(width: 166, height: 132)), (Sprite.burst[1], CGSize(width: 296, height: 112), CGSize(width: 250, height: 154)),
+            (Sprite.burst[2], CGSize(width: 424, height: 132), CGSize(width: 350, height: 182)),
+        ]
         private static let best: CGFloat = 88
-        private static func width(_ s: String) -> CGFloat { LetterRow.width(s, font: Face.sign.font(for: s).name, size: 100) / 100 }
+        /// One line of a word: its pieces and their widths at size 1.
+        private struct Line { let parts: [String], widths: [CGFloat], gap: CGFloat; var width: CGFloat { max(0.1, widths.reduce(0, +) + gap * CGFloat(max(0, parts.count - 1))) } }
+        /// The text in one line, and a long one also in two lines of about the same length.
+        private static func lines(_ s: String) -> [[Line]] {
+            let isLatin = s.allSatisfy(\.isASCII), parts = isLatin ? s.split(separator: " ").map(String.init) : s.map { $0 == "！" ? "!" : String($0) }, font = Face.sign.font(for: s).name
+            let widths = parts.map { LetterRow.width($0, font: font, size: 100) / 100 + ($0 == "!" ? 0.1 : 0) }
+            func line(_ r: Range<Int>) -> Line { Line(parts: Array(parts[r]), widths: Array(widths[r]), gap: isLatin ? 0.24 : 0) }
+            let one = line(0 ..< parts.count), cuts = (1 ..< max(1, parts.count)).filter { parts[$0] != "!" }.map { [line(0 ..< $0), line($0 ..< parts.count)] }
+            let two = cuts.min { max($0[0].width, $0[1].width) < max($1[0].width, $1[1].width) }
+            return [[one]] + (one.width > 5.4 ? [two].compactMap { $0 } : [])
+        }
 
         /// Takes the smallest burst in which the letters come out about as large as in any other, when it has to fit into `free`.
         init(_ s: String, _ l: Effects.Shout, hold h: Double, room r: CGRect?, free: CGSize, _ fx: Effects) {
             text = s; look = l; hold = h; room = r; isCalm = fx.isCalm
-            let isLatin = s.allSatisfy(\.isASCII), gap: CGFloat = isLatin ? 0.24 : 0
-            let parts = isLatin ? s.split(separator: " ").map(String.init) : s.map { $0 == "！" ? "!" : String($0) }
-            let widths = parts.map(Self.width), wide = max(0.1, widths.reduce(0, +) + gap * CGFloat(max(0, parts.count - 1)))
             // in a low place the burst gets broader than it is drawn
-            let plans = Self.bursts.map { b in
+            let texts = Self.lines(s), plans = Self.bursts.flatMap { b in texts.map { lines in
                 let y = min(1.15 * fx.unit, free.height / b.sprite.height), x = min(1.15 * fx.unit, free.width / b.sprite.width, 1.32 * y)
-                let letters = min(b.room.width * x / wide, b.room.height * y), k = min(1, Self.best * fx.unit / letters)
-                return (sprite: b.sprite, x: x * k, y: min(y * k, x * k), size: letters * k)
-            }
+                let area = lines.count == 1 ? b.one : b.two, letters = min(area.width * x / (lines.map(\.width).max() ?? 1), area.height * y / (lines.count == 1 ? 1 : 1.9)), k = min(1, Self.best * fx.unit / letters)
+                return (sprite: b.sprite, x: x * k, y: min(y, x) * k, size: letters * k, lines: lines)
+            } }
             let most = plans.map(\.size).max() ?? 0, plan = plans.first { $0.size >= 0.92 * most } ?? plans[0], size = plan.size, burst = plan.sprite.node()
             scale = plan.y; half = CGSize(width: plan.sprite.width * plan.x / 2, height: plan.sprite.height * plan.y / 2); burst.xScale = plan.x; burst.yScale = plan.y; node.addChild(burst)
             if l == .bad { burst.color = Palette.hex(0xB9A9C9); burst.colorBlendFactor = 1 }
-            var x = -wide * size / 2
-            for (part, w) in zip(parts, widths) {
-                let row = Lettering(part, size: size, color: l == .bad ? Palette.cream : Palette.foam, outline: (Palette.ink, size * 0.11), shadow: (Palette.ink, CGVector(dx: size * 0.03, dy: -size * 0.06)))
-                row.node.position = CGPoint(x: x + w * size / 2, y: 0); row.node.zPosition = 1 + CGFloat(letters.count) * 0.1; letters.append((row.node, row.node.position.x)); node.addChild(row.node); x += (w + gap) * size
+            for (i, line) in plan.lines.enumerated() {
+                var x = -line.width * size / 2; let y = plan.lines.count == 1 ? 0 : size * (i == 0 ? 0.52 : -0.52)
+                for (part, w) in zip(line.parts, line.widths) {
+                    let row = Lettering(part, size: size, color: l == .bad ? Palette.cream : Palette.foam, outline: (Palette.ink, size * 0.11), shadow: (Palette.ink, CGVector(dx: size * 0.03, dy: -size * 0.06)))
+                    row.node.zPosition = 1 + CGFloat(letters.count) * 0.1; letters.append((row.node, CGPoint(x: x + w * size / 2, y: y))); node.addChild(row.node); x += (w + line.gap) * size
+                }
             }
         }
     }
-    private final class Note { let line: Lettering; var home: CGPoint, age = 0.0, isCalm: Bool; init(_ l: Lettering, _ p: CGPoint, _ c: Bool) { line = l; home = p; isCalm = c } }
+    /// A small remark: jumps up a little, stays until it has been read, fades.
+    private final class Note {
+        let text: String, node = SKNode(), hold: Double, isCalm: Bool, rect: CGRect; var age = 0.0
+        init(_ s: String, _ l: Lettering, _ r: CGRect, _ h: Double, _ c: Bool) { text = s; rect = r; hold = h; isCalm = c; node.addChild(l.node) }
+    }
     private var words: [Word] = [], notes: [Note] = []
     private let layer: SKNode
     init(_ n: SKNode) { layer = n }
@@ -67,22 +83,31 @@ final class Shouts {
         n.home = best; n.node.position = best
     }
     func hush(_ look: Effects.Shout) { for n in words where n.look == look { n.age = max(n.age, n.hold) } }
-    func note(_ text: String, at p: CGPoint, color: SKColor, window w: Window, calm: Bool) {
-        if let old = notes.first(where: { $0.line.text == text && $0.age < 0.5 }) { old.age = min(old.age, 0.1); return }
-        let l = Lettering(text, size: w.height > 560 ? 24 : 18, color: color, outline: (Palette.ink, 3)), h = l.width / 2 + 6
-        let q = CGPoint(x: min(max(p.x, w.safe.left + h), w.width - w.safe.right - h), y: min(max(p.y, w.safe.bottom + 14), w.height - w.safe.top - 60))
-        if notes.count > 3 { notes.removeFirst().line.node.removeFromParent() }
-        let n = Note(l, q, calm); l.node.position = q; l.node.zPosition = 70; notes.append(n); layer.addChild(l.node)
+    func note(_ text: String, at p: CGPoint, color: SKColor, hold: Double, in fx: Effects) {
+        if let old = notes.first(where: { $0.text == text && $0.age < $0.hold }) { old.age = min(old.age, 0.1); return }
+        let w = fx.window, size: CGFloat = w.height > 560 ? 24 : 18, longest = min(w.width * 0.3, size * 11), isLong = LetterRow.width(text, font: Face.sign.font(for: text).name, size: size) > longest
+        let l = Lettering(text, size: size, color: color, outline: (Palette.ink, size / 8), wrap: isLong ? longest : nil), half = CGSize(width: l.width / 2 + 6, height: l.height / 2 + 6)
+        if isLong { l.node.position.y = l.height / 2 }                                       // the origin of a paragraph is its upper edge
+        let free = sky(fx).insetBy(dx: half.width, dy: half.height), q = CGPoint(x: min(max(p.x, free.minX), free.maxX), y: min(max(p.y, free.minY), free.maxY - Self.rise))
+        let n = Note(text, l, CGRect(x: q.x - half.width, y: q.y - half.height, width: 2 * half.width, height: 2 * half.height), hold, fx.isCalm)
+        notes.removeAll { if $0.rect.intersects(n.rect) { $0.node.removeFromParent(); return true }; return false }          // the newer one is right
+        n.node.zPosition = 70; notes.append(n); layer.addChild(n.node); show(n)
+    }
+    private static let rise: CGFloat = 20
+    private func show(_ n: Note) {
+        let up = n.isCalm ? 1 : Ease.out(Ease.clamp(n.age / 0.3)), out = Ease.ramp(n.age, n.hold - 0.2, n.hold)
+        n.node.position = CGPoint(x: n.rect.midX, y: n.rect.midY + CGFloat(up + (n.isCalm ? 0 : 0.4 * out)) * Self.rise); n.node.alpha = CGFloat(1 - out)
+        n.node.setScale(n.isCalm ? 1 : CGFloat(max(0.01, Ease.back(Ease.clamp(n.age / 0.18), 2.4))))
     }
     /// The window has changed: the words are set again in the new size. One with a room of its own has lost its place.
     func layout(_ fx: Effects, from old: Window) {
-        let all = words; words = []
+        let all = words; words = []; notes.forEach { $0.age = $0.hold }
         for n in all {
             n.node.removeFromParent(); guard n.room == nil, n.age < n.hold else { continue }
             say(n.text, at: CGPoint(x: n.home.x / max(1, old.width) * fx.window.width, y: n.home.y / max(1, old.height) * fx.window.height), n.look, hold: n.hold, room: nil, in: fx); words.last?.age = n.age; words.last.map(show)
         }
     }
-    func clear() { words.forEach { $0.node.removeFromParent() }; notes.forEach { $0.line.node.removeFromParent() }; words = []; notes = [] }
+    func clear() { words.forEach { $0.node.removeFromParent() }; notes.forEach { $0.node.removeFromParent() }; words = []; notes = [] }
 
     func update(_ dt: Double, in fx: Effects) {
         for n in words {
@@ -90,23 +115,19 @@ final class Shouts {
             if n.age > n.hold + 0.12, !n.hasBurst { n.hasBurst = true; if !n.isCalm, n.look != .bad { fx.burst(.impact, at: n.home, power: n.half.width / fx.unit / 150, inFront: true) } }
         }
         words.removeAll { if $0.age > $0.hold + 0.3 { $0.node.removeFromParent(); return true }; return false }
-        for n in notes {
-            n.age += dt; let t = n.age / 0.9
-            n.line.node.position = CGPoint(x: n.home.x, y: n.home.y + (n.isCalm ? 0 : 34 * CGFloat(Ease.out(Ease.clamp(t))))); n.line.node.alpha = CGFloat(1 - Ease.ramp(t, 0.7, 1))
-            if !n.isCalm { let s = CGFloat(Ease.back(Ease.clamp(n.age / 0.18), 2.4)); n.line.node.xScale = s; n.line.node.yScale = s }
-        }
-        notes.removeAll { if $0.age > 0.9 { $0.line.node.removeFromParent(); return true }; return false }
+        for n in notes { n.age += dt; show(n) }
+        notes.removeAll { if $0.age >= $0.hold { $0.node.removeFromParent(); return true }; return false }
     }
     private func show(_ n: Word) {
         let out = Ease.clamp((n.age - n.hold) / 0.3), tilt: CGFloat = 0.1
-        if n.isCalm { n.node.zRotation = tilt; n.node.alpha = CGFloat(min(Ease.clamp(n.age / 0.15), 1 - out)); return }
+        if n.isCalm { for l in n.letters { l.node.position = l.place }; n.node.zRotation = tilt; n.node.alpha = CGFloat(min(Ease.clamp(n.age / 0.15), 1 - out)); return }
         // the burst jumps up turned, the letters follow one by one; then everything trembles like a drawing on twos
         let up = Ease.clamp(n.age / 0.24), beat = Double(Int(n.age * 12)), shake = n.age < n.hold ? 1.0 : 0
         let pop = CGFloat(Ease.back(up, 2.8)); n.node.zRotation = tilt - CGFloat(1 - Ease.out(up)) * 0.5 + CGFloat(sin(beat * 2.4) * 0.016 * shake)
         for (i, l) in n.letters.enumerated() {
             let t = Ease.clamp((n.age - 0.05 - Double(i) * 0.04) / 0.2), s = CGFloat(Ease.back(t, 3)); l.node.setScale(max(0.001, s))
             l.node.zRotation = CGFloat(sin(beat * 1.7 + Double(i) * 2) * 0.035 * shake) + (i % 2 == 0 ? 0.03 : -0.03)
-            l.node.position = CGPoint(x: l.x, y: CGFloat(1 - Ease.out(t)) * -30 * n.scale)
+            l.node.position = CGPoint(x: l.place.x, y: l.place.y - CGFloat(1 - Ease.out(t)) * 30 * n.scale)
         }
         if n.look == .bad {
             n.node.position = CGPoint(x: n.home.x, y: n.home.y - CGFloat(out * out) * 120); n.node.zRotation -= CGFloat(out) * 0.4; n.node.setScale(max(0.01, pop)); n.node.alpha = CGFloat(1 - Ease.ramp(out, 0.5, 1))

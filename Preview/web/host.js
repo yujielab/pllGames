@@ -7,9 +7,11 @@ const LATIN = { 'ZCOOLQingKeHuangYou-Regular': 'LilitaOne.ttf', 'ZCOOLKuaiLe-Reg
 export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', size, safe = [0, 0, 0, 0], scale = devicePixelRatio, before = [], sound = false } = {}) {
   const [index] = await Promise.all([fetch(art).then((r) => r.json()), ...Object.entries(FONTS).map(([n, f]) => [n, f]).concat(Object.entries(LATIN).map(([n, f]) => [n, f, { unicodeRange: 'U+0020-007E, U+00A0-024F' }])).map(async ([n, f, o]) => { const face = new FontFace(n, `url(/fonts/${f})`, o ?? (LATIN[n] ? { unicodeRange: 'U+0250-FFFF' } : {})); await face.load(); document.fonts.add(face) })])
   let mem, ctx = canvas.getContext('2d'), ex
-  const S = { log: [], sounds: [], loops: {}, music: null, missing: new Set(), lines: new Map(), time: 0, running: false, draws: 0, events: [], texts: null }
+  const S = { log: [], sounds: [], loops: {}, music: null, missing: new Set(), lines: new Map(), time: 0, running: false, draws: 0, events: [], texts: null, grain: null }
   const text = (p, n) => dec.decode(new Uint8Array(mem.buffer, p, n))
   const names = [], images = []
+  // How large one pixel of a picture has been shown at most, in points: is it drawn finely enough, does it carry more than anybody can see?
+  const grain = (id, a, b, points, pixels) => { if (!S.grain || !(pixels > 0)) return; const r = Math.hypot(a, b) * Math.abs(points) / pixels; if (r > (S.grain[names[id]] ?? 0)) S.grain[names[id]] = r }
   const load = (name) => {
     const i = names.push(name) - 1, a = index[name]
     if (!a) { S.missing.add(name); images[i] = null; return i }
@@ -34,6 +36,7 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
     js_image(id, a, b, c, d, tx, ty, x, y, w, h, px, py, pw, ph, alpha, tint, blend) {
       S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = BLEND[blend]
       const im = tinted(id, tint); if (!im?.naturalWidth) { if (!images[id]) { ctx.fillStyle = '#ff00ff88'; ctx.fillRect(x, y, w, h) } return }
+      if (alpha > .05) grain(id, a, b, w, pw * im.naturalWidth)
       ctx.scale(1, -1); ctx.drawImage(im, px * im.naturalWidth, (1 - py - ph) * im.naturalHeight, pw * im.naturalWidth, ph * im.naturalHeight, x, -(y + h), w, h)
     },
     js_slice(id, a, b, c, d, tx, ty, x, y, w, h, sx, sy, l, bo, r, t, alpha, tint) {
@@ -48,6 +51,7 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
         if (sliced.size > 60) sliced.delete(sliced.keys().next().value); sliced.set(key, sheet)
       }
       S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.scale(1, -1); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(sheet, x, -(y + h), w, h)
+      if (alpha > .05) grain(id, a, b, w, W)
     },
     js_box(a, b, c, d, tx, ty, x, y, w, h, radius, fr, fg, fb, fa, sr, sg, sb, sa, line, alpha, blend) {
       S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = BLEND[blend]

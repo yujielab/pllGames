@@ -1,0 +1,19 @@
+# What the workflow Looks does. Change a line to start it.
+# pictures <window> <language>: all states of Preview/gallery
+# matches <options of Preview/player.mjs>
+# round 1: 28 December, first time on these machines
+pictures duo zh
+pictures duo en
+pictures duoc zh
+pictures duoc en
+pictures iphone zh
+pictures iphone en
+pictures se zh
+pictures se en
+pictures ipad zh
+pictures ipad en
+pictures pro13 zh
+pictures max zh
+matches --device duo --skill .5 --seed 1 --matches 4 --do "practise easy"
+matches --device iphone --skill .7 --seed 5 --matches 4 --do "practise normal"
+matches --device ipad --skill .95 --seed 9 --matches 4 --do "practise hard"

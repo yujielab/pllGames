@@ -24,6 +24,7 @@ extension Sprite {
     static let cookFaceHappy = Sprite("cook_face_happy", 101, 126.5, 0.6089, 0.3715)
     static let cookFacePanic = Sprite("cook_face_panic", 103, 129.5, 0.5898, 0.3533)
     static let cookFaceWet = Sprite("cook_face_wet", 103.5, 120, 0.57, 0.3792)
+    static let cookFaceCalmBlink = Sprite("cook_face_calm_blink", 103, 120.75, 0.5898, 0.3623)
     static let curtainFront = Sprite("curtain_front", 799.2, 1122.4, 0.998, 0.0552)
     static let curtainTail = Sprite("curtain_tail", 980.8, 1126.4, 0.002, 0.055)
     static let cuvenOuch = Sprite("cuven_ouch", 471, 349.5, 0.5435, 0)
@@ -33,6 +34,8 @@ extension Sprite {
     static let cuvenFaceHappy = Sprite("cuven_face_happy", 89.3333, 114.6667, 0.5299, 0.3721)
     static let cuvenFacePanic = Sprite("cuven_face_panic", 112.3333, 129, 0.546, 0.3307)
     static let cuvenFaceWet = Sprite("cuven_face_wet", 90.6667, 111.6667, 0.5368, 0.3821)
+    static let cuvenFaceCalmBlink = Sprite("cuven_face_calm_blink", 90, 113.6667, 0.5407, 0.3754)
+    static let cuvenFaceHappyBlink = Sprite("cuven_face_happy_blink", 89.3333, 114.6667, 0.5299, 0.3721)
     static let layerBunBottom = Sprite("layer_bun_bottom", 268, 99, 0.4757, 0.3889)
     static let layerBunTop = Sprite("layer_bun_top", 260.5, 146.5, 0.4952, 0.2287)
     static let layerPatty = Sprite("layer_patty", 264, 100.5, 0.4981, 0.3682)
@@ -86,9 +89,13 @@ extension Sprite {
     static let grannyFaceHappy = Sprite("granny_face_happy", 85, 107.5, 0.5, 0.3953)
     static let grannyFacePanic = Sprite("granny_face_panic", 90.25, 110.5, 0.5069, 0.3846)
     static let grannyFaceWet = Sprite("granny_face_wet", 86.25, 106.75, 0.5072, 0.3981)
+    static let grannyFaceCalmBlink = Sprite("granny_face_calm_blink", 85, 106.75, 0.5, 0.3981)
+    static let grannyFaceHappyBlink = Sprite("granny_face_happy_blink", 85, 107.5, 0.5, 0.3953)
     static let barGlass = Sprite("bar_glass", 625, 88.5, 0.5, 0.5593)
     static let barLeft = Sprite("bar_left", 200, 62, 0.5, 0.5)
     static let barRight = Sprite("bar_right", 200, 62, 0.5, 0.5)
+    static let barBulge = Sprite("bar_bulge", 184, 101, 0.5, 0.5149)
+    static let barBulgeHis = Sprite("bar_bulge_his", 184, 101, 0.5, 0.5149)
     static let barCollar = Sprite("bar_collar", 30.5, 81.5, 0.459, 0.5215)
     static let barRope = Sprite("bar_rope", 24.5, 94, 0.551, 0.5638)
     static let porthole = Sprite("porthole", 122, 122.5, 0.4672, 0.5633)
@@ -109,6 +116,18 @@ extension Sprite {
     static let arrow = Sprite("arrow", 32, 38.3333, 0.5104, 0.5391)
     static let cog = Sprite("cog", 86.6667, 87, 0.4615, 0.5747)
     static let pause = Sprite("pause", 86.6667, 87, 0.4615, 0.5747)
+    static let lineRope = Sprite("line_rope", 88, 21, 0, 0.5714)
+    static let lineTie = Sprite("line_tie", 35, 48.6667, 0.4857, 0.6849)
+    static let floatHook = Sprite("float_hook", 41.6667, 71.6667, 0.432, 0.8465)
+    static let linePost = Sprite("line_post", 85.5, 259, 0.4094, 0.778)
+    static let floatShut = Sprite("float_shut", 168, 105.5, 0.4702, 0.564)
+    static let armed = Sprite("armed", 56, 56.25, 0.5, 0.4978)
+    static let unarmed = Sprite("unarmed", 33.5, 46.5, 0.4701, 0.3925)
+    static let costPale = Sprite("cost_pale", 111.6667, 71, 0.4925, 0.4507)
+    static let costDark = Sprite("cost_dark", 111.6667, 77.3333, 0.4925, 0.4397)
+    static let costCrooked = Sprite("cost_crooked", 145.3333, 75.3333, 0.4931, 0.4867)
+    static let costWrong = Sprite("cost_wrong", 93.3333, 64.6667, 0.4464, 0.5412)
+    static let goldCoin = Sprite("gold_coin", 67.6667, 68.6667, 0.4778, 0.5291)
     static let signCoral = Sprite("sign_coral", 439.5, 151.5, 0.4858, 0.5512)
     static let signCoralDown = Sprite("sign_coral_down", 426.5, 126.5, 0.4842, 0.5573)
     static let signSea = Sprite("sign_sea", 439.5, 151.5, 0.4858, 0.5512)
@@ -117,9 +136,11 @@ extension Sprite {
     static let signCreamDown = Sprite("sign_cream_down", 426.5, 126.5, 0.4842, 0.5573)
     static let paper = Sprite("paper", 718, 521, 0.4944, 0.5144)
     static let card = Sprite("card", 440, 322.5, 0.4886, 0.5271)
+    static let titleTicket = Sprite("title_ticket", 324, 304, 0.4784, 0.8849)
+    static let cord = Sprite("cord", 14, 200, 0.5, 1)
     static let balloon = Sprite("balloon", 321, 193, 0.4844, 0.5466)
     static let balloonTail = Sprite("balloon_tail", 88.5, 70.5, 0.661, 0.8723)
-    static let note = Sprite("note", 241, 160.5, 0.4772, 0.8598)
+    static let note = Sprite("note", 241, 126.5, 0.4772, 0.8221)
     static let dotOn = Sprite("dot_on", 32.3333, 34.3333, 0.4639, 0.5631)
     static let dotOff = Sprite("dot_off", 30.6667, 30.6667, 0.4348, 0.6304)
     static let field = Sprite("field", 105, 129, 0.4714, 0.5388)
@@ -166,11 +187,12 @@ extension Sprite {
     static let rayBurst = Sprite("ray_burst", 1188.8, 1185.6, 0.5, 0.5007)
     static let keelOuch = Sprite("keel_ouch", 468, 345, 0.4551, 0)
     static let keelServe = Sprite("keel_serve", 448, 332.5, 0.5279, 0)
-    static let keelBlink = Sprite("keel_blink", 361.5, 310.5, 0.5546, 0)
+    static let keelBlink = Sprite("keel_blink", 361.5, 300, 0.5546, 0)
     static let keelFaceCalm = Sprite("keel_face_calm", 98.3333, 112.6667, 0.4339, 0.3787)
     static let keelFaceHappy = Sprite("keel_face_happy", 98.3333, 118.6667, 0.4339, 0.3596)
     static let keelFacePanic = Sprite("keel_face_panic", 117, 120, 0.4302, 0.3556)
     static let keelFaceWet = Sprite("keel_face_wet", 115.6667, 122.3333, 0.4294, 0.3488)
+    static let keelFaceCalmBlink = Sprite("keel_face_calm_blink", 98.3333, 112.6667, 0.4339, 0.3787)
     static let griddle = Sprite("griddle", 579, 484.5, 0.475, 0.5913)
     static let pole = Sprite("pole", 88.5, 150.5, 0.5085, 0.1163)
     static let starHit = Sprite("star_hit", 124, 124, 0.5, 0.5)
@@ -657,6 +679,12 @@ extension Sprite {
         Sprite("bar_wave_his_2", 232, 100.5, 0.5, 0.5174),
         Sprite("bar_wave_his_3", 232, 97.5, 0.5, 0.5179),
     ]
+    static let floatFoam: [Sprite] = [
+        Sprite("float_foam_0", 126, 25.5, 0.5, 0.4706),
+        Sprite("float_foam_1", 126, 25, 0.5, 0.46),
+        Sprite("float_foam_2", 126, 25, 0.5, 0.46),
+        Sprite("float_foam_3", 126, 25.5, 0.5, 0.4706),
+    ]
     static let iconWait: [Sprite] = [
         Sprite("icon_wait_0", 64.8, 79.6, 0.4846, 0.5151),
         Sprite("icon_wait_1", 64.8, 79.6, 0.4846, 0.5151),
@@ -772,16 +800,40 @@ extension Sprite {
         Sprite("air_glint_1", 42, 34, 0.5, 0.5),
     ]
     static let titleCuven: [Sprite] = [
-        Sprite("title_cuven_0", 663, 488, 0.4932, 0.0184),
-        Sprite("title_cuven_1", 673, 558, 0.5446, 0.0224),
-        Sprite("title_cuven_2", 685.5, 505.5, 0.4916, 0.0178),
-        Sprite("title_cuven_3", 695, 510.5, 0.5388, 0.0245),
+        Sprite("title_cuven_0", 655, 486, 0.487, 0.0144),
+        Sprite("title_cuven_1", 616, 556.5, 0.5024, 0.0198),
+        Sprite("title_cuven_2", 685.5, 498, 0.4916, 0.003),
+        Sprite("title_cuven_3", 673, 509, 0.5238, 0.0216),
+    ]
+    static let titleCuvenFlee: [Sprite] = [
+        Sprite("title_cuven_flee_0", 640, 536.5, 0.5922, 0.013),
+        Sprite("title_cuven_flee_1", 589, 585, 0.5467, 0.0188),
+        Sprite("title_cuven_flee_2", 611.5, 550.5, 0.6247, 0.0027),
+        Sprite("title_cuven_flee_3", 596.5, 571.5, 0.5742, 0.0192),
+    ]
+    static let titleCuvenTrail: [Sprite] = [
+        Sprite("title_cuven_trail_0", 192, 484, 1.7031, 0.0186),
+        Sprite("title_cuven_trail_1", 208.5, 488, 1.7578, 0.0256),
+        Sprite("title_cuven_trail_2", 183, 484.5, 1.7787, 0.0186),
+        Sprite("title_cuven_trail_3", 210.5, 488, 1.7791, 0.0256),
     ]
     static let titleGull: [Sprite] = [
-        Sprite("title_gull_0", 529, 393.5, 0.5926, 0.0076),
-        Sprite("title_gull_1", 572.5, 431, 0.6332, 0.0232),
-        Sprite("title_gull_2", 528.5, 397, 0.5894, 0.0252),
-        Sprite("title_gull_3", 578.5, 420, 0.6309, 0.025),
+        Sprite("title_gull_0", 400.5, 393.5, 0.4619, 0.0076),
+        Sprite("title_gull_1", 397.5, 431, 0.4717, 0.0232),
+        Sprite("title_gull_2", 400.5, 397, 0.4582, 0.0252),
+        Sprite("title_gull_3", 400.5, 420, 0.4669, 0.025),
+    ]
+    static let titleGullCross: [Sprite] = [
+        Sprite("title_gull_cross_0", 400.5, 378, 0.4619, 0.0079),
+        Sprite("title_gull_cross_1", 397.5, 403.5, 0.4717, 0.0248),
+        Sprite("title_gull_cross_2", 400.5, 384, 0.4582, 0.026),
+        Sprite("title_gull_cross_3", 400.5, 398, 0.4669, 0.0264),
+    ]
+    static let titleGullTrail: [Sprite] = [
+        Sprite("title_gull_trail_0", 317, 325, 0.989, -0.0031),
+        Sprite("title_gull_trail_1", 329, 330, 1.1018, 0.0136),
+        Sprite("title_gull_trail_2", 236, 324.5, 1.3199, -0.0031),
+        Sprite("title_gull_trail_3", 361, 330.5, 1.0111, 0.0136),
     ]
     static let duelSpark: [Sprite] = [
         Sprite("duel_spark_0", 203, 105, 0.5468, 0.5),
@@ -1088,14 +1140,14 @@ extension Sprite {
         "cuven_duel": "cuven_duel_0 cuven_duel_1".split(separator: " ").map(String.init),
         "cuven_lose": "cuven_lose_0 cuven_lose_1".split(separator: " ").map(String.init),
         "cuven_win": "cuven_win_0 cuven_win_1 cuven_win_2 cuven_win_3".split(separator: " ").map(String.init),
-        "faces": "cook_face_calm cook_face_happy cook_face_panic cook_face_wet cuven_face_calm cuven_face_happy cuven_face_panic cuven_face_wet granny_face_calm granny_face_happy granny_face_panic granny_face_wet keel_face_calm keel_face_happy keel_face_panic keel_face_wet".split(separator: " ").map(String.init),
+        "faces": "cook_face_calm cook_face_happy cook_face_panic cook_face_wet cook_face_calm_blink cuven_face_calm cuven_face_happy cuven_face_panic cuven_face_wet cuven_face_calm_blink cuven_face_happy_blink granny_face_calm granny_face_happy granny_face_panic granny_face_wet granny_face_calm_blink granny_face_happy_blink keel_face_calm keel_face_happy keel_face_panic keel_face_wet keel_face_calm_blink".split(separator: " ").map(String.init),
         "food": "layer_bun_bottom layer_bun_top layer_patty layer_patty_pale layer_patty_dark layer_cheddar layer_lettuce layer_tomato layer_onion layer_pickles layer_egg layer_ketchup layer_house layer_mustard load_patty load_patty_pale load_patty_dark load_cheddar load_lettuce load_tomato load_onion load_pickles load_egg load_ketchup load_house load_mustard meat_ball meat_raw meat_sear meat_turned meat_done meat_dark meat_burnt meat_flip_0 meat_flip_1 meat_flip_2 meat_flip_3 meat_flip_4 meat_shadow steam_0 steam_1 steam_2 steam_3 smoke_0 smoke_1 smoke_2 smoke_3 sizzle_0 sizzle_1 sizzle_2 sizzle_3 spark_0 spark_1 spark_2 spark_3 crumb_0 crumb_1 crumb_2 crumb_3 grease_0 grease_1 mini_bun_top mini_bun_bottom mini_patty mini_cheddar mini_lettuce mini_tomato mini_onion mini_pickles mini_egg mini_ketchup mini_house mini_mustard sauce_ketchup_0 sauce_ketchup_1 sauce_ketchup_2 sauce_ketchup_3 sauce_ketchup_4 sauce_ketchup_5 sauce_ketchup_6 sauce_ketchup_7 sauce_ketchup_8 squirt_ketchup_0 squirt_ketchup_1 sauce_house_0 sauce_house_1 sauce_house_2 sauce_house_3 sauce_house_4 sauce_house_5 sauce_house_6 sauce_house_7 sauce_house_8 squirt_house_0 squirt_house_1 sauce_mustard_0 sauce_mustard_1 sauce_mustard_2 sauce_mustard_3 sauce_mustard_4 sauce_mustard_5 sauce_mustard_6 sauce_mustard_7 sauce_mustard_8 squirt_mustard_0 squirt_mustard_1".split(separator: " ").map(String.init),
         "fx": "drip_water_0 drip_water_1 drip_ketchup_0 drip_ketchup_1 drip_house_0 drip_house_1 drip_mustard_0 drip_mustard_1 drip_ink_0 drip_ink_1 drip_fat_0 drip_fat_1 bit_bun_0 bit_bun_1 bit_bun_2 bit_lettuce_0 bit_lettuce_1 bit_tomato_0 bit_tomato_1 bit_onion_0 bit_onion_1 bit_pickles_0 bit_pickles_1 bit_cheddar_0 bit_cheddar_1 bit_egg_0 bit_egg_1 bit_patty_0 bit_patty_1 bit_patty_2 streak_0 streak_1 puff_dust_0 puff_dust_1 puff_dust_2 puff_dust_3 puff_wisp_0 puff_wisp_1 puff_wisp_2 puff_wisp_3 plop_0 plop_1 plop_2 plop_3 plop_4 shard_0 shard_1 shard_2 shard_3 flake_0 flake_1 gleam_0 gleam_1 gleam_2 gleam_3 confetti_0 confetti_1 confetti_2 confetti_3 confetti_4 confetti_5 gull_shadow feather_0 feather_1 burst_0 burst_1 burst_2 stars_0 stars_1 stars_2 stars_3 cloud_dust_0 cloud_dust_1 cloud_dust_2 cloud_dust_3 star_turn_0 star_turn_2 star_turn_1 star_turn_3 star_turn_4 star_turn_5 star_turn_6 star_turn_7".split(separator: " ").map(String.init),
         "granny": "granny_cook_0 granny_cook_1 granny_cook_2 granny_cook_3 granny_gloat_0 granny_gloat_1 granny_soaked_0 granny_soaked_1 granny_cheer_0 granny_cheer_1 granny_ouch granny_serve granny_blink granny_spill_0 granny_spill_1".split(separator: " ").map(String.init),
         "granny_duel": "granny_duel_0 granny_duel_1".split(separator: " ").map(String.init),
         "granny_lose": "granny_lose_0 granny_lose_1".split(separator: " ").map(String.init),
         "granny_win": "granny_win_0 granny_win_1 granny_win_2 granny_win_3".split(separator: " ").map(String.init),
-        "hud": "bar_glass bar_left bar_right bar_wave_0 bar_wave_1 bar_wave_2 bar_wave_3 bar_wave_his_0 bar_wave_his_1 bar_wave_his_2 bar_wave_his_3 bar_collar bar_rope porthole porthole_sea porthole_glow star_lead lifebuoy lifebuoy_red tag_mine tag_his ticket ticket_gold ticket_small ticket_rope peg tick cross arrow cog pause sign_coral sign_coral_down sign_sea sign_sea_down sign_cream sign_cream_down paper card balloon balloon_tail note dot_on dot_off field field_on key key_down plate_mine plate_his switch_on switch_off track_on track_off ball_on ball_off icon_share icon_copy icon_tap2 icon_calm icon_back icon_again icon_cap icon_sound icon_mute icon_music icon_vibrate icon_hand icon_help icon_close icon_delete icon_wifi icon_wifi_off icon_robot icon_trophy icon_burger icon_clock icon_star icon_globe icon_wait_0 icon_wait_1 icon_wait_2 icon_wait_3 stamp_ready stamp_red stamp_blue ray_burst".split(separator: " ").map(String.init),
+        "hud": "bar_glass bar_left bar_right bar_wave_0 bar_wave_1 bar_wave_2 bar_wave_3 bar_wave_his_0 bar_wave_his_1 bar_wave_his_2 bar_wave_his_3 bar_bulge bar_bulge_his bar_collar bar_rope porthole porthole_sea porthole_glow star_lead lifebuoy lifebuoy_red tag_mine tag_his ticket ticket_gold ticket_small ticket_rope peg tick cross arrow cog pause line_rope line_tie float_foam_0 float_foam_1 float_foam_2 float_foam_3 float_hook line_post float_shut armed unarmed cost_pale cost_dark cost_crooked cost_wrong gold_coin sign_coral sign_coral_down sign_sea sign_sea_down sign_cream sign_cream_down paper card cord balloon balloon_tail note dot_on dot_off field field_on key key_down plate_mine plate_his switch_on switch_off track_on track_off ball_on ball_off icon_share icon_copy icon_tap2 icon_calm icon_back icon_again icon_cap icon_sound icon_mute icon_music icon_vibrate icon_hand icon_help icon_close icon_delete icon_wifi icon_wifi_off icon_robot icon_trophy icon_burger icon_clock icon_star icon_globe icon_wait_0 icon_wait_1 icon_wait_2 icon_wait_3 stamp_ready stamp_red stamp_blue ray_burst".split(separator: " ").map(String.init),
         "keel": "keel_cook_0 keel_cook_1 keel_cook_2 keel_cook_3 keel_gloat_0 keel_gloat_1 keel_soaked_0 keel_soaked_1 keel_cheer_0 keel_cheer_1 keel_ouch keel_serve keel_blink keel_spill_0 keel_spill_1".split(separator: " ").map(String.init),
         "keel_duel": "keel_duel_0 keel_duel_1".split(separator: " ").map(String.init),
         "keel_lose": "keel_lose_0 keel_lose_1".split(separator: " ").map(String.init),
@@ -1108,6 +1160,6 @@ extension Sprite {
         "room": "room_sea room_piers room_barrel room_cloud_0 room_cloud_1 room_cloud_2 duel_burger duel_spark_0 duel_spark_1 duel_spark_2 duel_spark_3 ferry_ticket".split(separator: " ").map(String.init),
         "roster": "poster_cuven poster_keel poster_granny poster_cook poster_glow".split(separator: " ").map(String.init),
         "spin": "patty_turn_0 patty_turn_4 patty_turn_11 bun_turn_0 bun_turn_4 bun_turn_7 fall_lettuce_0 fall_lettuce_5 fall_tomato_0 fall_tomato_5 fall_onion_0 fall_onion_5 fall_pickles_0 fall_pickles_5 fall_cheddar_0 fall_cheddar_5 fall_egg_0 fall_egg_5 fall_patty_0 fall_patty_5 bell_swing_0 bell_swing_4 fish_turn_0 fish_turn_3 coin_burger_0 coin_burger_2 buoy_turn_0 buoy_turn_1 boot_turn_0 boot_turn_3 spatula_turn_0 spatula_turn_2 patty_turn_1 patty_turn_2 patty_turn_3 patty_turn_5 patty_turn_6 patty_turn_7 patty_turn_8 patty_turn_9 patty_turn_10 bun_turn_1 bun_turn_2 bun_turn_3 bun_turn_5 bun_turn_6 bun_turn_8 bun_turn_9 bun_turn_10 bun_turn_11 fall_lettuce_1 fall_lettuce_2 fall_lettuce_3 fall_lettuce_4 fall_tomato_1 fall_tomato_2 fall_tomato_3 fall_tomato_4 fall_onion_1 fall_onion_2 fall_onion_3 fall_onion_4 fall_pickles_1 fall_pickles_2 fall_pickles_3 fall_pickles_4 fall_cheddar_1 fall_cheddar_2 fall_cheddar_3 fall_cheddar_4 fall_egg_1 fall_egg_2 fall_egg_3 fall_egg_4 fall_patty_1 fall_patty_2 fall_patty_3 fall_patty_4 bell_swing_1 bell_swing_2 bell_swing_3 bell_swing_5 bell_swing_6 bell_swing_7 bell_swing_8 fish_turn_1 fish_turn_2 fish_turn_4 fish_turn_5 fish_turn_6 fish_turn_7 coin_burger_1 coin_burger_3 coin_burger_4 coin_burger_5 coin_burger_6 coin_burger_7 buoy_turn_2 buoy_turn_3 buoy_turn_4 buoy_turn_5 buoy_turn_6 buoy_turn_7 boot_turn_1 boot_turn_2 boot_turn_4 boot_turn_5 boot_turn_6 boot_turn_7 spatula_turn_1 spatula_turn_3 spatula_turn_4 spatula_turn_5 spatula_turn_6 spatula_turn_7".split(separator: " ").map(String.init),
-        "title": "title_shore title_house title_deck title_cloud_0 title_cloud_1 title_cloud_2 logo logo_tag title_cuven_0 title_cuven_1 title_cuven_2 title_cuven_3 title_gull_0 title_gull_1 title_gull_2 title_gull_3 title_shadow post post_coral post_sea post_cream".split(separator: " ").map(String.init),
+        "title": "title_ticket title_shore title_house title_deck title_cloud_0 title_cloud_1 title_cloud_2 logo logo_tag title_cuven_0 title_cuven_1 title_cuven_2 title_cuven_3 title_cuven_flee_0 title_cuven_flee_1 title_cuven_flee_2 title_cuven_flee_3 title_cuven_trail_0 title_cuven_trail_1 title_cuven_trail_2 title_cuven_trail_3 title_gull_0 title_gull_1 title_gull_2 title_gull_3 title_gull_cross_0 title_gull_cross_1 title_gull_cross_2 title_gull_cross_3 title_gull_trail_0 title_gull_trail_1 title_gull_trail_2 title_gull_trail_3 title_shadow post post_coral post_sea post_cream".split(separator: " ").map(String.init),
     ]
 }

@@ -21,11 +21,13 @@ final class BayShop {
     }
     /// Something hits the house: a swell, a splash, a prank.
     func hit(_ power: Double) { bob.velocity += 46 * power; lean.velocity += (Bool.random() ? 1 : -1) * 0.2 * power }
+    /// The shutter goes down or up. The cook ducks first, and comes back when there is room for him.
+    func shut(_ on: Bool) { shutter.close(on); if on { cook.isDucked = true } }
     /// Water shoots up along its front, `x` from -1 to 1.
     func splash(_ x: CGFloat, scale: CGFloat, after d: Double = 0) { spray.play(at: CGPoint(x: x * 290, y: Self.surface[stage] - 36), scale: scale, after: d) }
     /// The end: it goes down behind the water, in three gulps, until only the chimney looks out.
     func goDown() {
-        lost = 0; stage = 4; change = 1; shutter.close(false)
+        lost = 0; stage = 4; change = 1; shutter.close(false); cook.isDucked = false
         for n in houses + ledges { n.isHidden = true }; wreck.node.isHidden = false; flood.isHidden = false
     }
 
@@ -40,6 +42,7 @@ final class BayShop {
         afloat.goal = [0, 0.18, 0.55, 0.85, 1][stage]; depth.goal = stage < 2 ? 0 : 9 * Ease.ramp(tide, low, high); let f = afloat.step(dt) * heave, d = depth.step(dt)
         let rock = isCalm ? 0 : f * (3.4 * sin(time * 1.45) + 1.8 * sin(time * 2.7 + 1)) + bob.step(dt), turn = isCalm ? 0 : f * 0.013 * sin(time * 0.95 + 0.6) + 0.03 * lean.step(dt)
         hull.position.y = rock - d; hull.zRotation = turn
+        if !shutter.isDown, shutter.closed < 0.3 { cook.isDucked = false }
         cook.isWet = stage >= 2; cook.update(dt, act: act, isCalm: isCalm); cook.spill.isHidden = cook.spill.isHidden || shutter.closed > 0.6; cook.node.isHidden = shutter.closed > 0.6
         shutter.update(dt, isCalm: isCalm); spray.update(dt); breath.update(dt)
         smoke.update(dt, at: hull.convert(Self.pipe[stage], to: node), isOn: lost == nil && shutter.closed == 0)

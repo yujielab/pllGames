@@ -25,6 +25,8 @@ final class GriddleView {
         sink.velocity -= 150 * power; flare.velocity += 26 * power
         for j in spots.indices where j != i { later.append((j, 0.02 + 0.025 * Double(abs(i - j)), power)) }
     }
+    /// The counter has come to a stop.
+    func jump() { sink.velocity += 90; for j in spots.indices { later.append((j, 0.03 * Double(j), 1.2)) } }
     func update(_ dt: Double, _ k: Kitchen, haze: Double, calm: Bool, rock: Double) {
         sink.step(dt); flare.step(dt); time += dt * max(1, flare.value)
         for i in later.indices { later[i].left -= dt }

@@ -4,13 +4,20 @@ import SpriteKit
 /// The end of a match: the winner dances on the pier, the loser drips on the sign of his drowned shop, and the gull eats the fries.
 /// Three boards count what both have done; below them both can ask for a rematch. A tap after the first moment shows everything at once.
 public final class ResultScreen: Screen {
+    public override var pictures: [String] {
+        let isMine = story.outcome == .win || story.outcome == .draw, w = isMine ? story.me : story.rival, l = isMine ? story.rival : story.me
+        let scene: [Sprite] = [isMine ? .pier : .pierRival, isMine ? .wreck : .wreckHome, isMine ? .raft : .raftHome, .wreckFront, isMine ? .ribbon : .ribbonGrey, .scorePost, .scoreBoard, .titleShadow, .ferryTicket]
+        let cooks = story.outcome == .draw ? w.looks.duel + l.looks.duel + Sprite.duelSpark : w.looks.win + l.looks.lose
+        let others = [w.looks.happy, l.looks.happy] + Sprite.scoreboatGull + Sprite.gullFly + Sprite.burst + Sprite.cloudDust + Sprite.feather + Sprite.starTurn
+        return Backdrop.pictures(.result) + ["hud", "fx"] + (scene + cooks + others).map(\.name)
+    }
     private let story: ResultStory, tally: (me: Int, friend: Int)?
     /// The room as it is now; `preview` replaces it in pictures and tests.
     private var state: RoomState, preview: RoomState?
     private var plan: ResultPlan!, backdrop: Backdrop!, fx: Effects!, rain: Effects!, ribbon: ResultRibbon!
     private var dancer: Dancer?, soaked: Soaked?, duel: [DuelCook] = [], rows: [ScoreRow] = []
-    private let gull = FeastGull(), post = SKNode(), strip = Strip(), sparks = Sprite.duelSpark[0].node(), note = SKNode()
-    private var rematch: RematchSign!, second: SignButton!, home: SignButton!, ticket: TallyTicket?, bubble: Bubble?
+    private let gull = FeastGull(), post = SKNode(), strip = Strip(), tag = Strip(), sparks = [Sprite.duelSpark[0].node(), Sprite.duelSpark[2].node()], note = NoteCard()
+    private var rematch: RematchSign!, second: SignButton!, home: SignButton!, leave: SignButton!, ticket: TallyTicket?, bubble: Bubble?
     private var props: [String: Prop] = [:]
     /// What is still to come, in order. A tap plays all of it at once.
     private var cues: [(at: Double, play: @MainActor () -> Void)] = [], isHurried = false
@@ -43,15 +50,16 @@ public final class ResultScreen: Screen {
         case .draw:
             duel = [DuelCook(story.me, side: .me), DuelCook(story.rival, side: .rival)]
             for (i, d) in duel.enumerated() { d.isCalm = calm; d.node.zPosition = CGFloat(12 + i * 3); stage.addChild(d.node) }
-            sparks.isHidden = true; sparks.zPosition = 40; stage.addChild(sparks)
+            for s in sparks { s.isHidden = true; s.zPosition = 30; stage.addChild(s) }
         }
         post.zPosition = 20; stage.addChild(post); post.addChild(Sprite.scorePost.node()); gull.node.zPosition = 8; post.addChild(gull.node)
         buildRows()
 
         rematch = RematchSign(self) { [weak self] in self?.ask($0) }
         second = SignButton(services.say(secondWord), .cream, icon: story.isPractice ? .iconRobot : .iconCap) { [weak self] in self?.goOn() }; add(second)
-        home = SignButton(services.say(Say.Result.home), .cream, icon: .iconBack) { [weak self] in self?.flow.leave() }; home.sound = "ui_back"; add(home)
-        for (k, n, z) in [("again", rematch.node, 220.0), ("second", second!, 221), ("home", home!, 222), ("strip", strip.node, 210), ("note", note, 219)] { if n.parent == nil { addChild(n) }; n.zPosition = z; props[k] = Prop(n) }
+        home = SignButton(services.say(homeWord), .cream, icon: .iconBack) { [weak self] in self?.flow.leave() }; home.sound = "ui_back"; add(home)
+        leave = SignButton(services.say(Say.Net.toRoom), .coral) { [weak self] in self?.flow.backToRoom() }; add(leave)
+        for (k, n, z) in [("again", rematch.node, 220.0), ("second", second!, 221), ("leave", leave!, 221), ("home", home!, 222), ("strip", strip.node, 210), ("note", note.node, 219), ("tag", tag.node, 230)] { if n.parent == nil { addChild(n) }; n.zPosition = z; props[k] = Prop(n) }
         if let t = tally {
             let old = [t.me - (o == .win ? 1 : 0), t.friend - (o == .lose || o == .close ? 1 : 0)].map { max(0, $0) }
             let k = TallyTicket(services, me: story.me, friend: story.rival, before: old, after: [t.me, t.friend]); k.node.zPosition = 215; addChild(k.node); ticket = k; props["ticket"] = Prop(k.node)
@@ -133,62 +141,93 @@ public final class ResultScreen: Screen {
     // MARK: Places
 
     public override func layout() {
-        plan = ResultPlan(window, dancer: dancer == nil ? nil : story.outcome == .win ? story.me : story.rival, isLatin: services.language == .en); let p = plan!, w = window
+        plan = ResultPlan(window, story, isLatin: services.language == .en); let p = plan!, w = window
         backdrop.layout(w); fx.unit = max(0.4, p.unit); fx.layout(w); rain.unit = fx.unit; rain.layout(w)
         dancer?.node.position = p.winner; dancer?.node.setScale(p.winnerScale); soaked?.node.position = p.wreck; post.position = p.post; post.setScale(p.boards); gull.node.setScale(p.gull / p.boards); ribbon.node.position = p.ribbon
-        sparks.position = CGPoint(x: p.post.x, y: p.post.y + 300); sparks.setScale(0.8)
+        duel.forEach { $0.sink = p.sink }; for (i, s) in sparks.enumerated() { s.position = p.sparks[i]; s.setScale(0.5); s.xScale = i == 0 ? 0.5 : -0.5 }
         func set(_ k: String, _ at: CGPoint, from: CGPoint, scale: CGFloat = 1, tilt: CGFloat = 0) { guard let q = props[k] else { return }; q.home = at; q.outside = from; q.scale = scale; q.tilt = tilt }
         let low = -90 * p.grow
         rematch.resize(p.againSize); set("again", p.again, from: CGPoint(x: p.again.x, y: low))
         second.resize(width: p.secondSize.width, height: p.secondSize.height); set("second", p.second, from: CGPoint(x: p.second.x, y: low))
         home.resize(width: p.homeSize.width, height: p.homeSize.height); set("home", p.home, from: CGPoint(x: -p.homeSize.width, y: p.home.y))
-        strip.write(services.say(story.reason), size: p.stripSize, width: p.stripWidth); set("strip", p.strip, from: CGPoint(x: p.strip.x, y: w.height + 60), tilt: 0.012)
+        leave.resize(width: p.againSize.width, height: p.againSize.height); set("leave", p.leave, from: CGPoint(x: p.leave.x, y: low))
+        // the strip hangs from the banner: a second line grows downwards
+        strip.write(services.say(story.reason), size: p.stripSize, width: p.stripWidth, isTall: true)
+        set("strip", CGPoint(x: p.strip.x, y: p.strip.y - (strip.size.height - p.stripSize * 1.75) / 2), from: CGPoint(x: p.strip.x, y: w.height + 60), tilt: 0.012)
         set("ticket", p.ticket, from: CGPoint(x: w.width + 200 * p.grow, y: p.ticket.y), scale: p.ticketScale, tilt: -0.05)
-        writeNote(); set("note", p.note, from: CGPoint(x: p.note.x, y: low))
+        writeNote(); set("note", p.note, from: CGPoint(x: p.note.x, y: low)); showFriend()
         if clock > 1 { props.values.forEach { if $0.isIn { $0.settle() } } }
     }
-    /// The friend has gone: what to do about it.
+    /// The friend has gone, or the line for good: what to do about it.
+    private var goneWords: Phrase { switch state.line { case .closed(.offline): Say.Net.none; case .closed(.server): Say.Net.server; default: Say.Result.friendLeft } }
     private func writeNote() {
-        note.removeAllChildren()
-        let s = max(12, 13 * plan.grow), l = Lettering(services.say(Say.Result.friendLeft), size: s, color: Palette.navy, face: .text, wrap: plan.noteWidth - s * 2.6), k = s / 26
-        let card = Slices.card(width: plan.noteWidth / k, height: max(plan.secondSize.height, l.height + s * 1.6) / k); card.setScale(k); l.node.position.y = l.height / 2; l.node.zPosition = 1; note.addChild(card); note.addChild(l.node)
+        note.write(services.say(goneWords), size: max(12, 13 * plan.grow), width: plan.noteWidth, height: plan.secondSize.height)
     }
 
     // MARK: Rematch
 
     private var isFriendGone: Bool { if case .closed = state.line { return true }; return state.friend == nil }
-    private var secondWord: Phrase { isFriendGone ? Say.Net.toRoom : story.isPractice ? Say.Practice.title : Say.Result.chef }
+    private var secondWord: Phrase { story.isPractice ? Say.Practice.title : Say.Result.chef }
+    /// Practice while my own room waits for a friend: the way back leads there.
+    private var homeWord: Phrase { story.isPractice && flow.client != nil ? Say.Net.toRoom : Say.Result.home }
     private func goOn() { if story.isPractice { flow.choosePractice() } else { flow.backToRoom() } }
-    private func ask(_ on: Bool) { if preview != nil { preview?.me.isReady = on } else { flow.ready(on) } }
+    private func ask(_ on: Bool) {
+        guard state.line == .fine else { return rematch.waiting.face.run(.wiggle(0.03, times: 2)) }
+        if preview != nil { preview?.me.isReady = on } else { flow.ready(on) }
+    }
 
     /// Boards and words that depend on the friend and on the line.
     private func refresh() {
         guard isOver else { return }
-                props["again"]?.show(!isFriendGone); props["second"]?.show(true, after: 0.08); props["ticket"]?.show(true, after: 0.05); props["note"]?.show(isFriendGone)
-        second.set(services.say(secondWord))
-        rematch.turn(state.me.isReady && !story.isPractice); rematch.again.isEnabled = state.line == .fine
+        let isOpen = !isFriendGone && !state.isStarting                                              // when the next match starts the boards leave first
+        props["again"]?.show(isOpen); props["second"]?.show(isOpen, after: 0.08); props["ticket"]?.show(true, after: 0.05); props["home"]?.show(!state.isStarting, after: 0.12); props["note"]?.show(isFriendGone); props["leave"]?.show(isFriendGone, after: 0.08)
+        second.set(services.say(secondWord)); home.set(services.say(homeWord))
+        rematch.turn(to: state.line == .lost ? .lost : state.me.isReady && !story.isPractice ? .waiting : .ask, calm: calm); showFriend()
+    }
+    /// He has said yes and waits for me.
+    private func wants(_ s: RoomState) -> Bool { !story.isPractice && s.line == .fine && s.friend?.isReady == true && s.friend?.isHere == true && !s.me.isReady }
+    /// Next to the friend's figure: his question in a balloon, or a strip of paper that says where he is.
+    private func showFriend() {
+        let f = state.friend, isAway = isOver && state.line == .fine && f?.isHere == false, g = plan.grow
+        if isOver { if story.outcome == .win { soaked?.leave(f == nil, calm: calm) } else if let dancer { dancer.leave(f == nil, calm: calm) } else { duel.last?.distance = f == nil ? 1000 : plan.apart } }
+        dancer?.isAway = isAway && story.outcome != .win; soaked?.isAway = isAway && story.outcome == .win; duel.last?.isAway = isAway
+        if isAway {
+            tag.write(services.say(f?.isElsewhere == true ? Say.Room.friendAway : Say.Net.friendLost), size: max(12, 13 * g), width: 168 * g, isTall: true)
+            let q = props["tag"], x = min(plan.chin.x, plan.right - tag.size.width / 2); q?.home = CGPoint(x: x, y: plan.chin.y - 44 * g); q?.outside = CGPoint(x: x, y: -60 * g)
+        }
+        props["tag"]?.show(isAway)
+        if let b = bubble { bubble = nil; b.hide(calm: calm); b.node.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()])) }
+        guard isOver, wants(state) else { return }
+        let b = Bubble(services.say(ResultStory.call), size: max(13, 15 * g), width: 104 * g, up: false, shift: min(0, plan.right - 74 * g - plan.chin.x)); b.node.position = plan.chin; b.node.zPosition = 230; addChild(b.node); b.pop(calm: calm); bubble = b
+    }
+    /// The post with the numbers drops into the water and the gull takes off, so that the word for the next match has the middle to itself.
+    private func clearStage() {
+        gull.flee(); sound("gull_flap", 0.8, 1.2)
+        post.run(calm ? .fadeOut(withDuration: 0.25) : .sequence([SKAction.moveBy(x: 0, y: 40, duration: 0.09).eased(Ease.out), SKAction.moveBy(x: 0, y: -1100, duration: 0.42).eased(Ease.into), .hide()]))
     }
     private func change(from old: RoomState, to new: RoomState) {
-        state = new; refresh()
+        state = new; if isFriendGone { writeNote() }; refresh()
         guard isOver else { return }
         if new.isStarting, !old.isStarting {
-            hush(); [rematch.again, rematch.waiting, second, home].forEach { $0?.isListening = false }
+            [rematch.again, rematch.waiting, second, home].forEach { $0?.isListening = false }
             services.play("ui_stamp", volume: 1, rate: 1, pan: 0); services.feel(.heavy); dancer?.cheer(); soaked?.poke()
-            fx.shout(services.say(RoomWords.start), at: CGPoint(x: window.width / 2, y: window.height * 0.52), .great, hold: 1)
-        } else if new.friend == nil || new.line != old.line, new.line != .fine { hush(); if new.line == .lost { tell(RoomWords.lost) } }
-        else if new.friend?.isHere == false, old.friend?.isHere == true { tell(Say.Room.friendAway) }
-        else if new.friend?.isReady == true, !new.me.isReady, old.friend?.isReady != true, !story.isPractice { tell(Say.Result.friendWants); rematch.beckon(); services.play("ui_join", volume: 0.9, rate: 1, pan: 0.2); services.feel(.success); (story.outcome == .win ? soaked?.poke() : dancer?.cheer()) }
-        else if new.friend?.isReady != true, new.friend?.isHere != false, new.line == .fine { hush() }
+            clearStage(); fx.shout(services.say(RoomWords.start), at: CGPoint(x: plan.post.x * plan.unit + window.width / 2, y: window.height * 0.46), .great, hold: 1); services.announce(services.say(RoomWords.start))
+        } else if wants(new), !wants(old) {
+            rematch.beckon(); services.play("ui_join", volume: 0.9, rate: 1, pan: story.outcome == .win ? 0.4 : -0.4); services.feel(.success)
+            if story.outcome == .win { soaked?.poke() } else if let dancer { dancer.cheer() } else { duel.last?.hit(0.8) }
+            services.announce(services.say(Say.Result.friendWants))
+        } else if new.me.isReady, !old.me.isReady { if story.outcome == .win { dancer?.cheer() } else if let soaked { soaked.poke() } else { duel.first?.puff() } }
+        if new.line == .lost, old.line != .lost { services.announce(services.say(RoomWords.lostLong)) }
+        if isFriendGone, old.friend != nil { services.play("ui_back", volume: 0.8, rate: 0.85, pan: 0); services.announce(services.say(goneWords)) }
+        if new.friend?.isHere == false, old.friend?.isHere == true { services.announce(services.say(new.friend?.isElsewhere == true ? Say.Room.friendAway : Say.Net.friendLost)) }
     }
-    private func tell(_ p: Phrase) { say(p, at: plan.bubble, width: 200 * plan.grow); services.announce(services.say(p)) }
-    private func say(_ p: Phrase, at: CGPoint, width: CGFloat) {
-        hush(); let b = Bubble(services.say(p), size: max(13, 15 * plan.grow), width: width); b.node.position = at; b.node.zPosition = 230; addChild(b.node); b.pop(); bubble = b
-    }
-    private func hush() { guard let b = bubble else { return }; bubble = nil; b.hide(); b.node.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()])) }
 
     // MARK: Time and fingers
 
-    public override func appeared() { services.announce(services.say(story.spoken)) }
+    public override func appeared() {
+        let count = tally.map { services.say(Say.Result.tally.with(["a": String($0.me), "b": String($0.friend)])) } ?? ""
+        services.announce("\(services.say(story.spoken)) \(count)")
+    }
     public override func update(_ dt: Double) {
         clock += dt
         while let c = cues.first, clock >= c.at { cues.removeFirst(); c.play() }
@@ -197,7 +236,7 @@ public final class ResultScreen: Screen {
         backdrop.update(dt); ribbon.step(dt, calm: calm); dancer?.step(dt, calm: calm); soaked?.step(dt, calm: calm); gull.step(dt, calm: calm)
         rows.forEach { $0.step(dt, calm: calm) }; rematch.step(dt, calm: calm)
         duel.forEach { $0.step(dt, push: 0) }
-        if !duel.isEmpty { sparks.isHidden = clock < 0.9; sparks.show(Sprite.duelSpark[Int(clock * 12) % 4]) }
+        if !duel.isEmpty { for (i, s) in sparks.enumerated() { s.isHidden = clock < 0.9; s.show(Sprite.duelSpark[(Int(clock * (calm ? 3 : 12)) + i * 2) % 4]) } }
         props.values.forEach { $0.step(dt, calm: calm) }; fx.update(dt); rain.update(dt)
         nudge -= dt; if nudge <= 0 { nudge = 7; if isOver, !state.me.isReady, !calm { rematch.beckon() } }
         // Nobody can decide: after three minutes both go back to the room.
@@ -225,7 +264,7 @@ public final class ResultScreen: Screen {
             case "wants": r.friend?.isReady = true
             case "asked": r.me.isReady = true
             case "start": r.me.isReady = true; r.friend?.isReady = true
-            case "away": r.friend?.isHere = false
+            case "away": r.friend?.isHere = false; r.friend?.isElsewhere = true
             case "gone": r.friend = nil
             case "lost": r.line = .lost
             default: break

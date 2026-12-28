@@ -109,7 +109,10 @@ public final class MatchScreen: Screen {
     // MARK: Other things
 
     /// The friend has come while I play the computer: a moment later both are in the room.
-    func friendCame() { table.fx.shout(services.say(Say.Room.here), at: table.point(.middle), .golden, hold: 1.3); services.play("ui_join", volume: 1, rate: 1, pan: 0) }
+    func friendCame() {
+        let here = services.say(Say.Room.here)
+        table.fx.shout(here, at: table.point(.middle), .golden, hold: 1.3); services.play("ui_join", volume: 1, rate: 1, pan: 0); services.feel(.success); services.announce(here)
+    }
     public override func command(_ words: [String]) { debug(words) }
-    public override var pictures: [String] { ["bay", "bay_far", "food", "hud", "kitchen", "pranks", "spin", "fx", "lesson"] + (course.cooks + [flow.profile.chef]).map { "\($0)" } }
+    public override var pictures: [String] { ["bay", "bay_far", "sea_high", "food", "hud", "kitchen", "pranks", "spin", "fx", "lesson"] + (course.cooks + [flow.profile.chef]).map { "\($0)" } }
 }

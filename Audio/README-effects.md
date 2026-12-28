@@ -22,6 +22,25 @@ Kitchen: sizzle_loop, sizzle_start (overlaps the loop), press_0..1, flip_0..1 (s
 
 Match: tide_0..2 away from you, small to big; tide_back_0..1 towards you, reaches the pier at 1.04 and 1.44 s; lead_up, lead_down, golden, golden_won, horn, tick_0..1, whistle_start, whistle_end, count_0..2 (played in this order for 3, 2, 1), count_go, sink, stun.
 
-Pranks: float_full, throw, incoming (whistle falls until 1.5 s), gull_call_0..1, gull_flap, gull_steal (snatch at 0.13 s), gull_swat, octopus (jet at 0.33 s), ink_hit, ink_wipe_0..2, ink_clear, roller (crest at 1.5 s), roller_hit, hold (rope is tight at 0.60 s), fish_fly, fish_flop_0..1, fish_throw, fish_slap, puff (round at 0.60 s), clash.
+Pranks: float_full, throw, incoming (whistle falls until 1.5 s), gull_call_0..1, gull_flap, gull_steal (snatch at 0.13 s), gull_swat, octopus (jet at 0.33 s), ink_hit, ink_wipe_0..2, ink_clear, roller (crest at 1.5 s), roller_hit, hold (rope is tight at 0.60 s), fish_fly, fish_flop_0..1, fish_throw, fish_slap, puff (round at 0.60 s), clash, shutter_down (the bar hits the sill at 0.62 s), shutter_up (open at 0.43 s).
+
+The glutton (the big wave that eats burgers): gulp_0..2 (the lump goes down at 0.08 s, a bubble at 0.36 s), chew (three bites, 0.21 s apart), burp_big_0..1 (mouth wide open from 0.09 s, echo of the bay at 0.27 s and 0.54 s), burp_0..2, hic_0..1 (squeak in, bubble at 0.36 s), bleh (the tongue flaps, spits at 0.50 s, then the burger flies), rumble (an empty belly), slurp (ends with a pop at 0.45 s).
 
 Weather: harbour_loop, 12 s.
+
+## Teasing, ducks, hats, streaks
+
+| Sound | When | What it is |
+|---|---|---|
+| `voice_cuven_0..3`, `voice_keel_0..3`, `voice_granny_0..3`, `voice_cook_0..3` | a cook makes a face, laughs, shows off, is poked | 0 tongue out (dog and granny blow a raspberry, captain and Minnow sing the old playground song), 1 a laugh of their own (hyuck, heh heh, cackle, giggle), 2 showing off (howl, miaow, yoo-hoo, ta-daa), 3 poked (yip, mrao, ooh, eek). All shorter than 1 s, so that two a second never pile up |
+| `duck_0..1` | a duck is tapped, a ring swings | squeezed and let go, the reed speaks twice |
+| `duck_falls` | a duck comes from the sky | falling whistle, lands at 0.52 s, squeaks |
+| `hat_on` | a silly hat lands on a head | bonk at 0 s, what sits on it wobbles for half a second |
+| `hat_0..7` | a hat is tapped | bucket, seaweed, pan with egg, nest, boot, octopus, fish head, bell buoy |
+| `hat_off` | the wearer has won and throws it away | cork, whirl, falls into the sea at 0.72 s |
+| `streak_0..3` | the 2nd, 3rd, 4th, 5th superb burger in a row | the ladder of the bell grows by one rung each time |
+| `flame` | the burners turn blue | the gas catches at 0.12 s |
+| `crown` | somebody takes over the lead of the evening | three heralds with very small trumpets, long note at 0.40 s |
+| `air_crash` | two pranks meet in the middle | they meet at 0.24 s, both fall into the sea at 0.88 s |
+| `buoy` | the clock is poked | the little bell in it, water slaps |
+| `poke_0..1` | a finger pokes something soft | belly |

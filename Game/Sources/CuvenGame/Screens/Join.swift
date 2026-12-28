@@ -9,6 +9,7 @@ public final class JoinSheet: Screen {
     private let preview: JoinState?
     private var sheet: Sheet!, words: Lettering?, keys: [PadKey] = [], wait = SKNode(), glass = Sprite.iconWait[0].node()
     private let fields = CodeFields()
+    private var picture: TicketPicture!
     private var action: SignButton!, clock = 0.0, asked = 0.0, lastCount = -1
     /// Moments of wrong codes, kept while the app runs: five in a minute and the pad rests for half a minute.
     private static var misses: [Double] = [], restsUntil = 0.0
@@ -18,7 +19,7 @@ public final class JoinSheet: Screen {
 
     public override func build() {
         sheet = Sheet(self, title: services.say(Say.Join.title)); addChild(sheet.node)
-        sheet.content.addChild(fields.node); sheet.content.addChild(glass); glass.isHidden = true
+        picture = TicketPicture(services); sheet.content.addChild(picture.node); sheet.content.addChild(fields.node); sheet.content.addChild(glass); glass.isHidden = true
         keys = (1 ... 9).map { key(String($0)) } + [key("0"), PadKey(.iconDelete, label: services.say(Phrase("删掉一个数字", "Delete one digit"))) { [weak self] in self?.delete() }]
         keys.forEach { add($0, to: sheet.content) }
         action = SignButton("", .coral) { [weak self] in self?.answer() }; add(action, to: sheet.content); action.isHidden = true
@@ -41,7 +42,7 @@ public final class JoinSheet: Screen {
         center = (from + to) / 2; column = to - from
         fields.node.setScale(k); fields.node.position = CGPoint(x: center, y: 48 * g)
         action.resize(width: 190 * g, height: 54 * g); action.position = CGPoint(x: center, y: -H / 2 + 50 * g)
-        glass.setScale(0.42 * g); write()
+        picture.node.setScale(0.4 * g); picture.node.position = CGPoint(x: center, y: -H / 2 + 112 * g); glass.setScale(0.42 * g); write()
     }
     private var center: CGFloat = 0, column: CGFloat = 300
 
@@ -78,7 +79,7 @@ public final class JoinSheet: Screen {
     private func hear(_ new: JoinState) {
         state = new
         if case .failed(let r) = new {
-            if preview == nil { flow.client = nil }
+            if preview == nil, r != .updateFriend { flow.client = nil }                                  // with an old friend it goes on knocking and enters by itself
             Self.misses = r == .noRoom ? Self.misses.filter { stage.now - $0 < 60 } + [stage.now] : Self.misses
             if case .slow(let s) = r { rest(Double(s)) } else if Self.misses.count >= 5 { rest(30) }
             fields.refuse(calm: services.reduceMotion); services.play("ui_error", volume: 1, rate: 1, pan: 0); services.feel(.error)
@@ -104,10 +105,11 @@ public final class JoinSheet: Screen {
 
     private func refresh() {
         let isResting = { if case .resting = self.state { true } else { false } }(), isFresh = digits.isEmpty || state.isBad
-        fields.isBusy = state == .looking && !services.reduceMotion; if !state.isBad { fields.forget() }
-        fields.show(isResting ? [] : digits, color: state.isBad ? CodeFields.red : state == .found ? CodeFields.green : CodeFields.ink, calm: services.reduceMotion)
+        fields.isBusy = state == .looking && !services.reduceMotion; if !state.isBad || isResting { fields.forget() }
+        fields.show(isResting ? [] : digits, color: state.isBad ? CodeFields.red : state == .found ? CodeFields.green : CodeFields.ink, isOpen: !isResting, calm: services.reduceMotion)
         for (i, k) in keys.enumerated() { k.isEnabled = !isResting && (i != 9 || !isFresh) && (i != 10 || !digits.isEmpty) }
-        if let way { action.isHidden = false; action.set(services.say(way), .coral) } else { action.isHidden = true }
+        picture.show(state.isBad ? [] : digits, isFound: state == .found, calm: services.reduceMotion); picture.appear(way == nil, calm: services.reduceMotion)
+        if let way { if action.isHidden { action.isHidden = false; action.face.run(.pop(duration: 0.34)) }; action.set(services.say(way), .coral) } else { action.isHidden = true }
         glass.isHidden = state != .looking; write()
     }
     private func write() {
@@ -118,7 +120,7 @@ public final class JoinSheet: Screen {
         glass.position = CGPoint(x: center - l.width / 2 - 8 * g, y: 6 * g - 10 * g)
     }
     public override func update(_ dt: Double) {
-        clock += dt; sheet.update(dt); fields.step(dt)
+        clock += dt; sheet.update(dt); fields.step(dt); picture.step(dt, calm: services.reduceMotion)
         if state == .looking {
             glass.show(Sprite.iconWait[Int(clock * 3.5) % 4])
             if clock - asked > 0.4, let a = answerOfServer { hear(a) }
@@ -130,7 +132,8 @@ public final class JoinSheet: Screen {
     public override func touch(_ f: Finger) { sheet.touch(f) }
     public override func back() -> Bool { sheet.close(); return true }
     public override func retire() { sheet.close() }
-    public override func disappeared() { if state == .looking, preview == nil { flow.client?.leave(); flow.client = nil } }
+    /// Closed while a room was being looked for, or while my friend updates his game: nobody knocks any more.
+    public override func disappeared() { if state == .looking || state == .failed(.updateFriend), preview == nil, let c = flow.client, c.state != .online { c.leave(); flow.client = nil } }
 
     /// join <state>: the keypad with six digits that lead to a state of `JoinState.sample`; join empty: nothing typed yet, and six digits lead to "wrong".
     public static func debug(_ words: [String], _ stage: Stage) {

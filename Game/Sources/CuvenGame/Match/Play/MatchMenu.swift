@@ -22,7 +22,8 @@ final class MatchMenu: Screen {
         func toggle(_ p: Phrase, _ icon: Sprite, _ key: WritableKeyPath<Profile, Bool>) -> Toggle {
             let t = Toggle(services.say(p), icon: icon, isSet: flow.profile[keyPath: key], width: 200) { [weak self] on in self?.flow.profile[keyPath: key] = on }; add(t, to: sheet.content); return t
         }
-        switches = [toggle(Say.Settings.music, .iconMusic, \.isMusicOn), toggle(Say.Settings.sound, .iconSound, \.isSoundOn), toggle(Say.Settings.haptic, .iconVibrate, \.isVibrationOn)]
+        switches = [toggle(Say.Settings.music, .iconMusic, \.isMusicOn), toggle(Say.Settings.sound, .iconSound, \.isSoundOn)]
+        if services.canVibrate { switches.append(toggle(Say.Settings.haptic, .iconVibrate, \.isVibrationOn)) }
         show()
     }
     private func show() { signs.forEach { $0.isHidden = isAsking }; switches.forEach { $0.isHidden = isAsking }; sure.forEach { $0.isHidden = !isAsking }; question?.node.isHidden = !isAsking }
@@ -36,7 +37,7 @@ final class MatchMenu: Screen {
         sheet.layout(width: 500 * g, height: 236 * g)
         let w = sheet.size.width, column = (w - 3 * 30 * g) / 2, tall = min(62 * g, (sheet.size.height - 90 * g) / 2)
         for (i, s) in signs.enumerated() { s.resize(width: column, height: tall); s.position = CGPoint(x: -w / 2 + 30 * g + column / 2, y: (i == 0 ? 0.5 : -0.5) * (tall + gap) - 6 * g) }
-        for (i, t) in switches.enumerated() { t.resize(width: column, height: 46 * g); t.position = CGPoint(x: w / 2 - 30 * g - column / 2, y: CGFloat(1 - i) * 52 * g - 6 * g) }
+        for (i, t) in switches.enumerated() { t.resize(width: column, height: 46 * g); t.position = CGPoint(x: w / 2 - 30 * g - column / 2, y: (CGFloat(switches.count - 1) / 2 - CGFloat(i)) * 52 * g - 6 * g) }
         for (i, s) in sure.enumerated() { s.resize(width: column, height: tall); s.position = CGPoint(x: (i == 0 ? -0.5 : 0.5) * (column + gap), y: -sheet.size.height / 2 + 34 * g + tall / 2) }
         question?.node.removeFromParent()
         let q = Lettering(services.say(Say.Menu.sure), size: 30 * g, color: Palette.navy, maxWidth: w - 60 * g); q.node.position.y = sheet.size.height * 0.16; sheet.content.addChild(q.node); question = q

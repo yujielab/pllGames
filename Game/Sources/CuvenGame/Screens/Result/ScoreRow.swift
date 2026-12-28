@@ -11,20 +11,23 @@ final class ScoreRow {
     static let run = 0.42
     /// A number has jumped (0...1 = how far); all numbers stand.
     var ticked: @MainActor (Double) -> Void = { _ in }, done: @MainActor (_ isBest: Bool) -> Void = { _ in }
-    static let mine = Palette.turquoise, his = Palette.hex(0x4A74C9)
+    static let mine = Palette.turquoise, his = Palette.hex(0x5B8BE0)
 
     /// `isBest`: a single golden number, the better of the two, with the head of the cook who made it.
     init(_ word: String, _ values: [Int], tilt: CGFloat, versus: String, isBest: Bool = false, heads: [Chef] = []) {
         self.values = values; self.tilt = tilt; self.isBest = isBest
         turn.addChild(Sprite.scoreBoard.node()); turn.isHidden = true; node.addChild(turn); node.zRotation = tilt
-        let l = Lettering(word, size: 50, color: Palette.foam, maxWidth: 192); l.node.position = CGPoint(x: -106, y: 1); l.node.zPosition = 1; turn.addChild(l.node)
+        let l = Lettering(word, size: 50, color: Palette.foam, face: .hand, outline: (Palette.navy, 3.4), maxWidth: 192); l.node.position = CGPoint(x: -106, y: 1); l.node.zPosition = 1; turn.addChild(l.node)
         if isBest {
             let star = { (x: CGFloat) in Sprite.iconStar.node(at: CGPoint(x: x, y: 2), scale: 0.62, z: 1) }, top = Lettering(String(max(values[0], values[1])), size: 66, face: .digit).width / 2 + 27, x: CGFloat = 104
             digits = [number(Palette.yellow, x: x, size: 66)]
             extras = [star(x - top), values[0] == values[1] ? star(x + top) : head(values[0] > values[1] ? heads[0] : heads[1], x: x + top + 14)]
         } else {
-            digits = [number(Self.mine, x: 62, size: 64), number(Self.his, x: 168, size: 64)]
-            let v = Lettering(versus, size: 34, color: Palette.navy); v.node.position = CGPoint(x: 115, y: 0); v.node.zPosition = 1; turn.addChild(v.node)
+            // two long numbers move apart, so that the word between them stays free
+            let size: CGFloat = values.allSatisfy { $0 > 9 } ? 58 : 64, v = Lettering(versus, size: 34, color: Palette.navy, face: .hand)
+            let side = values.map { max(53, v.width / 2 + 9 + Lettering(String($0), size: size, face: .digit).width / 2) }
+            digits = [number(Self.mine, x: 115 - side[0], size: size), number(Self.his, x: 115 + side[1], size: size)]
+            v.node.position = CGPoint(x: 115, y: 0); v.node.zPosition = 1; turn.addChild(v.node)
         }
         extras.forEach { $0.isHidden = true; turn.addChild($0) }
     }

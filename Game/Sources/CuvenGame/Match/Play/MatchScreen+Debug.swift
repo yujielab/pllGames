@@ -2,7 +2,8 @@ import CuvenCore
 
 /// Commands for pictures and tests.
 extension MatchScreen {
-    /// tide 0.5 · left 25 · chefs 1 2 · floats gull 0.4 ink 1 · parcels 2 · moment <name> [values]
+    /// tide 0.5 · left 25 · chefs 1 2 · floats gull 0.4 ink 1 · rivalfloats 2 · parcels 2 · ping 600 · hint tomato | bell | spot 2 | nothing
+    /// order [golden] BCLTKPhEs · lay 3 | wrong (the next layers lie on the bun at once) · moment <name> [values]
     func debug(_ w: [String]) {
         func number(_ i: Int) -> Double { w.count > i ? Double(w[i]) ?? 0 : 0 }
         func prank(_ i: Int) -> Prank { Prank.allCases.first { w.count > i && "\($0)" == w[i] } ?? Prank(rawValue: Int(number(i))) ?? .gull }
@@ -12,10 +13,39 @@ extension MatchScreen {
         case "chefs": table.me = Chef(wire: Int(number(1))); table.rival = Chef(wire: Int(number(2)))
         case "floats": table.floats = [1, 3].map { Float2(prank($0), fill: min(1, number($0 + 1)), isFull: number($0 + 1) >= 1) }
         case "parcels": table.parcels = Int(number(1))
+        case "rivalfloats": table.rivalFloats = Int(number(1))
+        case "ping": table.ping = number(1)
+        case "order":
+            guard let o = w.last.flatMap(Order.init) else { return }
+            let isGold = w.contains("golden"); if isGold { table.golden = (o, true) }
+            table.kitchen.begin(o); say(.order(o, golden: isGold))
+        case "lay":
+            if w.contains("wrong") { lay(Food.crates.first { $0 != table.kitchen.wanted && !$0.isSauce }) } else { for _ in 0 ..< max(1, Int(number(1))) { lay(table.kitchen.wanted) } }
+            flush()
+        case "hint": kitchen.hint = w.count < 2 ? nil : w[1] == "bell" ? .bell : w[1] == "spot" ? .spot(Int(number(2))) : Food.allCases.first { "\($0)" == w[1] }.map { .crate($0) }
         case "moment": moment(Array(w.dropFirst()))
         case "fx": table.fx.debug(Array(w.dropFirst()))
         default: break
         }
+    }
+    /// The kitchen runs ahead until this layer lies on the bun.
+    private func lay(_ food: Food?) { if let food, table.kitchen.load == nil { Self.lay(food, in: &table.kitchen) } }
+    private static func lay(_ food: Food, in k: inout Kitchen) {
+        let count = k.layers.count
+        for _ in 0 ..< 4000 where k.layers.count == count {
+            if food == .patty { if k.tray.isEmpty { if let i = k.spots.firstIndex(where: { $0 != nil }) { if k.flag(i) >= 1 { k.tap(spot: i) } } else { k.tap(spot: 0) } } }
+            else if let l = k.load { if food.isSauce ? l.amount >= 1 : l.stage == .hanging && abs(l.offset) < 3 { k.release(food) } } else { k.hold(food) }
+            k.step(1 / 120)
+        }
+    }
+    /// A finished burger of this quality: `served 87 [pale|dark|crooked|wrong]`. The words say what has cost the points.
+    private func served(_ quality: Int, _ w: [String]) {
+        var k = Kitchen(); k.begin(Order([.patty])); Self.lay(.patty, in: &k)
+        guard case .served(var s) = k.ring() else { return }
+        let lost = 100 - quality, grade: Grade = quality >= 90 ? .superb : quality >= 75 ? .good : quality >= 50 ? .fair : .oops
+        s.quality = quality; s.grade = grade; if !table.kitchen.layers.isEmpty { s.layers = table.kitchen.layers }; s.neatness = w.contains("crooked") ? lost : 0; s.mistakes = w.contains("wrong") ? lost : 0; s.doneness = s.neatness + s.mistakes > 0 ? 0 : lost
+        for i in s.layers.indices where s.layers[i].beef != nil { s.layers[i].beef = Kitchen.Beef(loss: s.doneness, look: w.contains("pale") ? .pale : w.contains("dark") ? .dark : .good) }
+        say(.served(s))
     }
     /// The name of the moment, then a side (me, rival), a prank (gull, ink, wave, fish) or a number, in any order.
     private func moment(_ w: [String]) {
@@ -29,6 +59,8 @@ extension MatchScreen {
         case "count": say(.count(number))
         case "push": table.tide = max(-1, min(1, table.tide + (who == .me ? 0.12 : -0.12))); say(.pushed(by: who, quality: 92, amount: 0.12, golden: false))
         case "lead": say(.lead(who))
+        case "missing": say(.missing(row: number))
+        case "served": served(number, w)
         case "golden": if let o = Order("BCLTh") { table.golden = (o, side == .me); say(.goldenCalls(o)) }
         case "goldensoon": say(.goldenSoon)
         case "pranksover": table.arePranksOver = true; say(.pranksOver)

@@ -11,7 +11,6 @@ extension RoomScreen {
         if preview != nil { preview?.me.isReady = on } else { wish = (on, 1.5); flow.ready(on) }
     }
     func nextCook(_ step: Int) {
-        guard !state.me.isReady else { return mine.puff() }
         let c = Chef.allCases[(state.me.chef.rawValue + step + 4) % 4]
         if preview != nil { preview?.me.chef = c }
         flow.pick(c); services.announce(services.say(c.name))
@@ -36,11 +35,12 @@ extension RoomScreen {
             services.feel(.tap)
             if isBurger, drop.goal == 0 { drop.velocity += 700; sound("drop_meat", 0.6, .random(in: 0.95 ... 1.1)) }
             else { (isMine ? mine : his)?.pat(); sound("ui_tap", 0.7, isMine ? 1 : 0.8, pan: isMine ? -0.4 : 0.4) }
+            if !isMine, state.friend == nil, notice == nil, !calm { share.face.run(.wiggle(0.04, times: 2)) }            // nobody there? This is how he comes
             return
         }
         guard f.phase == .up, isMine, !(isBurger && drop.goal == 0), notice == nil else { return }
         let dx = f.point.x - f.start.x
-        if f.travel < 14 { nextCook(1) } else if abs(dx) > 40 { nextCook(dx < 0 ? 1 : -1) }
+        if state.me.isReady { fx.note(services.say(RoomWords.first), at: f.point) } else if f.travel < 14 { nextCook(1) } else if abs(dx) > 40 { nextCook(dx < 0 ? 1 : -1) }
     }
 
     /// room <state>: shows a state of `RoomState.sample`; a second command changes the same screen, so the change itself can be seen. room offer: the question for a newcomer; room copy: a tap on the ticket.

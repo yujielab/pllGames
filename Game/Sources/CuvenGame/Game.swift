@@ -6,7 +6,7 @@ public enum Game {
     public static func firstScreen(_ stage: Stage) -> Screen { TitleScreen() }
     /// A room link: cuvenhamburger://r/482913 or https://…/r/482913
     public static func open(_ link: String, _ stage: Stage) {
-        if stage.screen == nil { stage.link = link } else if let code = code(in: link) { stage.flow.visit(code) }
+        if !stage.isBorn { stage.link = link } else if let code = code(in: link) { stage.flow.visit(code) }
     }
     /// The six digits behind "/r/", or nil when the link is none of ours.
     static func code(in link: String) -> String? {
@@ -18,7 +18,7 @@ public enum Game {
     private static var bot: AutoPlayer?
     /// Development only: opens a screen in a chosen state, for pictures and tests.
     /// title · roster · room <state> · join <state> · practice · settings · help · result <variant> · ask · lesson · practise easy|normal|hard · match (a sandbox, see `MatchScreen.debug`)
-    /// server <url> · link <url> · open · code <digits> · ready · chef <n> · left-handed · twice · played · ticket <digits> · bot <skill> <seed> (cooks by itself) · leave · back · nodes; the screen on top hears everything else
+    /// server <url> · link <url> · open · code <digits> · ready · chef <n> · left-handed · twice · played · ticket <digits> · bot <skill> <seed> (cooks by itself) · wake (as if the app had been closed in a room) · leave · back · nodes · spoken (what VoiceOver finds); the screen on top hears everything else
     public static func debug(_ command: String, _ stage: Stage) {
         let w = command.split(separator: " ").map(String.init), rest = Array(w.dropFirst())
         switch w.first {
@@ -40,6 +40,8 @@ public enum Game {
         case "leave": stage.flow.leave()
         case "back": _ = stage.goBack()
         case "nodes": stage.services.announce("nodes \(stage.nodeCount) \(stage.screen.map { "\(type(of: $0))" } ?? "-") \(stage.sheets.count)")
+        case "spoken": for i in stage.reader.items() { stage.services.announce("\(i.kind)\(i.isOn ? "" : " (off)") \(i.text)\(i.value.map { " = " + $0 } ?? "") [\(Int(i.box.minX)) \(Int(i.box.minY)) \(Int(i.box.width)) \(Int(i.box.height))]") }
+        case "wake": stage.flow.comeBack()
         case "server": stage.flow.server = w.count > 1 ? w[1] : Flow.home
         case "link": open(w.count > 1 ? w[1] : "", stage)
         case "chef": stage.flow.profile.chefNumber = w.count > 1 ? Int(w[1]) ?? 0 : 0

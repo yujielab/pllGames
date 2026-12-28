@@ -54,8 +54,8 @@ public final class Effects {
     }
     /// The words of this look have done their work: they burst now instead of later.
     public func hush(_ look: Shout) { shouts.hush(look) }
-    /// A small note that rises and fades, "Not yet".
-    public func note(_ text: String, at p: CGPoint, color: SKColor = Palette.foam) { shouts.note(text, at: p, color: color, window: window, calm: isCalm) }
+    /// A small remark at the thing it is about, "Not yet". A sentence needs a longer `hold`; it is broken into two lines if it has to be.
+    public func note(_ text: String, at p: CGPoint, color: SKColor = Palette.foam, hold: Double = 0.9) { shouts.note(text, at: p, color: color, hold: hold, in: self) }
 
     /// Moves a node along a high arc and hands it back for the landing. The node must have no parent; it is removed at the end.
     /// It stretches along its way, spins `turns` times and grows or shrinks to `shrink`; a shadow follows it on the ground.

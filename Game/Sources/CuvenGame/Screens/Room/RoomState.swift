@@ -45,7 +45,8 @@ public struct RoomState: Equatable, Sendable {
         guard let room = client.room else { return }
         code = room.code
         func cook(_ s: Seat) -> Cook? { room.seats.indices.contains(s.rawValue) ? room.seats[s.rawValue].map { Cook(chef: Chef(wire: $0.ch), isReady: $0.rdy, isHere: $0.on, isElsewhere: $0.isElsewhere, isKnown: $0.ch >= 0) } : nil }
-        me.isReady = cook(client.me)?.isReady ?? false; friend = cook(client.me.other)
+        let isPlaying = room.ph == .play                                                             // the room takes the word back when the match starts, but both have given it
+        me.isReady = cook(client.me)?.isReady ?? false || isPlaying; friend = cook(client.me.other); if isPlaying { friend?.isReady = true }
         door = friend != nil ? .quiet : room.knock == -1 ? .hisIsOld : room.knock == 1 ? .mineIsOld : .quiet
         friend?.isLearning = client.isFriendLearning
     }

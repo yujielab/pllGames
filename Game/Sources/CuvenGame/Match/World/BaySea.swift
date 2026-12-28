@@ -60,25 +60,3 @@ final class BaySea {
         }
     }
 }
-
-/// The sun on the water: a handful of glints that flash up in turns, never two at once in step.
-final class Glints {
-    let node = SKNode()
-    var reach: CGFloat, middle: CGFloat
-    private let area: CGRect
-    private var list: [(node: SKSpriteNode, time: Double, life: Double)] = []
-    init(count: Int, over r: CGRect, color: SKColor? = nil) {
-        area = r; reach = r.width / 2; middle = r.midX
-        for i in 0 ..< count { let n = Sprite.glint[i % 3 == 0 ? 1 : 0].node(); n.alpha = 0; n.blendMode = .add; if let c = color { n.color = c; n.colorBlendFactor = 1 }; node.addChild(n); list.append((n, .random(in: 0 ... 1), 0)) }
-    }
-    func update(_ dt: Double) {
-        for i in list.indices {
-            list[i].time += dt; let l = list[i], n = l.node
-            if l.time > l.life {
-                let y = CGFloat.random(in: 0 ... 1); n.position = CGPoint(x: middle + .random(in: -reach ... reach), y: area.minY + area.height * y); n.setScale(1 - 0.55 * y)
-                list[i].time = -.random(in: 0.1 ... 1.4); list[i].life = .random(in: 0.35 ... 0.8)
-            }
-            n.alpha = list[i].time < 0 ? 0 : 0.9 * sin(.pi * min(1, list[i].time / list[i].life))
-        }
-    }
-}

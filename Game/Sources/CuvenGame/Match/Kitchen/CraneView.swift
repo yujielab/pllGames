@@ -15,8 +15,10 @@ final class CraneView {
     var cue: (Cue) -> Void = { _ in }
     enum Cue { case caught(Food) }
 
-    /// Below the ring of the hook lies the platform; the rope leaves the trolley here; the ring never comes nearer to the rail than this.
-    private static let platform = 152.0, exit = -60.0, shortest = -80.0
+    /// Below the ring of the hook lies the platform; the rope leaves the trolley here.
+    private static let platform = 152.0, exit = -60.0
+    /// The ring never comes nearer to the rail than this. Above a finished burger it is pulled up behind the trolley.
+    private var shortest = -80.0
     /// Share of the way over which the hook runs to meet the food, and part of the carrying time after which it has it.
     private static let reach = 0.42, meets = 0.46
 
@@ -44,6 +46,8 @@ final class CraneView {
         let n = f.load.node(scale: node.xScale); n.zRotation = load.zRotation; let p = CGPoint(x: node.position.x + load.position.x * node.xScale, y: node.position.y + load.position.y * node.yScale)
         letGo(); return (n, p)
     }
+    /// The counter has come to a stop: the hook flies up a little further.
+    func jump() { low.velocity += 520; free.velocity += 130; nod.velocity += 2 }
     /// The hook is lighter now and springs up.
     private func letGo() { held = nil; free.value = Double(at.x); free.velocity = max(-900, min(900, Double(speed.dx))); low.velocity += 620; lag.velocity += speed.dx >= 0 ? 6 : -6; nod.velocity += 2 }
     private func local(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - node.position.x) / node.xScale, y: (p.y - node.position.y) / node.yScale) }
@@ -55,12 +59,13 @@ final class CraneView {
         guard let plan else { return }
         time += dt
         let bun = Double(width / node.xScale), stack = Double(local(top).y), l = k.load.flatMap { $0.stage == .falling ? nil : $0 }
-        low.goal = min(Self.shortest - Self.platform, max(stack + (l?.food.isSauce == true ? 104 : 92), -430)) - (k.isStunned ? 14 : 0)
-        low.step(dt); if low.value > Self.shortest - Self.platform + 12 { low.value = Self.shortest - Self.platform + 12; low.velocity = min(0, low.velocity) }
+        shortest = k.isComplete ? -12 : -80; let most = shortest - Self.platform
+        low.goal = min(most, max(stack + (l?.food.isSauce == true ? 104 : 92), -430)) - (k.isStunned ? 14 : 0)
+        low.step(dt); if low.value > most + 12, low.velocity > 0 { low.velocity = 0 }
         if l == nil, held != nil { letGo() }
         let old = at
         if let l { carry(l, k, bun, plan, dt) } else {
-            free.goal = calm ? 0 : 5 * sin(time * 0.83) + 3 * sin(time * 1.9) + rock * 700; free.step(dt); car.goal = 0; at = hang(free.value)
+            free.goal = calm ? 0 : 5 * sin(time * 0.83) + 3 * sin(time * 1.9) + rock * 700; free.damping = calm ? 0.5 : 0.1; free.step(dt); car.goal = 0; at = hang(free.value)
         }
         car.step(dt); nod.goal = max(-0.12, min(0.12, -car.velocity * 0.00016)); nod.step(dt)
         if dt > 0 { speed = CGVector(dx: Double(at.x - old.x) / dt, dy: Double(at.y - old.y) / dt) }
@@ -92,7 +97,7 @@ final class CraneView {
 
     private func draw(_ l: Kitchen.Load?, _ k: Kitchen, _ calm: Bool) {
         let long = max(60, Self.exit - Double(at.y)), straight = asin(max(-0.7, min(0.7, (Double(at.x) - car.value) / hypot(long, Double(at.x) - car.value))))
-        let a = straight + lag.value * 0.5 + lag.goal * 0.5, ring = CGPoint(x: Double(at.x) - Self.platform * sin(a), y: min(Double(at.y) + Self.platform * cos(a), Self.shortest + 14))
+        let a = straight + lag.value * 0.5 + lag.goal * 0.5, ring = CGPoint(x: Double(at.x) - Self.platform * sin(a), y: min(Double(at.y) + Self.platform * cos(a), shortest + 14))
         trolley.position.x = car.value; trolley.zRotation = calm ? 0 : nod.value
         hook.position = ring; hook.zRotation = a; front.position = ring; front.zRotation = a
         rope.hang(from: CGPoint(x: car.value + 60 * sin(trolley.zRotation), y: Self.exit), to: ring, bow: calm ? 0 : max(-14, min(14, Double(speed.dx) * 0.014)))

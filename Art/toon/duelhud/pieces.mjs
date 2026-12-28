@@ -53,6 +53,15 @@ export function barWave(p = 0, { his = false } = {}) {
   return g.def + `<mask id="${id}" maskUnits="userSpaceOnUse" x="${-WAVE_HALF}" y="-80" width="${2 * WAVE_HALF}" height="160"><rect x="${-WAVE_HALF}" y="-80" width="${2 * WAVE_HALF}" height="160" fill="${g.url}"/></mask><g mask="url(#${id})">` +
     clip(D, art + `<path d="${hi()}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/>`) + wl(up, 0, 4.8) + wl(up, -2.7, 3) + wl(dn, 0, 4.8) + wl(dn, 4, 7) + '</g>';
 }
+// a push on its way through the tube: the glass swells around it. Plain water at both ends, so that it can run along the bar on top of its own water
+export function barBulge({ his = false } = {}) {
+  const dir = his ? -1 : 1, c = his ? HIS : MINE, H = 92, swell = x => { const q = Math.abs(x) / 82; return R + (q < 1 ? 13.500 * Math.cos(q * Math.PI / 2) ** 2 : 0); }, up = [], dn = [];
+  for (let x = -H; x <= H; x += 4) { up.push([x, -swell(x)]); dn.push([x, swell(x)]); }
+  const D = poly([...up, ...dn.slice().reverse()]), rows = g => g.def.replace('<linearGradient ', '<linearGradient gradientUnits="userSpaceOnUse" ').replace(/x1="0" y1="0" x2="0" y2="1"/, `x1="0" y1="${-R}" x2="0" y2="${R}"`), g = grad(c, his ? .12 : .28), s = shadeRows(), id = uid('bu'), m = K.linear([[0, '#fff', 0], [.1, '#fff', 1], [.9, '#fff', 1], [1, '#fff', 0]], { x2: 1, y2: 0 });
+  const wl = (a, k, w) => `<path d="${poly(a.map(([x, y]) => [x, y + k]), false)}" fill="none" stroke="${INK}" stroke-width="${w}"/>`, chev = (x, o) => `<path d="M${dir * (x - 12)} -17L${dir * (x + 5)} 0L${dir * (x - 12)} 17" fill="none" stroke="${mix(c.glow, '#FFFFFF', .6)}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`;
+  const art = rows(g) + rows(s) + `<rect x="${-H - 9}" y="-60" width="${2 * H + 18}" height="120" fill="${g.url}"/><rect x="${-H - 9}" y="-60" width="${2 * H + 18}" height="120" fill="${s.url}"/>` + chev(-22, .5) + chev(2, .8) + chev(26, .98) + [[-44, 20, 4.500], [-56, 6, 3], [46, -24, 3.400]].map(([x, y, r]) => `<circle cx="${dir * x}" cy="${y}" r="${r}" fill="#FFFDF6" stroke="${INK}" stroke-width="2.6"/>`).join('');
+  return m.def + `<mask id="${id}" maskUnits="userSpaceOnUse" x="${-H}" y="-80" width="${2 * H}" height="160"><rect x="${-H}" y="-80" width="${2 * H}" height="160" fill="${m.url}"/></mask><g mask="url(#${id})">` + clip(D, art + `<path d="${poly(up.filter(([x]) => x > -46 && x < 40).map(([x, y]) => [x, y + 9]), false)}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"/>`) + wl(up, 0, 4.8) + wl(up, -2.7, 3) + wl(dn, 0, 4.8) + wl(dn, 4, 7) + '</g>';
+}
 // rope slung around the middle of the tube, the clock hangs on it
 export const barRope = () => rope([[-1, -R - 5], [-5, 0], [0, R + 14]], 12);
 export function portholeRing(r = 51) {
