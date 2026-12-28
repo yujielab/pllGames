@@ -14,9 +14,11 @@ public enum Game {
         let digits = link[r.upperBound...].prefix(6)
         return digits.count == 6 && digits.allSatisfy(("0" ... "9").contains) && digits.first != "0" ? String(digits) : nil
     }
+    /// Development only.
+    private static var bot: AutoPlayer?
     /// Development only: opens a screen in a chosen state, for pictures and tests.
     /// title · roster · room <state> · join <state> · practice · settings · help · result <variant> · ask · lesson · practise easy|normal|hard · match (a sandbox, see `MatchScreen.debug`)
-    /// server <url> · link <url> · open · code <digits> · ready · chef <n> · left-handed · twice · played · ticket <digits> · leave · back · nodes; the screen on top hears everything else
+    /// server <url> · link <url> · open · code <digits> · ready · chef <n> · left-handed · twice · played · ticket <digits> · bot <skill> <seed> (cooks by itself) · leave · back · nodes; the screen on top hears everything else
     public static func debug(_ command: String, _ stage: Stage) {
         let w = command.split(separator: " ").map(String.init), rest = Array(w.dropFirst())
         switch w.first {
@@ -44,6 +46,7 @@ public enum Game {
         case "left-handed": stage.flow.profile.isLeftHanded = true; stage.screen?.layout()
         case "twice": stage.flow.profile.tapsTwice = true
         case "ticket": stage.flow.profile.lastRoom = rest.first
+        case "bot": let p = AutoPlayer(stage, skill: Double(rest.first ?? "") ?? 0.8, seed: rest.count > 1 ? Int(rest[1]) ?? 1 : 1); p.play(); bot = p
         case "played": stage.flow.profile.hasPlayed = true; stage.flow.profile.hasLearnt = true
         default: (stage.sheets.last ?? stage.screen)?.command(w)
         }

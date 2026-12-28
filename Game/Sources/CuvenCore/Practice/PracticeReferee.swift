@@ -5,7 +5,8 @@ struct PracticeReferee {
     static let code = "100000"
     let rules: Rules
     private(set) var now = 0
-    private(set) var phase = Wire.Phase.lobby, match = 0, game: Wire.Game?
+    private(set) var phase = Wire.Phase.lobby, match = 0
+    var game: Wire.Game?
     private(set) var seats: [Wire.Player?] = [nil, nil]
     /// What he has to say, `to` nil = to both. Emptied by whoever carries the messages.
     var mail: [(to: Int?, message: Wire.Down)] = []
@@ -36,8 +37,10 @@ struct PracticeReferee {
 
     // MARK: Coming, going, starting
 
+    /// Somebody takes a seat, or comes back to his own: then nothing is forgotten.
     mutating func enter(_ seat: Int, chef: Int, aid: Bool) {
-        seats[seat] = Wire.Player(ch: chef, on: true, rdy: false, aid: aid ? 1 : 0); counted[seat] = 0; tellRoom()
+        if seats[seat] == nil { seats[seat] = Wire.Player(ch: chef, on: true, rdy: false, aid: aid ? 1 : 0); counted[seat] = 0 }
+        tellRoom()
     }
     private mutating func tellRoom() { for s in 0 ... 1 where seats[s] != nil { mail.append((s, .room(room(for: s)))) } }
 
@@ -109,7 +112,7 @@ struct PracticeReferee {
         return nil
     }
     private mutating func decideGold() {
-        let first = match % 2                                                // of two that are equal in everything
+        let first = 1 - match % 2                                            // of two that are equal in everything, as in the room on the server
         let c = claims.sorted { ($0.at, -$0.quality, $0.seat ^ first) < ($1.at, -$1.quality, $1.seat ^ first) }
         claims = []; goldDue = nil; game?.gold.w = c.first?.seat ?? -1
         for (i, x) in c.enumerated() { burger(x.seat, Referee.golden, size: game?.gold.o.count ?? 0, x.quality, x.at, golden: i == 0) }

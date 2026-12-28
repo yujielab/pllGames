@@ -3,8 +3,17 @@ import SpriteKit
 
 /// Words that only the room needs.
 enum RoomWords {
-    static let opening = Phrase("正在开门", "Opening the room"), lost = Phrase("网断了，正在连回来", "No signal, reconnecting"), start = Phrase("开打！", "Here we go!")
-    static let empty = Phrase("还没来", "Not here yet"), choosing = Phrase("还在挑人物", "Still choosing"), away = Phrase("离开了一下", "Stepped out")
+    /// On the big board: one or two words, dots follow while something is awaited. VoiceOver says the long sentences of `Say`.
+    static let opening = Phrase("正在开门", "Opening"), wait = Phrase("等朋友来", "Waiting"), hold = Phrase("等朋友回来", "Hold on"), lost = Phrase("正在重连", "Reconnecting"), start = Phrase("开打！", "Here we go!")
+    static let lostLong = Phrase("网断了，正在连回来。", "No signal. Reconnecting.")
+    /// Under a name plate.
+    static let empty = Phrase("还没来", "Not here yet"), choosing = Phrase("还在挑人物", "Still choosing"), away = Phrase("离开了一下", "Stepped out"), learning = Phrase("在学做汉堡，马上来", "Taking a quick lesson"), coming = Phrase("马上来", "On the way"), offline = Phrase("掉线了", "Offline"), updating = Phrase("在更新游戏", "Updating the game")
+    /// On the strip under the ticket.
+    static let left = Phrase("朋友走了，可以再发一次", "Your friend left. Send it again?"), hisOld = Phrase("朋友要先更新，房间给你们留着", "Your friend must update. The room stays open.")
+    /// The noses meet because I have come in, not my friend.
+    static let met = Phrase("碰头了！", "There you are!")
+    static let friendReady = Phrase("朋友准备好了", "Your friend is ready")
+    static let next = Phrase("下一个人物", "Next chef"), previous = Phrase("上一个人物", "Previous chef")
 }
 
 /// The big coral board at the top. It turns over when its words change, and lets three dots jump while something is awaited.
@@ -12,13 +21,18 @@ final class RoomHeadline {
     let node = SKNode()
     private let board = Sprite.headlineCoral.node(), turn = SKNode()
     private var word: Lettering?, dots: [Lettering] = [], text = "", clock = 0.0
+    /// Seconds for which the board is blank, and what it will say afterwards.
+    private var quiet = 0.0, later: (text: String, isWaiting: Bool)?
     init() { turn.addChild(board); node.addChild(turn) }
 
+    /// Something louder is shouted in front of the board: its words make room.
+    func rest(_ seconds: Double) { quiet = seconds; later = later ?? (text, !dots.isEmpty); text = ""; turn.removeAllActions(); turn.yScale = 1; write(false) }
     func say(_ s: String, dots isWaiting: Bool, atOnce: Bool) {
+        if quiet > 0 { later = (s, isWaiting); return }
         guard s != text else { return }
         text = s
         if atOnce { write(isWaiting) } else {
-            turn.run(.sequence([SKAction.scaleY(to: 0.02, duration: 0.11).eased(Ease.into), .call { [weak self] in self?.write(isWaiting) }, SKAction.scaleY(to: 1, duration: 0.34).eased { Ease.back($0, 3.2) }]), withKey: "turn")
+            turn.run(.sequence([SKAction.scaleY(to: 0.02, duration: 0.11).eased(Ease.into), .call { [weak self] in self?.write(isWaiting) }, SKAction.scaleY(to: 1, duration: 0.34) { Ease.back($0, 3.2) }]), withKey: "turn")
         }
     }
     private func write(_ isWaiting: Bool) {
@@ -32,25 +46,22 @@ final class RoomHeadline {
             dots.append(d); turn.addChild(d.node)
         }
     }
-    func step(_ dt: Double) {
+    func step(_ dt: Double, calm: Bool) {
         clock += dt
-        for (i, d) in dots.enumerated() { let t = (clock * 1.1 - Double(i) * 0.16).truncatingRemainder(dividingBy: 1); d.node.position.y = t > 0 && t < 0.4 ? CGFloat(sin(t / 0.4 * .pi)) * 16 : 0 }
+        if quiet > 0 { quiet -= dt; if quiet <= 0, let next = later { later = nil; say(next.text, dots: next.isWaiting, atOnce: false) } }
+        // calm: the dots appear one after the other instead of jumping
+        for (i, d) in dots.enumerated() { if calm { d.node.alpha = Int(clock * 1.6) % 4 > i ? 1 : 0.25; continue }; let t = (clock * 1.1 - Double(i) * 0.16).truncatingRemainder(dividingBy: 1); d.node.position.y = t > 0 && t < 0.4 ? CGFloat(sin(t / 0.4 * .pi)) * 16 : 0 }
     }
 }
 
-/// One line on a strip of paper under the ticket: how the friend gets in; for a few seconds also what has just happened.
+/// One line on a strip of paper under the ticket: how the friend gets in, or why he cannot; for a few seconds also what has just happened.
 final class RoomHint {
-    let node = SKNode()
-    private let usual: String
+    let strip = Strip()
+    var usual: String { didSet { if usual != oldValue, left <= 0 { text = usual; write(); strip.hop() } } }
     private var text = "", left = 0.0, width: CGFloat = 300, size: CGFloat = 14
     init(_ s: any Services) { usual = s.say(Say.Room.how); text = usual }
     func fit(width: CGFloat, size: CGFloat) { self.width = width; self.size = size; write() }
-    func flash(_ s: String, seconds: Double) { left = seconds; text = s; write(); node.children.first?.run(.squash(amount: 0.3)) }
+    func flash(_ s: String, seconds: Double) { left = seconds; text = s; write(); strip.hop() }
     func step(_ dt: Double) { if left > 0 { left -= dt; if left <= 0 { text = usual; write() } } }
-    private func write() {
-        node.removeAllChildren(); let body = SKNode(); node.addChild(body)
-        let l = Lettering(text, size: size, color: Palette.navy, face: .text, maxWidth: width - size * 1.6), k = size * 1.6 / 52
-        let b = Slices.card(width: (l.width + size * 1.8) / (k * 0.42), height: size * 1.75 / (k * 0.42)); b.setScale(k * 0.42); l.node.zPosition = 1
-        body.addChild(b); body.addChild(l.node)
-    }
+    private func write() { strip.write(text, size: size, width: width) }
 }

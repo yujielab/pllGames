@@ -6,16 +6,17 @@ import SpriteKit
 final class RoomTicket {
     let button: Button
     private let paper = Sprite.ferryTicket.node(), badge = SKNode(), label: Lettering, tick = Sprite.tick.node(scale: 1.5, z: 3)
+    private let copyWord: String
     private var digits: [Lettering] = [], code: [Character] = [], stopped = 0, clock = 0.0, beat = -1, nextStop = 0.0
     /// Told for every digit that stops.
     var clicked: @MainActor (Int) -> Void = { _ in }
-    private static let places: [CGFloat] = [-168, -118, -68, 0, 50, 100]
+    private static let places: [CGFloat] = [-161, -114, -67, -5, 42, 89]
 
     init(_ services: any Services, copy: @escaping @MainActor () -> Void) {
-        let face = SKNode(); face.addChild(paper)
-        label = Lettering(services.say(Say.Room.code), size: 34, color: Palette.navy, maxWidth: 190); label.node.position = CGPoint(x: -44, y: 60); label.node.zPosition = 1; face.addChild(label.node)
+        let face = SKNode(); face.addChild(paper); copyWord = services.say(Say.Room.copy)
+        label = Lettering(services.say(Say.Room.code), size: 38, color: Palette.navy, maxWidth: 190); label.node.position = CGPoint(x: -44, y: 59); label.node.zPosition = 1; face.addChild(label.node)
         for x in Self.places {
-            let d = Lettering("0", size: 92, color: Palette.navy, face: .digit); d.node.position = CGPoint(x: x, y: -14); d.node.zPosition = 1; d.node.alpha = 0.35; digits.append(d); face.addChild(d.node)
+            let d = Lettering("0", size: 85, color: Palette.navy, face: .digit); d.node.position = CGPoint(x: x, y: -14); d.node.zPosition = 1; d.node.alpha = 0.35; digits.append(d); face.addChild(d.node)
         }
         let key = Sprite.key.node(scale: 0.62), icon = Sprite.iconCopy.node(at: CGPoint(x: 0, y: 3), scale: 0.5, z: 1); badge.addChild(key); badge.addChild(icon); badge.position = CGPoint(x: 172, y: -78); badge.zPosition = 2; face.addChild(badge)
         tick.position = CGPoint(x: 172, y: -76); tick.isHidden = true; face.addChild(tick)
@@ -28,7 +29,7 @@ final class RoomTicket {
     func show(_ text: String?) {
         let new = Array(text ?? ""); guard new != code else { return }
         code = new; stopped = 0; nextStop = clock + 0.25; button.isListening = false
-        digits.forEach { $0.node.alpha = 0.35 }; button.label = new.map(String.init).joined(separator: " ")
+        digits.forEach { $0.node.alpha = 0.35 }; button.label = "\(label.text) \(new.map(String.init).joined(separator: " ")). \(copyWord)"
     }
     /// All digits at once, for a screen that opens with a known room.
     func settle() { guard code.count == digits.count else { return }; for (i, c) in code.enumerated() { digits[i].set(String(c)); digits[i].node.alpha = 1 }; stopped = 6; button.isListening = true }

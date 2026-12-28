@@ -47,8 +47,8 @@ export const hookFront = () => ro([-6, 66], [-HALF - 1, SURFACE + 10]) + ro([5, 
 // clapper with its cord and wooden knob, hangs behind the bell and swings by itself
 export function bellCord() {
   const F = new Fig({ contour: 4.4, dx: 2, dy: 3 });
-  F.raw(rope([[1, 124], [0, 138]], 8.5, { contour: 2.2 }));
-  F.part(C([[-9, 137], [0, 133], [10, 137], [12, 147], [5, 156], [-6, 156], [-12, 147]]), { fill: '#F0CB8B', shade: '#B5733A', glow: '#FFF3CF', sx: 4, sy: 4, blur: 2, lx: 3, ly: 3, w: 4, over: line([[-9, 143], [0, 146], [10, 142]], 2.4, { color: '#A8662F' }) + line([[-8, 150], [0, 153], [8, 149]], 2.4, { color: '#A8662F' }) });
+  F.raw(rope([[1, 124], [0, 144]], 8.5, { contour: 2.2 }));
+  F.part(C([[-9, 142], [0, 138], [10, 142], [12, 152], [5, 161], [-6, 161], [-12, 152]]), { fill: '#F0CB8B', shade: '#B5733A', glow: '#FFF3CF', sx: 4, sy: 4, blur: 2, lx: 3, ly: 3, w: 4, over: line([[-9, 148], [0, 151], [10, 147]], 2.4, { color: '#A8662F' }) + line([[-8, 155], [0, 158], [8, 154]], 2.4, { color: '#A8662F' }) });
   F.part(ellipse(1, 118, 13, 12), { ...BRASS, fill: '#E9A027', w: 4.6, sx: 5, sy: 5, blur: 3, lx: 3, ly: 3, over: shine(-4, 121, 3, 2.2, -20, .95) });
   return String(F);
 }

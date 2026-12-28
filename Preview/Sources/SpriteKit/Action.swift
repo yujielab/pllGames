@@ -15,10 +15,16 @@ public class SKAction {
     public var speed: CGFloat = 1
     public var timingMode = SKActionTimingMode.linear
     public var timingFunction: SKActionTimingFunction?
+    /// Set by the host: what works here but not on a phone.
+    nonisolated(unsafe) public static var complain: (String) -> Void = { _ in }
+    nonisolated(unsafe) private static var hasComplained = false
     init(_ kind: Kind, _ duration: TimeInterval = 0) { self.kind = kind; self.duration = duration }
 
     func ease(_ t: Double) -> Double {
-        if let f = timingFunction { return Double(f(Float(t))) }
+        if let f = timingFunction {
+            let v = Double(f(Float(t))); if v < -0.002 || v > 1.002, !Self.hasComplained { Self.hasComplained = true; Self.complain("a timing function leaves 0 ... 1, the phone cuts it off: use the actions with curve:") }
+            return max(0, min(1, v))
+        }
         switch timingMode { case .linear: return t; case .easeIn: return t * t; case .easeOut: return t * (2 - t); case .easeInEaseOut: return t * t * (3 - 2 * t) }
     }
 
@@ -40,7 +46,7 @@ public class SKAction {
     public class func fadeAlpha(to a: CGFloat, duration: TimeInterval) -> SKAction { SKAction(.tween { n in let s = n.alpha; return { n, t in n.alpha = s + (a - s) * t } }, duration) }
     public class func fadeIn(withDuration d: TimeInterval) -> SKAction { fadeAlpha(to: 1, duration: d) }
     public class func fadeOut(withDuration d: TimeInterval) -> SKAction { fadeAlpha(to: 0, duration: d) }
-    public class func resize(toWidth w: CGFloat, height h: CGFloat, duration: TimeInterval) -> SKAction { SKAction(.tween { n in let s = (n as? SKSpriteNode)?.size ?? .zero; return { n, t in (n as? SKSpriteNode)?.size = CGSize(width: s.width + (w - s.width) * t, height: s.height + (h - s.height) * t) } }, duration) }
+    public class func resize(toWidth w: CGFloat, height h: CGFloat, duration: TimeInterval) -> SKAction { SKAction(.tween { n in let s = (n as? SKSpriteNode)?.size ?? .zero, w = w * abs(n.xScale), h = h * abs(n.yScale); return { n, t in (n as? SKSpriteNode)?.size = CGSize(width: s.width + (w - s.width) * t, height: s.height + (h - s.height) * t) } }, duration) }
     public class func colorize(withColorBlendFactor f: CGFloat, duration: TimeInterval) -> SKAction { SKAction(.tween { n in let s = (n as? SKSpriteNode)?.colorBlendFactor ?? 0; return { n, t in (n as? SKSpriteNode)?.colorBlendFactor = s + (f - s) * t } }, duration) }
     public class func colorize(with c: UIColor, colorBlendFactor f: CGFloat, duration: TimeInterval) -> SKAction {
         SKAction(.tween { n in let s = (n as? SKSpriteNode)?.colorBlendFactor ?? 0, k = (n as? SKSpriteNode)?.color ?? c; return { n, t in (n as? SKSpriteNode)?.color = k.mixed(with: c, t); (n as? SKSpriteNode)?.colorBlendFactor = s + (f - s) * t } }, duration)
@@ -66,53 +72,48 @@ public class SKAction {
     public class func repeatForever(_ a: SKAction) -> SKAction { SKAction(.forever(a), .infinity) }
 }
 
-/// One action at work on one node.
+/// One action at work on one node. All the rules here were measured on a phone (`.github/lab.sh facts`, Preview/facts.mjs compares):
+/// an action starts with the frame in which it is seen for the first time, at time 0; a list goes on to its next action only with time left over;
+/// time left over is passed on; a timing function is cut off at 0 and 1 and bends the time of a whole list.
 @MainActor final class ActionRun {
     let action: SKAction
-    private var clock = 0.0, index = 0, apply: ((SKNode, Double) -> Void)?, subs: [ActionRun?] = []
+    private var index = 0, used = 0.0, apply: ((SKNode, Double) -> Void)?, subs: [ActionRun?] = []
     init(_ a: SKAction) { action = a }
-    /// Moves on by dt. Returns the time that is left over when the action has ended, else nil.
-    func step(_ node: SKNode, _ dt: Double) -> Double? {
-        let d = dt * action.speed
-        func rest(_ over: Double) -> Double { action.speed > 0 ? over / action.speed : 0 }
+    /// Brings the action to the moment `time` after its start. Returns the time that is left over when it has ended, else nil.
+    func update(_ node: SKNode, _ time: Double) -> Double? {
+        let d = action.duration, v = action.speed
+        guard v > 0 else { return nil }
+        let t = time * v
+        func rest(_ over: Double) -> Double { max(0, over) / v }
+        /// The time inside of a list, bent by its curve.
+        func bent() -> Double { d > 0 && d.isFinite && (action.timingFunction != nil || action.timingMode != .linear) && t < d ? action.ease(t / d) * d : t }
+        /// One after the other: `next(i)` is the i-th action, nil at the end.
+        func row(_ next: (Int) -> SKAction?) -> Double? {
+            let u = bent(); var rounds = 0
+            while let a = next(index) {
+                if subs.isEmpty { subs = [ActionRun(a)] }
+                guard let over = subs[0]!.update(node, u - used) else { return nil }
+                used = u - over; index += 1; subs = []; rounds += 1
+                if next(index) != nil, over <= 0 || rounds > 1000 { return nil }
+            }
+            return rest(t - used)
+        }
         switch action.kind {
-        case .call(let f): f(); return dt
-        case .touch(let f): f(node); return dt
-        case .wait: clock += d; return clock >= action.duration ? rest(clock - action.duration) : nil
+        case .call(let f): f(); return time
+        case .touch(let f): f(node); return time
+        case .wait: return t >= d ? rest(t - d) : nil
         case .tween(let make):
             if apply == nil { apply = make(node) }
-            clock += d; let done = clock >= action.duration
-            apply!(node, done ? action.ease(1) : action.ease(clock / action.duration)); return done ? rest(clock - action.duration) : nil
-        case .custom(let f): clock += d; f(node, min(clock, action.duration)); return clock >= action.duration ? rest(clock - action.duration) : nil
-        case .sequence(let list):
-            var left = d
-            while index < list.count {
-                if subs.isEmpty { subs = [ActionRun(list[index])] }
-                guard let over = subs[0]!.step(node, left) else { return nil }
-                left = over; index += 1; subs = []
-            }
-            return rest(left)
+            apply!(node, action.ease(d > 0 ? min(1, max(0, t / d)) : 1)); return t >= d ? rest(t - d) : nil
+        case .custom(let f): f(node, min(max(0, t), d)); return t >= d ? rest(t - d) : nil
+        case .sequence(let list): return row { $0 < list.count ? list[$0] : nil }
+        case .times(let a, let n): return row { $0 < n ? a : nil }
+        case .forever(let a): return row { _ in a }
         case .group(let list):
-            if clock == 0, subs.isEmpty { subs = list.map { ActionRun($0) } }
-            clock += d; var least = d
-            for i in subs.indices { if let r = subs[i] { if let over = r.step(node, d) { subs[i] = nil; least = min(least, over) } } }
-            return subs.allSatisfy { $0 == nil } ? rest(least) : nil
-        case .times(let a, let n):
-            var left = d
-            while index < n {
-                if subs.isEmpty { subs = [ActionRun(a)] }
-                guard let over = subs[0]!.step(node, left) else { return nil }
-                left = over; index += 1; subs = []
-            }
-            return rest(left)
-        case .forever(let a):
-            var left = d, rounds = 0
-            while rounds < 1000 {
-                if subs.isEmpty { subs = [ActionRun(a)] }
-                guard let over = subs[0]!.step(node, left) else { return nil }
-                subs = []; rounds += 1; if over >= left && a.duration <= 0 { return nil }; left = over
-            }
-            return nil
+            if index == 0 { subs = list.map { ActionRun($0) }; index = 1; used = .infinity }
+            let u = bent()
+            for i in subs.indices { if let r = subs[i], let over = r.update(node, u) { subs[i] = nil; used = min(used, over) } }
+            return subs.allSatisfy { $0 == nil } ? rest(used == .infinity ? t : min(used, t)) : nil
         }
     }
 }

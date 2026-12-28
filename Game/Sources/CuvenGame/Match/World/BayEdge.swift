@@ -5,7 +5,7 @@ final class BayEdge {
     /// Planks and splashes. Origin = middle of the window.
     let node = SKNode()
     let awning = Sprite.awning.node()
-    private let planks = Sprite.counter.node(), spray = Splashes()
+    private let planks = Sprite.counter.node(), spray = Splashes(drying: 1.5)
     private var time = 0.0, frame: BayFrame?
 
     init() { node.addChild(planks); node.addChild(spray.node); spray.node.zPosition = 1 }

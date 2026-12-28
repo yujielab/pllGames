@@ -9,7 +9,7 @@ public final class SignButton: Button {
         var up: Sprite { self == .coral ? .signCoral : self == .sea ? .signSea : .signCream }
         var down: Sprite { self == .coral ? .signCoralDown : self == .sea ? .signSeaDown : .signCreamDown }
     }
-    private let board: Slices, words = SKNode(), picture: SKSpriteNode?
+    private let board: Slices, words = SKNode(), icon: Sprite?, picture: SKSpriteNode?
     private var word: Lettering?, look: Look, text: String
     public private(set) var size: CGSize
     /// Size of the letters as a part of the height.
@@ -17,7 +17,7 @@ public final class SignButton: Button {
 
     public init(_ text: String, _ look: Look = .coral, width: CGFloat = 200, height: CGFloat = 60, icon: Sprite? = nil, share: CGFloat = 0.42, action: @escaping @MainActor () -> Void) {
         self.share = share; self.look = look; self.text = text; size = CGSize(width: width, height: height)
-        board = Slices.sign(look.up, width: 420); picture = icon?.node()
+        board = Slices.sign(look.up, width: 420); self.icon = icon; picture = icon?.node()
         let face = SKNode(); face.addChild(board); face.addChild(words); words.zPosition = 1
         super.init(face, area: .zero, label: text, action: action)
         if let picture { words.addChild(picture) }
@@ -36,6 +36,8 @@ public final class SignButton: Button {
         self.text = text; label = text; if let look { self.look = look }
         board.show(isDown ? self.look.down : self.look.up); write(); face.run(.squash())
     }
+    /// Width that this word needs without being made smaller, as a multiple of the height.
+    public var need: CGFloat { Lettering(text, size: share).width + 0.8 + (icon == nil ? 0 : 0.72) }
     public override func pressed(_ on: Bool) { board.show(on ? look.down : look.up); place() }
 
     private func write() {
@@ -43,9 +45,9 @@ public final class SignButton: Button {
         let h = size.height, room = size.width - h * 0.8 - (picture == nil ? 0 : h * 0.62)
         let l = Lettering(text, size: h * share, color: look == .cream ? Palette.navy : Palette.foam, outline: look == .cream ? nil : (Palette.ink, h * 0.05), maxWidth: room)
         words.addChild(l.node); word = l
-        if let picture, let s = picture.texture?.size(), s.height > 0 {
+        if let picture, let icon {
             let side = h * 0.6, gap = h * 0.12, all = side + gap + l.width
-            picture.setScale(side / max(picture.size.width, picture.size.height)); picture.position.x = -all / 2 + side / 2; l.node.position.x = all / 2 - l.width / 2
+            picture.setScale(side / max(icon.width, icon.height)); picture.position.x = -all / 2 + side / 2; l.node.position.x = all / 2 - l.width / 2
         }
         place()
     }

@@ -153,6 +153,13 @@ extension Kitchen {
         k.hold(.ketchup); k.step(0.25 + 0.7); #expect(k.burger == "k" && k.layers[0].amount == 1)
         k.release(.ketchup); k.stack(.ketchup); #expect(k.has(.wrong(layer: 1, food: .ketchup)) == false)         // waits for the beef first
     }
+    @Test func aWholeLineIsWholeWhateverTheSteps() {
+        for steps in 1 ... 400 {
+            var k = kitchen("kBL"); k.hold(.ketchup); k.step(0.25)
+            for _ in 0 ..< steps { k.step(0.7 / Double(steps)) }
+            k.step(0.001); #expect(k.layers.first?.amount == 1, "\(steps) steps")
+        }
+    }
     @Test func theBeefWaitsUntilTheLineIsDone() {
         var k = kitchen("kBL"); k.hold(.ketchup); k.release(.ketchup); k.step(0.3)
         k.hold(.ketchup); k.ready(); k.step(0.6); #expect(k.burger == "" && k.load?.stage == .squeezing)
@@ -175,7 +182,7 @@ extension Kitchen {
     @Test func anEmptyBunIsNeverServed() {
         var k = kitchen("BLk")
         #expect(k.ring() == .empty && k.ring() == .empty && k.order != nil)
-        _ = k.stack(.lettuce); k.undo(); k.step(0.4)
+        k.stack(.lettuce); k.undo(); k.step(0.4)
         #expect(k.ring() == .empty)
         k.ready(); k.step(0.4); _ = k.serve()
         #expect(k.ring() == .refused(.busy))                                   // no order on the board

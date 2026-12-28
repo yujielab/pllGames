@@ -1,0 +1,103 @@
+import Testing
+@testable import CuvenCore
+
+/// Orders, water and floats. `rules/vectors.json` compares the same functions with the server's; here is what they have to mean.
+@Suite struct RefereeTests {
+    private let r = Rules.standard
+
+    // MARK: Dealing
+
+    @Test func diceAreFair() {
+        var d = Dice(seed: 5), n = [Int](repeating: 0, count: 9)
+        for _ in 0 ..< 90_000 { n[d.pick(9)] += 1 }
+        #expect(n.allSatisfy { abs($0 - 10_000) < 500 })
+        #expect((0 ..< 1000).allSatisfy { _ in 0 ..< 1 ~= d.unit() })
+    }
+    @Test func everyOrderCanBeCooked() {
+        var kinds = Set<Food>(), firsts = Set<Food>()
+        for seed in 1 ... 300 as ClosedRange<UInt32> {
+            var d = Dice(seed: seed); let list = Referee.orders(&d, r)
+            #expect(list.count == r.orders.count)
+            for (i, o) in list.enumerated() {
+                #expect(o.size == (i < 11 ? r.orders.sizes[i] : r.orders.sizes[3 + (i - 11) % 8]))
+                #expect(o.layers.last != .patty && o.layers.count { $0 == .patty } == (o.size >= r.orders.twoPattiesFrom ? 2 : 1))
+                #expect(o.layers.count(where: \.isSauce) <= 1)
+                let rest = o.layers.filter { $0 != .patty }; #expect(Set(rest).count == rest.count)
+                #expect(zip(o.layers, o.layers.dropFirst()).allSatisfy { $0 != .patty || $1 != .patty })      // two patties never lie on each other
+                if i < r.orders.beefSecond { #expect(o.layers[1] == .patty) }
+                kinds.formUnion(o.layers); firsts.insert(o.layers[0])
+            }
+        }
+        #expect(kinds.count == Food.allCases.count && firsts.count == Food.allCases.count)
+    }
+    @Test func noTwoMatchesAreTheSame() {
+        let lists = Set((1 ... 200 as ClosedRange<UInt32>).map { s in var d = Dice(seed: s); return Referee.orders(&d, r).prefix(5).map(\.text).joined(separator: " ") })
+        let decks = Set((1 ... 200 as ClosedRange<UInt32>).map { s in var d = Dice(seed: s); return Referee.deck(&d, r).prefix(4).map(\.rawValue) })
+        #expect(lists.count == 200 && decks.count == 24)
+    }
+    @Test func theGoldenOrderIsABigOne() {
+        var d = Dice(seed: 3)
+        for _ in 0 ..< 200 { let o = Referee.goldenOrder(&d, r); #expect(o.size == r.golden.size && o.layers.count { $0 == .patty } == r.golden.patties && o.layers.last != .patty) }
+    }
+    @Test func everyKindOfPrankComesBeforeAnyComesAgain() {
+        var d = Dice(seed: 9)
+        for _ in 0 ..< 100 { let k = Referee.deck(&d, r); for i in stride(from: 0, to: k.count, by: 4) { #expect(Set(k[i ..< i + 4]).count == 4) } }
+    }
+    @Test func ticketsAreShortInTheHighTide() {
+        var d = Dice(seed: 4)
+        for o in (0 ..< 50).flatMap({ _ in Referee.orders(&d, r) }) {
+            #expect(Referee.ticket(o, begunAt: r.match.highTide - 1, r) == o)
+            let t = Referee.ticket(o, begunAt: r.match.highTide, r)
+            #expect(t.size == min(o.size, r.orders.rushSize) && t.layers.count { $0 == .patty } == 1 && t.layers.last != .patty)
+            #expect(t.layers.filter { $0 != .patty } == Array(o.layers.filter { $0 != .patty }.prefix(t.size - 1)))
+        }
+    }
+
+    // MARK: Water
+
+    @Test func gradesAreWhatTheyLookLike() {
+        #expect([100, 90, 89, 75, 74, 50, 49, 0].map { Referee.grade($0, r) } == [.superb, .superb, .good, .good, .fair, .fair, .oops, .oops])
+    }
+    @Test func betterAndBiggerBurgersPushMore() {
+        func push(_ size: Int, _ q: Int, lead: Int = 0, high: Bool = false, gold: Bool = false) -> Int { Referee.push(size: size, quality: q, lead: lead, highTide: high, golden: gold, r) }
+        #expect(push(3, 80) == 180 && push(4, 80) == 240 && push(3, 95) == 234 && push(3, 60) == 90 && push(3, 40) == 0)
+        #expect(push(3, 80, high: true) == 360 && push(3, 80, gold: true) == 360 && push(3, 80, high: true, gold: true) == 360)          // the bonus counts once
+        #expect(push(3, 80, lead: 1000) == 126 && push(3, 80, lead: -1000) == 234 && push(3, 80, lead: 5000) == 126)
+        #expect(push(6, 100, lead: -1000, high: true) == r.push.most)                                                                    // no burger decides a match alone
+        for lead in stride(from: -1000, through: 1000, by: 50) { for q in 0 ... 100 { #expect(push(6, q, lead: lead) >= push(5, q, lead: lead) && 0 ... r.push.most ~= push(6, q, lead: lead)) } }
+    }
+    @Test func nobodyGoesUnderInTheFirstPart() {
+        #expect(Referee.tide(900, seat: 0, push: 300, at: 74_999, r) == 950 && Referee.tide(-900, seat: 1, push: 300, at: 10_000, r) == -950)
+        #expect(Referee.tide(900, seat: 0, push: 300, at: 75_000, r) == 1200)
+        #expect(Referee.tide(1200, seat: 1, push: 300, at: 75_100, r) == 900)  // both bells at the same moment: both count
+    }
+
+    // MARK: Floats and pranks
+
+    @Test func burgersFillTheFloats() {
+        #expect(Referee.earn([50, 0], percent: 40) == [90, 0] && Referee.earn([90, 0], percent: 40) == [100, 30])
+        #expect(Referee.earn([100, 30], percent: 40) == [100, 70] && Referee.earn([0, 70], percent: 40) == [10, 100])
+        #expect(Referee.earn([100, 100], percent: 40) == [100, 100])
+        for a in stride(from: 0, through: 100, by: 10) { for b in stride(from: 0, through: 100, by: 10) { for p in [0, 20, 30, 40] {
+            let f = Referee.earn([a, b], percent: p); #expect(f.allSatisfy { 0 ... 100 ~= $0 } && f[0] >= a && f[1] >= b && f[0] + f[1] == min(200, a + b + p))
+        } } }
+    }
+    @Test func pranksKeepTheirDistanceAndStopBeforeTheEnd() {
+        #expect(Referee.impact(at: 20_000, last: nil, r) == 21_800 && Referee.impact(at: 20_000, last: 21_000, r) == 27_000)
+        let end = r.match.length - r.pranks.last
+        #expect(Referee.impact(at: end - 1800, last: nil, r) == end && Referee.impact(at: end - 1799, last: nil, r) == nil)
+        #expect(Referee.impact(at: end - 5000, last: end - 5000, r) == nil)
+        #expect(Referee.impact(at: 20_000, last: 21_000, leg: 2, r) == 20_000 + Referee.flight(leg: 2, r))                                  // a fish that comes back does not wait
+    }
+
+    // MARK: Numbers
+
+    @Test func theLifeRingHelpsOnlyInTheOwnKitchen() {
+        let ring = r.withLifeRing
+        #expect(ring.griddle.perfect > r.griddle.perfect && ring.griddle.good > r.griddle.good && ring.griddle.side == r.griddle.side)
+        for k in Prank.allCases { #expect(k.window(leg: 0, ring) > k.window(leg: 0, r)) }
+        #expect(ring.push == r.push && ring.match == r.match && ring.orders == r.orders && ring.golden == r.golden && ring.quality == r.quality)      // what the referee needs is the same for both
+        var k = Kitchen(rules: ring); k.begin(Order("LBk")!); k.hold(.lettuce); k.step(0.4); k.release(.lettuce); k.step(0.3)
+        #expect(k.layers.first?.offset == 0)                                   // no swing at all
+    }
+}

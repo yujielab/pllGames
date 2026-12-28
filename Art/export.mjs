@@ -19,8 +19,8 @@ const args = process.argv.slice(2), sheet = args.includes('--sheet'), want = arg
 const groups = fs.readdirSync(path.join(here, 'sprites')).filter(f => /^[a-z0-9]+\.mjs$/.test(f)).map(f => f.slice(0, -4)).filter(g => !want.length || want.some(w => w.split('/')[0] === g));
 const face = (n, file) => `@font-face{font-family:${n};src:url("${pathToFileURL(path.join(here, 'fonts', file)).href}")}`;
 // A phone loads whole pages of an atlas. Pictures that are never on the screen together therefore lie in atlases of their own; everything else goes into the atlas of its group.
-const ATLAS = [[/^(cuven|keel|granny|cook)_(duel|win|lose)(_|$)/, m => `${m[1]}_${m[2]}`], [/^(title|logo|post)(_|$)/, () => 'title'], [/^poster(_|$)/, () => 'roster'], [/^(duel_(burger|spark)|ferry)(_|$)/, () => 'room'],
-  [/^(pier|wreck|raft|score|scoreboat|ribbon|medal)(_|$)/, () => 'result'], [/^burger_spin(_|$)/, () => 'burger'],
+const ATLAS = [[/^(cuven|keel|granny|cook)_(duel|win|lose)(_|$)/, m => `${m[1]}_${m[2]}`], [/^(cuven|keel|granny|cook)_face(_|$)/, () => 'faces'], [/^(title|logo|post)(_|$)/, () => 'title'], [/^poster(_|$)/, () => 'roster'], [/^(duel_(burger|spark)|ferry|room)(_|$)/, () => 'room'],
+  [/^(pier|wreck|raft|score|scoreboat|ribbon|medal|result)(_|$)/, () => 'result'], [/^burger_spin(_|$)/, () => 'burger'],
   [/^(burst|cloud_dust|stars|feather|confetti|star_turn|gull_shadow)(_|$)/, () => 'fx']];
 const atlas = (g, name) => { for (const [r, f] of ATLAS) { const m = name.match(r); if (m) return f(m); } return g; };
 const css = [face('KuaiLe', 'ZCOOLKuaiLe.ttf'), face('HuangYou', 'ZCOOLQingKeHuangYou.ttf'), face('Lilita', 'LilitaOne.ttf')].join('');

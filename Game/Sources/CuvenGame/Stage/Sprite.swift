@@ -49,7 +49,12 @@ public extension SKSpriteNode {
     public func prepare(_ groups: [String], then done: @escaping @MainActor () -> Void) {
         let names = groups.flatMap { Sprite.groups[$0] ?? [$0] }                                     // a group or a single picture
         guard !names.isEmpty else { return done() }
+        #if DEBUG && canImport(UIKit)
+        let start = ProcessInfo.processInfo.systemUptime
+        SKTexture.preload(names.map { self[$0] }) { Task { @MainActor in print("LOAD \(names.count) pictures, \(groups.count) groups: \(Int((ProcessInfo.processInfo.systemUptime - start) * 1000)) ms"); done() } }
+        #else
         SKTexture.preload(names.map { self[$0] }) { Task { @MainActor in done() } }
+        #endif
     }
 }
 

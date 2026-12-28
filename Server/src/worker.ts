@@ -19,6 +19,9 @@ export interface Env {
   PRIVACY_DATE: string;
 }
 
+// A test build also plays "version 2", which is the same, to try what happens when only one of two friends has updated.
+if (__TEST__) BOOKS[2] = BOOKS[1]!;
+
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
 const refuse = (e: keyof typeof REFUSE) => Response.json({ e }, { status: REFUSE[e], headers: e === "slow" ? { "Retry-After": "60" } : {} });
 const whole = (v: string | null, min: number, max: number) => v !== null && /^\d{1,6}$/.test(v) && +v >= min && +v <= max;

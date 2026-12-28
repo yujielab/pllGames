@@ -14,6 +14,12 @@ struct BayFrame {
     let half: CGSize
     /// Scale of the counter and the awning, compared with the bay behind them.
     let near: CGFloat
+    /// Where my burgers go into the water, in units from the sill: between crane and bell, where nothing hides them.
+    let dive: CGPoint
+    /// Where his swells reach our counter: in the open water beside the tickets.
+    let strand: CGPoint
+    /// Place of the buoy: beside the bell, or left of it where there is no room.
+    let buoy: CGFloat
 
     /// The cook up to the peak of his cap, and the water between his sill and our counter, in units.
     private static let cook: CGFloat = 222, water: CGFloat = 100
@@ -25,8 +31,12 @@ struct BayFrame {
         // the clock hangs over the middle: the cook stands a little to the right of it, as far as his window stays inside his box
         let clear = min(CGFloat(l.clock.w) / 2 + 70 * u, (CGFloat(l.rival.w) / 2 - Self.window * u) * 0.85)
         unit = u; half = CGSize(width: w.width / 2 / u, height: w.height / 2 / u)
-        counter = half.height - edge / u; sill = CGPoint(x: (CGFloat(l.rival.midX) + max(0, clear)) / u - half.width, y: counter + Self.water)
+        counter = half.height - edge / u; let x = CGFloat(l.rival.midX) + max(0, clear); sill = CGPoint(x: x / u - half.width, y: counter + Self.water)
         near = max(w.height / 1080, w.width * 1.04 / 2350) / u
+        let isRight = l.bell.midX > l.burger.midX, crane = CGFloat(l.burger.midX), bell = CGFloat(isRight ? l.bell.x : l.bell.maxX), room = w.width - CGFloat(l.bell.maxX)
+        dive = CGPoint(x: ((crane + bell) / 2 - x) / u, y: -112)
+        strand = CGPoint(x: max(-380, 200 - x / u), y: -158)
+        buoy = !isRight ? 376 : room > 130 * u ? (w.width - room / 2 - x) / u : (bell - x) / u - 60
     }
     /// A place of the approved picture in units from the sill.
     static func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x - 954, y: 376 - y) }

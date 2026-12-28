@@ -4,7 +4,7 @@ import * as B from '../../toon/result/spaint.mjs';
 import * as S from '../../toon/result/sea.mjs';
 import { shop as cuvenShop } from '../../toon/result/shop.mjs';
 import { shop as keelShop } from '../../toon/result/rival_shop.mjs';
-import { svg } from '../../toon/result/toon.mjs';
+import { svg } from '../../toon/result/toon.mjs'; import { grained } from '../grain.mjs';
 const { rng, R, C, P, mix, tone, fx, blur, glow, grad, surf, strokes, flat, dab, clip, dry, board, box, mul, poly } = B;
 export const W = 2350, H = 1080, OFF = 407;
 const DECK = ['#F6E8CB', '#EBD5B0', '#D9BD97', '#B89A7A'], POST = ['#E6D5B8', '#C8B08F', '#A0866C', '#6F5C52'];
@@ -67,21 +67,35 @@ const collar = (x, y, w, seed) => { const r = rng(seed); let o = ''; for (let i 
 const F0 = `filterUnits="userSpaceOnUse" x="-440" y="-20" width="2420" height="1120" color-interpolation-filters="sRGB"`;
 export const dusk = body => { const q = B.uid('dk'); return `<filter id="${q}" ${F0}><feColorMatrix values="1.03 .05 0 0 0  .02 .93 0 0 -.004  .02 0 .85 0 .03  0 0 0 1 0"/></filter><g filter="url(#${q})">${body}</g>`; };
 const frame = b => `<g transform="translate(${-OFF} 0)">${b}</g>`;
-export function backdrop() {
-  let o = S.sky() + S.sun() + S.clouds(), fan = '';
-  for (let i = 0; i < 11; i++) { const a = (-168 + i * 15.6) * Math.PI / 180, b = a + .12; fan += P(poly([[720, 640], [720 + Math.cos(a) * 1500, 640 + Math.sin(a) * 1500], [720 + Math.cos(b) * 1500, 640 + Math.sin(b) * 1500]]), '#FFF8DC', .34); }
-  o += clip(`M0,0H${W}V566H0Z`, blur(fan, 7, [-50, -50, 2450, 760])) + glow(720, 470, 620, 520, '#FFF6D8', .8);
-  const g = grad([[0, '#8C9BE0', .42], [.45, '#F0A9A0', .4], [1, '#FFB070', .62]]);            // the evening itself
-  o += g.def + mul(P(`M0,0H${W}V568H0Z`, g.fill));
-  o += S.sea() + `<filter id="shoredusk" filterUnits="userSpaceOnUse" x="0" y="0" width="2350" height="1080" color-interpolation-filters="sRGB"><feColorMatrix values="1 .02 0 0 .01  .04 .8 0 0 .02  .05 .04 .74 0 .05  0 0 0 1 0"/></filter><g filter="url(#shoredusk)"><g transform="translate(930 0) scale(1.62 1) translate(-1470 0)">${S.shore()}</g>${fx('e1', S.lighthouse(2128, 541))}</g>`;
+const SUN = [720, 640], WEDGES = 23;
+/** Light yellow wedges all around the sun, 0, 0 = sun. The picture shows the upper half; in the game the wheel turns slowly behind the clouds. */
+export const fan = (all = true) => { let d = ''; for (let i = 0; i < (all ? WEDGES : 11); i++) { const a = (-168 + i * (all ? 360 / WEDGES : 15.6)) * Math.PI / 180, b = a + .12; d += P(poly([[0, 0], [Math.cos(a) * 1500, Math.sin(a) * 1500], [Math.cos(b) * 1500, Math.sin(b) * 1500]]), '#FFF8DC', .34); } return blur(d, 7, [-1520, -1520, 3040, 3040]); };
+// the evening itself lies over the whole sky
+const evening = () => { const g = grad([[0, '#8C9BE0', .42], [.45, '#F0A9A0', .4], [1, '#FFB070', .62]]); return g.def + mul(P(`M0,0H${W}V568H0Z`, g.fill)); };
+const nightfall = () => glow(2300, 1000, 900, 560, '#7F8FC4', .36) + glow(0, 1080, 900, 420, '#7F8FC4', .3);
+const FLOATS = [[1386, 700, .5, -18, 6, 'b'], [1580, 1002, .84, -20, 7, 'b'], [1784, 1046, .92, 17, 8, 'c'], [2180, 760, .8, -14, 9, 'c'], [2240, 960, 1, 18, 10, 'b']];
+/** One thing from the drowned shop, cut at the water line, with its collar of foam. */
+const floating = ([x, y, k, rot, n, t]) => fx('e1', clip(`M${x - 300},${y - 300}H${x + 300}V${y + 6}H${x - 300}Z`, (t === 'c' ? chair : bucket)(x, y + (t === 'c' ? -14 : -8) * k, k, rot, 50 + n)) + collar(x, y, 130 * k, n));
+/** The sea with the shore and the lighthouse, without anything that moves. */
+export function eveningSea() {
+  let o = S.sea() + `<filter id="shoredusk" filterUnits="userSpaceOnUse" x="0" y="0" width="2350" height="1080" color-interpolation-filters="sRGB"><feColorMatrix values="1 .02 0 0 .01  .04 .8 0 0 .02  .05 .04 .74 0 .05  0 0 0 1 0"/></filter><g filter="url(#shoredusk)"><g transform="translate(930 0) scale(1.62 1) translate(-1470 0)">${S.shore()}</g>${fx('e1', S.lighthouse(2128, 541))}</g>`;
   const r = rng(321); let q = ''; for (let i = 0; i < 95; i++) { const u = r(), yy = 850 + u * 235, l = (70 + u * 130) * R(r, .5, 1.3); q += P(dab(R(r, -20, 2360), yy, l, 6 + u * 10 * R(r, .5, 1.2), r), ['#7FD0D2', '#2E8399', '#57B4C0', '#F2FBF2'][Math.floor(r() * 3.6)], R(r, .28, .6)); } o += fx('e1', q);
   // the low sun runs over the water
-  const s = rng(12); let z = ''; for (let i = 0; i < 120; i++) { const u = Math.pow(s(), 1.5); z += P(dab(720 + (s() + s() - 1) * (150 + u * 420), 572 + u * 500, 22 + u * 90, 3 + u * 6, s), u < .5 ? '#FFE9B0' : '#FFCF9A', .7 - u * .42); } o += fx('e1', z) + glow(720, 572, 620, 60, '#FFD59A', .7);
-  const fl = [[1386, 700, .5, -18, 6, 'b'], [1580, 1002, .84, -20, 7, 'b'], [1784, 1046, .92, 17, 8, 'c'], [2180, 760, .8, -14, 9, 'c'], [2240, 960, 1, 18, 10, 'b']];
-  for (const [x, y, k, rot, n, t] of fl) { const w = clip(`M${x - 300},${y - 300}H${x + 300}V${y + 6}H${x - 300}Z`, (t === 'c' ? chair : bucket)(x, y + (t === 'c' ? -14 : -8) * k, k, rot, 50 + n)); o += fx('e1', w + collar(x, y, 130 * k, n)); }
-  o += mul(glow(2300, 1000, 900, 560, '#7F8FC4', .36) + glow(0, 1080, 900, 420, '#7F8FC4', .3));
+  const s = rng(12); let z = ''; for (let i = 0; i < 120; i++) { const u = Math.pow(s(), 1.5); z += P(dab(720 + (s() + s() - 1) * (150 + u * 420), 572 + u * 500, 22 + u * 90, 3 + u * 6, s), u < .5 ? '#FFE9B0' : '#FFCF9A', .7 - u * .42); }
+  return o + fx('e1', z) + glow(720, 572, 620, 60, '#FFD59A', .7);
+}
+const low = () => glow(720, 470, 620, 520, '#FFF6D8', .8);
+export function backdrop() {
+  const o = S.sky() + S.sun() + S.clouds() + clip(`M0,0H${W}V566H0Z`, `<g transform="translate(${SUN})">${fan(false)}</g>`) + low() + evening() + eveningSea() + FLOATS.map(floating).join('') + mul(nightfall());
   return B.defs() + dusk(frame(o)) + B.paper(-OFF, 0, W, H);
 }
+// The same picture taken apart for the game. Everything in the coordinates of the 1536 x 1080 frame.
+export const skyLayer = () => B.defs() + dusk(frame(S.sky() + S.sun() + S.banks() + S.wisps() + low() + evening() + `<rect x="0" y="560" width="${W}" height="520" fill="#7FA3AB"/>`)) + B.paper(-OFF, 0, W, H);
+export const seaLayer = () => B.defs() + grained(B, dusk(frame(eveningSea() + `<clipPath id="nf"><rect x="0" y="566" width="${W}" height="514"/></clipPath><g style="mix-blend-mode:multiply" clip-path="url(#nf)">${nightfall()}</g>`)));
+/** The evening on a cloud alone: the colours of the multiplied sky, taken into the paint. */
+export const cloudLayer = i => B.defs() + `<filter id="cl" filterUnits="userSpaceOnUse" x="-600" y="-400" width="1200" height="800" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 -.02  0 .86 0 0 0  0 0 .84 0 .02  0 0 0 1 0"/></filter><g filter="url(#cl)">${S.oneCloud(i)}</g>`;
+export const FLOAT = FLOATS.map(([x, y]) => [x - OFF, y]);
+export const floatLayer = i => B.defs() + dusk(frame(floating(FLOATS[i])));
 // home: Cuven's white shop, otherwise the rival's teal one
 export function dryPier(home = true) {
   let o = fx('e1', railing([575, 800, 1040])) + fx('e1', pier()) + mul(blur(P(poly([[-10, 796], [470, 796], [600, 836], [560, 850], [-10, 850]]), '#6E6A94', .5), 7)) + `<g transform="translate(-478 150) scale(.72)">${(home ? cuvenShop : keelShop)()}</g>`;

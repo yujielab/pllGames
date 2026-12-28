@@ -5,13 +5,12 @@ import SpriteKit
 extension Flow {
     var isFriendHere: Bool { client.map { $0.state == .online && $0.room?.seats[$0.me.other.rawValue] != nil } ?? false }
     private func tell(_ e: RoomClient.Event) { stage.screen?.room(e); stage.sheets.forEach { $0.room(e) } }
-    private func play(_ c: RoomClient, _ p: PracticeRoom?) { stage.go { MatchScreen(RoomCourse(c, practice: p)) } }
 
     func computer(_ e: RoomClient.Event) {
         guard let p = practice else { return }
         switch e {
         case .entered: p.client.ready(true)
-        case .starting: play(p.client, p)
+        case .starting: stage.go { MatchScreen(RoomCourse(p.client, practice: p)) }
         default: break
         }
         tell(e)
@@ -24,8 +23,8 @@ extension Flow {
         case .back: keepPlace(c, isPlaying: c.room?.ph == .play)
         case .starting:
             keepPlace(c, isPlaying: true); profile.lastRoom = c.code; isWilling = false
-            let isRunning = (c.matchTime ?? 0) > -1.5                                          // both stamps want to be seen, unless the match is running already
-            soon = (isRunning ? 0 : 0.6, { [weak self] in self?.play(c, nil) })
+            let isRunning = (c.matchTime ?? 0) > -1500, match = MatchScreen(RoomCourse(c, practice: nil)); stage.foresee(match)
+            soon = (isRunning ? 0 : 0.6, { [weak self] in self?.stage.go { match } })           // both stamps want to be seen, unless the match is running already
         case .ended: keepPlace(c, isPlaying: false)
         case .closed(let why): closed(why)
         default: break
@@ -35,7 +34,7 @@ extension Flow {
     private func entered(_ c: RoomClient) {
         let from = returning; returning = nil; keepPlace(c, isPlaying: c.room?.ph == .play)
         if from == .match, let r = c.room?.g?.res, c.room?.ph == .result { return missed(r, c) }
-        if practice != nil || isLearning { if isFriendHere { friendCame() } } else if !(stage.screen is RoomScreen) { stage.go { RoomScreen() } }
+        if practice != nil || isLearning { if isFriendHere { friendCame() } } else if !(stage.screen is RoomScreen), c.room?.ph != .play { stage.go { RoomScreen() } }
         if from == nil { isWilling = isFriendHere }
     }
     /// While I was playing the computer or learning. The lesson is finished first, he sees that I am in it.

@@ -14,7 +14,7 @@ final class GullRaid: Caper {
     /// Where he was when it was decided.
     private var last = CGPoint.zero
     /// His middle, seen from the patty in his claws.
-    private static let grip = CGPoint(x: 16, y: 159)
+    private var grip: CGPoint { s.shift(place, looksRight ? -16 : 16, 159) }
 
     init(_ s: Scenery, age: Double) {
         self.s = s; air = Beat(age)
@@ -47,12 +47,17 @@ final class GullRaid: Caper {
         if ending == .countered { beaten(t) } else if t.now < 0.45 { grab(t) } else { away(t) }
     }
     /// He hangs a little beside the patty, so that his feet are above it.
-    private var perch: CGPoint { s.shift(place, Self.grip.x, 172) }
+    private var perch: CGPoint { s.shift(place, looksRight ? -16 : 16, 172) }
+    /// His face stays in the window: at the edge he looks the other way.
+    private func face() {
+        let w = s.table.window, long = 185 * s.unit
+        if place.x - long < w.safe.left { looksRight = true } else if place.x + long > w.width - w.safe.right { looksRight = false }
+    }
     private var door: CGPoint { s.door(to: place.x) }
 
     private func fly() {
         let u = s.unit, t = air.now, flight = s.flight(), g = s.glide(Ease.clamp(1 + (t + 0.12) / (flight - 0.12))), p = g.way, side: CGFloat = place.x < s.shop.x ? 1 : -1
-        let way = Arc(a: door, b: s.shift(door, -190 * side, 300), c: s.shift(perch, 380 * side, 420), d: s.shift(perch, 0, 70))
+        let way = Arc(a: door, b: s.shift(door, -190 * side, 300), c: s.shift(perch, 380 * side, 420), d: s.shift(perch, 0, 70)).below(s.roof)
         bird.position = way.at(Ease.inOut(p) * 0.4 + p * 0.6); looksRight = side < 0
         bird.play(Sprite.gullFly, t + 9, fps: s.isCalm ? 5 : 12); bird.squash(u * CGFloat(Ease.mix(Scenery.far, 1, pow(p, 1.7)) * (s.isCalm ? 1 : Ease.back(Ease.ramp(t, -flight, -flight + 0.16)))), 0, flipped: looksRight)
         if !hasLeft { hasLeft = true; s.fx.burst(.puff, at: door, power: 0.9) }
@@ -69,20 +74,20 @@ final class GullRaid: Caper {
             s.call(Say.Match.gull, (place.x < s.table.window.width / 2) != s.table.layout.isMirrored ? .griddle : .crates, hold: max(0.4, window - t + 0.3))
         }
         // the nearer the end, the lower and the greedier; he draws back, then he drops on the patty and has it exactly when the time is up
-        let greed = Ease.clamp(t / window), wind = Ease.ramp(t, window - 0.36, window - 0.14), dive = Ease.into(Ease.ramp(t, window - 0.12, window)) * s.swing
+        let greed = Ease.clamp(t / window), wind = Ease.ramp(t, window - min(0.36, window * 0.4), window - 0.13), dive = Ease.into(Ease.ramp(t, window - 0.11, window)) * s.swing
         x.goal = Double(perch.x); y.goal = Double(perch.y) + Double(u) * (52 * (1 - greed) + 50 * wind * s.swing); x.step(dt); y.step(dt)
         if abs(x.velocity) > 260 * Double(u) { looksRight = x.velocity > 0 }
-        let flap = sin(t * 13) * s.swing * (1 - wind), grip = s.shift(place, Self.grip.x, Self.grip.y)
+        face(); let flap = sin(t * 13) * s.swing * (1 - wind)
         bird.position = CGPoint(x: Ease.mix(x.value, grip.x, dive), y: Ease.mix(y.value + flap * 7 * Double(u), grip.y, dive)); bird.alpha = 1
         bird.play(Sprite.gullHover, t + 9, fps: s.isCalm ? 4 : 8 + 6 * greed); bird.squash(u, (-0.1 * wind + 0.02 * flap) * s.swing, flipped: looksRight); bird.zRotation = CGFloat(sin(t * 6.5) * 0.05 * s.swing * (1 - wind))
         shadow.position = place; shadow.alpha = 0.9; shadow.setScale(u * CGFloat(1.2 - 0.25 * greed))
-        if air.hits(window * 0.45) { s.play("gull_flap", x: place.x, volume: 0.7) }
-        if air.hits(0.3) || air.hits(0.75) || air.hits(1.1) { s.fx.drip(Sprite.dripWater, at: s.shift(bird.position, looksRight ? 92 : -92, -58)) }
+        if t < window - 0.3, air.every(1.3, from: 0.4) { s.play("gull_flap", x: place.x, volume: 0.6) }
+        if air.every(0.42, from: 0.2) { s.fx.drip(Sprite.dripWater, at: s.shift(bird.position, looksRight ? 92 : -92, -58)) }
     }
 
     /// He has it: feet closed, he hangs there grinning for a moment.
     private func grab(_ t: Beat) {
-        let u = s.unit, k = t.now, grip = s.shift(place, Self.grip.x, Self.grip.y)
+        let u = s.unit, k = t.now
         if t.hits(0) {
             s.play("gull_steal", x: place.x); s.fx.burst(.dust, at: place, power: 0.8)
             if case .layer(let f)? = loot { s.fx.burst(.crumbs(f), at: place) } else if loot != nil { s.fx.burst(.crumbs(.patty), at: place) }
@@ -94,8 +99,8 @@ final class GullRaid: Caper {
     }
     /// Off to his master with a laugh.
     private func away(_ t: Beat) {
-        let u = s.unit, g = s.glide(Ease.clamp((t.now - 0.45) / 1.15)), p = g.way, side: CGFloat = place.x < s.shop.x ? 1 : -1, start = s.shift(place, Self.grip.x, Self.grip.y + 40)
-        let way = Arc(a: start, b: s.shift(start, -120 * side, 260), c: s.shift(door, -190 * side, 260), d: door)
+        let u = s.unit, g = s.glide(Ease.clamp((t.now - 0.45) / 1.15)), p = g.way, side: CGFloat = place.x < s.shop.x ? 1 : -1, start = s.shift(place, side > 0 ? -16 : 16, 199)
+        let way = Arc(a: start, b: s.shift(start, -120 * side, 260), c: s.shift(door, -190 * side, 260), d: door).below(s.roof)
         bird.position = way.at(max(0, Ease.windUp(p, 0.6) * 0.5 + p * 0.5)); bird.play(carries, t.now, fps: s.isCalm ? 5 : 10); looksRight = side > 0
         bird.squash(u * CGFloat(Ease.mix(1, Scenery.far, Ease.out(p))), 0, flipped: looksRight); bird.zRotation = CGFloat(sin(t.now * 9) * 0.08 * s.swing); bird.alpha = g.veil
         if t.hits(0.5) { s.play("gull_call_1", x: bird.position.x) }

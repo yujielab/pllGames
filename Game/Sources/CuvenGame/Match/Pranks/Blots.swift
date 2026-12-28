@@ -17,11 +17,13 @@ final class Blots {
     let node = SKNode()
     private let s: Scenery, blots: [Blot]
     private var isWet = false, age = 0.0, wipes = 0, sinceWipe = 1.0
+    /// When the first blot is dry, and the time until the next one is.
+    private var end: Double, step = 0.14
     /// Middle of each blot as parts of the kitchen, and its size in relation to the height of the window.
     private static let spots: [(x: CGFloat, y: CGFloat, size: CGFloat)] = [(0.14, 0.7, 0.44), (0.32, 0.3, 0.38), (0.53, 0.6, 0.46), (0.74, 0.22, 0.4), (0.9, 0.55, 0.42)]
 
     init(_ s: Scenery) {
-        self.s = s; blots = Self.spots.indices.map { Blot([Sprite.inkA, Sprite.inkB, Sprite.inkC][$0 % 3]) }
+        self.s = s; end = Double(s.table.kitchen.rules.pranks.ink.stays) / 1000 - 1; blots = Self.spots.indices.map { Blot([Sprite.inkA, Sprite.inkB, Sprite.inkC][$0 % 3]) }
         blots.forEach { node.addChild($0.node) }; node.zPosition = 10; layout()
     }
     var points: [CGPoint] { blots.map(\.place) }
@@ -39,6 +41,8 @@ final class Blots {
         }
     }
     func splat() { guard !isWet else { return }; isWet = true; for (i, b) in blots.enumerated() { b.age = -Double(i) * 0.03 } }
+    /// The rest dries now, blot after blot.
+    func dry() { if age < end { end = age; step = 0.06 } }
     /// Everything has been rubbed off.
     func clear() {
         guard isWet else { return }
@@ -66,11 +70,11 @@ final class Blots {
 
     func update(_ dt: Double) {
         guard isWet else { return }
-        age += dt; sinceWipe += dt; let dry = Double(s.table.kitchen.rules.pranks.ink.stays) / 1000 - 1
+        age += dt; sinceWipe += dt
         for (i, b) in blots.enumerated() {
             let was = b.age, keep = CGFloat(exp(-dt * 11)); b.age += dt; b.bounce *= exp(-dt * 9); b.push.dx *= keep; b.push.dy *= keep; if b.gone >= 0 { b.gone += dt }
             if was <= 0, b.age > 0 { s.fx.burst(.ink, at: b.place, power: 0.9) }
-            if b.gone < 0, age > dry + Double(i) * 0.14 { b.gone = 0; s.fx.burst(.flakes, at: b.place, power: 1.6, inFront: true); if i == 0 { s.play("ink_clear", volume: 0.5) } }
+            if b.gone < 0, age > end + Double(i) * step { b.gone = 0; s.fx.burst(.flakes, at: b.place, power: 1.6, inFront: true); if i == 0 { s.play("ink_clear", volume: 0.5) } }
             b.node.isHidden = b.age <= 0 || b.gone > 0.3; guard !b.node.isHidden else { continue }
             // hits the glass with a jump, then a slow run downwards; a rubbed blot trembles
             let hit = Ease.clamp(b.age / 0.2), pop = s.isCalm ? 1 : Ease.back(hit, 2.6), run = 1 + 0.06 * Ease.ramp(b.age, 0.2, 5), k = 0.07 * b.bounce * s.swing

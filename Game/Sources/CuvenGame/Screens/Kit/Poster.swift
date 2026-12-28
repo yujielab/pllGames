@@ -49,7 +49,7 @@ final class Poster: Button {
         let word = Lettering(text, size: 44, color: Palette.hex(mine ? 0xC21F2B : 0x1F5FA8), face: .hand, maxWidth: 178), back = SKSpriteNode(color: Palette.hex(0xFFF9EA, 0.92), size: CGSize(width: 204, height: 62)); word.node.zPosition = 2
         n.addChild(back); n.addChild((mine ? Sprite.stampRed : .stampBlue).node(z: 1)); n.addChild(word.node); hang.addChild(n)
         if calm { n.alpha = 0; n.run(.fadeIn(withDuration: 0.25)); return }
-        n.setScale(2.1); n.alpha = 0; n.run(.group([.fadeIn(withDuration: 0.07), .sequence([SKAction.scale(to: 0.9, duration: 0.12).eased(Ease.into), .on { [weak self] _ in self?.swing.velocity += mine ? 0.2 : -0.2; self?.stretch.velocity += 0.5 }, SKAction.scale(to: 1, duration: 0.22).eased { Ease.back($0, 3) }])]))
+        n.setScale(2.1); n.alpha = 0; n.run(.group([.fadeIn(withDuration: 0.07), .sequence([SKAction.scale(to: 0.9, duration: 0.12).eased(Ease.into), .on { [weak self] _ in self?.swing.velocity += mine ? 0.2 : -0.2; self?.stretch.velocity += 0.5 }, SKAction.scale(to: 1, duration: 0.22) { Ease.back($0, 3) }])]))
     }
     func update(_ dt: Double) {
         if wait > 0 { wait -= dt; return }

@@ -51,7 +51,7 @@ final class RoomCourse: Course {
         if table.clock < 0 { table.kitchen.warmUp(); play(nil) } else { following = client.nextOrder; count = -1 }          // back after the app was closed: the griddle is cold
         flights = g.air.filter { $0.from != seat }
         table.isRivalAway = isFriendAway; watchPatience()
-        hints = Hints(table, flow); match.addChild(hints.speech.node); hints.speech.node.zPosition = 650
+        hints = Hints(table, flow); match.addChild(hints.speech.node); hints.speech.node.zPosition = 699
         readRoom(g, isFirst: true); leader = table.tide > 0 ? .me : table.tide < 0 ? .rival : nil
     }
 

@@ -6,9 +6,9 @@ import SpriteKit
 final class LessonCourse: Course {
     private enum Step: Int { case hello, smash, flip, lift, hold, drop, sauce, bell, tide, gull, prank, trick, real }
 
-    static let hello = Phrase("我教你，四十秒就会！", "Let me show you. It takes forty seconds!")
+    static let hello = Phrase("我教你，四十秒就会！", "Let me show you: 40 seconds!")
     // For players who tap twice instead of holding.
-    static let tapCheese = Phrase("点一下芝士，吊车会送过去", "Tap the cheese. The crane takes it over"), tapAgain = Phrase("晃到正中间，再点一下", "Tap again when it swings to the middle"), tapSauce = Phrase("点一下酱瓶，挤满自己会停", "Tap the bottle. It stops when the line is full")
+    static let tapCheese = Phrase("点一下芝士，吊车会送过去", "Tap the cheese: the crane takes it"), tapAgain = Phrase("晃到正中间，再点一下", "Tap again when it’s in the middle"), tapSauce = Phrase("点一下酱瓶，挤满自己会停", "Tap the bottle. It stops by itself")
 
     /// Slower than a match, and patties wait for as long as the player likes.
     private static let rules: Rules = {
@@ -38,7 +38,7 @@ final class LessonCourse: Course {
 
     func build() {
         table.rival = teacher; table.clock = -2.4; table.kitchen = Kitchen(rules: Self.rules)
-        view = LessonView(table); match.addChild(view.back); match.addChild(view.front); view.back.zPosition = 450; view.front.zPosition = 650
+        view = LessonView(table); match.addChild(view.back); match.addChild(view.front); view.back.zPosition = 499; view.front.zPosition = 799        // over everything of hud and kitchen, under the thief; words over all
         skip = SignButton(table.say(Say.Lesson.skip), .cream, width: 84, height: 44) { [weak self] in self?.end(isSkipped: true) }
         match.add(skip, to: view.front)
     }
@@ -89,7 +89,7 @@ final class LessonCourse: Course {
         let isDue = step == .flip || step == .lift ? table.kitchen.flag(spot) >= 1 : true
         if isDue, control != nil || step == .gull { idle += dt }
         if idle > 6, nextWords == nil { view.hand.show(step == .hold || step == .sauce ? tapsTwice ? .tap : .hold : .tap) }
-        view.update(dt, light: light, finger: finger)
+        match.kitchen.hint = control; view.update(dt, light: light, finger: finger)
     }
     private var isTricked = false
     private func start() {
@@ -117,6 +117,7 @@ final class LessonCourse: Course {
     }
     private var light: LessonView.Spot? {
         let l = table.layout
+        if since < 0.75, step == .hold || step == .bell { return light(on: [l.burger], by: 1.5) }      // first watch it land
         switch step {
         case .hello, .real: return nil
         case .smash: return light(on: l.spots, by: 1.1)

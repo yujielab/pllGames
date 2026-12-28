@@ -27,9 +27,14 @@ final class LetterRow {
 
     static func width(_ s: String, font: String, size: CGFloat) -> CGFloat { s.isEmpty ? 0 : CGFloat(CTLineGetTypographicBounds(line(s, font, size), nil, nil, nil)) }
     private static var fonts: [String: CTFont] = [:]
+    private static func ctFont(_ name: String, _ size: CGFloat) -> CTFont { let key = "\(name) \(size)", f = fonts[key] ?? CTFontCreateWithName(name as CFString, size, nil); fonts[key] = f; return f }
+    /// Latin letters and digits inside a Chinese line come from the Latin font of the same face. (The browser does the same with `LATIN` in host.js.)
+    private static let latin = ["ZCOOLQingKeHuangYou-Regular": "LilitaOne", "ZCOOLKuaiLe-Regular": "Grandstander-Bold"]
     private static func line(_ s: String, _ font: String, _ size: CGFloat) -> CTLine {
-        let key = "\(font) \(size)", f = fonts[key] ?? CTFontCreateWithName(font as CFString, size, nil); fonts[key] = f
-        return CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): f]))
+        let all = NSMutableAttributedString(string: s), key = NSAttributedString.Key(kCTFontAttributeName as String)
+        all.addAttribute(key, value: ctFont(font, size), range: NSRange(location: 0, length: all.length))
+        if let other = latin[font] { for (i, u) in s.utf16.enumerated() where (0x20 ... 0x7E).contains(u) || (0xA0 ... 0x24F).contains(u) { all.addAttribute(key, value: ctFont(other, size), range: NSRange(location: i, length: 1)) } }
+        return CTLineCreateWithAttributedString(all)
     }
     /// The outlines of all letters, baseline at y = 0, y upwards.
     private static func path(_ line: CTLine) -> CGPath {

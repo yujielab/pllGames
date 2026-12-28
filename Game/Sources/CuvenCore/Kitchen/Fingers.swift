@@ -37,7 +37,7 @@ extension Kitchen {
         if waiting?.food == food, waiting?.isReleased == false { waiting?.isReleased = true; waited = 0; return }
         guard var l = load, l.food == food, !l.isReleased else { return }
         l.isReleased = true
-        if l.stage == .hanging, !l.food.isSauce { l.offset = swing(after: l.age - ago) * l.side }
+        if l.stage == .hanging, !l.food.isSauce { l.offset = swing(after: l.age - ago, now: time - ago) * l.side }
         if l.stage == .squeezing { l.amount -= ago / sec(rules.crane.sauce); load = l; land(); return }
         load = l; decide()
     }

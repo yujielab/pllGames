@@ -41,12 +41,11 @@ public final class TitleScreen: Screen {
         ticket?.place(u, x: (left + logoX - 387) / 2, y: 190, middle: middle)
         let tip = post.below(2); bubble?.node.position = CGPoint(x: middle.x + (x + 14 * k + tip.x * k) * u, y: middle.y + (-452 + tip.y * k) * u)
     }
-    /// Development only: gag <n> · ticket <code> · played · poke <x> <y> in stage units.
+    /// Development only: gag <n> · question <n>
     public override func command(_ w: [String]) {
         switch w.first {
         case "gag": chase.begin(gag: Chase.gags[(w.count > 1 ? Int(w[1]) ?? 0 : 0) % Chase.gags.count])
-        case "ticket": flow.profile.lastRoom = w.count > 1 ? w[1] : "482913"; stage.put(TitleScreen())
-        case "played": flow.profile.hasPlayed = true; stage.put(TitleScreen())
+        case "question": stage.present(QuestionSheet.sample(w.count > 1 ? Int(w[1]) ?? 0 : 0))
         default: break
         }
     }

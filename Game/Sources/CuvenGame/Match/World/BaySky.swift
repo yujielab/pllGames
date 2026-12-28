@@ -1,31 +1,23 @@
 import SpriteKit
 
-/// Everything far away: the painted plate with sky, hills and sea, clouds that drift, a sailing boat, small gulls.
+/// Everything far away: the painted plate with sky, hills and sea, clouds that drift behind the hills, a sailing boat, small gulls.
 final class BaySky {
     /// Layers for the rig with their depths, back to front.
     let layers: [(node: SKNode, depth: Double)]
-    private let far = SKNode(), high = SKNode(), low = SKNode(), water = SKNode(), air = SKNode()
-    private let plate = Sprite.bayFar.node(), roof: SKSpriteNode
-    private var strips: [(layer: SKNode, picture: SKSpriteNode, twin: SKSpriteNode, top: CGFloat)] = []
+    private let far = SKNode(), land = SKNode(), high = SKNode(), low = SKNode(), water = SKNode(), air = SKNode()
+    private let plate = Sprite.bayFar.node(), roof: SKSpriteNode, shore = Sprite.bayShore.node(), open = HighSea()
     private var clouds: [Cloud] = [], birds: [Bird] = []
     private let boat = Sprite.boat.node(scale: 0.62)
-    private var time = 0.0, reach: CGFloat = 1400
+    private var time = 0.0, reach: CGFloat = 1400, floor: CGFloat = -600
 
     /// Share of the plate, from its top, that is mirrored above it so that the camera can look up.
     private static let mirrored: CGFloat = 0.24
-    /// Upper edges of the sheets the sea is cut into, in the approved picture. Each one is nearer than the one before.
-    private static let cuts: [CGFloat] = [342, 376, 412, 450]
 
     init() {
         roof = SKSpriteNode(texture: SKTexture(rect: CGRect(x: 0, y: 1 - Self.mirrored, width: 1, height: Self.mirrored), in: Sprite.bayFar.texture), size: CGSize(width: 2350, height: 1080 * Self.mirrored))
         roof.anchorPoint = CGPoint(x: Sprite.bayFar.anchor.x, y: 1); roof.yScale = -1
-        far.addChild(plate); far.addChild(roof)
-        var all: [(SKNode, Double)] = [(far, 0.02), (high, 0.07), (low, 0.13)]
-        for top in Self.cuts {
-            let part = CGRect(x: 0, y: 0, width: 1, height: 1 - top / 1080), n = SKNode(), t = SKTexture(rect: part, in: Sprite.bayFar.texture)
-            let two = [0, 1].map { _ in let s = SKSpriteNode(texture: t, size: CGSize(width: 2350, height: 1080 - top)); s.anchorPoint = CGPoint(x: 0, y: 1); n.addChild(s); return s }
-            strips.append((n, two[0], two[1], top)); all.append((n, BayFrame.depth(top)))
-        }
+        far.addChild(plate); far.addChild(roof); land.addChild(shore)
+        var all: [(SKNode, Double)] = [(far, 0.02), (high, 0.04), (low, 0.06), (land, 0.02)] + open.layers
         all += [(water, 0.3), (air, 0.5)]; layers = all
         for (i, l) in all.enumerated() { l.0.zPosition = CGFloat(i) }
         water.addChild(boat)
@@ -35,18 +27,15 @@ final class BaySky {
     }
     func layout(_ f: BayFrame) {
         let k = max(1.12, (2 * f.half.width + 180) / 2350)
-        // the horizon keeps its height, the lighthouse stays left of the shop
-        let x = max(-f.sill.x + f.half.width + 90 - 1943 * k, min(-f.sill.x - f.half.width - 90 + 407 * k, 420 - 954 + (954 - 420) * (1 - k)))
-        for n in [plate, roof] { n.xScale = k; n.yScale = n === roof ? -k : k; n.position = CGPoint(x: x, y: BayFrame.horizon + 313 * k) }
-        for s in strips {
-            let y = BayFrame.horizon - (s.top - 313) * k
-            s.picture.setScale(k); s.picture.position = CGPoint(x: x - 407 * k, y: y)
-            s.twin.xScale = -k; s.twin.yScale = k; s.twin.position = CGPoint(x: x - 407 * k + 0.5, y: y)            // mirrored at the left edge, for the flight at the start
-        }
-        reach = f.half.width + 420
+        // the horizon keeps its height, and the lighthouse stands left of the shop as in the approved picture
+        let x = max(-f.sill.x + f.half.width + 90 - 1943 * k, min(-f.sill.x - f.half.width - 90 + 407 * k, -460 - 494 * k))
+        shore.setScale(k); shore.position = CGPoint(x: x, y: BayFrame.horizon + 313 * k)
+        // the mirrored piece overlaps a little, or the sky behind would shine through the joint when the camera leans
+        for n in [plate, roof] { n.xScale = k; n.yScale = n === roof ? -k : k; n.position = CGPoint(x: x, y: BayFrame.horizon + 313 * k - (n === roof ? 2 : 0)) }
+        open.layout(left: x - 407 * k, scale: k); reach = f.half.width + 420; floor = -f.half.height
     }
-    /// The far sheets are only needed while the camera travels; at rest they lie exactly on the plate.
-    func travels(_ on: Bool) { for s in strips { s.twin.isHidden = !on } }
+    /// Call when the rig has placed its layers.
+    func join() { open.join(floor: floor) }
 
     func update(_ dt: Double, wind: Double) {
         time += dt

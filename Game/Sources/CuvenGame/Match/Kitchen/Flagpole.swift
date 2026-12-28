@@ -15,6 +15,8 @@ final class Flagpole {
 
     /// The star is reached: the cloth cracks like a whip, the pole gives.
     func strike() { slap.velocity = 30; bend.velocity = 2.4; glow.velocity = 26 }
+    /// Too early: the star shows for a blink where the pennant has to get to.
+    func remind() { glow.velocity = 24; bend.velocity += 1.2 }
     /// Something heavy has hit the iron.
     func jolt(_ power: Double) { bend.velocity += 1.5 * power; slap.velocity += 5 * power }
 

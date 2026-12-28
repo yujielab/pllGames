@@ -157,9 +157,9 @@ public enum Say {
         /// step 3
         public static let lift = Phrase("再到星星，点一下起锅", "At the star again, tap to take it off")
         /// step 4
-        public static let hold = Phrase("按住芝士，吊车会送过去", "Hold the cheese. The crane takes it over")
+        public static let hold = Phrase("按住芝士，吊车会送过去", "Hold the cheese: the crane takes it")
         /// step 5, same touch
-        public static let drop = Phrase("晃到正中间就松手", "Let go when it swings to the middle")
+        public static let drop = Phrase("晃到正中间就松手", "Let go when it’s in the middle")
         /// step 6
         public static let sauce = Phrase("按住酱瓶，挤满为止", "Hold the bottle until it stops")
         /// step 7
@@ -167,7 +167,7 @@ public enum Say {
         /// step 8
         public static let gull = Phrase("海鸥来偷肉，点一下赶走！", "A thief! Tap to shoo him away!")
         /// step 9, no touch needed
-        public static let tide = Phrase("潮水往对面走了，推到底就赢！", "The tide rolls over there. Push it all the way to win!")
+        public static let tide = Phrase("潮水往对面走了，推到底就赢！", "That pushed the tide! All the way, and you win!")
         /// step 10
         public static let prank = Phrase("做得好就攒恶作剧。点它，送过去！", "Good burgers earn a prank. Tap to send it!")
         /// step 11

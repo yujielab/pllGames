@@ -29,6 +29,13 @@ extension Food {
         case .patty: look == .dark ? 38 : 40
         }
     }
+    /// A line of sauce that is not finished: a tenth longer with every picture, beginning at the right end. nil = nothing to be seen yet.
+    func line(_ amount: Double) -> Sprite? {
+        let i = Int(amount * 10 + 0.001), list = self == .house ? Sprite.sauceHouse : self == .mustard ? Sprite.sauceMustard : Sprite.sauceKetchup
+        return i >= 10 ? layer() : i < 1 ? nil : list[i - 1]
+    }
+    /// Sauce between the nozzle and the burger, 62 units long.
+    var stream: [Sprite] { self == .house ? Sprite.squirtHouse : self == .mustard ? Sprite.squirtMustard : Sprite.squirtKetchup }
     /// On the hook of the crane.
     var load: Sprite {
         switch self {
@@ -78,17 +85,5 @@ extension Food {
         case .patty: "drop_meat"
         default: "drop_soft"
         }
-    }
-}
-
-extension SKSpriteNode {
-    /// Shows a picture only up to a part of its width, as if it were just being drawn from one end to the other.
-    func show(_ s: Sprite, part: Double, fromRight: Bool) {
-        guard part < 1 else { return show(s) }
-        let p = max(0.02, part), x = fromRight ? 1 - p : 0, scale = (xScale, yScale)
-        xScale = 1; yScale = 1                                                                 // the size of a sprite may include its scale
-        texture = SKTexture(rect: CGRect(x: x, y: 0, width: p, height: 1), in: s.texture)
-        size = CGSize(width: s.width * p, height: s.height); anchorPoint = CGPoint(x: (s.anchor.x - x) / p, y: s.anchor.y)
-        (xScale, yScale) = scale
     }
 }

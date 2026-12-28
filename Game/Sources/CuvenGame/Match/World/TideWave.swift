@@ -12,8 +12,8 @@ final class TideWave {
     private var side: CGFloat = 1, height = Spring(1, frequency: 1.5, damping: 0.5), push = Spring(0, frequency: 0.9, damping: 0.3)
     private var frame = 0.0, time = 0.0
 
-    /// Middle of its foot in the picture and its scale at tide -1, -0.5, 0, 0.5, 1.
-    private static let path: [(x: Double, y: Double, scale: Double)] = [(670, 516, 1.46), (630, 494, 1.28), (590, 470, 1.12), (600, 448, 1), (640, 434, 0.92)]
+    /// Middle of its foot in the picture and its scale at tide -1, -0.5, 0, 0.5, 1. The lip never reaches the face of the cook.
+    private static let path: [(x: Double, y: Double, scale: Double)] = [(640, 516, 1.46), (590, 494, 1.28), (535, 470, 1.12), (540, 448, 1), (590, 434, 0.92)]
 
     init() { node.addChild(picture) }
     /// A burger has gone into the water.

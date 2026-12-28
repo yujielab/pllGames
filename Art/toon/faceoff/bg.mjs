@@ -4,7 +4,7 @@ const { rng, R, C, P, mix, tone, fx, blur, glow, grad, surf, strokes, flat, dab,
 export const W = 2350, H = 1080, HZ = 652, SX = 1175, SY = 510;
 const ang = (x, y) => Math.atan2(y - SY, x - SX) * 180 / Math.PI;
 const NR = 15, ray = (x, y) => { const a = (ang(x, y) + 360 + 6) % 360 / 360 * NR * 2, k = a % 2; return k < 1 ? 1 : 0; };
-function sky() {
+export function sky() {
   const D = `M0,0H${W}V${HZ + 6}H0Z`, ramp = ['#FFF0B8', '#FFDB97', '#FFC088', '#FBA98C', '#D9B7A6', '#8FC3C0', '#4FADBD', '#3596B1'], T = (x, y) => Math.hypot((x - SX) * .72, (y - SY) * 1.08) / 780;
   const q = B.uid('sk'), g = `<radialGradient id="${q}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="780" gradientTransform="translate(${SX} ${SY}) scale(1.39 .926)">${ramp.map((c, i) => `<stop offset="${i / 7}" stop-color="${c}"/>`).join('')}</radialGradient>`;
   let o = g + P(D, `url(#${q})`);
@@ -15,17 +15,21 @@ function sky() {
   o += fx('silkH', strokes(D, col(.05), { n: 520, len: 260, w: 34, dir: ang, wob: 2, op: [.25, .6], seed: 4, rag: 1.4 })) + fx('e1', strokes(D, col(.07), { n: 260, len: 200, w: 20, dir: ang, wob: 2, op: [.2, .5], seed: 9, rag: 1.6 }));
   return o + glow(SX, SY, 560, 420, '#FFF2B8', .75);
 }
-const sun = () => glow(SX, SY, 330, 330, '#FFF6CE', .95) + fx('e1', P(B.C([[0, -1], [.71, -.71], [1, 0], [.71, .71], [0, 1], [-.71, .71], [-1, 0], [-.71, -.71]].map(([a, b]) => [SX + a * 176, SY + b * 176])), '#FFEDA6') + P(C([[0, -1], [.71, -.71], [1, 0], [.71, .71], [0, 1], [-.71, .71], [-1, 0], [-.71, -.71]].map(([a, b]) => [SX - 6 + a * 158, SY - 8 + b * 158])), '#FFF1B4')) + blur(P(B.poly([[SX - 170, SY + 60], [SX + 170, SY + 60], [SX + 190, HZ], [SX - 190, HZ]]), '#FFB27A', .55), 26);
-function bankClouds() { // long evening clouds, lit from the sun's side
-  const c = (x, y, s, lobes, seed, op) => B.cloud(x, y, s, lobes, { seed, op, light: '#FFF0C8', mid: '#FFD3AE', shade: '#E9A7A0', deep: '#C58DA4', base: seed < 6 ? .42 : .6 });
-  const low = [[-.55, -.5, .56], [.4, -.42, .44], [-1.25, -.12, .46], [1.1, -.14, .54], [-1.95, .16, .3], [1.9, .14, .34], [-.05, .05, .74], [2.45, .3, .18]], tall = [[.3, -1.35, .52], [-.3, -.98, .66], [.78, -.8, .5], [1.05, -.2, .56], [-.95, -.1, .52], [.12, -.38, .86], [-1.45, .3, .34], [1.6, .3, .36], [-.55, .28, .6], [.72, .3, .56]];
-  return c(150, 350, 120, tall.concat([[-2, .5, .5], [2, .5, .5], [-1.1, .75, .6], [1.1, .75, .6], [0, .8, .7]]), 3, .9) + c(2215, 330, 120, tall.map(([a, b, k]) => [-a, b, k]).concat([[-2, .5, .5], [2, .5, .5], [-1.1, .75, .6], [1.1, .75, .6], [0, .8, .7]]), 5, .9) + blur(P('M-40,440H420V560H-40ZM1960,420H2390V560H1960Z', '#7FBCC2', .75), 26) + c(560, 190, 66, low, 7, .8) + c(1830, 210, 70, low, 8, .8) + c(1120, 92, 46, low, 9, .55);
-}
-function hills() {
+export const sun = () => glow(SX, SY, 330, 330, '#FFF6CE', .95) + fx('e1', P(B.C([[0, -1], [.71, -.71], [1, 0], [.71, .71], [0, 1], [-.71, .71], [-1, 0], [-.71, -.71]].map(([a, b]) => [SX + a * 176, SY + b * 176])), '#FFEDA6') + P(C([[0, -1], [.71, -.71], [1, 0], [.71, .71], [0, 1], [-.71, .71], [-1, 0], [-.71, -.71]].map(([a, b]) => [SX - 6 + a * 158, SY - 8 + b * 158])), '#FFF1B4')) + blur(P(B.poly([[SX - 170, SY + 60], [SX + 170, SY + 60], [SX + 190, HZ], [SX - 190, HZ]]), '#FFB27A', .55), 26);
+// long evening clouds, lit from the sun's side
+const LOW = [[-.55, -.5, .56], [.4, -.42, .44], [-1.25, -.12, .46], [1.1, -.14, .54], [-1.95, .16, .3], [1.9, .14, .34], [-.05, .05, .74], [2.45, .3, .18]], TALL = [[.3, -1.35, .52], [-.3, -.98, .66], [.78, -.8, .5], [1.05, -.2, .56], [-.95, -.1, .52], [.12, -.38, .86], [-1.45, .3, .34], [1.6, .3, .36], [-.55, .28, .6], [.72, .3, .56]], FOOT = [[-2, .5, .5], [2, .5, .5], [-1.1, .75, .6], [1.1, .75, .6], [0, .8, .7]];
+const evening = (x, y, s, lobes, seed, op) => B.cloud(x, y, s, lobes, { seed, op, light: '#FFF0C8', mid: '#FFD3AE', shade: '#E9A7A0', deep: '#C58DA4', base: seed < 6 ? .42 : .6 });
+/** [x, y, size, shape, seed, opacity]; the first two are the big ones at the sides. */
+export const CLOUDS = [[150, 350, 120, TALL.concat(FOOT), 3, .9], [2215, 330, 120, TALL.map(([a, b, k]) => [-a, b, k]).concat(FOOT), 5, .9], [560, 190, 66, LOW, 7, .8], [1830, 210, 70, LOW, 8, .8], [1120, 92, 46, LOW, 9, .55]];
+/** One cloud around 0, 0, for the game, where they drift. The two big ones dissolve in the haze above the hills. */
+export const oneCloud = i => { const [, , s, shape, seed, op] = CLOUDS[i], q = B.uid('oc'); const c = evening(0, 0, s, shape, seed, op); return i > 1 ? c : `<linearGradient id="${q}g" gradientUnits="userSpaceOnUse" x1="0" y1="66" x2="0" y2="170"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="${q}" maskUnits="userSpaceOnUse" x="-420" y="-320" width="840" height="560"><rect x="-420" y="-320" width="840" height="560" fill="url(#${q}g)"/></mask><g mask="url(#${q})">${c}</g>`; };
+export const haze = () => blur(P('M-40,440H420V560H-40ZM1960,420H2390V560H1960Z', '#7FBCC2', .75), 26);
+function bankClouds() { const c = CLOUDS.map(a => evening(...a)); return c[0] + c[1] + haze() + c[2] + c[3] + c[4]; }
+export function hills() {
   const h = (p, ramp, s) => fx('e2', surf(C(p), ramp, { n: 50, len: 100, w: 14, seed: s, hi: .3, lo: 0, vary: .4 })), Z = HZ + 6;
   return h([[-20, Z, 'c'], [-20, 560], [120, 540], [300, 566], [480, 586], [640, 604], [800, 634], [880, Z, 'c']], ['#D9A5A6', '#BC8FA6', '#9F83A8'], 2) + h([[1470, Z, 'c'], [1560, 634], [1720, 600], [1880, 580], [2060, 548], [2220, 560], [2370, 536], [2370, Z, 'c']], ['#D9A5A6', '#BC8FA6', '#9F83A8'], 3);
 }
-function sea() {
+export function sea() {
   const r = rng(15), g = grad([[0, '#FFC58E'], [.1, '#E9A98F'], [.26, '#7FAFB2'], [.55, '#3C96A8'], [1, '#22708C']]); let o = g.def + P(`M0,${HZ}H${W}V1080H0Z`, g.fill), a = '', q = '';
   for (let i = 0; i < 260; i++) { const u = Math.pow(r(), 1.2), y = HZ + 5 + u * 430, x = R(r, -60, W + 60), near = Math.exp(-Math.pow((x - SX) / (180 + u * 330), 2)); a += P(flat(x, y, R(r, 90, 220) + u * 240, 5 + u * 24, R(r, -1.2, 1.2), r, { rag: 1.6 }), r() < near * .8 ? tone(['#FFE0A2', '#FFC08C', '#F0A58E', '#B9A6A2'], u + R(r, -.2, .2)) : tone(['#D3A79C', '#7DB3B5', '#4A9FAE', '#2B829B', '#24708C'], u * 1.1 + R(r, -.14, .16)), .55); }
   o += fx('silkH', a);
@@ -54,13 +58,13 @@ function shop(x, y, s, m, kind) {
   return o + '';
 }
 const lamps = (x, y, s, m) => glow(x, y - 108 * s, 170 * s, 110 * s, '#FFE29A', .55);
-function piers() {
+export function piers() {
   const a = shop(646, 690, 1.0, 1, 'dog') + lamps(646, 690, 1), b = shop(1700, 690, 1.0, -1, 'cat') + lamps(1700, 690, 1);
   // reflections of the lit windows
   const r = rng(6); let q = ''; for (const x of [646, 1700]) for (let i = 0; i < 16; i++) q += P(dab(x + R(r, -70, 70), 740 + i * 13, R(r, 50, 130), 5 + i * .5, r), '#FFDFA0', .5 - i * .026);
   return fx('e1', `<g opacity=".95">${a}${b}</g>` + q);
 }
-function barrel() { // the round table of honour: calm dark staves, so that a ticket and a button can sit on it
+export function barrel(shade = true) { // the round table of honour: calm dark staves, so that a ticket and a button can sit on it
   const x0 = 545, x1 = 991, cx = SX, r = rng(31), hw = t => 196 + 38 * Math.sin((.12 + t * .7) * Math.PI), Y = t => 828 + t * 290; let o = '';
   const N = 9, X = (u, t) => cx + Math.sin((u - .5) * Math.PI) * hw(t), pt = (u, t) => [X(u, t), Y(t) + 20 * Math.cos((u - .5) * Math.PI)], ramp = ['#C98A62', '#A9694F', '#7E4A48', '#573444'];
   for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, d = C([[...pt(a, 0), 'c'], [...pt(b, 0), 'c'], pt(b, .3), pt(b, .6), [...pt(b, 1), 'c'], [...pt(a, 1), 'c'], pt(a, .6), pt(a, .3)]); const e = Math.abs((a + b) / 2 - .42) * 1.5; o += surf(d, ramp, { n: 14, len: 120, w: 12, dir: 90, wob: 3, seed: 40 + i, base: .1 + e * .8, ax: .1, ay: .3, vary: .22, hi: .3, lo: .55, ew: 4 }); }
@@ -68,11 +72,13 @@ function barrel() { // the round table of honour: calm dark staves, so that a ti
   o += hoop(.07, .16) + hoop(.62, .72);
   const top = t => { const p = []; for (let i = 0; i < 40; i++) { const a = i / 20 * Math.PI; p.push([cx + Math.cos(a) * hw(0) * t, 830 + Math.sin(a) * 24 * t]); } return poly(p); };
   o += P(top(1.03), '#6B4048') + surf(top(1), ['#F2C08C', '#D99A6C', '#B0705A'], { n: 24, len: 160, w: 9, seed: 6, hi: .7, lo: .3 }) + dry([[cx - 160, 826], [cx, 832], [cx + 160, 826]], 26, '#8E5548', { op: .45, b: 4, seed: 3 });
-  return fx('e1', o) + mul(glow(cx + 60, 1010, 330, 200, '#7C5F86', .5));
+  return fx('e1', o) + (shade ? mul(glow(cx + 60, 1010, 330, 200, '#7C5F86', .5)) : '');
 }
+/** Evening in both lower corners. */
+export const shades = () => glow(-40, 1120, 760, 420, '#8E86B8', .6) + glow(2390, 1120, 760, 420, '#8E86B8', .6);
 export function bgRoom({ table = true } = {}) {
   let o = B.defs() + sky() + bankClouds() + sun() + hills() + sea() + piers() + (table ? barrel() : '');
-  o += mul(glow(-40, 1120, 760, 420, '#8E86B8', .6) + glow(2390, 1120, 760, 420, '#8E86B8', .6));
+  o += mul(shades());
   return o + B.paper(0, 0, W, H);
 }
 export default () => svg(W, H, bgRoom());

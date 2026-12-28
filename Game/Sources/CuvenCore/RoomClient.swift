@@ -71,7 +71,7 @@ public enum LineEvent: Sendable, Equatable {
     public internal(set) var room: Wire.Room?
     public internal(set) var events: [Event] = []
     /// What the friend is doing right now.
-    public private(set) var friendPose = Wire.Pose(a: 0, b: 0, g: 0)
+    public private(set) var friendPose = Wire.Pose()
     /// Milliseconds there and back, nil before the first answer.
     public var roundTrip: Double? { clock.trip }
     /// 128 random bits, made for this room only; they prove who I am when I come back.
@@ -106,7 +106,7 @@ public enum LineEvent: Sendable, Equatable {
     /// Burgers whose effect on the water has not been told yet: place of the order and quality.
     var uncounted: [Int: Int] = [:]
     var lastPrank = 0
-    private var myPose = Wire.Pose(a: 0, b: 0, g: 0), sentPose: Wire.Pose?, wantsReady: Bool?
+    private var myPose = Wire.Pose(), sentPose: Wire.Pose?, wantsReady: Bool?
 
     /// A match waits so long for somebody who is gone, counted from his last word. The server has the same number (`TIMES.grace`).
     static let grace = 25.0
@@ -119,13 +119,12 @@ public enum LineEvent: Sendable, Equatable {
     public func join(_ code: String, chef: Int, aid: Bool = false, reopen: Bool = false, ticket: String? = nil) { begin(.joining, chef, aid, code: code, ticket: ticket); mayMake = reopen }
     /// Comes back after the app was closed. Tells `.entered` and then, if a match was running, `.starting` or `.ended`; `.closed(.noRoom)` if the room is gone.
     public func resume(_ ticket: String, chef: Int, aid: Bool = false) { begin(.joining, chef, aid, code: String(ticket.prefix { $0 != "." }), ticket: ticket) }
-    public func resume(_ code: String, token: String, chef: Int, aid: Bool = false) { resume("\(code).-1.\(token)", chef: chef, aid: aid) }
 
     private func begin(_ s: State, _ chef: Int, _ aid: Bool, code: String?, ticket: String?) {
         hangUp()
         let t = ticket?.split(separator: ".").map(String.init) ?? [], isMine = t.count == 3 && t[0] == code
         self.chef = chef; self.aid = aid; address = code; mayMake = false; isReturning = false; token = isMine ? t[2] : Self.newToken(); place = isMine ? Int(t[1]) ?? -1 : -1
-        room = nil; events = []; queue = []; lastNumber = 0; uncounted = [:]; lastPrank = 0; wantsReady = nil; clock = RoomClock(); friendPose = Wire.Pose(a: 0, b: 0, g: 0)
+        room = nil; events = []; queue = []; lastNumber = 0; uncounted = [:]; lastPrank = 0; wantsReady = nil; clock = RoomClock(); friendPose = Wire.Pose()
         state = s; tries = 0; began = now; nextTry = now
     }
     static func newToken() -> String {
@@ -275,7 +274,7 @@ public enum LineEvent: Sendable, Equatable {
         clock.hint(Double(new.now), at: time * 1000)
         queue.removeAll { $0.match != new.m || $0.n <= new.n }
         if old?.m != new.m { uncounted = [:]; lastPrank = 0 }
-        if old?.m != new.m || new.seats[new.other] == nil { friendPose = Wire.Pose(a: 0, b: 0, g: 0) }
+        if old?.m != new.m || new.seats[new.other] == nil { friendPose = Wire.Pose() }
         room = new; address = new.code; place = new.you
         if isFirst {
             isSynced = true; asked = nil; tries = 0; quickPings = 5; lastNumber = queue.last?.n ?? new.n
@@ -311,9 +310,10 @@ public enum LineEvent: Sendable, Equatable {
     public func answer(_ prank: Int, countered: Bool) { act { .parry(n: $0, match: $1, prank: prank, countered: countered) } }
     /// My final bell rang and everything before it has been sent.
     public func done() { if !queue.contains(where: { if case .done = $0.up { true } else { false } }) { act { .done(n: $0, match: $1) } } }
-    /// What the friend sees of my kitchen. Call it as often as you like; it is sent when it changes, at most four times a second.
+    /// What the friend sees of me, in the lobby as well as in the match. Call it as often as you like; it is sent when it changes, at most four times a second.
     public func pose(act: Int, layers: Int, patties: Int) { myPose = Wire.Pose(a: min(31, max(0, act)), b: min(15, max(0, layers)), g: min(4, max(0, patties))) }
-    /// While my friend waits in the room, I learn to cook, or I am back in the room.
+
+    /// Tells the friend in the room that I have the lesson first, or that I am done with it.
     public func learn(_ on: Bool) { pose(act: on ? Wire.Pose.lesson : 0, layers: 0, patties: 0) }
     public var isFriendLearning: Bool { friendPose.a == Wire.Pose.lesson }
 

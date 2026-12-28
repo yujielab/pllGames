@@ -40,13 +40,13 @@ final class ScoreRow {
         isOpen = true; turn.isHidden = false
         if calm { turn.alpha = 0; turn.run(.fadeIn(withDuration: 0.25)); finish(); return }
         turn.yScale = 0.02; turn.zRotation = 0.1; clock = -0.2
-        turn.run(.group([SKAction.scaleY(to: 1, duration: 0.34).eased { Ease.back($0, 3) }, SKAction.rotate(toAngle: 0, duration: 0.4).eased { Ease.back($0, 4) }]))
+        turn.run(.group([SKAction.scaleY(to: 1, duration: 0.34) { Ease.back($0, 3) }, SKAction.rotate(toAngle: 0, duration: 0.4) { Ease.back($0, 4) }]))
     }
     /// All numbers at once.
     func finish() {
         guard isOpen, !isDone else { return }
         isDone = true; write(values)
-        for (i, e) in extras.enumerated() { let s = abs(e.xScale), side: CGFloat = e.xScale < 0 ? -1 : 1; e.isHidden = false; e.setScale(0.01); e.run(.sequence([.wait(forDuration: Double(i) * 0.09), .group([SKAction.scaleX(to: s * side, y: s, duration: 0.34).eased { Ease.back($0, 3) }, SKAction.rotate(byAngle: i == 0 ? -4 * .pi / 5 : 0, duration: 0.4).eased(Ease.out)])])) }
+        for (i, e) in extras.enumerated() { let s = abs(e.xScale), side: CGFloat = e.xScale < 0 ? -1 : 1; e.isHidden = false; e.setScale(0.01); e.run(.sequence([.wait(forDuration: Double(i) * 0.09), .group([SKAction.scaleX(to: s * side, y: s, duration: 0.34) { Ease.back($0, 3) }, SKAction.rotate(byAngle: i == 0 ? -4 * .pi / 5 : 0, duration: 0.4).eased(Ease.out)])])) }
         let top = isBest || values[0] >= values[1] ? 0 : 1
         digits[top].node.run(.squash(amount: 0.34)); if !isBest, values[0] == values[1] { digits[1].node.run(.squash(amount: 0.34)) }
         done(isBest)

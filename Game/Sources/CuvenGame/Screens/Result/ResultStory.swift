@@ -56,7 +56,7 @@ public struct ResultStory: Equatable, Sendable {
         }
     }
 
-    /// The results by name, for debug commands: win, lose, close, draw, and the same with other reasons.
+    /// The results by name, for debug commands: win, lose, close, draw, big (long numbers), and the same with other reasons.
     public static func sample(_ name: String, me: Chef, isPractice: Bool) -> ResultStory {
         let rival: Chef = me == .keel ? .granny : .keel
         func story(_ w: Int, _ why: Wire.Why, _ tide: Int, _ serves: [Int], _ best: [Int], _ landed: [Int]) -> ResultStory {
@@ -67,6 +67,7 @@ public struct ResultStory: Equatable, Sendable {
         case "late": story(1, .time, -420, [11, 14], [88, 97], [1, 3])
         case "close": story(1, .time, -40, [13, 13], [91, 92], [2, 3])
         case "draw": story(-1, .time, 0, [12, 12], [100, 100], [2, 2])
+        case "big": story(0, .tide, 1000, [38, 27], [100, 94], [12, 10])
         case "time": story(0, .time, 420, [14, 11], [97, 88], [3, 1])
         case "gaveup": story(0, .left, 300, [8, 5], [97, 88], [3, 1])
         case "quit": story(1, .left, -300, [5, 8], [88, 97], [1, 3])

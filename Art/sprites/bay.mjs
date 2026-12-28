@@ -1,17 +1,22 @@
 // The scenery of the match. Plate-wide pieces use the frame of the match picture: x -407 .. 1943, y from 0, put them at 0, 0.
 import * as B from '../toon/bay/bay.mjs';
-import { far, cloudSprite } from '../toon/bay/far.mjs';
+import { far, cloudSprite, shoreOnly } from '../toon/bay/far.mjs';
 import { counter, awningTop } from '../toon/bay/counter.mjs';
 import { crest, FRAMES } from '../toon/bay/crest.mjs';
 import { shopStage, ledgeStage, shopWreck, shopFlood, bubble, SILL } from '../toon/bay/flood.mjs';
 import { sea } from '../toon/rivals/props.mjs';
 import { bold } from '../toon/rivals/ink.mjs';
 import * as M from '../toon/bay/pieces.mjs';
+import { highSea } from '../toon/bay/high.mjs';
 import { surge, SURGES, shutter, signRope, glint } from '../toon/bay/surge.mjs';
 import { paper } from '../toon/bay/paint.mjs';
 const one = body => () => B.defs() + body(), frame = body => one(() => `<g transform="translate(-315 0)">${body()}</g>`), seq = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => f(i)));
 export const sprites = {
   bay_far: { draw: frame(() => far({ drift: false, boats: false, left: -92 }) + paper(-92, 0, 2350, 1080)), box: [-407, 0, 2350, 1080], k: 1.5, opaque: true },
+  // the water from high above, for the flight at the start; y 0 = horizon, 790 = line of the shop
+  sea_high: { draw: frame(() => highSea() + paper(-92, 0, 2350, 960)), box: [-407, 0, 2350, 960], at: [-407, 0], k: 1, opaque: true },
+  // hills, houses and lighthouse once more, for the clouds to pass behind them
+  bay_shore: { draw: frame(() => `<clipPath id="sh"><rect x="-92" y="0" width="2350" height="322"/></clipPath><g clip-path="url(#sh)">${shoreOnly(-92)}</g>`), box: [-407, 140, 2350, 184], k: 1.5 },
   ...seq(3, i => [`cloud_${i}`, { draw: one(() => cloudSprite(i)), box: [[-280, -170, 560, 250], [-180, -160, 360, 230], [-190, -90, 380, 150]][i], k: 1.5 }]),
   boat: { draw: one(M.boatSprite), box: [-60, -100, 120, 170] },
   buoy: { draw: one(M.buoy), box: [-80, -120, 170, 150] },

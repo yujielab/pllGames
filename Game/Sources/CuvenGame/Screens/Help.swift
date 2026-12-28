@@ -1,29 +1,118 @@
 import CuvenCore
 import SpriteKit
 
-/// The comic in six pictures, all on one page.
+/// The comic in six pictures: all at once where there is room for them, on small windows two pages that are swept aside with the finger.
 public final class HelpSheet: Screen {
     static let captions = [
         Phrase("一点就放肉。旗子到星星，翻面。", "Tap for a patty. Flag at the star? Flip it."),
         Phrase("按住食材，晃到正中间就松手。", "Hold a crate, let go over the middle."),
         Phrase("摇铃出餐，潮水往对面推。", "Ring the bell: the tide rolls over there."),
-        Phrase("好汉堡攒恶作剧。点它，送过去！", "Good burgers earn pranks. Tap to send one."),
+        Phrase("好汉堡攒恶作剧。点它，送过去！", "Cook well, get pranks. Tap to send one."),
         Phrase("轮到你倒霉？赶走、擦掉、抓稳！", "Your turn? Shoo it, wipe it, hold on!"),
         Phrase("先淹掉对面的店，就赢了！", "Flood the other shop first and you win!"),
     ]
-    private var sheet: Sheet!, panels: [(frame: Slices, picture: SKSpriteNode, text: Lettering, node: SKNode)] = []
-    public override func build() { sheet = Sheet(self, title: services.say(SettingsSheet.help)); addChild(sheet.node) }
+    private static let more = Phrase("下一页", "Next page"), before = Phrase("上一页", "Page before"), show = Phrase("带我做一遍", "Show me how")
+    /// Size of the letters as a part of the width of a picture, and the longest line as a multiple of the letters: Chinese sentences are short, so they get large letters and break at the comma.
+    private var share: Double { services.language == .zh ? 0.095 : 0.084 }
+    private var line: Double { services.language == .zh ? 10.3 : 40 }
+    /// What a picture sounds like when it is touched.
+    private static let voices: [(name: String, volume: Double, rate: Double)] = [("sizzle_start", 0.7, 1), ("drop_soft", 0.8, 1), ("bell", 0.6, 1), ("gull_steal", 0.6, 1), ("gull_swat", 0.7, 1), ("tide_1", 0.6, 1)]
+
+    private var sheet: Sheet!, panels: [HelpPanel] = [], dots: [SKSpriteNode] = [], back1: IconButton!, sign: SignButton!
+    private var perPage = 3, page = 0, clock = 0.0, untilNod = 2.4, nodding = 0
+    /// Distance of two pages, and how far the strip lies to the left now, in points.
+    private var pitch: CGFloat = 700, strip = 0.0
+    /// The finger on the pictures: the one it came down on, and where the strip was then.
+    private var held: HelpPanel?, grip: Double?, finger = 0
+    public override var pictures: [String] { ["hud"] + Sprite.help.map(\.name) }
+
+    public override func build() {
+        sheet = Sheet(self, title: services.say(SettingsSheet.help)); addChild(sheet.node)
+        panels = Self.captions.enumerated().map { HelpPanel($0.offset, services.say($0.element), after: 0.34 + 0.075 * Double($0.offset)) }
+        for (i, p) in panels.enumerated() { p.node.zPosition = CGFloat(1 + i * 4); sheet.content.addChild(p.node) }
+        dots = (0 ..< 2).map { let d = ($0 == 0 ? Sprite.dotOn : .dotOff).node(z: 30); sheet.content.addChild(d); return d }
+        back1 = IconButton(.iconBack, size: 48, label: services.say(Self.before)) { [weak self] in self?.turn(to: 0) }; back1.zPosition = 30; back1.sound = nil; add(back1, to: sheet.content)
+        sign = SignButton(services.say(Self.show), .coral) { [weak self] in self?.forward() }; sign.zPosition = 30; add(sign, to: sheet.content)
+    }
+    private var pages: Int { panels.count / perPage }
+    private var isLast: Bool { page == pages - 1 }
+
     public override func layout() {
-        let g = window.grow; sheet.layout(width: 640 * g, height: 352 * g)
-        panels.forEach { $0.node.removeFromParent() }; panels = []
-        let w = sheet.size.width - 44 * g, h = sheet.size.height - 48 * g, cell = CGSize(width: w / 3, height: h / 2), k = min((cell.width - 14 * g) / 480, (cell.height - 34 * g) / 384)
-        for i in 0 ..< 6 {
-            let n = SKNode(), p = Sprite.help[i].node(scale: k), t = Lettering(services.say(Self.captions[i]), size: 11.5 * g, color: Palette.navy, face: .text, maxWidth: cell.width - 10 * g)
-            let f = Slices.card(width: 480 + 26, height: 384 + 26); f.setScale(k); n.addChild(f); p.zPosition = 1; n.addChild(p); t.node.position.y = -192 * k - 15 * g; t.node.zPosition = 1; n.addChild(t.node)
-            n.position = CGPoint(x: (Double(i % 3) - 1) * cell.width, y: (i < 3 ? 1 : -1) * cell.height / 2 + 4 * g - 6 * g); sheet.content.addChild(n); panels.append((f, p, t, n))
+        let g = window.grow, edge = 26 * g, gap = 16 * g, foot = 50 * g, lines = 2.75
+        // Room for the pictures: all six, or three.
+        let W = window.free.width - 44, H = window.height - window.safe.bottom - 20 - 21 * g
+        func fit(rows: Double) -> CGFloat {
+            let wide = (W - 2 * edge - 2 * gap) / 3, tall = (H - 34 * g - foot - 20 * g - gap * rows) / rows
+            return min(wide / 506, tall / (410 + 480 * share * lines), 0.62 * 1.1)
+        }
+        let six = fit(rows: 2), three = fit(rows: 1); perPage = six > three * 0.82 || six * 480 > 210 ? 6 : 3; page = min(page, pages - 1)
+        let k = perPage == 6 ? six : three, letters = max(13, min(22, 480 * k * share)), rows = CGFloat(perPage / 3)
+        let text = panels.map { $0.layout(k, letters: letters, line: min(500 * k, line * letters)) }.max() ?? 0, cell = CGSize(width: 506 * k + gap, height: 410 * k + letters * 0.45 + text)
+        sheet.layout(width: 3 * cell.width - gap + 2 * edge, height: 34 * g + rows * cell.height + (rows - 1) * gap * 0.7 + 14 * g + foot + 20 * g)
+        pitch = window.width + 40; strip = -Double(page) * pitch
+        let top = sheet.size.height / 2 - 34 * g
+        for (i, p) in panels.enumerated() {
+            let row = CGFloat(i % perPage / 3), column = CGFloat(i % 3) - 1
+            p.home = CGPoint(x: column * cell.width + CGFloat(i / perPage) * pitch, y: top - 205 * k - row * (cell.height + gap * 0.7))
+        }
+        let y = -sheet.size.height / 2 + 20 * g + foot / 2, w = 210 * g
+        back1.resize(48 * min(1.2, g)); back1.position = CGPoint(x: -sheet.size.width / 2 + edge + 22 * g, y: y)
+        for (i, d) in dots.enumerated() { d.position = CGPoint(x: (CGFloat(i) - 0.5) * 30 * g, y: y); d.setScale(0.62 * g); d.isHidden = perPage == 6 }
+        sign.resize(width: w, height: foot); sign.position = CGPoint(x: perPage == 6 ? 0 : sheet.size.width / 2 - edge - w / 2, y: y)
+        marks()
+    }
+    /// Dots, arrow and board tell which page it is.
+    private func marks() {
+        for (i, d) in dots.enumerated() { d.show(i == page ? .dotOn : .dotOff) }
+        back1.isHidden = perPage == 6 || page == 0
+        sign.set(services.say(isLast ? Self.show : Self.more), isLast ? .coral : .sea)
+    }
+    private func turn(to p: Int, isQuiet: Bool = false) {
+        let old = page; page = max(0, min(pages - 1, p)); strip = -Double(page) * pitch
+        guard page != old else { return }
+        marks(); dots[page].run(.squash(dots[page].xScale)); untilNod = 1.2; nodding = 0
+        services.play("ui_page", volume: 0.8, rate: page > old ? 1 : 0.92, pan: 0)
+        if page == 1 { back1.setScale(0.001); back1.run(.pop()) }
+    }
+    private func forward() { if isLast { flow.lesson() } else { turn(to: page + 1) } }
+
+    public override func update(_ dt: Double) {
+        sheet.update(dt); clock += dt
+        let calm = services.reduceMotion
+        for (i, p) in panels.enumerated() where p.update(dt, strip: strip, isHeld: grip != nil, column: i % 3, calm: calm) && i < perPage {
+            services.play("ui_page", volume: 0.45, rate: 0.95 + 0.05 * Double(i), pan: 0)
+        }
+        // One number after the other nods: this is the way to read it. After the last one the board has its turn.
+        untilNod -= dt
+        if untilNod <= 0, grip == nil, !calm {
+            if nodding < perPage { panels[page * perPage + nodding].nod(); nodding += 1; untilNod = 0.9 } else { sign.face.run(.squash(1, amount: 0.08)); nodding = 0; untilNod = 3 }
         }
     }
-    public override func update(_ dt: Double) { sheet.update(dt) }
-    public override func touch(_ f: Finger) { sheet.touch(f) }
+
+    public override func touch(_ f: Finger) {
+        // One finger turns the page, a second one is not asked.
+        guard f.id == finger || (f.phase == .down && grip == nil) else { return }
+        let p = sheet.content.convert(f.point, from: self); finger = f.id
+        switch f.phase {
+        case .down:
+            held = panels.first { $0.isDown && abs(p.x - $0.node.position.x) < $0.half.width && abs(p.y - $0.node.position.y) < $0.half.height }; held?.press(true); grip = strip
+        case .move:
+            guard let grip, f.travel > 10 else { return }
+            held?.press(false); held = nil
+            // At the ends the strip gives way like rubber.
+            let way = Double(f.point.x - f.start.x), to = grip + way, low = -Double(pages - 1) * pitch
+            strip = to > 0 ? to * 0.3 : to < low ? low + (to - low) * 0.3 : to
+        case .up, .cancel:
+            defer { held?.press(false); held = nil; grip = nil }
+            guard grip != nil else { return }
+            if let held, f.phase == .up, f.travel < 14 {
+                let v = Self.voices[held.number]; held.hop(calm: services.reduceMotion); services.play(v.name, volume: v.volume, rate: v.rate * .random(in: 0.97 ... 1.03), pan: 0); services.feel(.soft); services.announce(services.say(Self.captions[held.number])); return
+            }
+            let way = Double(f.point.x - f.start.x), isFar = abs(way) > 60 || (abs(way) > 20 && f.age < 0.25)
+            if f.travel >= 14, isFar { turn(to: page + (way < 0 ? 1 : -1)) } else { strip = -Double(page) * pitch; sheet.touch(f) }
+        }
+    }
+    public override func command(_ w: [String]) { if w.first == "page" { turn(to: w.count > 1 ? Int(w[1]) ?? 1 : 1) } }
     public override func back() -> Bool { sheet.close(); return true }
+    public override func retire() { sheet.close() }
 }

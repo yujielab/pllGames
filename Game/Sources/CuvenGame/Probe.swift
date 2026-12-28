@@ -24,7 +24,7 @@ public enum Probe {
     private static func buttons(_ n: SKNode, _ stage: Stage, _ h: CGFloat) -> [String] {
         var out: [String] = []
         if n.isHidden || n.alpha < 0.1 { return [] }
-        if let b = n as? Button {
+        if let b = n as? Button, b.isAccessibilityElement {                               // a board that is only an ornament does not count
             let a = b.area, c = [CGPoint(x: a.minX, y: a.minY), CGPoint(x: a.maxX, y: a.minY), CGPoint(x: a.minX, y: a.maxY), CGPoint(x: a.maxX, y: a.maxY)].map { b.convert($0, to: stage) }
             let x = c.map(\.x), y = c.map(\.y)
             let r = Box(Double(x.min()!), Double(h - y.max()!), Double(x.max()! - x.min()!), Double(y.max()! - y.min()!))

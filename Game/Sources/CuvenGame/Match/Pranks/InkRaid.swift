@@ -28,7 +28,8 @@ final class InkRaid: Caper {
     func rub(from a: CGPoint, to b: CGPoint) -> CGFloat { blots.rub(from: a, to: b) }
 
     func update(_ dt: Double) {
-        air.step(dt); blots.update(dt); fall(); pose(); squirt()
+        air.step(dt); if air.now > 0.1, s.table.defence?.kind != .ink { blots.dry() }                   // something new is coming: he shall see it
+        blots.update(dt); fall(); pose(); squirt()
         if air.now > 1.1, blots.isEmpty { isOver = true }
     }
     private var home: CGPoint { CGPoint(x: s.gap.x, y: s.edge + 4 * s.unit) }
@@ -36,7 +37,7 @@ final class InkRaid: Caper {
     private func fall() {
         let u = s.unit, t = air.now, flight = s.flight(); ball.isHidden = t > Self.plop || t < -flight
         if !ball.isHidden {
-            let g = s.glide(Ease.clamp((t + flight) / (flight + Self.plop))), way = Arc.toss(s.door(to: home.x), home, high: 190 * u)
+            let g = s.glide(Ease.clamp((t + flight) / (flight + Self.plop))), way = Arc.toss(s.door(to: home.x), home, high: 190 * u).below(s.roof)
             ball.position = way.at(g.way); ball.zRotation = way.angle(g.way) + .pi; ball.squash(u * CGFloat(Ease.mix(0.3, 0.8, g.way)), 0); ball.alpha = g.veil
         }
         if air.hits(Self.plop) { s.play("drop_wet", x: home.x, volume: 0.8, rate: 0.8); s.fx.burst(.splash, at: home, power: 0.6) }
@@ -61,7 +62,7 @@ final class InkRaid: Caper {
         if air.hits(Self.squirt) { s.fx.burst(.ink, at: mouth, power: 0.7) }
         for (i, n) in shots.enumerated() {
             let goal = blots.points[i], k = Ease.clamp((t - Self.squirt - Double(i) * 0.025) / 0.4); n.isHidden = k <= 0 || k >= 1 || t >= 0 || s.isCalm; guard !n.isHidden else { continue }
-            let way = Arc(a: mouth, b: s.shift(mouth, (goal.x - mouth.x) * 0.3 / u, 240), c: s.shift(goal, 0, 170), d: goal)
+            let way = Arc(a: mouth, b: s.shift(mouth, (goal.x - mouth.x) * 0.3 / u, 240), c: s.shift(goal, 0, 170), d: goal).below(s.roof)
             n.position = way.at(k); n.zRotation = way.angle(k) + .pi; n.squash(u * CGFloat(Ease.mix(0.5, 1.9, k)), 0.12)
         }
     }

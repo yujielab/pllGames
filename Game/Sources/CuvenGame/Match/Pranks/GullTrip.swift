@@ -37,7 +37,7 @@ final class GullTrip: Caper {
             bird.squash(u * CGFloat(s.isCalm ? 0.62 : Ease.mix(0.2, 0.62, Ease.back(k, 3))), -0.2 * exp(-t * 9) * cos(t * 30) * s.swing, flipped: side > 0); return
         }
         if air.now < 0 {
-            let g = s.glide(Ease.clamp((t - Self.pose) / (s.flight() - Self.pose))), p = g.way, way = Arc(a: up, b: s.shift(up, -90 * side, 120), c: s.shift(perch, -260 * side, 260), d: perch)
+            let g = s.glide(Ease.clamp((t - Self.pose) / (s.flight() - Self.pose))), p = g.way, way = Arc(a: up, b: s.shift(up, -90 * side, 120), c: s.shift(perch, -260 * side, 260), d: perch).below(s.roof)
             bird.position = way.at(Ease.inOut(p) * 0.5 + p * 0.5); bird.play(Sprite.gullFly, t, fps: s.isCalm ? 5 : 12); bird.squash(CGFloat(Ease.mix(0.62 * Double(u), far, p)), 0, flipped: side > 0); bird.zRotation = CGFloat(sin(p * .pi)) * 0.25 * side; bird.alpha = g.veil
             if air.hits(-s.flight() + 0.5) { s.play("gull_call_0", x: start.x, volume: 0.8) }
             return
@@ -48,7 +48,7 @@ final class GullTrip: Caper {
     /// The way home past me and out of the window; calm: he fades away over there.
     private func leave(_ t: Double, _ seconds: Double, from a: CGPoint, height: CGFloat, size: Double, _ frames: [Sprite], fps: Double) {
         let u = s.unit, p = s.isCalm ? 0 : Ease.clamp(t / seconds), end = CGPoint(x: side > 0 ? -190 * u : s.table.window.width + 190 * u, y: s.edge + height * u)
-        let way = Arc(a: a, b: s.shift(a, -50 * side, 190), c: s.shift(end, 520 * side, 260), d: end)
+        let way = Arc(a: a, b: s.shift(a, -50 * side, 190), c: s.shift(end, 520 * side, 260), d: end).below(s.roof)
         bird.position = way.at(max(0, t) == 0 ? 0 : Ease.inOut(p) * 0.3 + p * 0.7); bird.position.y += CGFloat(sin(t * 7) * s.swing) * 9 * u; bird.play(frames, t, fps: s.isCalm ? 4 : fps)
         bird.squash(CGFloat(Ease.mix(Double(u) * Scenery.far, Double(u) * size, pow(p, 1.4))), 0, flipped: side < 0); bird.zRotation = CGFloat(sin(t * 8) * s.swing) * 0.08
         if s.isCalm { bird.alpha = CGFloat(1 - Ease.ramp(t, 0.5, 0.9)) }

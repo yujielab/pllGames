@@ -6,7 +6,7 @@ import SpriteKit
 final class CraneView {
     /// The rail lies behind the bell, the rest in front of it.
     let rail = Slices(.rail, base: CGSize(width: 700, height: 40), caps: 70), node = SKNode()
-    private let rope = RopeLine(), trolley = Sprite.trolley.node(z: 3), hook = Sprite.hook.node(z: 2), load = Sprite.loadLettuce.node(z: 2.1), front = Sprite.hookFront.node(z: 2.2), stream = Sprite.drop[0].node(z: 2.05)
+    private let rope = RopeLine(), trolley = Sprite.trolley.node(z: 3), hook = Sprite.hook.node(z: 2), load = Sprite.loadLettuce.node(z: 2.1), front = Sprite.hookFront.node(z: 2.2)
     /// Trolley, height of the platform, the free hook, tilt of the hook against its rope, tilt of the trolley.
     private var car = Spring(0, frequency: 5.5, damping: 0.62), low = Spring(-300, frequency: 3.4, damping: 0.62), free = Spring(0, frequency: 1.2, damping: 0.1), lag = Spring(0, frequency: 3.2, damping: 0.28), nod = Spring(0, frequency: 5, damping: 0.3)
     private var at = CGPoint(x: 0, y: -300), speed = CGVector.zero, time = 0.0, plan: KitchenPlan?
@@ -20,7 +20,7 @@ final class CraneView {
     /// Share of the way over which the hook runs to meet the food, and part of the carrying time after which it has it.
     private static let reach = 0.42, meets = 0.46
 
-    init() { for n in [rope.node, trolley, hook, load, front, stream] { node.addChild(n) }; rope.node.zPosition = 1; load.isHidden = true; stream.isHidden = true }
+    init() { for n in [rope.node, trolley, hook, load, front] { node.addChild(n) }; rope.node.zPosition = 1; load.isHidden = true }
     func layout(_ p: KitchenPlan) {
         plan = p; node.position = p.crane.at; node.setScale(p.crane.unit)
         rail.position = CGPoint(x: (p.rail.lowerBound + p.rail.upperBound) / 2, y: p.crane.at.y); rail.setScale(p.crane.unit)
@@ -96,7 +96,7 @@ final class CraneView {
         trolley.position.x = car.value; trolley.zRotation = calm ? 0 : nod.value
         hook.position = ring; hook.zRotation = a; front.position = ring; front.zRotation = a
         rope.hang(from: CGPoint(x: car.value + 60 * sin(trolley.zRotation), y: Self.exit), to: ring, bow: calm ? 0 : max(-14, min(14, Double(speed.dx) * 0.014)))
-        guard let l else { load.isHidden = true; stream.isHidden = true; return }
+        guard let l else { load.isHidden = true; return }
         load.isHidden = false; load.show(l.food.load); load.zRotation = a; load.setScale(1); load.position = CGPoint(x: ring.x + Self.platform * sin(a), y: ring.y - Self.platform * cos(a)); load.zPosition = 2.1
         let t = l.age / (Double(k.rules.crane.carry) / 1000) / Self.meets
         if l.stage == .carrying, t < 1 { fly(l.food, t, calm) }
@@ -115,5 +115,5 @@ final class CraneView {
 /// The path of a nozzle over the burger while the bottle is squeezed: it begins at the end that is nearer to the shelf.
 enum SauceLine {
     /// In widths of a bun from the middle.
-    static func x(_ amount: Double, side: CGFloat) -> Double { Double(side) * (0.42 - 0.84 * amount) }
+    static func x(_ amount: Double, side: CGFloat) -> Double { Double(side) * (0.403 - 0.806 * amount) }
 }

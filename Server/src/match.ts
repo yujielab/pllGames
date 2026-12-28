@@ -2,11 +2,12 @@
 // so the tests can play a match in a millisecond. All times are ms since the opening bell.
 import type { Action, Down, Flight, Game, No, Result, Why } from "./protocol.ts";
 import { other } from "./protocol.ts";
-import { Dice, FISH, FULL, GOLDEN, deck, earn, fill, flight, impact, order, orders, push, tide, type Pair, type Rules, type Seat } from "./rules.ts";
+import { Dice, FISH, FULL, GOLDEN, deck, earn, fill, flight, goldenOrder, impact, orders, push, ticket, tide, type Pair, type Rules, type Seat } from "./rules.ts";
 
 const BACK = 400; // a golden burger is dated back at most so far before it arrives
 const WARN = 1_000; // a prank with less time left starts its flight again when its victim comes back
-/** Places of orders are smaller than the number of the golden one. Nobody gets that far; after the end of the list its last order comes again and again. */
+const BURST = 150; // what has piled up in a tunnel arrives together, within this time
+/** Places of orders are smaller than the number of the golden one. Nobody gets that far; after the end of the list it begins anew. */
 const LAST = GOLDEN - 1;
 
 interface Air extends Flight { due: number } // when "no answer" becomes "it got him"
@@ -23,7 +24,7 @@ export interface MatchState extends Omit<Game, "air" | "res"> {
   tried: [boolean, boolean]; // has served the golden order
   claims: Claim[]; // golden burgers between which the room has not decided yet
   goldDue: number | null;
-  fullDue: number | null; // the water is at a shop: over, unless something from before still arrives
+  full: number | null; // since when the water has been at a shop: over, unless something from before still arrives
   done: [boolean, boolean];
   res: Result | null;
 }
@@ -32,11 +33,11 @@ export interface Due { at: number; hard: boolean; run: () => void }
 
 /** A new match: one seed deals orders, golden order and pranks, the same for both. */
 export function deal(m: number, bell: number, seed: number, r: Rules): MatchState {
-  const dice = new Dice(seed), list = orders(dice, r), gold = order(r.golden.size, dice, r), at = r.golden.from + dice.pick(r.golden.to - r.golden.from + 1), kinds = deck(dice);
+  const dice = new Dice(seed), list = orders(dice, r), gold = goldenOrder(dice, r), at = r.golden.from + dice.pick(r.golden.to - r.golden.from + 1), kinds = deck(dice);
   return {
     m, at: bell, dur: r.match.length, high: r.match.highTide, orders: list, gold: { at, o: gold, w: -1 }, deck: kinds, dealt: [2, 2],
     tide: 0, serves: [0, 0], best: [0, 0], landed: [0, 0], next: [0, 0], hand: [[kinds[0]!, kinds[1]!], [kinds[0]!, kinds[1]!]], fill: [[r.pranks.start, 0], [r.pranks.start, 0]],
-    air: [], ids: 0, last: [null, null], rang: [null, null], tried: [false, false], claims: [], goldDue: null, fullDue: null, done: [false, false], res: null,
+    air: [], ids: 0, last: [null, null], rang: [null, null], tried: [false, false], claims: [], goldDue: null, full: null, done: [false, false], res: null,
   };
 }
 
@@ -67,20 +68,19 @@ export class Match {
     if (rung > s.dur) return "late";
     if (golden ? s.tried[seat] || at < s.gold.at : o !== s.next[seat]) return "order";
     // Quicker than anybody can cook: it counts as served, but there is nothing between the two halves of the bun.
-    const q = at < r.match.firstServe || at < (s.rang[seat] ?? -r.match.serveGap) + r.match.serveGap ? 0 : quality;
+    const q = at < r.match.firstServe || at < (s.rang[seat] ?? -r.match.serveGap) + r.match.serveGap ? 0 : quality, begun = s.rang[seat] ?? 0;
     s.rang[seat] = at;
-    if (!golden) s.next[seat] = Math.min(LAST, o + 1);
-    else {
-      s.tried[seat] = true;
-      if (q >= r.golden.minimum && s.gold.w === -1) {
-        // Not whoever is heard first gets it, but whoever rang first: wait a moment for the one with the longer way.
-        s.claims.push({ seat, at: Math.max(at, now - BACK), q });
-        s.goldDue ??= now + r.golden.hold;
-        if (s.claims.length === 2) this.decideGold(now);
-        return;
-      }
+    if (!golden) {
+      s.next[seat] = Math.min(LAST, o + 1);
+      this.count(seat, o, ticket(s.orders[o % s.orders.length]!, begun, r).length, q, at, false, now);
+      return;
     }
-    this.count(seat, o, q, at, false, now);
+    s.tried[seat] = true;
+    if (q < r.golden.minimum || s.gold.w !== -1) { this.count(seat, o, s.gold.o.length, q, at, false, now); return; }
+    // Not whoever is heard first gets it, but whoever rang first: wait a moment for the one with the longer way.
+    s.claims.push({ seat, at: Math.max(at, now - BACK), q });
+    s.goldDue ??= now + r.golden.hold;
+    if (s.claims.length === 2) this.decideGold(now);
     return;
   }
   private decideGold(now: number): void {
@@ -88,18 +88,17 @@ export class Match {
     s.claims = [];
     s.goldDue = null;
     s.gold.w = first!.seat;
-    this.count(first!.seat, GOLDEN, first!.q, first!.at, true, now);
-    if (second) this.count(second.seat, GOLDEN, second.q, second.at, false, now);
+    for (const c of [first!, second]) if (c) this.count(c.seat, GOLDEN, s.gold.o.length, c.q, c.at, c === first, now);
   }
-  private count(seat: Seat, o: number, q: number, at: number, won: boolean, now: number): void {
-    const s = this.s, r = this.r, size = (o === GOLDEN ? s.gold.o : s.orders[Math.min(o, s.orders.length - 1)]!).length;
+  private count(seat: Seat, o: number, size: number, q: number, at: number, won: boolean, now: number): void {
+    const s = this.s, r = this.r;
     const by = push(size, q, seat === 0 ? s.tide : -s.tide, at >= s.high, won, r);
     s.serves[seat]++;
     s.best[seat] = Math.max(s.best[seat], q);
     s.fill[seat] = earn(s.fill[seat], fill(q, r));
     s.tide = tide(s.tide, seat, by, at, r);
-    if (Math.abs(s.tide) < FULL) s.fullDue = null;
-    else s.fullDue ??= now + r.golden.hold;
+    if (Math.abs(s.tide) < FULL) s.full = null;
+    else s.full ??= now;
     this.say({ t: "tide", seat, o, q, push: by, gold: won ? 1 : 0, tide: cut(s.tide), serves: s.serves, best: s.best, next: s.next, hand: s.hand, fill: s.fill });
   }
 
@@ -139,19 +138,22 @@ export class Match {
     this.say({ t: "out", p: a.p, r, landed: s.landed });
   }
   /** The player in this seat was away and is here again. Pranks he has never heard of (newer than `seen`) start their flight again,
-   *  so that nobody is hit by something unseen; what no longer fits before the final bell gives up. He gets the full time to answer. */
+   *  so that nobody is hit by something unseen, and they keep their distance; what no longer fits before the final bell gives up.
+   *  He gets the full time to answer. */
   welcomeBack(seat: Seat, seen: number, now: number): void {
-    const s = this.s, r = this.r;
+    const s = this.s, { gap, last, answer } = this.r.pranks;
     if (s.res) return;
-    let next = now + flight(0, r);
-    for (const a of [...s.air]) {
-      if (a.from === seat) continue;
-      if (a.p > seen && a.hit < now + WARN) {
-        if (next > s.dur - r.pranks.last) { this.land(a, 1); continue; }
-        a.hit = s.last[seat] = next;
-        next += r.pranks.gap;
+    if (s.full !== null) s.full = now; // the burgers from his tunnel are on their way
+    let before = -Infinity;
+    for (const a of s.air.filter((x) => x.from !== seat)) {
+      if (a.p > seen) {
+        const hit = Math.max(a.hit < now + WARN ? now + flight(0, this.r) : a.hit, before + gap);
+        if (hit > a.hit && hit > s.dur - last) { this.land(a, 1); continue; }
+        a.hit = hit;
+        s.last[seat] = Math.max(s.last[seat] ?? hit, hit);
       }
-      a.due = Math.max(a.hit, now) + r.pranks.answer;
+      before = a.hit;
+      a.due = Math.max(a.hit, now) + answer;
     }
   }
 
@@ -175,16 +177,19 @@ export class Match {
     s.res = { w, why, tide: cut(s.tide), serves: [...s.serves], best: [...s.best], landed: [...s.landed], ...(gone === undefined ? {} : { gone }) };
     s.air = [];
   }
-  /** What becomes due. `isHere`: nobody is hit by a prank while his phone is away. */
-  dues(isHere: [boolean, boolean]): Due[] {
+  /** What becomes due. `isHere`: nobody is hit by a prank while his phone is away. `heard`: when each phone has said something last. */
+  dues(isHere: [boolean, boolean], heard: Pair): Due[] {
     const s = this.s, d: Due[] = [];
     if (s.res) return d;
     if (s.goldDue !== null) { const at = s.goldDue; d.push({ at, hard: true, run: () => this.decideGold(at) }); }
-    if (s.fullDue !== null) {
-      const at = s.fullDue;
+    if (s.full !== null) {
+      // Messages of one phone keep their order: the first word of the loser after this moment says that nothing from before is missing.
+      // In a tunnel he gets as much time as at the final bell, because burgers from before may still save his shop.
+      const [winner, loser] = s.tide > 0 ? ([0, 1] as const) : ([1, 0] as const), { hold } = this.r.golden, last = s.full + this.r.match.settle;
+      const at = heard[loser] > s.full ? Math.min(last, Math.max(s.full + hold, heard[loser] + BURST)) : last;
       d.push({ at, hard: true, run: () => {
         if (s.goldDue !== null) this.decideGold(at); // may still turn the tide
-        if (s.fullDue !== null) this.end(s.tide > 0 ? 0 : 1, "tide");
+        if (s.full !== null) this.end(winner, "tide");
       } });
     }
     for (const a of s.air) if (isHere[other(a.from)]) d.push({ at: a.due, hard: false, run: () => this.land(a, 0) });

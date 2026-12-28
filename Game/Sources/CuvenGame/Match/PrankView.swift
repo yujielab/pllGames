@@ -28,11 +28,11 @@ public final class PrankView: MatchPart {
     public func moment(_ m: Moment) {
         switch m {
         case .thrown(let p, by: .rival, _, let leg):
-            if p == .fish, leg > 0 { drop(going.last { $0.kind == .fish }) }
-            start(raid(p, leg, age: min(0, table.defence?.age ?? -scene.flight(leg))), coming: true)
+            let old = p == .fish && leg > 0 ? going.last { $0.kind == .fish } as? FishTrip : nil; drop(old)
+            start(raid(p, leg, from: old?.middle, age: min(0, table.defence?.age ?? -scene.flight(leg))), coming: true)
         case .thrown(let p, by: .me, let slot, let leg): start(trip(p, slot, leg), coming: false)
         case .strikes(let p):
-            if !coming.contains(where: { $0.kind == p }) { start(raid(p, table.defence?.flight.leg ?? 0, age: 0), coming: true) }
+            if !coming.contains(where: { $0.kind == p }) { start(raid(p, table.defence?.flight.leg ?? 0, from: nil, age: 0), coming: true) }
             coming.last { $0.kind == p }?.strike()
         case .countered(let p, by: let side): (side == .me ? coming : going).last { $0.kind == p }?.end(.countered)
         case .suffered(let p, by: let side): (side == .me ? coming : going).last { $0.kind == p }?.end(.suffered)
@@ -57,12 +57,12 @@ public final class PrankView: MatchPart {
         coming = []; going = []; leaving = nil; node.alpha = 1; behind.alpha = 1
     }
 
-    private func raid(_ p: Prank, _ leg: Int, age: Double) -> any Caper {
+    private func raid(_ p: Prank, _ leg: Int, from: CGPoint?, age: Double) -> any Caper {
         switch p {
         case .gull: GullRaid(scene, age: age)
         case .ink: InkRaid(scene, age: age)
         case .wave: WaveRaid(scene, age: age)
-        case .fish: FishRaid(scene, leg: leg, age: age)
+        case .fish: FishRaid(scene, from: from, leg: leg, age: age)
         }
     }
     private func trip(_ p: Prank, _ slot: Int?, _ leg: Int) -> any Caper {

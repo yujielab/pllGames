@@ -35,7 +35,7 @@ public final class MatchScreen: Screen {
     }
     public override func appeared() { say(.opening); course.opened() }
     /// The parts know the table and the table knows the parts: without this cut none of them would ever be freed.
-    public override func disappeared() { table.fx.clear(); table.parts = []; for l in ["sizzle_loop", "crane_loop"] { services.loop(l, volume: 0, rate: 1) } }
+    public override func disappeared() { table.fx.clear(); table.parts = []; for l in ["sizzle_loop", "crane_loop", "squirt"] { services.loop(l, volume: 0, rate: 1) } }
     public override func active(_ on: Bool) { course.active(on) }
     public override func back() -> Bool { course.openMenu(); return true }
     public override func room(_ e: RoomClient.Event) { course.room(e) }

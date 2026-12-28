@@ -166,6 +166,7 @@ export class Room extends DurableObject<Env> {
     const s = this.s!, isFree = (x: Seat) => (rules > s.rules ? !this.isHere(x) : !s.seats[x]);
     if (!this.isPlaying && SEATS.every((x) => x === seat || isFree(x))) {
       s.rules = rules;
+      s.knock = 0;
       this.store();
       return true;
     }
@@ -318,7 +319,7 @@ export class Room extends DurableObject<Env> {
     for (const x of SEATS) if (this.isHere(x)) d.push({ at: this.seen[x] + (isPlaying ? T.silent : T.quiet), hard: false, run: () => this.away(x, this.seen[x]) });
     if (isPlaying) {
       const g = this.match!;
-      for (const due of g.dues([this.isHere(0), this.isHere(1)])) d.push({ at: g.s.at + due.at, hard: due.hard, run: () => { due.run(); this.isChanged = true; if (g.s.res) this.over(); } });
+      for (const due of g.dues([this.isHere(0), this.isHere(1)], [this.seen[0] - g.s.at, this.seen[1] - g.s.at])) d.push({ at: g.s.at + due.at, hard: due.hard, run: () => { due.run(); this.isChanged = true; if (g.s.res) this.over(); } });
       for (const x of SEATS) if (s.gone[x] !== null) d.push({ at: s.gone[x] + T.grace, hard: true, run: () => { g.end(-1, "away", this.isHere(other(x)) ? x : undefined); this.over(); } });
       return d;
     }

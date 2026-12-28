@@ -7,7 +7,7 @@ struct KitchenPlan {
     struct Stand { var at = CGPoint.zero, unit: CGFloat = 1 }
     /// 1, or -1 for left-handers: griddle, bell and rail are turned over.
     let side: CGFloat
-    let griddle: Stand, board: Stand, crane: Stand, tray: Stand, bell: Stand, shelf: Stand
+    let griddle: Stand, board: Stand, crane: Stand, tray: Stand, bell: Stand, shelf: Stand, parcels: Stand
     /// How high the burger may grow in its box, and how high while the hook has to pass above it, art units of the burger.
     let burgerRoom: Double, hookRoom: Double
     /// In the order of `Food.crates`.
@@ -34,6 +34,9 @@ struct KitchenPlan {
         tray = Stand(at: w.point(t.midX, t.maxY - 30 * tu), unit: tu)
         let b = l.bell, bu = b.h * 1.42 / 206
         bell = Stand(at: w.point(b.midX - 24 * bu * side, b.maxY - 2 - 182 * bu), unit: bu)
+        // the free wood between the edge of the crates and the bell
+        let edge = side > 0 ? xs.min() ?? 0 : (xs.max() ?? 0) + l.crates[0].w, wide = abs(b.midX - 24 * bu * side - edge) - 68 * bu
+        parcels = Stand(at: w.point(edge + side * wide * 0.46, b.maxY - 6 * bu), unit: wide / 142)
 
         let c = l.crates[0], cu = c.w / 133
         crates = l.crates.enumerated().map { i, box in

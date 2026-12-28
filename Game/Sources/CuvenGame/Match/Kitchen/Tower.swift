@@ -9,6 +9,8 @@ final class Tower {
 
     final class Floor {
         let food: Food?, height: Double, offset: Double, sprite: SKSpriteNode
+        /// -1 = the picture is turned over: a line of sauce that was drawn from the left.
+        let side: CGFloat
         /// How far its upper side is away from its place at rest, and how fast it moves.
         fileprivate(set) var x = 0.0, y = 0.0, vx = 0.0, vy = 0.0
         fileprivate var ax = 0.0, ay = 0.0, rest = 0.0
@@ -17,8 +19,8 @@ final class Tower {
         var isWrong = false
         fileprivate var tilt: Double
 
-        init(_ s: Sprite, _ food: Food?, height: Double, offset: Double = 0, amount: Double = 1, fromRight: Bool = true) {
-            self.food = food; self.height = height; self.offset = offset; sprite = s.node(); sprite.show(s, part: amount, fromRight: fromRight)
+        init(_ s: Sprite, _ food: Food?, height: Double, offset: Double = 0, side: CGFloat = 1) {
+            self.food = food; self.height = height; self.offset = offset; self.side = side; sprite = s.node()
             tilt = -0.17 * Ease.ramp(abs(offset), 9, 34) * (offset < 0 ? -1 : 1)
         }
     }
@@ -26,6 +28,8 @@ final class Tower {
     private(set) var floors: [Floor] = []
     /// Upper side of the stack as it is seen now, and when everything is still.
     private(set) var top = 0.0, height = 0.0
+    /// How far the upper side has been bent sideways.
+    var bend: Double { floors.last { !$0.isComing }.map { $0.x + $0.rest } ?? 0 }
     private var lean = Spring(0, frequency: 1.6, damping: 0.55), time = 0.0
 
     /// An empty lower half of a bun.
@@ -34,10 +38,10 @@ final class Tower {
     // MARK: Building
 
     /// It begins exactly where it came down; the springs take it to where the bent stack wants it.
-    /// `power` 1 = a slice of something light. `push` = sideways.
-    func put(_ f: Floor, power: Double = 0, push: Double = 0) {
+    /// `power` 1 = a slice of something light. `push` = sideways. `x` = how far from its place in a straight stack it came down.
+    func put(_ f: Floor, power: Double = 0, push: Double = 0, x: Double = 0) {
         floors.forEach { $0.isComing = false; $0.sprite.isHidden = false }
-        f.x = floors.isEmpty ? 0 : -lean.value; f.sprite.zPosition = CGFloat(floors.count) * 0.1; floors.append(f); node.addChild(f.sprite); measure(); hit(power, push: push)
+        f.x = floors.isEmpty ? 0 : x - lean.value; f.sprite.zPosition = CGFloat(floors.count) * 0.1; floors.append(f); node.addChild(f.sprite); measure(); hit(power, push: push)
     }
     /// Counts from now on, but is seen only when `land` is called.
     func expect(_ f: Floor) { put(f); f.isComing = true; f.sprite.isHidden = true; measure() }
@@ -91,7 +95,7 @@ final class Tower {
             // thin things cannot be squeezed much: their picture shows only a part of what the spring does
             let seen = 1 + (q - 1) * min(1, f.height / 24), slope = (f.x + f.rest - (low.map { $0.x + $0.rest } ?? 0)) / max(16, f.height)
             f.sprite.position = CGPoint(x: f.offset / 100 * Self.width + f.x + f.rest, y: y)
-            f.sprite.yScale = seen; f.sprite.xScale = 1 + (1 - seen) * 0.5
+            f.sprite.yScale = seen; f.sprite.xScale = (1 + (1 - seen) * 0.5) * f.side
             f.sprite.zRotation = -slope * 0.7 + f.tilt + (f.isWrong ? wrongness(i, calm) : 0)
             y += f.height * q
         }

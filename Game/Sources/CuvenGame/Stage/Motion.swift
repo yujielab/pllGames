@@ -24,15 +24,47 @@ public nonisolated enum Ease {
 }
 
 public extension SKAction {
+    /// For curves that stay between 0 and 1. SpriteKit cuts everything else off: whatever runs past its goal or draws back (`Ease.back`, `elastic`, `windUp`)
+    /// takes one of the actions with `curve:` below, else it is stiff on the phone.
     func eased(_ f: @escaping @Sendable (Double) -> Double) -> SKAction { timingFunction = { Float(f(Double($0))) }; return self }
+
+    /// Moves something from where it is at the start; the progress may leave 0 ... 1. `begin` reads the start and returns what is done with the progress.
+    static func tween(_ duration: Double, _ curve: @escaping @Sendable (Double) -> Double, _ begin: @escaping @MainActor (SKNode) -> @MainActor (SKNode, CGFloat) -> Void) -> SKAction {
+        let memory = TweenMemory()
+        return .customAction(withDuration: duration) { node, t in
+            MainActor.assumeIsolated {
+                let id = ObjectIdentifier(node), isNew = memory.runs[id].map { t < $0.last } ?? true
+                let step = isNew ? begin(node) : memory.runs[id]!.step
+                memory.runs[id] = t >= duration ? nil : (t, step)
+                step(node, CGFloat(t >= duration ? 1 : curve(Double(t) / duration)))
+            }
+        }
+    }
+    static func scale(to s: CGFloat, duration: Double, curve: @escaping @Sendable (Double) -> Double) -> SKAction { scaleX(to: s, y: s, duration: duration, curve: curve) }
+    static func scaleX(to x: CGFloat, y: CGFloat, duration: Double, curve: @escaping @Sendable (Double) -> Double) -> SKAction {
+        tween(duration, curve) { let a = $0.xScale, b = $0.yScale; return { $0.xScale = a + (x - a) * $1; $0.yScale = b + (y - b) * $1 } }
+    }
+    static func scaleX(to x: CGFloat, duration: Double, curve: @escaping @Sendable (Double) -> Double) -> SKAction { tween(duration, curve) { let a = $0.xScale; return { $0.xScale = a + (x - a) * $1 } } }
+    static func scaleY(to y: CGFloat, duration: Double, curve: @escaping @Sendable (Double) -> Double) -> SKAction { tween(duration, curve) { let a = $0.yScale; return { $0.yScale = a + (y - a) * $1 } } }
+    static func move(to p: CGPoint, duration: Double, curve: @escaping @Sendable (Double) -> Double) -> SKAction {
+        tween(duration, curve) { let a = $0.position; return { $0.position = CGPoint(x: a.x + (p.x - a.x) * $1, y: a.y + (p.y - a.y) * $1) } }
+    }
+    static func moveBy(x: CGFloat, y: CGFloat, duration: Double, curve: @escaping @Sendable (Double) -> Double) -> SKAction {
+        tween(duration, curve) { let a = $0.position; return { $0.position = CGPoint(x: a.x + x * $1, y: a.y + y * $1) } }
+    }
+    static func moveTo(x: CGFloat, duration: Double, curve: @escaping @Sendable (Double) -> Double) -> SKAction { tween(duration, curve) { let a = $0.position.x; return { $0.position.x = a + (x - a) * $1 } } }
+    static func moveTo(y: CGFloat, duration: Double, curve: @escaping @Sendable (Double) -> Double) -> SKAction { tween(duration, curve) { let a = $0.position.y; return { $0.position.y = a + (y - a) * $1 } } }
+    static func rotate(toAngle z: CGFloat, duration: Double, curve: @escaping @Sendable (Double) -> Double) -> SKAction { tween(duration, curve) { let a = $0.zRotation; return { $0.zRotation = a + (z - a) * $1 } } }
+    static func rotate(byAngle z: CGFloat, duration: Double, curve: @escaping @Sendable (Double) -> Double) -> SKAction { tween(duration, curve) { let a = $0.zRotation; return { $0.zRotation = a + z * $1 } } }
+
     /// Cartoon pop: from nothing, past its size, back.
-    static func pop(to s: CGFloat = 1, duration: Double = 0.32) -> SKAction { SKAction.scale(to: s, duration: duration).eased { Ease.back($0, 2.4) } }
+    static func pop(to s: CGFloat = 1, duration: Double = 0.32) -> SKAction { SKAction.scale(to: s, duration: duration) { Ease.back($0, 2.4) } }
     /// Squash on landing: flat and wide, then tall, then still. The node keeps its base scale.
     static func squash(_ base: CGFloat = 1, amount: CGFloat = 0.22) -> SKAction {
         .sequence([
             .scaleX(to: base * (1 + amount), y: base * (1 - amount), duration: 0.06),
             SKAction.scaleX(to: base * (1 - amount * 0.45), y: base * (1 + amount * 0.45), duration: 0.09).eased(Ease.inOut),
-            SKAction.scaleX(to: base, y: base, duration: 0.24).eased { Ease.back($0, 2.2) },
+            SKAction.scaleX(to: base, y: base, duration: 0.24) { Ease.back($0, 2.2) },
         ])
     }
     static func wiggle(_ angle: CGFloat = 0.12, times: Int = 3, duration: Double = 0.36) -> SKAction {
@@ -40,6 +72,9 @@ public extension SKAction {
         return .sequence([.rotate(byAngle: angle, duration: d / 2)] + (0 ..< times).flatMap { _ in [SKAction.rotate(byAngle: -2 * angle, duration: d), SKAction.rotate(byAngle: 2 * angle, duration: d)] } + [.rotate(byAngle: -angle, duration: d / 2)])
     }
 }
+
+/// Where the runs of one action have begun, by node.
+@MainActor private final class TweenMemory { var runs: [ObjectIdentifier: (last: CGFloat, step: @MainActor (SKNode, CGFloat) -> Void)] = [:]; nonisolated init() {} }
 
 /// A value on a spring. Ask it for a goal at any time; call `step` once per frame.
 public nonisolated struct Spring: Sendable {

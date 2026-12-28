@@ -74,7 +74,6 @@ struct WildFingers {
             #expect(slow == fast, "seed \(seed)"); #expect(slow == uneven, "seed \(seed)")
             events += slow.count; served += slow.count { $0.hasPrefix("served") }
         }
-        print("events", events, "served", served)
         #expect(events > 20 * 200 && served > 20 * 6)                          // otherwise the fingers were asleep
     }
 

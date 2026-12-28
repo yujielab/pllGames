@@ -20,14 +20,22 @@ public final class Stage: SKScene {
     private var last: TimeInterval?
     private var fingers: [UITouch: (finger: Finger, start: Double, button: Button?, owner: Screen?)] = [:]
     private var nextFinger = 0
-    private var curtain: Curtain?, waiting: (() -> Screen)?, after: (() -> Void)?
     private let first: (Stage) -> Screen
     /// A room link that came before the first picture.
     var link: String?
-    /// True while no curtain is in front of the screen.
-    public var isAtRest: Bool { curtain == nil }
     /// Seconds since the last finger.
     public private(set) var idle = 0.0
+
+    /// Where the curtain is. When the app starts it is closed, in the plain colour of the launch screen.
+    private enum Turn { case closed, opening, rest, closing }
+    private var turn = Turn.closed, curtain: Curtain?
+    /// The screen that comes next, what follows when it can be used, and whether the pictures of the current one are in memory.
+    private var coming: Screen?, after: (() -> Void)?, loads = 0, isLoaded = false, closed = 0.0
+    /// So long the first curtain waits for the room in which the player was when the app was closed.
+    private var patience = 0.0
+    private let tiny = TinyWindow()
+    /// True while no curtain is in front of the screen.
+    public var isAtRest: Bool { turn == .rest }
 
     public init(size: CGSize, services: any Services, first: @escaping (Stage) -> Screen) {
         comfort = Comfort(services); self.first = first; window = Window(size: size, safe: .zero)
@@ -38,7 +46,13 @@ public final class Stage: SKScene {
 
     public override func didMove(to view: SKView) {
         window = Window(size: size, safe: view.safeAreaInsets)
-        if screen == nil { put(first(self)); screen?.appeared(); flow.comeBack(); if let link { self.link = nil; Game.open(link, self) } }
+        guard curtain == nil else { return }
+        let c = Curtain(window: window, calm: services.reduceMotion, isClosed: true); c.zPosition = 9000; addChild(c); curtain = c
+        tiny.node.zPosition = 9500; addChild(tiny.node); tiny.layout(window, services)
+        Textures.shared.prepare(["curtain"]) {}
+        if link == nil { flow.comeBack(); if flow.returning != nil { patience = 1.2 } }
+        go { first(self) }
+        if let link { self.link = nil; Game.open(link, self) }
     }
     public override func didChangeSize(_ oldSize: CGSize) { refreshWindow() }
     /// The app calls this too when only the safe area has changed.
@@ -47,36 +61,59 @@ public final class Stage: SKScene {
         guard w != window, size.width > 0 else { return }
         window = w; cancelFingers(); curtain?.layout(w)
         screen?.layout(); sheets.forEach { $0.layout() }
+        if tiny.layout(w, services) { screen?.active(false) }
     }
 
     // MARK: Navigation
 
     /// Changes the screen behind a wave that rolls across the picture. A second call during the wave replaces the first. `then` runs when the new screen can be used.
-    public func go(_ make: @escaping () -> Screen, then: (() -> Void)? = nil) {
-        after = then
-        guard curtain == nil else { waiting = make; return }
-        cancelFingers()
-        let c = Curtain(window: window, calm: services.reduceMotion); curtain = c; c.zPosition = 9000; addChild(c)
-        services.play("ui_whoosh", volume: 0.8, rate: 1, pan: 0)
-        c.run(covered: { [weak self] in
-            guard let self else { return }
-            let next = waiting ?? make; waiting = nil
-            sheets.forEach { $0.disappeared(); $0.removeFromParent() }; sheets = []
-            put(next())
-        }, done: { [weak self] in
-            guard let self else { return }
-            c.removeFromParent(); curtain = nil; Textures.shared.forget(); screen?.appeared()
-            let more = after; after = nil
-            if let next = waiting { waiting = nil; go(next, then: more) } else { more?() }
-        })
+    public func go(_ make: () -> Screen, then: (() -> Void)? = nil) {
+        let s = make(); foresee(s); coming = s; after = then
+        switch turn {
+        case .rest:
+            cancelFingers(); turn = .closing; services.play("ui_whoosh", volume: 0.8, rate: 1, pan: 0)
+            guard let c = curtain else { return }
+            if c.parent == nil { addChild(c) }
+            c.isCalm = services.reduceMotion; c.close { [weak self] in self?.change() }
+        case .closed: change()
+        case .closing, .opening: break                                                          // as soon as the curtain is there
+        }
     }
-    /// Without the wave, for tests and for the first screen.
-    public func put(_ s: Screen) {
+    /// A screen that is about to come: its pictures are loaded while the last one is still open.
+    func foresee(_ s: Screen) { s.stage = self; Textures.shared.prepare(s.pictures) {} }
+    /// Behind the closed curtain: the old screen goes, the new one is built. It stands still until the curtain opens.
+    private func change() {
+        turn = .closed
+        guard let s = coming else { return }
+        coming = nil; sheets.forEach { $0.disappeared(); $0.removeFromParent() }; sheets = []
+        install(s); s.speed = 0; loads += 1; isLoaded = false; closed = 0; let n = loads
+        load(s) { [weak self] in if let self, n == loads { isLoaded = true; open() } }
+    }
+    private func load(_ s: Screen, then: @escaping @MainActor () -> Void) {
+        #if canImport(UIKit)
+        Textures.shared.prepare(s.pictures, then: then)
+        #else
+        Textures.shared.prepare(s.pictures) {}; then()                                          // the browser has them already
+        #endif
+    }
+    private func open() {
+        guard turn == .closed, isLoaded, patience <= 0 else { return }
+        turn = .opening; screen?.speed = 1
+        curtain?.open { [weak self] in
+            guard let self, turn == .opening else { return }
+            turn = .rest; Textures.shared.forget(); screen?.appeared()
+            let more = after; after = nil
+            if let s = coming { go({ s }, then: more) } else { more?() }
+        }
+    }
+    private func install(_ s: Screen) {
         if let old = screen { old.disappeared(); old.removeFromParent() }
         Textures.shared.turn()
         screen = s; s.stage = self; addChild(s); s.build(); s.layout()
         if let m = s.music { services.music(m, fade: 0.6, then: nil) }
     }
+    /// Without the wave, for tests.
+    public func put(_ s: Screen) { coming = nil; after = nil; turn = .rest; curtain?.removeFromParent(); install(s) }
     public func present(_ s: Screen) {
         cancelFingers(); sheets.append(s); s.stage = self; s.zPosition = 5000 + CGFloat(sheets.count) * 100
         addChild(s); s.build(); s.layout(); s.appeared()
@@ -93,13 +130,19 @@ public final class Stage: SKScene {
     }
     /// The app has really gone to the background, or comes back. (A banner or the control centre only calls `active`.)
     public func asleep(_ on: Bool) { flow.client?.active(!on) }
-    public func goBack() -> Bool { (sheets.last ?? screen)?.back() ?? false }
+    /// One step back. While a wave rolls there is nothing to go back from.
+    public func goBack() -> Bool { turn == .closing || turn == .closed || (sheets.last ?? screen)?.back() ?? false }
 
     // MARK: Time
 
     public override func update(_ currentTime: TimeInterval) {
         let dt = min(0.1, max(0, currentTime - (last ?? currentTime))); last = currentTime; time += dt; now = currentTime; idle += dt
         flow.tick(dt)
+        if turn == .closed {
+            closed += dt; if patience > 0 { patience = flow.returning == nil ? 0 : patience - dt }
+            if closed > 3 { isLoaded = true }                                                   // whatever is missing then has to come while the game goes on
+            return open()
+        }
         screen?.update(dt); sheets.forEach { $0.update(dt) }
     }
 
@@ -110,7 +153,7 @@ public final class Stage: SKScene {
         for t in touches where !Self.isPalm(t) {
             let p = t.location(in: self); nextFinger += 1
             let f = Finger(id: nextFinger, phase: .down, point: p, start: p, step: .zero, age: 0, time: t.timestamp)
-            guard curtain == nil, let owner = sheets.last ?? screen else { continue }
+            guard turn == .rest || turn == .opening, !tiny.isOn, let owner = sheets.last ?? screen else { continue }
             let b = owner.button(at: p); b?.press(true)
             fingers[t] = (f, t.timestamp, b, owner)
             if b == nil { owner.touch(f) }

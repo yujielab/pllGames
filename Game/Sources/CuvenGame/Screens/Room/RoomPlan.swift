@@ -17,8 +17,15 @@ struct RoomPlan {
     let stamps: [CGPoint], stampScale: CGFloat
     /// Room for a line of words on one side.
     let sideWidth: CGFloat
-    /// How far each cook stands back while the middle is full of boards, in art units.
-    let apart: CGFloat
+    /// How far each cook stands back while the middle is full of boards, in art units; the card of a closed room is wider.
+    let apart: CGFloat, apartClosed: CGFloat
+    /// How far the cooks stand lower than in the painting, so that no hat touches the headline. Art units.
+    let sink: CGFloat
+    /// Where a word may be shouted: above the eyebrows, between the two boards at the top.
+    let shout: CGRect
+    /// The card of a closed room and the boards below it.
+    let cardWidth: CGFloat, waySize: CGSize
+    private let under: CGFloat, bottom: CGFloat, height: CGFloat
 
     init(_ w: Window) {
         let f = w.free, g = w.grow, H = w.height
@@ -26,15 +33,17 @@ struct RoomPlan {
         unit = w.cover; grow = g; middle = w.width / 2
         let cx = middle
 
-        headlineScale = max(unit, 0.42); headline = p(cx, f.minY + max(82 * unit, 80 * headlineScale))
-        let under = f.minY + max(82 * unit, 80 * headlineScale) + 76 * headlineScale                       // lower edge of the headline
+        headlineScale = max(unit, 0.36); headline = p(cx, f.minY + 82 * headlineScale)
+        under = f.minY + 160 * headlineScale                                                               // lower edge of the headline
+        sink = max(0, (under + 6 - (H / 2 - 370 * unit)) / unit)                                           // the tip of the paper hat is 370 above the middle
+        bottom = f.maxY - 6; height = H
 
         leaveSize = CGSize(width: 104 * g, height: 46 * min(g, 1.3)); leave = p(f.minX + 10 + leaveSize.width / 2, f.minY + 10 + leaveSize.height / 2)
 
         // middle column, from the headline down to the lower edge
         let column = 236 * g, th = 122 * g, hh = 22 * g, gap = 7 * g
         shareSize = CGSize(width: 220 * g, height: 62 * g); warmSize = CGSize(width: 220 * g, height: 50 * g); readySize = CGSize(width: 220 * g, height: 68 * g)
-        let all = th + hh + shareSize.height + warmSize.height + 3 * gap, bottom = f.maxY - 6
+        let all = th + hh + shareSize.height + warmSize.height + 3 * gap
         var y = under + max(0, (bottom - under - all) * 0.5)
         ticketScale = column / 432; ticket = p(cx, y + th / 2); y += th + gap
         hint = p(cx, y + hh / 2); y += hh + gap
@@ -42,6 +51,9 @@ struct RoomPlan {
         warm = p(cx, y + warmSize.height / 2)
         ready = p(cx, f.maxY - 8 * g - readySize.height / 2)
         cornerScale = 134 * g / 432; corner = p(f.maxX - 10 - 67 * g, f.minY + 8 + 35 * g)
+
+        let brows = H / 2 + (238 - sink) * unit, l = leave.x + leaveSize.width / 2 + 6, r = corner.x - 74 * g
+        shout = CGRect(x: l, y: brows, width: r - l, height: H - f.minY - 4 - brows)
 
         // both sides
         let left = (f.minX + cx - column / 2) / 2, right = (cx + column / 2 + f.maxX) / 2
@@ -51,6 +63,13 @@ struct RoomPlan {
         arrowSize = 46 * g; let ax = 207 * plateScale / 2 + arrowSize / 2 + 3; arrows = [p(left - ax, plateY), p(left + ax, plateY)]
         stampScale = 0.44 * g; let sx = 207 * plateScale * 0.42, sy = plateY - ph * 0.82
         stamps = [p(left + sx, sy), p(right - sx, sy)]
-        apart = max(0, (column / 2 + 8) / unit - 20)
+        apart = max(0, (column / 2 + 14) / unit)
+        cardWidth = min(300 * g, f.width - 120); waySize = CGSize(width: 220 * g, height: 50 * g); apartClosed = max(0, (cardWidth / 2 + 14) / unit)
+    }
+
+    /// A closed room: the card is `card` points high, `ways` boards hang below it. Everything stands in the middle of the free height.
+    func closed(card: CGFloat, ways: Int) -> (card: CGPoint, ways: [CGPoint]) {
+        let gap = 7 * grow, step = waySize.height + gap, top = under + max(0, (bottom - under - card - CGFloat(ways) * step) * 0.42)
+        return (CGPoint(x: middle, y: height - top - card / 2), (0 ..< ways).map { CGPoint(x: middle, y: height - top - card - gap - waySize.height / 2 - CGFloat($0) * step) })
     }
 }

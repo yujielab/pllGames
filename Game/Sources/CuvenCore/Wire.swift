@@ -112,8 +112,13 @@ public enum Wire {
     }
     /// Prank `p` is over: `r` 1 = countered, 0 = it got him.
     public struct Out: Codable, Sendable, Equatable { public var p, r: Int, landed: [Int]; public init(p: Int, r: Int, landed: [Int]) { self.p = p; self.r = r; self.landed = landed } }
-    /// `a` = what he does: in a match one of the acts of the match screen, outside of it 0, or `lesson` while he learns to cook.
-    public struct Pose: Codable, Sendable, Equatable { public var a, b, g: Int; public init(a: Int, b: Int, g: Int) { self.a = a; self.b = b; self.g = g }; public static let lesson = 31 }
+    /// What the friend is doing: `a` = one of the acts of the match screen or `lesson`, `b` = layers on his bun, `g` = patties on his griddle.
+    public struct Pose: Codable, Sendable, Equatable {
+        public var a, b, g: Int
+        public init(a: Int = 0, b: Int = 0, g: Int = 0) { self.a = a; self.b = b; self.g = g }
+        /// In the lobby: he has the lesson first.
+        public static let lesson = 8
+    }
 
     public enum Down: Sendable, Equatable {
         case room(Room), tide(Tide), prank(Flight, hand: [[Int]], fill: [[Int]]), out(Out), pose(Pose), pong(c: Int, s: Int), ack(n: Int, no: String?)

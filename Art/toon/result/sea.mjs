@@ -9,17 +9,20 @@ export function sky() {
   const band = (seed, n, len, w, op, v) => strokes(d, (x, y, r) => tone(ramp, y / HZ * .98 + R(r, -v, v)), { n, len, w, op, wob: 7, seed, area: [-60, 0, W + 60, HZ + 4], dir: (x, y) => -5 + 7 * Math.sin(x / 420 + y / 160), rag: 1.2 });
   return g.def + P(d, g.fill) + fx('silkH', band(5, 120, 430, 74, [.25, .6], .17)) + fx('e1', band(8, 64, 300, 52, [.16, .4], .2)) + fx('dryH', band(6, 70, 300, 40, [.2, .5], .2));
 }
-export function clouds() {
-  const big = [[.62, -1.12, .5], [-.2, -1.16, .74], [1.02, -.66, .62], [-.98, -.6, .6], [-1.32, -.16, .5], [1.55, -.2, .56], [.3, -.5, .92], [-1.95, .2, .42], [2.2, .22, .44], [-.62, .02, .8], [1, .12, .74], [-1.35, .34, .56], [-2.5, .42, .24], [.2, .42, .66]];
-  const tall = [[.3, -1.35, .52], [-.3, -.98, .66], [.78, -.8, .5], [1.05, -.2, .56], [-.95, -.1, .52], [.12, -.38, .86], [-1.45, .3, .34], [1.6, .3, .36], [-.55, .28, .6], [.72, .3, .56]];
-  const low = [[-.55, -.5, .56], [.4, -.42, .44], [-1.25, -.12, .46], [1.1, -.14, .54], [-1.95, .16, .3], [1.9, .14, .34], [-.05, .05, .74], [2.45, .3, .18]];
-  const bank = (x, y, s, seed, op) => cloud(x, y, s, low, { seed, op, light: '#FFF6E2', mid: '#F2F0E2', shade: '#CFE0E2', deep: '#C3D9DE', base: .5 });
-  let o = bank(1395, 505, 52, 21, .75) + bank(1880, 470, 62, 22, .7) + bank(2215, 500, 50, 23, .7) + bank(40, 500, 56, 24, .8);
-  o += cloud(140, 270, 104, tall, { seed: 31 }) + cloud(2215, 330, 84, low, { seed: 33, op: .85 }) + cloud(1690, 268, 134, big, { seed: 32 }) + cloud(1395, 96, 66, low, { seed: 35, op: .85 }) + cloud(2290, 96, 84, big, { seed: 36, op: .9 });
-  // torn wisps, dry brush
+const BIG = [[.62, -1.12, .5], [-.2, -1.16, .74], [1.02, -.66, .62], [-.98, -.6, .6], [-1.32, -.16, .5], [1.55, -.2, .56], [.3, -.5, .92], [-1.95, .2, .42], [2.2, .22, .44], [-.62, .02, .8], [1, .12, .74], [-1.35, .34, .56], [-2.5, .42, .24], [.2, .42, .66]];
+const TALL = [[.3, -1.35, .52], [-.3, -.98, .66], [.78, -.8, .5], [1.05, -.2, .56], [-.95, -.1, .52], [.12, -.38, .86], [-1.45, .3, .34], [1.6, .3, .36], [-.55, .28, .6], [.72, .3, .56]];
+const LOW = [[-.55, -.5, .56], [.4, -.42, .44], [-1.25, -.12, .46], [1.1, -.14, .54], [-1.95, .16, .3], [1.9, .14, .34], [-.05, .05, .74], [2.45, .3, .18]];
+const bank = (x, y, s, seed, op) => cloud(x, y, s, LOW, { seed, op, light: '#FFF6E2', mid: '#F2F0E2', shade: '#CFE0E2', deep: '#C3D9DE', base: .5 });
+/** The low clouds right above the horizon and the torn wisps: they stay where they are. */
+export const banks = () => bank(1395, 505, 52, 21, .75) + bank(1880, 470, 62, 22, .7) + bank(2215, 500, 50, 23, .7) + bank(40, 500, 56, 24, .8);
+export function wisps() {
   const r = rng(77); let w = ''; for (const [x, y, l] of [[1440, 404, 240], [1980, 412, 300], [2010, 132, 210], [1340, 232, 150], [240, 420, 190]]) for (let i = 0; i < 5; i++) w += P(flat(x + R(r, -60, 60), y + R(r, -12, 12), l * R(r, .5, 1), R(r, 7, 16), R(r, -4, 3), r, { rag: 2 }), '#FFFBEE', .34);
-  return o + fx('dryH', w);
+  return fx('dryH', w);
 }
+/** The big clouds, [x, y, size, shape]. Each one can be drawn alone around 0, 0: in the game they drift. */
+export const DRIFT = [[140, 270, 104, TALL, { seed: 31 }], [2215, 330, 84, LOW, { seed: 33, op: .85 }], [1690, 268, 134, BIG, { seed: 32 }], [1395, 96, 66, LOW, { seed: 35, op: .85 }], [2290, 96, 84, BIG, { seed: 36, op: .9 }]];
+export const oneCloud = i => { const [, , s, shape, o] = DRIFT[i]; return cloud(0, 0, s, shape, o); };
+export const clouds = () => banks() + DRIFT.map(([x, y, s, shape, o]) => cloud(x, y, s, shape, o)).join('') + wisps();
 export const sun = () => glow(120, -60, 1000, 700, '#FFF4E2', .85) + glow(200, 470, 620, 300, '#FFE9D2', .5) + glow(1330, 560, 620, 190, '#FFEBCB', .5);
 
 function house(x, y, w, h, wall, roof, seed) {                                // little gabled box: lit gable end on the left, long roof side running to the right

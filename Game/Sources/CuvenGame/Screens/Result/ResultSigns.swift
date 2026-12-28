@@ -18,7 +18,7 @@ final class RematchSign {
         isAsked = asked; let a = asked ? again : waiting, b = asked ? waiting : again
         a.face.removeAllActions(); b.face.removeAllActions()
         a.face.run(.sequence([SKAction.scaleY(to: 0.03, duration: 0.1).eased(Ease.into), .call {
-            a.isHidden = true; a.face.yScale = 1; b.isHidden = false; b.face.yScale = 0.03; b.face.run(SKAction.scaleY(to: 1, duration: 0.32).eased { Ease.back($0, 3) })
+            a.isHidden = true; a.face.yScale = 1; b.isHidden = false; b.face.yScale = 0.03; b.face.run(SKAction.scaleY(to: 1, duration: 0.32) { Ease.back($0, 3) })
         }]))
     }
     /// The friend wants to play again: the board jumps so that it is seen.

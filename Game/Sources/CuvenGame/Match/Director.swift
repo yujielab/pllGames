@@ -5,7 +5,9 @@ import SpriteKit
 /// While the match runs only the bay moves; my counter stands still under the thumbs.
 public final class Director: MatchPart {
     public let node = SKNode()
-    private let table: Table, rig: CameraRig, counter: SKNode, guide = Guide(), flood = Flood()
+    private let table: Table, rig: CameraRig, counter: SKNode, guide = Guide()
+    /// Lies right in front of my kitchen, under effects and signs.
+    private let front = SKNode(), flood = Flood(), victor = Victor()
     private var frame: BayFrame, time = 0.0
     /// Closer when the water is high, and leaning to the side to which it runs.
     private var close = Spring(0, frequency: 0.5, damping: 0.9), lean = Spring(0, frequency: 0.4, damping: 0.7)
@@ -16,12 +18,12 @@ public final class Director: MatchPart {
     /// `rig` carries the bay; `counter` is my kitchen in front of it.
     public init(_ t: Table, rig: CameraRig, counter: SKNode) {
         table = t; self.rig = rig; self.counter = counter; frame = BayFrame(t.window, t.layout)
-        rig.node.addChild(guide.node); counter.addChild(flood.node); flood.node.zPosition = 98
+        rig.node.addChild(guide.node); node.addChild(front); front.addChild(flood.node); front.addChild(victor.node)
     }
     public func layout() {
         let w = table.window; frame = BayFrame(w, table.layout)
         rig.node.position = CGPoint(x: w.width / 2, y: w.height / 2); rig.node.setScale(frame.unit)
-        rig.hold(counter, middle: rig.node.position, unit: frame.unit); flood.layout(w)
+        rig.hold(counter, middle: rig.node.position, unit: frame.unit); front.zPosition = counter.zPosition + 99 - node.zPosition; flood.layout(w)
     }
     public func update(_ dt: Double) {
         time += dt; rig.strength = table.isCalm ? 0 : 1; end?.time += dt
@@ -37,20 +39,21 @@ public final class Director: MatchPart {
     }
     /// The last three seconds belong to whoever has won.
     private func finale(_ e: Finale, _ dt: Double, _ shot: inout CameraRig.Shot, _ stance: inout CameraRig.Shot) {
-        let t = e.time, x = Double(frame.sill.x), y = Double(frame.sill.y)
+        let t = e.time, x = Double(frame.sill.x), y = Double(frame.sill.y), h = Double(frame.half.height)
         if e.isKnockOut, e.winner == .me {
             // towards the shop that goes down; my kitchen leaves the picture
             let go = Ease.inOut(Ease.ramp(t, 0.1, 1.15)), slow = Ease.ramp(t, 1.15, 3.2)
-            shot = .mix(shot, CameraRig.Shot(x: x, y: y + 60 - 34 * slow, zoom: min(1.75, Double(frame.half.width) / 470) + 0.08 * slow, roll: 0.02), go)
-            stance = CameraRig.Shot(y: -Double(frame.half.height) * 1.7 * Ease.into(Ease.ramp(t, 0.1, 0.95)), zoom: 1 + 0.25 * go)
+            shot = .mix(shot, CameraRig.Shot(x: x + 40, y: y + 60 - 34 * slow, zoom: min(1.75, Double(frame.half.width) / 470) + 0.08 * slow, roll: 0.02), go)
+            stance = CameraRig.Shot(y: -h * 1.7 * Ease.into(Ease.ramp(t, 0.1, 0.95)), zoom: 1 + 0.25 * go)
         } else if e.isKnockOut {
-            // my own kitchen sinks, and he laughs over there
-            let down = Ease.inOut(Ease.ramp(t, 0.15, 2.8)); stance = CameraRig.Shot(y: -Double(frame.half.height) * 0.3 * down, roll: -0.045 * Ease.ramp(t, 0.1, 1.6) + 0.008 * sin(time * 2.2))
+            // my own kitchen sinks, and he laughs over there; the water stops just below his window
+            let down = Ease.inOut(Ease.ramp(t, 0.15, 2.8)); stance = CameraRig.Shot(y: -h * 0.3 * down, roll: -0.045 * Ease.ramp(t, 0.1, 1.6) + 0.008 * sin(time * 2.2))
             shot = .mix(shot, CameraRig.Shot(x: x * 0.7, y: y * 0.6 + 20, zoom: 1.22), Ease.inOut(Ease.ramp(t, 0.6, 2.6)))
-            flood.update(dt, goal: t < 0.15 ? 0 : 0.62 + 0.2 * down)
+            flood.update(dt, goal: t < 0.15 ? 0 : min(0.8, 0.5 + ((y - shot.y) * shot.zoom - 62) / (2 * h)), isCalm: table.isCalm)
         } else {
             let go = Ease.inOut(Ease.ramp(t, 0.25, 2.6)); shot = .mix(shot, CameraRig.Shot(x: x * 0.6, y: y * 0.5 + 20, zoom: 1.16), go)
         }
+        if e.winner == .me, t > (e.isKnockOut ? 0.75 : 0.45) { victor.update(dt, chef: table.me, window: table.window, isCalm: table.isCalm) }
     }
 
     public func moment(_ m: Moment) {

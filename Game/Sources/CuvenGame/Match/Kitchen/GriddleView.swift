@@ -25,12 +25,12 @@ final class GriddleView {
         sink.velocity -= 150 * power; flare.velocity += 26 * power
         for j in spots.indices where j != i { later.append((j, 0.02 + 0.025 * Double(abs(i - j)), power)) }
     }
-    func update(_ dt: Double, _ k: Kitchen, calm: Bool, rock: Double) {
+    func update(_ dt: Double, _ k: Kitchen, haze: Double, calm: Bool, rock: Double) {
         sink.step(dt); flare.step(dt); time += dt * max(1, flare.value)
         for i in later.indices { later[i].left -= dt }
         for l in later where l.left <= 0 { spots[l.spot].jolt(l.power) }; later.removeAll { $0.left <= 0 }
         body.position.y = calm ? 0 : sink.value; body.zRotation = rock
-        fire.show(Sprite.fire[Int(time * 10) % 4])
+        fire.show(Sprite.fire[Int(time * 10) % 4]); iron.haze(haze * 0.8)
         for (i, s) in spots.enumerated() { s.update(dt, k.spots[i], k.rules.griddle, calm: calm) }
     }
 }

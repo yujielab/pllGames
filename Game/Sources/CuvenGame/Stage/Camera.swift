@@ -35,6 +35,8 @@ public final class CameraRig {
     public var stance = Shot.rest
     /// 0 = no camera moves or shakes at all (Reduce Motion).
     public var strength = 1.0
+    /// Called when all sheets have been placed, for those that have to close up with their neighbours.
+    public var placed: () -> Void = {}
     private var layers: [Layer] = [], near: [(node: SKNode, middle: CGPoint, unit: CGFloat)] = [], trauma = 0.0, seed = 0.0
     private var kick = Spring(0, frequency: 1.7, damping: 0.42), target = CGPoint.zero
 
@@ -60,6 +62,7 @@ public final class CameraRig {
             let z = 1 / gap, share = 0.35 + 0.65 * l.depth, x = (l.home.x - s.x * l.depth) * z + jx * share, y = (l.home.y - s.y * l.depth) * z + jy * share
             l.node.position = CGPoint(x: x * c - y * q, y: x * q + y * c); l.node.setScale(z); l.node.zRotation = s.roll
         }
+        placed()
         // the counter trembles by a few points at most
         let t = strength == 0 ? .rest : stance, r = t.roll + jitter(4) * a * 0.006, d = cos(r), e = sin(r)
         for n in near {

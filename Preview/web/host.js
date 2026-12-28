@@ -1,9 +1,11 @@
 // Runs the game in a web page: loads the WebAssembly build, paints on a canvas, passes fingers and time in.
 const dec = new TextDecoder(), enc = new TextEncoder()
 const FONTS = { 'ZCOOLQingKeHuangYou-Regular': 'ZCOOLQingKeHuangYou.ttf', LilitaOne: 'LilitaOne.ttf', 'Grandstander-Bold': 'Grandstander-Bold.ttf', 'ZCOOLKuaiLe-Regular': 'ZCOOLKuaiLe.ttf' }
+// Latin letters inside a Chinese line come from the Latin font of the same face, as on the phone.
+const LATIN = { 'ZCOOLQingKeHuangYou-Regular': 'LilitaOne.ttf', 'ZCOOLKuaiLe-Regular': 'Grandstander-Bold.ttf' }
 
 export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', size, safe = [0, 0, 0, 0], scale = devicePixelRatio, before = [], sound = false } = {}) {
-  const [index] = await Promise.all([fetch(art).then((r) => r.json()), ...Object.entries(FONTS).map(async ([n, f]) => { const face = new FontFace(n, `url(/fonts/${f})`); await face.load(); document.fonts.add(face) })])
+  const [index] = await Promise.all([fetch(art).then((r) => r.json()), ...Object.entries(FONTS).map(([n, f]) => [n, f]).concat(Object.entries(LATIN).map(([n, f]) => [n, f, { unicodeRange: 'U+0020-007E, U+00A0-024F' }])).map(async ([n, f, o]) => { const face = new FontFace(n, `url(/fonts/${f})`, o ?? (LATIN[n] ? { unicodeRange: 'U+0250-FFFF' } : {})); await face.load(); document.fonts.add(face) })])
   let mem, ctx = canvas.getContext('2d'), ex
   const S = { log: [], sounds: [], loops: {}, music: null, missing: new Set(), lines: new Map(), time: 0, running: false, draws: 0, events: [], texts: null }
   const text = (p, n) => dec.decode(new Uint8Array(mem.buffer, p, n))
@@ -77,8 +79,13 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
     else if (kind === 11) { const [id, url, token] = f; fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).then(async (r) => [r.status, await r.text()], () => [0, '']).then(([s, b]) => later(() => send('receive', `post|${id}|${s}|${b}`))) }
     else if (kind === 12) {                                                    // browsers cannot send headers with a socket: a test build of the server takes the token as sub-protocol
       const [id, url, token] = f, ws = new WebSocket(url, ['cuven', token]); let opened = false; S.lines.set(id, ws)
-      ws.onopen = () => { opened = true; later(() => send('receive', `open|${id}`)) }; ws.onmessage = (e) => later(() => send('receive', `text|${id}|${e.data}`)); ws.onclose = (e) => later(() => { S.lines.delete(id); send('receive', `closed|${id}|${opened ? 0 : 404}|${e.code === 1005 || e.code === 1006 ? 0 : e.code}|${e.reason}`) })
-    } else if (kind === 13) { const i = t.indexOf('|'), ws = S.lines.get(t.slice(0, i)); if (ws?.readyState === 1) ws.send(t.slice(i + 1)) } else if (kind === 14) S.lines.get(t)?.close()
+      ws.onopen = () => { opened = true; later(() => send('receive', `open|${id}`)) }; ws.onmessage = (e) => later(() => send('receive', `text|${id}|${e.data}`)); ws.onclose = async (e) => {
+        // a browser does not tell why a line did not open: if the server answers at all, the room is gone, otherwise there is no connection
+        const status = opened ? 0 : await fetch(url.replace(/^ws/, 'http'), { mode: 'no-cors' }).then(() => 404, () => 0)
+        later(() => { S.lines.delete(id); send('receive', `closed|${id}|${status}|${e.code === 1005 || e.code === 1006 ? 0 : e.code}|${e.reason}`) })
+      }
+    } else if (kind === 13) { const i = t.indexOf('|'), ws = S.lines.get(t.slice(0, i)); if (ws?.readyState === 1) ws.send(t.slice(i + 1)) } else if (kind === 14) S.lines.get(t)?.close(1000)
+    else if (kind === 10 && t.startsWith('COMPLAINT')) console.error(t.slice(10))       // of the stand-in for SpriteKit
     else if (kind !== 5) S.log.push([kind, t])
     if (kind === 5) S.haptic = t
   }

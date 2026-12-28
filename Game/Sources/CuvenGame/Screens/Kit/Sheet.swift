@@ -23,6 +23,10 @@ public final class Sheet {
     /// 1 = above the window, 0 = in its place; the turn of the whole thing in radians; the darkness behind it.
     private var drop = Spring(1, frequency: 1.75, damping: 0.6), swing = Spring(0, frequency: 0.8, damping: 0.13), shade = Spring(0, frequency: 2, damping: 1)
     private var clock = 0.0, after: (@MainActor () -> Void)?, isAside = false, isDown = false
+    /// Seconds until the paper may come down: the other one has to be out of the way first.
+    private var wait = 0.0
+    /// Screens whose paper is on its way up for good.
+    private static var leaving: Set<ObjectIdentifier> = []
 
     /// `isClosable` = there is a cross, and a tap beside the paper closes it too.
     public init(_ screen: Screen, title: String? = nil, isCard: Bool = false, isClosable: Bool = true) {
@@ -32,13 +36,21 @@ public final class Sheet {
         ropes.forEach { hang.addChild($0) }; hang.addChild(board); board.zPosition = 2; board.addChild(paper); board.addChild(content); content.zPosition = 10
         if let title { let t = SignButton(title, .sea, width: 200, height: 50, share: 0.52) {}; t.isListening = false; t.zPosition = 6; board.addChild(t); self.title = t }
         if isClosable { let c = IconButton(.iconClose, size: 46, label: screen.services.say(Self.close)) { [weak self] in self?.close() }; c.sound = "ui_back"; c.zPosition = 20; screen.add(c, to: board); cross = c }
-        swing.velocity = 0.42; screen.services.play("ui_whoosh", volume: 0.3, rate: 1.15, pan: 0)
+        Self.leaving.remove(ObjectIdentifier(screen)); swing.velocity = 0.42; wait = isAbove ? 0.2 : 0
+        screen.services.play("ui_whoosh", volume: 0.3, rate: 1.15, pan: 0)
+    }
+    /// Is there a sheet on top of this one, or one below it, that is going to stay?
+    private var isCovered: Bool { others(after: true) }
+    private var isAbove: Bool { others(after: false) }
+    private func others(after: Bool) -> Bool {
+        guard let all = screen.stage?.sheets, let i = all.firstIndex(where: { $0 === screen }) else { return false }
+        return (after ? all[(i + 1)...] : all[..<i]).contains { !Self.leaving.contains(ObjectIdentifier($0)) }
     }
 
     /// Size of the paper in points; it is made smaller if the window is too small.
     public func layout(width: CGFloat, height: CGFloat) {
         let w = screen.window, f = w.free, k = max(0.42, min(0.72, w.height / 1080)), head: CGFloat = title == nil ? 0 : 50 * w.grow * 0.42
-        size = CGSize(width: min(width, f.width - 24), height: min(height, w.height - w.safe.bottom - 20 - head))
+        size = CGSize(width: min(width, f.width - (isClosable ? 46 : 24)), height: min(height, w.height - w.safe.bottom - 20 - head))
         paper.setScale(k); paper.resize(width: size.width / k, height: size.height / k)
         veil.size = w.size
         middle = CGPoint(x: f.midX, y: (w.height + w.safe.bottom - head) / 2); way = w.height - middle.y + size.height / 2 + 60
@@ -50,15 +62,20 @@ public final class Sheet {
     }
     public func update(_ dt: Double) {
         clock += dt
-        let isCovered = screen.stage?.sheets.last.map { $0 !== screen } ?? false
-        if isCovered != isAside, !isLeaving { isAside = isCovered; if !isAside { swing.velocity = 0.3; isDown = false } }
+        if isCovered != isAside, !isLeaving { isAside.toggle(); isDown = false; if !isAside { swing.velocity = 0.3; wait = 0.24 } }
+        // The darkness belongs to the lowest sheet, so it does not flicker when one paper takes the place of another.
+        shade.goal = isLeaving || isAbove ? 0 : 0.62; shade.step(dt)
         if isLeaving {
             // A short dip before it goes up.
-            let t = clock / 0.42; if !isAside { drop.jump(to: screen.services.reduceMotion ? 0 : Ease.windUp(Ease.clamp(t), 1.4)) }; shade.goal = 0
+            let t = clock / 0.42; if !isAside { drop.jump(to: screen.services.reduceMotion ? 0 : Ease.windUp(Ease.clamp(t), 1.4)) }
             if t >= 1 { let a = after; after = nil; screen.stage?.dismiss(screen); a?() }
-        } else { drop.goal = isAside ? 1.1 : 0; shade.goal = isAside ? 0 : 0.62; drop.step(dt) }
-        if !isDown, !isAside, drop.value <= 0 { isDown = true; if !screen.services.reduceMotion { screen.services.play("ui_page", volume: 0.5, rate: 0.85, pan: 0) } }
-        swing.step(dt); shade.step(dt); place()
+        } else if isAside {
+            drop.frequency = 2.6; drop.goal = 1.1; drop.step(dt)
+        } else {
+            wait -= dt; if wait <= 0 { drop.frequency = 1.75; drop.goal = 0; drop.step(dt) }
+            if !isDown, drop.value <= 0 { isDown = true; if !screen.services.reduceMotion { screen.services.play("ui_page", volume: 0.5, rate: 0.85, pan: 0) } }
+        }
+        swing.step(dt); place()
     }
     private func place() {
         let calm = screen.services.reduceMotion, up = screen.window.height + (calm ? 0 : drop.value * way)
@@ -66,8 +83,10 @@ public final class Sheet {
         ropes.forEach { $0.position.y = up }
         // Paper gives a little: long while it falls, short where it stops.
         board.yScale = calm ? 1 : 1 + max(-0.025, min(0.05, abs(drop.velocity) * 0.008)) * (drop.velocity < 0 ? 1 : -0.6)
-        hang.zRotation = calm ? 0 : swing.value * 0.12; hang.alpha = !calm ? 1 : isAside ? Ease.clamp(1.1 - drop.value) : Ease.clamp(isLeaving ? 1 - clock / 0.3 : clock / 0.25)
-        hang.isHidden = isAside && drop.value > 1.04
+        hang.zRotation = calm ? 0 : swing.value * 0.12
+        // The calm paper does not fly, it fades.
+        hang.alpha = !calm ? 1 : isLeaving ? Ease.clamp(1 - clock / 0.3) : Ease.clamp(1.02 - drop.value)
+        hang.isHidden = drop.value > 1.04 || hang.alpha < 0.01
     }
     /// A finger that is not on a button: beside the paper it closes the sheet, if that does no harm. (Not in the first moment: that is still the finger that opened it.)
     public func touch(_ f: Finger) {
@@ -77,7 +96,7 @@ public final class Sheet {
     /// Pulls the paper up, takes the screen away and then goes on.
     public func close(then: (@MainActor () -> Void)? = nil) {
         guard !isLeaving else { return }
-        isLeaving = true; clock = 0; after = then; screen.buttons.forEach { $0.isListening = false }
+        isLeaving = true; Self.leaving.insert(ObjectIdentifier(screen)); clock = 0; after = then; screen.buttons.forEach { $0.isListening = false }
         if !isAside { screen.services.play("ui_whoosh", volume: 0.35, rate: 1.35, pan: 0) }
     }
 }

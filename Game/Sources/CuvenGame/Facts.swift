@@ -155,7 +155,20 @@ enum Facts {
         trace("an action started by an action", { n, log in n.run(.sequence([.wait(forDuration: 0.15), .call { [weak n] in log("start"); n?.run(.sequence([.call { log("in") }, .moveBy(x: 1, y: 0, duration: 0.2)])) }])) }, steps: tenth) { r($0.position.x) }
         trace("group of 0.1 and 0.3, then a call", { n, log in n.run(.sequence([.group([.wait(forDuration: 0.1), .wait(forDuration: 0.3)]), .call { log("x") }])) }, steps: near)
         trace("removeFromParent, then a call", { n, log in n.run(.sequence([.wait(forDuration: 0.1), .removeFromParent(), .call { log("still") }])) }, steps: tenth) { $0.parent == nil ? "gone" : "there" }
-        trace("paused node", { n, _ in n.isPaused = true; n.run(.moveBy(x: 1, y: 0, duration: 0.4)) }, steps: tenth) { r($0.position.x) }
+        trace("paused node", { n, _ in n.isPaused = true; n.run(.moveBy(x: 1, y: 0, duration: 0.4)) }, steps: tenth) { "\(r($0.position.x))\($0.isPaused ? "p" : "")" }
+        trace("paused after two frames", { n, _ in n.run(.moveBy(x: 1, y: 0, duration: 0.4)); n.run(.sequence([.wait(forDuration: 0.05), .on { $0.isPaused = true }])) }, steps: tenth) { "\(r($0.position.x))\($0.isPaused ? "p" : "")" }
+        trace("paused parent", { n, _ in let c = SKNode(); n.addChild(c); n.isPaused = true; c.run(.moveBy(x: 1, y: 0, duration: 0.4)) }, steps: tenth) { "\(r($0.children[0].position.x))\($0.isPaused ? "p" : "")\($0.children[0].isPaused ? "c" : "")" }
+        trace("speed 0 for a while", { n, _ in n.speed = 0; n.run(.moveBy(x: 1, y: 0, duration: 0.2)); n.parent?.run(.sequence([.wait(forDuration: 0.25), .call { [weak n] in n?.speed = 1 }])) }, steps: tenth) { r($0.position.x) }
+        trace("parent with speed 0 for a while", { n, _ in let c = SKNode(); n.addChild(c); n.speed = 0; c.run(.moveBy(x: 1, y: 0, duration: 0.2)); n.parent?.run(.sequence([.wait(forDuration: 0.25), .call { [weak n] in n?.speed = 1 }])) }, steps: tenth) { r($0.children[0].position.x) }
+        trace("curve: past the goal", { n, _ in n.run(.scale(to: 2, duration: 0.4) { Ease.back($0, 3) }) }, steps: tenth) { r($0.xScale) }
+        trace("curve: there and back, looped", { n, _ in n.run(.repeatForever(.sequence([.scale(to: 2, duration: 0.2) { Ease.back($0, 3) }, .scale(to: 1, duration: 0.2) { Ease.back($0, 3) }]))) }, steps: tenth) { r($0.xScale) }
+        trace("curve: on two nodes", { n, _ in let a = SKAction.moveBy(x: 1, y: 0, duration: 0.3) { $0 }, c = SKNode(); n.addChild(c); n.run(a); c.run(.sequence([.wait(forDuration: 0.1), a])) }, steps: tenth) { "\(r($0.position.x)),\(r($0.children[0].position.x))" }
+        trace("timing function on a custom action", { n, log in n.run(SKAction.customAction(withDuration: 0.4) { _, t in log("\(r(t))") }.eased { $0 * $0 }) }, steps: tenth)
+        trace("timing mode ease out", { n, _ in let a = SKAction.moveBy(x: 1, y: 0, duration: 0.4); a.timingMode = .easeOut; n.run(a) }, steps: tenth) { r($0.position.x) }
+        trace("timing mode ease in", { n, _ in let a = SKAction.moveBy(x: 1, y: 0, duration: 0.4); a.timingMode = .easeIn; n.run(a) }, steps: tenth) { r($0.position.x) }
+        trace("timing mode ease in and out", { n, _ in let a = SKAction.moveBy(x: 1, y: 0, duration: 0.4); a.timingMode = .easeInEaseOut; n.run(a) }, steps: tenth) { r($0.position.x) }
+        trace("pop", { n, _ in n.setScale(0.01); n.run(.pop(duration: 0.4)) }, steps: tenth) { r($0.xScale) }
+        trace("squash", { n, _ in n.run(.squash()) }, steps: near) { "\(r($0.xScale))/\(r($0.yScale))" }
         do {
             let lab = Lab(), n = SKNode(); var log: [String] = []; n.run(.moveBy(x: 1, y: 0, duration: 0.4)); lab.step(0.1); lab.step(0.1); log.append(r(n.position.x)); lab.scene.addChild(n); for _ in 0 ..< 5 { lab.step(0.1); log.append(r(n.position.x)) }
             fact("run outside the scene, added after 0.2 s", log.joined(separator: " "))

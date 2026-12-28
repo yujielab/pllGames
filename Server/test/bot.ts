@@ -11,20 +11,26 @@ const FINAL: number[] = [1000, CLOSE.expired, CLOSE.replaced];
 type Fresh<T> = T extends Action ? Omit<T, "n" | "m"> : never;
 export type Act = Fresh<Action>;
 
-/** A mobile connection: delay, jitter with a long tail, order kept as in TCP, and tunnels in which nothing gets through. */
+/** A mobile connection: delay, jitter with a long tail, order kept as in TCP, and tunnels in which nothing gets through.
+ *  After a tunnel everything that was sent in it arrives together, if both ends still hold the connection. */
 export class Line {
-  dead = false;
+  private isDead = false;
   private busy = [0, 0];
   private pipe: (() => void)[][] = [[], []];
+  private held = [0, 0];
   rtt: number; jitter: number; share: number;
   constructor(rtt: number, jitter = rtt / 8, share = 0.5) { this.rtt = rtt; this.jitter = jitter; this.share = share; }
+  get dead(): boolean { return this.isDead; }
+  set dead(on: boolean) {
+    this.isDead = on;
+    if (!on) for (const way of [0, 1] as const) for (; this.held[way]! > 0; this.held[way]!--) this.pipe[way]!.shift()!();
+  }
   pass(way: 0 | 1, run: () => void): void { // 0 = up, 1 = down
-    if (this.dead) return;
     const base = this.rtt * (way === 0 ? this.share : 1 - this.share);
     const at = Math.max(this.busy[way]!, performance.now() + base + Math.min(4, -Math.log(1 - Math.random())) * this.jitter);
     this.busy[way] = at;
     this.pipe[way]!.push(run);
-    setTimeout(() => { const first = this.pipe[way]!.shift()!; if (!this.dead) first(); }, at - performance.now());
+    setTimeout(() => { if (this.isDead) this.held[way]!++; else this.pipe[way]!.shift()!(); }, at - performance.now());
   }
 }
 
@@ -50,7 +56,7 @@ export class Match {
   isFull(seat: Seat, i: 0 | 1): boolean { return this.g.fill[seat][i] === 100; }
 }
 
-export interface Options { base: string; ip: string; line: Line; ch?: number; aid?: 0 | 1; rules?: number; auto?: boolean; twice?: boolean; cook?: Pair; quality?: Pair; pose?: number; skew?: number }
+export interface Options { base: string; ip: string; line: Line; ch?: number; aid?: 0 | 1; rules?: number; auto?: boolean; twice?: boolean; cook?: Pair; quality?: Pair; pose?: number; skew?: number; mute?: boolean }
 
 export class Bot {
   token = randomBytes(16).toString("base64url");
@@ -60,6 +66,7 @@ export class Bot {
   o: Required<Options>;
   tune: Tune | undefined;
   make = 0;
+  hint = -1; // the place I had before my app was closed
   matches: Match[] = [];
   // clock: this phone's own clock is wrong by "skew"
   private offset = 0;
@@ -79,6 +86,7 @@ export class Bot {
   refused: { status: number; body: any } | null = null;
   // diary for the checks
   rooms: RoomMsg[] = [];
+  heardLast = new Map<string, Down[]>(); // a few messages of every kind
   sent: Record<string, Pair> = {};
   got: Record<string, Pair> = {};
   outages: number[] = [];
@@ -87,7 +95,7 @@ export class Bot {
   private sentAt = new Map<number, number>();
 
   constructor(o: Options) {
-    this.o = { ch: 0, aid: 0, rules: RULES.version, auto: true, twice: false, cook: [900, 1900], quality: [86, 100], pose: 1000, skew: Math.round((Math.random() - 0.5) * 7.2e6), ...o };
+    this.o = { ch: 0, aid: 0, rules: RULES.version, auto: true, twice: false, cook: [900, 1900], quality: [86, 100], pose: 1000, mute: false, skew: Math.round((Math.random() - 0.5) * 7.2e6), ...o };
   }
   /** The current or the last match. */
   get d(): Match { return this.matches.at(-1)!; }
@@ -128,7 +136,7 @@ export class Bot {
     if (line.dead || this.asleep || this.stopped) return false;
     this.refused = null;
     const seen = re ? Math.max(0, ...this.d.warned.keys()) : 0;
-    const url = `${this.base.replace("http", "ws")}/v1/rooms/${this.code}/ws?rules=${this.o.rules}&ch=${this.o.ch}&aid=${this.o.aid}&seat=${this.room ? this.you : -1}&seen=${seen}&re=${re ? 1 : 0}&make=${this.make || this.forgotten ? 1 : 0}`;
+    const url = `${this.base.replace("http", "ws")}/v1/rooms/${this.code}/ws?rules=${this.o.rules}&ch=${this.o.ch}&aid=${this.o.aid}&seat=${this.room ? this.you : this.hint}&seen=${seen}&re=${re ? 1 : 0}&make=${this.make || this.forgotten ? 1 : 0}`;
     const ok = await new Promise<boolean>((done) => {
       const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${this.token}`, "x-test-ip": this.o.ip }, perMessageDeflate: false });
       ws.on("open", () => { this.ws = ws; this.synced = false; this.heard = performance.now(); for (let i = 0; i < 5; i++) setTimeout(() => this.ws === ws && this.push({ t: "ping", c: Math.round(this.now()) }), i * 120); done(true); });
@@ -168,7 +176,7 @@ export class Bot {
     while (!this.stopped) {
       await sleep(50);
       const t = performance.now();
-      if (!this.ws || !this.room) continue;
+      if (!this.ws || !this.room || this.o.mute) continue;
       if (t - this.heard > (this.isPlaying ? 3_000 : 10_000)) { this.ws = null; void this.again(); continue; } // the old socket is left alone, as in a real tunnel
       if (!this.isPlaying) { if (t - this.spoke >= 4_000) this.push({ t: "ping", c: Math.round(this.now()) }); continue; }
       if (t >= due || t - this.spoke > 1_000) {
@@ -201,6 +209,8 @@ export class Bot {
   /** The player goes to another app: the phone closes the line. */
   background(): void { this.asleep = true; this.ws?.close(1000); this.ws = null; }
   foreground(): void { this.asleep = false; void this.again(); }
+  /** The app was closed and is started again: nothing is left but what the phone had stored. */
+  reborn(): Bot { const b = new Bot(this.o); Object.assign(b, { token: this.token, hint: this.you, code: this.code, tune: this.tune }); this.stop(); return b; }
   stop(): void { this.stopped = true; for (const d of this.matches) for (const t of d.timers.values()) clearTimeout(t); this.ws?.terminate(); this.ws = null; }
   async until(f: () => unknown, ms: number): Promise<boolean> {
     const end = performance.now() + ms;
@@ -214,6 +224,7 @@ export class Bot {
     this.heard = performance.now();
     const c = (this.got[m.t] ??= [0, 0]);
     c[0]++; c[1] += text.length;
+    this.heardLast.set(m.t, [...(this.heardLast.get(m.t) ?? []).slice(-60), m]);
     const g = this.d?.g;
     switch (m.t) {
       case "pong": return this.clock(m.c, m.s);

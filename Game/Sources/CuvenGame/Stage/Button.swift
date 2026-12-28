@@ -49,7 +49,7 @@ open class Button: SKNode {
     func press(_ on: Bool) {
         guard on != isDown else { return }
         isDown = on; body.removeAction(forKey: "press"); pressed(on)
-        if on { body.xScale = 1 + give * 0.55; body.yScale = 1 - give } else { body.run(SKAction.scale(to: 1, duration: 0.26).eased { Ease.back($0, 4) }, withKey: "press") }
+        if on { body.xScale = 1 + give * 0.55; body.yScale = 1 - give } else { body.run(SKAction.scale(to: 1, duration: 0.26) { Ease.back($0, 4) }, withKey: "press") }
     }
     /// Also used by VoiceOver's double tap.
     public func trigger() {

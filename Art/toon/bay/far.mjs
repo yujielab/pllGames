@@ -79,4 +79,6 @@ export function boat(x, y, s, hull, sail, seed) {
 }
 /** drift: false leaves out the big clouds, boats: false the two sailing boats (both are sprites of their own in the game). */
 export const far = ({ drift = true, boats = true, left = 0 } = {}) => (XL = left, left ? P(`M${left},${END - 2}H${W}V${H}H${left}Z`, seaAt(END)) : '') + sky() + sun() + clouds(drift) + sea() + shore() + (boats ? fx('e1', boat(430, 350, .62, '#E07A62', '#8FB9CC', 5) + boat(2060, 352, .66, '#6F93BA', '#EFA592', 6)) : '');
+/** Only hills, houses and lighthouse, to lie in front of the clouds. */
+export const shoreOnly = (left = 0) => (XL = left, shore());
 export const cloudSprite = i => { clouds(false); return [cloud(0, 0, 78, CLOUD.big, { seed: 32 }), cloud(0, 0, 66, CLOUD.tall, { seed: 31 }), cloud(0, 0, 52, CLOUD.low, { seed: 35 })][i]; };

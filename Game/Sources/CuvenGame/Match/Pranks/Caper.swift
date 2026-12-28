@@ -39,14 +39,18 @@ struct Beat {
     /// Catches up when the clock is behind; the next step passes `t`.
     mutating func jump(to t: Double) { if now < t { now = t - 0.0001; last = now } }
     func hits(_ t: Double) -> Bool { last < t && now >= t }
+    /// True in one frame of every period, for the first time at `from`.
+    func every(_ period: Double, from: Double) -> Bool { now >= from && ((now - from) / period).rounded(.down) != ((last - from) / period).rounded(.down) }
 }
 
 /// A curve through the air with two handles.
 struct Arc {
     var a: CGPoint, b: CGPoint, c: CGPoint, d: CGPoint
-    /// A throw: `high` = height of the handles above the higher end.
-    static func toss(_ a: CGPoint, _ d: CGPoint, high: CGFloat) -> Arc {
-        let top = max(a.y, d.y) + high; return Arc(a: a, b: CGPoint(x: a.x + (d.x - a.x) * 0.3, y: top), c: CGPoint(x: a.x + (d.x - a.x) * 0.7, y: top), d: d)
+    /// The same curve, but not higher than `y`: it stays between its ends and its handles.
+    func below(_ y: CGFloat) -> Arc { Arc(a: a, b: CGPoint(x: b.x, y: min(b.y, max(y, a.y))), c: CGPoint(x: c.x, y: min(c.y, max(y, d.y))), d: d) }
+    /// A throw: `high` = height of the handles above the higher end, `wide` = how far they lie to the right of the straight way.
+    static func toss(_ a: CGPoint, _ d: CGPoint, high: CGFloat, wide: CGFloat = 0) -> Arc {
+        let top = max(a.y, d.y) + high; return Arc(a: a, b: CGPoint(x: a.x + (d.x - a.x) * 0.3 + wide, y: top), c: CGPoint(x: a.x + (d.x - a.x) * 0.7 + wide, y: top), d: d)
     }
     func at(_ t: Double) -> CGPoint {
         let t = CGFloat(t), u = 1 - t, p = u * u * u, q = 3 * u * u * t, r = 3 * u * t * t, s = t * t * t
@@ -69,6 +73,8 @@ struct Scenery {
     func flight(_ leg: Int = 0) -> Double { Double(Referee.flight(leg: leg, table.kitchen.rules)) / 1000 }
     var shop: CGPoint { table.point(.rivalShop) }
     var cook: CGPoint { table.point(.rivalChef) }
+    /// Nothing flies higher, so that it stays in the window and below the bar.
+    var roof: CGFloat { table.window.height - CGFloat(table.layout.bar.maxY) - 36 * unit }
     /// The back edge of my counter, where the water begins.
     var edge: CGFloat { table.window.height - CGFloat(table.layout.counterTop) }
     /// Free water behind my counter: between the crane, which waits over the board, and the bell.
@@ -79,17 +85,16 @@ struct Scenery {
     /// The side of the other cook's window from which things fly to `x`: his face stays free.
     func door(to x: CGFloat) -> CGPoint { shift(shop, x < shop.x ? -128 : 128, 26) }
 
-    /// Free pieces of sky and water: beside the other shop over the griddle, beside it over the crates, and over the whole bay.
-    enum Pocket { case griddle, crates, bay }
+    /// Free pieces of sky: beside the other shop over the griddle, and beside it over the crates.
+    enum Pocket { case griddle, crates }
     func room(_ p: Pocket) -> CGRect {
         let l = table.layout, w = table.window, left = Double(w.safe.left) + 4, right = Double(w.width - w.safe.right) - 4, top = max(l.bar.maxY, l.menu.maxY) + 4, isLeft = (p == .griddle) != l.isMirrored
-        let floor = p == .bay ? l.counterTop : p == .griddle ? l.tokens.map(\.y).min() ?? l.counterTop : l.bell.y, x = p == .bay ? left : isLeft ? left : l.rival.maxX + 4, end = p == .bay ? right : isLeft ? l.rival.x - 4 : right
-        let y = p == .bay ? l.clock.maxY + 2 : top
-        return CGRect(x: x, y: Double(w.height) - floor + 4, width: max(1, end - x), height: max(1, floor - y - 4))
+        let floor = p == .griddle ? (l.tokens.map(\.y).min() ?? l.counterTop) + 10 : l.bell.y + 2, x = isLeft ? left : l.rival.maxX + 4, end = isLeft ? l.rival.x - 4 : right
+        return CGRect(x: x, y: Double(w.height) - floor + 4, width: max(1, end - x), height: max(1, floor - top - 4))
     }
     /// The short call of a prank, at the top of a free place.
     func call(_ text: Phrase, _ p: Pocket, _ look: Effects.Shout = .prank, hold: Double) {
-        let r = room(p); fx.shout(table.say(text), at: CGPoint(x: p == .bay ? table.point(.board).x : r.midX, y: r.maxY), look, hold: hold, room: r)
+        let r = room(p); fx.shout(table.say(text), at: CGPoint(x: r.midX, y: r.maxY), look, hold: hold, room: r)
     }
 
     /// Progress of a flight as it is drawn, and how visible the thing is. Calm: it does not fly, it fades out where it starts and in where it arrives.

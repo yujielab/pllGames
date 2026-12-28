@@ -5,15 +5,16 @@ import SpriteKit
 /// A bottle that hangs on the crane is missing here until it comes back.
 final class Larder {
     let node = SKNode()
-    private struct Item { let node: SKSpriteNode, seed: Double; var give = Spring(0, frequency: 5.2, damping: 0.24), lean = Spring(0, frequency: 5.5, damping: 0.16), isDown = false, age = 9.0, unit: CGFloat = 1, home = CGPoint.zero, isAway = false }
+    private struct Item { let node: SKSpriteNode, seed: Double, floor: CGFloat; var give = Spring(0, frequency: 5.2, damping: 0.24), lean = Spring(0, frequency: 5.5, damping: 0.16), isDown = false, age = 9.0, unit: CGFloat = 1, home = CGPoint.zero, isAway = false }
     private var items: [Food: Item] = [:], time = 0.0
     private let shelf = Sprite.shelf.node(z: 9), back = Sprite.shelfBack.node(z: 7), glow = Sprite.floatGlow.node(z: 0)
-    private var shine = Spring(0, frequency: 2, damping: 0.8), dull = Spring(0, frequency: 3, damping: 1)
+    private var shine = Spring(0, frequency: 2, damping: 0.8)
     /// The crate or bottle that the lesson or the life ring wants the player to see.
-    var hint: Food? { didSet { if let h = hint, h != oldValue { place(glow, at: h) } } }
+    var hint: Food? { didSet { if let h = hint, h != oldValue { place(glow, at: h); nextHop = 0 } } }
+    private var hop = Faller(gravity: 1500, bounce: 0.3), nextHop = 0.0
 
     init() {
-        for (i, f) in Food.crates.enumerated() { let n = f.crate.calm.node(z: CGFloat(i / 3) * 3 + (i > 5 ? 2 : 1)); node.addChild(n); items[f] = Item(node: n, seed: Double(i) * 1.7) }
+        for (i, f) in Food.crates.enumerated() { let z = CGFloat(i / 3) * 3 + (i > 5 ? 2 : 1), n = f.crate.calm.node(z: z); node.addChild(n); items[f] = Item(node: n, seed: Double(i) * 1.7, floor: z) }
         glow.isHidden = true; for n in [back, shelf, glow] { node.addChild(n) }
     }
     func layout(_ p: KitchenPlan) {
@@ -21,7 +22,7 @@ final class Larder {
         shelf.position = p.shelf.at; shelf.setScale(p.shelf.unit); back.position = CGPoint(x: p.shelf.at.x, y: p.shelf.at.y + 2); back.setScale(p.shelf.unit)
         if let h = hint { place(glow, at: h) }
     }
-    private func place(_ g: SKSpriteNode, at f: Food) { if let i = items[f] { g.position = CGPoint(x: i.home.x, y: i.home.y + 62 * i.unit); g.zPosition = i.node.zPosition - 0.5 } }
+    private func place(_ g: SKSpriteNode, at f: Food) { if let i = items[f] { g.position = CGPoint(x: i.home.x, y: i.home.y + 62 * i.unit); g.zPosition = i.floor + 0.6 } }
 
     /// Where the food leaves the crate; for a bottle its middle. Window points.
     func mouth(_ f: Food) -> CGPoint { items[f].map { CGPoint(x: $0.home.x, y: $0.home.y + (f.isSauce ? 58 : 84) * $0.unit) } ?? .zero }
@@ -41,19 +42,34 @@ final class Larder {
     func putBack(_ f: Food) { items[f]?.isAway = false; items[f]?.give.velocity = 22; items[f]?.lean.velocity = 3; nudge(f, 1) }
     func isAway(_ f: Food) -> Bool { items[f]?.isAway ?? false }
 
-    func update(_ dt: Double, isStunned: Bool, calm: Bool, rock: (Double) -> Double) {
-        time += dt; dull.goal = isStunned ? 1 : 0; dull.step(dt)
+    /// `haze` = how much the cook sees stars, 0...1.
+    func update(_ dt: Double, haze: Double, calm: Bool, rock: (Double) -> Double) {
+        time += dt; beckon(dt, calm)
         for f in Food.crates {
             guard var i = items[f] else { continue }
             i.age += dt; i.give.goal = i.isDown ? 0.75 : 0; i.give.step(dt); i.lean.step(dt)
             i.node.show(i.age < 0.13 ? f.crate.hit : f.crate.calm); i.node.isHidden = i.isAway
-            let beat = f == hint && !calm ? 0.5 + 0.5 * sin(time * 7) : 0, g = calm ? i.give.goal : i.give.value
-            i.node.yScale = i.unit * (1 - 0.1 * g + 0.05 * beat); i.node.xScale = i.unit * (1 + 0.065 * g + 0.02 * beat)
-            i.node.position = i.home; i.node.zRotation = calm ? 0 : i.lean.value * 0.035 + rock(i.seed) * 0.8
-            if dull.value > 0.004 || i.node.colorBlendFactor > 0 { i.node.color = SKColor(red: 0.62, green: 0.68, blue: 0.86, alpha: 1); i.node.colorBlendFactor = dull.value < 0.004 ? 0 : min(1, dull.value) }
+            let g = calm ? i.give.goal : i.give.value
+            i.node.yScale = i.unit * (1 - 0.1 * g); i.node.xScale = i.unit * (1 + 0.065 * g); i.node.zPosition = i.floor + (f == hint ? 0.7 : 0)
+            i.node.position = CGPoint(x: i.home.x, y: i.home.y + (f == hint ? CGFloat(hop.height) * i.unit : 0)); i.node.zRotation = calm ? 0 : i.lean.value * 0.035 + rock(i.seed) * 0.8
+            i.node.haze(haze)
             items[f] = i
         }
-        shine.goal = hint == nil ? 0 : 1; shine.step(dt)
-        glow.isHidden = shine.value < 0.02; glow.alpha = shine.value * (0.75 + 0.25 * sin(time * 7)); glow.setScale((items[hint ?? .lettuce]?.unit ?? 1) * (0.86 + 0.06 * sin(time * 7)))
+        let beat = calm ? 0 : sin(time * 7); shine.goal = hint == nil ? 0 : 1; shine.step(dt)
+        glow.isHidden = shine.value < 0.02; glow.alpha = min(1, shine.value) * (0.85 + 0.15 * beat); glow.setScale((items[hint ?? .lettuce]?.unit ?? 1) * (0.94 + 0.04 * beat))
+    }
+    /// The wanted crate jumps up every now and then, two small hops and a rest.
+    private func beckon(_ dt: Double, _ calm: Bool) {
+        if hop.step(dt), let h = hint { items[h]?.give.velocity += 9 }
+        guard let h = hint, !calm, items[h]?.isDown == false else { return }
+        nextHop -= dt; if nextHop <= 0 { hop.speed = 230; items[h]?.lean.velocity += 3; nextHop = 1.1 }
+    }
+}
+
+extension SKSpriteNode {
+    /// Everything that does not listen while the cook sees stars turns dull and blue.
+    func haze(_ k: Double) {
+        let b = k < 0.004 ? 0 : min(1, CGFloat(k)); guard b != colorBlendFactor else { return }
+        color = SKColor(red: 0.62, green: 0.68, blue: 0.86, alpha: 1); colorBlendFactor = b
     }
 }

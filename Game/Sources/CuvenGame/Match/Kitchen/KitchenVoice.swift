@@ -4,7 +4,9 @@ import SpriteKit
 /// Everything that is heard and felt from my kitchen. Sounds come from the side where the thing is; repeated ones vary a little in pitch and choice.
 final class KitchenVoice {
     private let table: Table
-    private var sizzle = 0.0, hum = 0.0, streak = 0, last: [String: Int] = [:]
+    private var sizzle = 0.0, hum = 0.0, jet = 0.0, last: [String: Int] = [:], isOver = false
+    /// Neat landings in a row.
+    private(set) var streak = 0
     init(_ t: Table) { table = t }
 
     /// `vary` = how far the pitch may be off.
@@ -31,16 +33,17 @@ final class KitchenVoice {
     }
     func breakStreak() { streak = 0 }
 
-    /// The endless sounds: fat on the iron, louder with every patty, and the winch of the crane.
-    func update(_ dt: Double, _ k: Kitchen, isWorking: Bool) {
-        let n = k.spots.count { $0.map { $0.stage != .charcoal } ?? false }
-        fade("sizzle_loop", &sizzle, to: n == 0 ? 0 : 0.35 + 0.15 * Double(n), dt, over: 0.35); fade("crane_loop", &hum, to: isWorking ? 0.7 : 0, dt, over: 0.12)
+    /// The endless sounds: fat on the iron, louder with every patty, the winch of the crane, and the bottle for as long as it is squeezed.
+    func update(_ dt: Double, _ k: Kitchen) {
+        let n = isOver ? 0 : k.spots.count { $0.map { $0.stage != .charcoal } ?? false }, l = isOver ? nil : k.load?.stage
+        fade("sizzle_loop", &sizzle, to: n == 0 ? 0 : 0.35 + 0.15 * Double(n), dt, over: 0.35)
+        fade("crane_loop", &hum, to: l == .carrying || l == .hanging ? 0.7 : 0, dt, over: 0.12); fade("squirt", &jet, to: l == .squeezing ? 1 : 0, dt, over: 0.04)
     }
     private func fade(_ s: String, _ now: inout Double, to goal: Double, _ dt: Double, over long: Double) {
         guard now != goal else { return }
         let step = dt / long, next = now < goal ? min(goal, now + step) : max(goal, now - step)
         now = next; table.services.loop(s, volume: next, rate: 1)
     }
-    /// The match is over or left.
-    func silence() { sizzle = 0; hum = 0; for s in ["sizzle_loop", "crane_loop"] { table.services.loop(s, volume: 0, rate: 1) } }
+    /// The match begins or is over: the endless sounds fade away.
+    func set(isOver on: Bool) { isOver = on }
 }

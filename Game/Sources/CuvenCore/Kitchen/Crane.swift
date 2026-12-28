@@ -12,10 +12,12 @@ import Foundation
 /// The crane of the kitchen: what it carries, how it swings, when it lets go, and how things land on the burger.
 extension Kitchen {
     /// The hook swings like a pendulum that calms down. Everybody gets the same swing; only the side it starts from alternates.
-    public func swing(after t: Double) -> Double {
+    public func swing(after t: Double) -> Double { swing(after: t, now: time) }
+    /// `now` = the moment that is asked about; a finger lifts a little before anybody hears of it.
+    func swing(after t: Double, now: Double) -> Double {
         let c = rules.crane, u = max(0, t - sec(c.carry))
         let calm = exp(-Double(c.decay) / 100 * u), wave = cos(2 * .pi * u / sec(c.period))
-        let rocking = 0.75 * max(0, min(1, (time - rocksFrom) / 0.2, (rocksUntil - time) / 0.5))                    // comes and goes softly
+        let rocking = 0.75 * max(0, min(1, (now - rocksFrom) / 0.2, (rocksUntil - now) / 0.5))                       // comes and goes softly
         return Double(c.reach) * max(calm, rocking) * wave
     }
     mutating func crane() {
@@ -43,7 +45,8 @@ extension Kitchen {
     func goesOn(_ food: Food) -> Bool { food.isSauce && !isComplete && layers.last.map { $0.food == food && $0.amount < 1 } ?? false }
     mutating func land() {
         guard let l = load else { return }
-        load = nil; put(l.food, offset: l.offset, amount: l.food.isSauce ? max(Self.drop, l.amount) : 1)
+        let isWhole = !l.food.isSauce || l.amount >= 1 - Self.hair
+        load = nil; put(l.food, offset: l.offset, amount: isWhole ? 1 : max(Self.drop, l.amount))
     }
     /// Something else is about to happen to the burger: what is on its way down counts as landed.
     mutating func hurry() { if load?.stage == .falling || load?.stage == .squeezing { land() } }

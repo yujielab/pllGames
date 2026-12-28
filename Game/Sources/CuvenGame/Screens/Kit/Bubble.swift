@@ -24,10 +24,10 @@ public final class Bubble {
     public func pop(calm: Bool = false) {
         guard !isOpen else { return }; isOpen = true; body.isHidden = false
         if calm { body.setScale(1); body.alpha = 0; body.run(.fadeIn(withDuration: 0.2), withKey: "pop"); return }
-        body.zRotation = -0.16; body.run(.group([.pop(duration: 0.34), SKAction.rotate(toAngle: 0, duration: 0.5).eased(Ease.elastic)]), withKey: "pop")
+        body.zRotation = -0.16; body.run(.group([.pop(duration: 0.34), SKAction.rotate(toAngle: 0, duration: 0.5, curve: Ease.elastic)]), withKey: "pop")
     }
     public func hide(calm: Bool = false) {
         guard isOpen else { return }; isOpen = false
-        body.run(.sequence([calm ? .fadeOut(withDuration: 0.2) : SKAction.scale(to: 0.001, duration: 0.17).eased { Ease.windUp($0, 2) }, .hide()]), withKey: "pop")
+        body.run(.sequence([calm ? .fadeOut(withDuration: 0.2) : SKAction.scale(to: 0.001, duration: 0.17) { Ease.windUp($0, 2) }, .hide()]), withKey: "pop")
     }
 }

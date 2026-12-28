@@ -1,29 +1,46 @@
 import CuvenCore
 import SpriteKit
 
-/// Three strengths of the computer, and the lesson once more.
+/// Three strengths of the computer, each with a cook who knows exactly how good he is, and the lesson once more.
 public final class PracticeSheet: Screen {
-    private var sheet: Sheet!, signs: [SignButton] = [], faces: [SKSpriteNode] = [], lesson: SignButton!
+    private var sheet: Sheet!, cards: [RivalCard] = [], lesson: SignButton!
+    public override var pictures: [String] { ["hud"] + Chef.allCases.flatMap { [$0.looks.calm.name, $0.looks.happy.name] } }
 
+    /// The youngest for beginners, the surfer for everybody, the captain for the brave. Whoever I am myself is replaced by Cuven; only the captain plays against his own mirror.
+    private static func rival(_ s: PracticeNetwork.Skill, me: Chef) -> Chef {
+        switch s { case .easy: me == .cook ? .cuven : .cook; case .normal: me == .granny ? .cuven : .granny; case .hard: .keel }
+    }
+    private static func boast(_ c: Chef) -> [Phrase] {
+        switch c {
+        case .cook: [Phrase("我第二天上班，你第几天？", "It's my second day. What's yours?"), Phrase("规则我都写在手上了。", "I wrote the rules on my hand.")]
+        case .cuven: [Phrase("我先替你尝一口，就一口。", "Let me taste yours first. One bite."), Phrase("要是我脚滑，算你赢。", "If I slip, you win. Deal?")]
+        case .granny: [Phrase("乖，婆婆先让你三道浪。", "I'll spare you three waves, dear."), Phrase("快点打，下午还有浪呢。", "Quick, the surf is up at three.")]
+        case .keel: [Phrase("谁输了谁擦甲板。", "The loser scrubs my deck."), Phrase("赢我？分数是我打的。", "Beat me? I do the scoring here.")]
+        }
+    }
     public override func build() {
         sheet = Sheet(self, title: services.say(Say.Practice.title)); addChild(sheet.node)
-        let list: [(Phrase, SignButton.Look, PracticeNetwork.Skill, Sprite)] = [(Say.Practice.easy, .cream, .easy, .cookFaceHappy), (Say.Practice.normal, .sea, .normal, .cuvenFaceCalm), (Say.Practice.hard, .coral, .hard, .keelFaceCalm)]
-        for (text, look, skill, face) in list {
-            let b = SignButton(services.say(text), look) { [weak self] in self?.flow.practise(skill) }; signs.append(b); add(b, to: sheet.content)
-            let f = face.node(z: 2); faces.append(f); sheet.content.addChild(f)
+        let list: [(PracticeNetwork.Skill, Phrase, SignButton.Look)] = [(.easy, Say.Practice.easy, .cream), (.normal, Say.Practice.normal, .sea), (.hard, Say.Practice.hard, .coral)]
+        for (i, (skill, text, look)) in list.enumerated() {
+            let c = Self.rival(skill, me: flow.profile.chef), says = Self.boast(c).randomElement().map(services.say) ?? ""
+            let card = RivalCard(i, skill, services.say(text), look, c, line: says, services: services) { [weak self] in self?.flow.practise(skill) }
+            card.zPosition = CGFloat(1 + 4 * i); add(card, to: sheet.content); cards.append(card)
         }
         lesson = SignButton(services.say(Say.Practice.lesson), .cream, icon: .iconAgain) { [weak self] in self?.flow.lesson() }; add(lesson, to: sheet.content)
     }
     public override func layout() {
-        let g = window.grow; sheet.layout(width: 560 * g, height: 268 * g)
-        let w = sheet.size.width, h = sheet.size.height, gap = 14 * g, one = (w - 60 * g - 2 * gap) / 3
-        for (i, s) in signs.enumerated() {
-            let x = (Double(i) - 1) * (one + gap); s.resize(width: one, height: 60 * g); s.position = CGPoint(x: x, y: -14 * g)
-            faces[i].setScale(0.72 * g); faces[i].position = CGPoint(x: x, y: 56 * g)
-        }
-        lesson.resize(width: 210 * g, height: 52 * g); lesson.position = CGPoint(x: 0, y: -h / 2 + 46 * g)
+        let g = window.grow, edge = 24 * g, gap = 14 * g, foot = 48 * g
+        // On a narrow window the cards are too slim for a name beside the porthole, but there is more height for them.
+        let isTall = window.free.width < 640 * g; sheet.layout(width: 650 * g, height: (isTall ? 378 : 324) * g)
+        let w = sheet.size.width, h = sheet.size.height, one = (w - 2 * edge - 2 * gap) / 3, tall = h - 32 * g - foot - 32 * g
+        for (i, c) in cards.enumerated() { c.resize(one, tall, g, isTall: isTall); c.position = CGPoint(x: (CGFloat(i) - 1) * (one + gap), y: h / 2 - 32 * g - tall / 2) }
+        lesson.resize(width: 220 * g, height: foot); lesson.position = CGPoint(x: 0, y: -h / 2 + 19 * g + foot / 2)
     }
-    public override func update(_ dt: Double) { sheet.update(dt) }
+    public override func update(_ dt: Double) {
+        sheet.update(dt); let calm = services.reduceMotion
+        for (i, c) in cards.enumerated() where c.update(dt, calm: calm) { services.play("ui_page", volume: 0.5, rate: 0.92 + 0.07 * Double(i), pan: Double(i - 1) * 0.3) }
+    }
     public override func touch(_ f: Finger) { sheet.touch(f) }
     public override func back() -> Bool { sheet.close(); return true }
+    public override func retire() { sheet.close() }
 }

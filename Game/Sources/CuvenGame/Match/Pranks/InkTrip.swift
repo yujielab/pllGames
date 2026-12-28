@@ -27,7 +27,7 @@ final class InkTrip: Caper {
     private func fall() {
         let u = s.unit, t = air.now, flight = s.flight(); ball.isHidden = t > Self.plop
         if !ball.isHidden {
-            let p = Ease.clamp((t + flight) / (flight + Self.plop)), g = s.glide(p), way = Arc.toss(start, sea, high: 250 * u)
+            let p = Ease.clamp((t + flight) / (flight + Self.plop)), g = s.glide(p), way = Arc.toss(start, sea, high: 250 * u).below(s.roof)
             ball.position = way.at(g.way); ball.zRotation = way.angle(g.way) + .pi; ball.alpha = g.veil; ball.squash(u * CGFloat(Ease.mix(1.2, 0.36, g.way) * (s.isCalm ? 1 : Ease.back(Ease.clamp(p * 6), 3))), 0)
         }
         if air.hits(Self.plop) { s.fx.burst(.splash, at: sea, power: 0.36); s.play("drop_wet", x: sea.x, volume: 0.4) }
@@ -41,7 +41,7 @@ final class InkTrip: Caper {
             octopus.position = sea; octopus.show(Sprite.octopus[t < Self.aim ? 0 : t < Self.squirt ? 1 : t < 0.1 ? 2 : 0]); octopus.xScale = -size * side; octopus.yScale = size * CGFloat(max(0.01, high))
         }
         let k = Ease.clamp((t - Self.squirt) / -Self.squirt); shot.isHidden = k <= 0 || k >= 1 || s.isCalm
-        if !shot.isHidden { let way = Arc.toss(s.shift(sea, 0, 16), s.cook, high: 60 * u); shot.position = way.at(k); shot.zRotation = way.angle(k) + .pi; shot.setScale(u * 0.42) }
+        if !shot.isHidden { let way = Arc.toss(s.shift(sea, 0, 16), s.cook, high: 60 * u).below(s.roof); shot.position = way.at(k); shot.zRotation = way.angle(k) + .pi; shot.setScale(u * 0.42) }
         if air.hits(0) { s.play("ink_hit", x: s.cook.x, volume: 0.6); s.fx.burst(.ink, at: s.cook, power: 0.6) }
     }
     /// The blot on his window: he wipes it off, or he cooks blindly until it dries.

@@ -5,12 +5,12 @@ import SpriteKit
 final class FishTrip: Caper {
     let kind = Prank.fish, node = SKNode(), behind = SKNode()
     private(set) var isOver = false
-    private let s: Scenery, start: CGPoint, leg: Int, flight: Double
+    private let s: Scenery, start: CGPoint, isFloat: Bool, leg: Int, flight: Double
     private let body = Fish()
     private var air: Beat, tail: Beat?, ending = Ending.suffered
 
     init(_ s: Scenery, from p: CGPoint, isFloat: Bool, leg: Int) {
-        self.s = s; start = p; self.leg = leg; flight = s.flight(leg); air = Beat(-flight); node.addChild(body.node)
+        self.s = s; start = p; self.isFloat = isFloat; self.leg = leg; flight = s.flight(leg); air = Beat(-flight); node.addChild(body.node)
         if isFloat { s.fx.pop(.fish, at: p); s.play("throw", x: p.x) } else {
             s.play("fish_throw", x: p.x); s.table.services.feel(.heavy); s.fx.burst(.impact, at: p, power: 1.2, inFront: true); s.fx.burst(.water, at: p, power: 1.2, inFront: true)
         }
@@ -18,14 +18,17 @@ final class FishTrip: Caper {
     /// Sent back again it goes on as a `FishRaid`. After the last round nobody throws it any more, and it jumps into the water.
     func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(min(0, air.now)) }
 
-    private var side: CGFloat { s.shop.x > start.x ? 1 : -1 }
+    /// 1 = it comes from the left and lies to the left of the other cook. His face stays free.
+    private var side: CGFloat { isFloat == s.table.layout.isMirrored ? -1 : 1 }
     private var sill: CGPoint { s.shift(s.shop, -100 * side, 2) }
+    /// Where it is now.
+    var middle: CGPoint { body.node.position }
 
     func update(_ dt: Double) {
         air.step(dt); tail?.step(dt)
         let u = s.unit, near = u * Fish.size(leg), far = near * CGFloat(Scenery.far) * 1.15, t = air.now
         if t < 0 {
-            let p = Ease.clamp(1 + t / flight), g = s.glide(p), way = Arc.toss(start, sill, high: 330 * u), out = s.isCalm ? 1 : Ease.back(Ease.clamp(p * flight / 0.2), 2.4)
+            let p = Ease.clamp(1 + t / flight), g = s.glide(p), way = Arc.toss(start, sill, high: 330 * u, wide: isFloat ? 0 : -260 * side * u).below(s.roof), out = s.isCalm ? 1 : Ease.back(Ease.clamp(p * flight / 0.2), 2.4)
             body.turn(t + 9, leg, p); body.node.position = way.at(g.way); body.node.alpha = g.veil
             body.scale(CGFloat(Ease.mix(Double(near) * (0.6 + 0.4 * out), Double(far), Ease.out(g.way))), -0.08 * s.swing, flipped: side > 0 && !Fish.isFat(leg)); return
         }

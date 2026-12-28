@@ -56,6 +56,7 @@ private func taken(_ n: Int32) -> String { String(decoding: UnsafeBufferPointer(
 @_cdecl("alloc") func alloc() -> UnsafeMutablePointer<UInt8> { buffer }
 
 @_cdecl("boot") func boot(_ w: Double, _ h: Double, _ top: Double, _ left: Double, _ bottom: Double, _ right: Double) {
+    SKAction.complain = { t in MainActor.assumeIsolated { services.announce("COMPLAINT " + t) } }
     SKHost.canvas = canvas; view.resize(CGSize(width: w, height: h), safe: UIEdgeInsets(top: top, left: left, bottom: bottom, right: right))
     let s = Stage(size: view.bounds.size, services: services) { Game.firstScreen($0) }
     stage = s; view.presentScene(s)

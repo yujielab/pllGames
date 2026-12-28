@@ -6,14 +6,15 @@ import SpriteKit
 final class FishRaid: Caper {
     let kind = Prank.fish, node = SKNode(), behind = SKNode()
     private(set) var isOver = false
-    private let s: Scenery, leg: Int
+    private let s: Scenery, leg: Int, start: CGPoint
     private let body = Fish(), shadow = Sprite.gullShadow.node(z: 1), ring = Sprite.stars[0].node(z: 5)
     private var air: Beat, tail: Beat?, ending = Ending.suffered, last = CGPoint.zero
 
-    init(_ s: Scenery, leg: Int, age: Double) {
-        self.s = s; self.leg = leg; air = Beat(age)
+    /// `from` = where it lay when the other cook sent it back; nil = he has just thrown it.
+    init(_ s: Scenery, from p: CGPoint?, leg: Int, age: Double) {
+        self.s = s; self.leg = leg; start = p ?? s.shift(s.shop, s.table.layout.isMirrored ? -150 : 150, 10); air = Beat(age)
         for n in [shadow, body.node, ring] { node.addChild(n) }
-        ring.isHidden = true; s.play("fish_fly", x: s.shop.x); s.fx.burst(.puff, at: s.door(to: board.x), power: 0.9)
+        ring.isHidden = true; s.play("fish_fly", x: start.x); s.fx.burst(.puff, at: start, power: 0.9)
     }
     private var board: CGPoint { s.shift(s.table.point(.burgerTop), 0, -6) }
     private var sea: CGPoint { CGPoint(x: s.gap.x, y: s.edge - 10 * s.unit) }
@@ -29,20 +30,19 @@ final class FishRaid: Caper {
         if let k = tail { if ending == .countered { dive(k.now / 0.7, from: last); isOver = k.now > 0.7 } else { slap(k) } } else if air.now < 0 { fly() } else { flop() }
     }
     private func fly() {
-        let u = s.unit, t = air.now, flight = s.flight(leg), p = Ease.clamp(1 + t / flight), g = s.glide(p), way = Arc.toss(s.door(to: board.x), board, high: 300 * u)
+        let u = s.unit, t = air.now, flight = s.flight(leg), p = Ease.clamp(1 + t / flight), g = s.glide(p), way = Arc.toss(start, board, high: 300 * u, wide: (start.x < s.shop.x ? -260 : 260) * u).below(s.roof)
         body.turn(t + 9, leg, p); body.node.position = way.at(g.way); body.node.alpha = g.veil; body.scale(size * CGFloat(Ease.mix(Scenery.far, 1, pow(g.way, 1.5))), -0.06 * s.swing)
         shadow.position = board; shadow.alpha = CGFloat(p) * 0.9; shadow.setScale(u * CGFloat(0.4 + 0.8 * p))
         if air.hits(-flight * 0.85) { s.play("incoming", x: board.x, rate: max(0.9, 1.5 / (flight * 0.85))) }
     }
     /// Lands with a slap of water, hops about, holds its breath and lifts the tail.
     private func flop() {
-        let u = s.unit, t = air.now, window = s.table.defence?.window ?? 1.5, wind = Ease.ramp(t, window - 0.32, window - 0.1), hop = abs(sin(t * 9)) * 30 * (1 - wind) * Ease.ramp(t, 0.12, 0.3) * s.swing
+        let u = s.unit, t = air.now, window = s.table.defence?.window ?? 1, wind = Ease.ramp(t, window - min(0.32, window * 0.45), window - 0.08), hop = abs(sin(t * 9)) * 30 * (1 - wind) * Ease.ramp(t, 0.12, 0.3) * s.swing
         if air.hits(0) {
             s.play("fish_flop_0", x: board.x); s.table.services.feel(.thud); s.fx.burst(.water, at: board, power: 1.2); s.fx.burst(.dust, at: board, power: 0.7); s.call(Say.Match.fish, .crates, hold: max(0.4, window))
             if Fish.isFat(leg) { s.play("puff", x: board.x, rate: 1.2) }
         }
-        if air.hits(window * 0.4) { s.play("fish_flop_1", x: board.x) }
-        if air.hits(0.35) || air.hits(0.7) || air.hits(1.05), t < window - 0.2 { s.fx.burst(.water, at: board, power: 0.5) }
+        if t < window - 0.2, air.every(.pi / 9, from: .pi / 9) { s.play("fish_flop_1", x: board.x, volume: 0.6, rate: .random(in: 0.95 ... 1.1)); s.fx.burst(.water, at: board, power: 0.5) }
         shadow.position = s.shift(board, 0, 6); shadow.alpha = 0.6; shadow.setScale(u * CGFloat(1.1 - hop / 90))
         body.lie(t, leg, winds: wind > 0); body.node.alpha = 1; body.node.zRotation = CGFloat(sin(t * 18) * 0.08 * (1 - wind) - 0.1 * wind) * CGFloat(s.swing); body.node.position = s.shift(board, 0, CGFloat(hop))
         body.scale(size * CGFloat(1 + (Fish.isFat(leg) ? 0.05 * sin(t * 22) : 0) * s.swing), (0.3 * exp(-t * 9) * cos(t * 30) + 0.1 * wind) * s.swing)
@@ -61,7 +61,7 @@ final class FishRaid: Caper {
     }
     /// A jump back into the water behind my counter.
     private func dive(_ time: Double, from a: CGPoint) {
-        let p = Ease.clamp(time), g = s.glide(p), way = Arc.toss(a, sea, high: 170 * s.unit)
+        let p = Ease.clamp(time), g = s.glide(p), way = Arc.toss(a, sea, high: 170 * s.unit).below(s.roof)
         body.turn(time * 0.6, leg, p); body.node.position = way.at(g.way); body.scale(size * CGFloat(1 - 0.45 * g.way), 0); body.node.alpha = g.veil * CGFloat(1 - Ease.ramp(p, 0.97, 1))
         if ending == .countered { shadow.isHidden = true; if tail?.hits(0.68) == true { splash() } }
     }
@@ -75,7 +75,7 @@ final class Fish {
     private var factor: CGFloat = 1
     static func isFat(_ leg: Int) -> Bool { leg >= 2 }
     /// It swells from round to round.
-    static func size(_ leg: Int) -> CGFloat { isFat(leg) ? min(1.4, 0.7 + 0.14 * CGFloat(leg)) : 0.95 }
+    static func size(_ leg: Int) -> CGFloat { isFat(leg) ? min(1.5, 0.84 + 0.09 * CGFloat(leg)) : 0.95 }
 
     func turn(_ time: Double, _ leg: Int, _ p: Double) {
         if Self.isFat(leg) { node.show(.fishPuffed); factor = 1; node.zRotation = CGFloat(-p * 4 * .pi) } else { node.play(Sprite.fishTurn, time, fps: 15); factor = 1.5; node.zRotation = 0 }

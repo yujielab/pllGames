@@ -13,7 +13,8 @@
     open var name: String?
     public private(set) weak var parent: SKNode?
     public private(set) var children: [SKNode] = []
-    var running: [(key: String?, run: ActionRun)] = []
+    var running: [(key: String?, run: ActionRun, begin: Double?)] = []
+    private var time = 0.0                                                             // the node's own time, for its actions
     // names that exist on the phone, see Names.swift
     open var userData: AnyObject?, entity: AnyObject?, physicsBody: AnyObject?, constraints: [AnyObject]?, reachConstraints: AnyObject?, focusBehavior = 0, attributeValues: [String: AnyObject] = [:]
 
@@ -40,9 +41,9 @@
     open func setScale(_ s: CGFloat) { xScale = s; yScale = s }
 
     // actions
-    open func run(_ action: SKAction) { running.append((nil, ActionRun(action))) }
-    open func run(_ action: SKAction, withKey key: String) { removeAction(forKey: key); running.append((key, ActionRun(action))) }
-    open func run(_ action: SKAction, completion block: @escaping @MainActor () -> Void) { running.append((nil, ActionRun(.sequence([action, SKAction(.call(block))])))) }
+    open func run(_ action: SKAction) { running.append((nil, ActionRun(action), nil)) }
+    open func run(_ action: SKAction, withKey key: String) { removeAction(forKey: key); running.append((key, ActionRun(action), nil)) }
+    open func run(_ action: SKAction, completion block: @escaping @MainActor () -> Void) { running.append((nil, ActionRun(.sequence([action, SKAction(.call(block))])), nil)) }
     open func hasActions() -> Bool { !running.isEmpty }
     open func action(forKey key: String) -> SKAction? { running.first { $0.key == key }?.run.action }
     open func removeAction(forKey key: String) { running.removeAll { $0.key == key } }
@@ -59,7 +60,7 @@
     open func calculateAccumulatedFrame() -> CGRect {
         func walk(_ n: SKNode, _ m: SKMatrix) -> CGRect {
             var r = n.ownRect.isNull ? CGRect.null : m.bounds(n.ownRect)
-            for c in n.children where !c.isHidden { r = r.union(walk(c, m.concat(c.local()))) }
+            for c in n.children { r = r.union(walk(c, m.concat(c.local()))) }                   // hidden ones count, too
             return r
         }
         let r = walk(self, local()); return r.isNull ? CGRect(origin: position, size: .zero) : r
@@ -77,10 +78,11 @@
 
     func advance(_ dt: Double) {
         if isPaused { return }
-        let d = dt * speed
-        if !running.isEmpty {
-            let now = running.map(\.run)
-            for r in now where running.contains(where: { $0.run === r }) { if r.step(self, d) != nil { running.removeAll { $0.run === r } } }
+        let d = dt * speed; time += d; var i = 0
+        while i < running.count {                                                       // an action that is started by another one takes part in the same frame
+            let r = running[i].run, begin = running[i].begin ?? time; running[i].begin = begin
+            let over = r.update(self, time - begin)
+            if let j = running.firstIndex(where: { $0.run === r }) { if over != nil { running.remove(at: j); i = j } else { i = j + 1 } }
         }
         for c in children { c.advance(d) }
     }

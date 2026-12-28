@@ -14,6 +14,7 @@ export const FULL = 1000;
 /** Place of the golden order; the places before it belong to the guests' orders. */
 export const GOLDEN = 100;
 export const FISH = 4;
+const BEEF = "B";
 
 /** Repeatable random numbers (mulberry32). */
 export class Dice {
@@ -34,18 +35,30 @@ export class Dice {
 /** The guests' orders, the same for both shops. */
 export function orders(dice: Dice, r: Rules = RULES): string[] {
   const s = r.orders.sizes, again = r.orders.repeatFrom;
-  return Array.from({ length: r.orders.count }, (_, i) => order(i < s.length ? s[i]! : s[again + ((i - s.length) % (s.length - again))]!, dice, r));
+  return Array.from({ length: r.orders.count }, (_, i) => {
+    const n = i < s.length ? s[i]! : s[again + ((i - s.length) % (s.length - again))]!;
+    return order(n, n >= r.orders.twoPattiesFrom ? 2 : 1, i < r.orders.beefSecond, dice, r);
+  });
 }
-/** One patty (two in big ones, with one layer between them), at most one sauce, toppings without repetition, never a patty on top of everything. */
-export function order(size: number, dice: Dice, r: Rules = RULES): string {
-  const patties = size >= r.orders.twoPattiesFrom ? 2 : 1, rest: string[] = [], pool = [...r.orders.toppings];
+export const goldenOrder = (dice: Dice, r: Rules = RULES): string => order(r.golden.size, r.golden.patties, false, dice, r);
+/** One patty, or two with one layer between them and one above, at most one sauce, toppings without repetition, never a patty on top of everything. */
+export function order(size: number, patties: number, beefSecond: boolean, dice: Dice, r: Rules = RULES): string {
+  const rest: string[] = [], pool = [...r.orders.toppings];
   if (dice.pick(100) < r.orders.saucePercent) rest.push(r.orders.sauces[dice.pick(r.orders.sauces.length)]!);
   while (rest.length < size - patties) rest.push(pool.splice(dice.pick(pool.length), 1)[0]!);
   shuffle(rest, dice);
-  const first = dice.pick(rest.length - patties + 1);
-  rest.splice(first, 0, "B");
-  if (patties === 2) rest.splice(first + 2, 0, "B");
+  const any = dice.pick(rest.length - patties + 1), first = beefSecond ? 1 : any;
+  rest.splice(first, 0, BEEF);
+  if (patties === 2) rest.splice(first + 2, 0, BEEF);
   return rest.join("");
+}
+/** What lies on the board of somebody who begins this order at `begun`. In the high tide everything must go fast: only the first layers are left, with one patty. */
+export function ticket(o: string, begun: number, r: Rules = RULES): string {
+  const n = r.orders.rushSize;
+  if (begun < r.match.highTide || o.length <= n) return o;
+  const layers = [...o].filter((x) => x !== BEEF).slice(0, n - 1);
+  layers.splice(Math.min(Math.max(0, o.indexOf(BEEF)), n - 2), 0, BEEF);
+  return layers.join("");
 }
 /** The kinds of pranks (1...4) in the order in which they are dealt, the same for both: every kind once before any kind comes again. */
 export function deck(dice: Dice, count = 24): number[] {
@@ -67,11 +80,11 @@ export function grade(quality: number, r: Rules = RULES): number {
 }
 /** How much of a prank float a burger fills, in percent. */
 export const fill = (quality: number, r: Rules = RULES): number => r.push.grades[grade(quality, r)]![2]!;
-/** How far one burger pushes the water. `lead` = own lead before it (negative when behind): the one who is ahead pushes less. */
+/** How far one burger pushes the water. `size` = layers of its ticket, `lead` = own lead before it (negative when behind): the one who is ahead pushes less. */
 export function push(size: number, quality: number, lead: number, highTide: boolean, golden: boolean, r: Rules = RULES): number {
   const g = r.push.grades[grade(quality, r)]![1]!, m = Math.max(highTide ? r.push.highTide : 100, golden ? r.push.golden : 100);
   const l = Math.max(-FULL, Math.min(FULL, lead));
-  return Math.floor((r.push.perLayer * size * g * (m * (100 * FULL - r.push.leaderLoses * l)) + 500_000_000) / 1_000_000_000);
+  return Math.min(r.push.most, Math.floor((r.push.perLayer * size * g * (m * (100 * FULL - r.push.leaderLoses * l)) + 500_000_000) / 1_000_000_000));
 }
 /** The tide after a burger that was served at `at`. In the first part of the match it stops at the doorstep: nobody goes under that early.
  *  Later it may go beyond FULL, so that two burgers at the same moment both count, whichever is heard of first. */

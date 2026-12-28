@@ -91,7 +91,7 @@ public final class JoinSheet: Screen {
         guard case .failed(let r) = state else { return }
         switch r {
         case .full: sheet.close { [flow] in flow.openRoom() }
-        case .updateMine: break
+        case .updateMine: flow.openStore()
         default: look()
         }
     }
@@ -129,13 +129,17 @@ public final class JoinSheet: Screen {
     }
     public override func touch(_ f: Finger) { sheet.touch(f) }
     public override func back() -> Bool { sheet.close(); return true }
+    public override func retire() { sheet.close() }
     public override func disappeared() { if state == .looking, preview == nil { flow.client?.leave(); flow.client = nil } }
 
-    /// join <state>: the keypad with six digits that lead to a state of `JoinState.sample`.
+    /// join <state>: the keypad with six digits that lead to a state of `JoinState.sample`; join empty: nothing typed yet, and six digits lead to "wrong".
     public static func debug(_ words: [String], _ stage: Stage) {
         misses = []; restsUntil = 0
-        let s = JoinSheet(preview: words.first.map(JoinState.sample) ?? .failed(.noRoom)); stage.present(s)
-        guard words.first != nil else { return }
-        s.digits = Array("482913"); s.look(); if words.first == "typing" { s.digits = Array("482"); s.state = .typing; s.refresh() }
+        let name = words.first ?? "empty", s = JoinSheet(preview: name == "empty" ? .failed(.noRoom) : .sample(name)); stage.present(s)
+        switch name {
+        case "empty": break
+        case "typing": s.digits = Array("482"); s.refresh()
+        default: s.digits = Array("482913"); s.look()
+        }
     }
 }

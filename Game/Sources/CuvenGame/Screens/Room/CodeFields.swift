@@ -41,7 +41,7 @@ final class CodeFields {
     func cheer() { hop = 0 }
 
     func step(_ dt: Double) {
-        clock += dt; shake.step(dt); node.children.forEach { _ in }
+        clock += dt; shake.step(dt)
         if hop >= 0 { hop += dt; if hop > 1.2 { hop = -1 } }
         for (i, b) in boxes.enumerated() {
             let x = CGFloat(i) * 100 + (i > 2 ? 28 : 0) - (Self.width - 100) / 2 + CGFloat(shake.value) * 34

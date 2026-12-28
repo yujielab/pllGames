@@ -1,7 +1,7 @@
 // Examples that the Swift code (Match.swift, Dice.swift) and the server (Server/src/rules.ts) must both reproduce, number for number.
 // node rules/vectors.mjs writes vectors.json from the server's code; the tests of both sides read it.
 import { writeFileSync } from 'node:fs'
-import { Dice, deck, earn, fill, flight, grade, impact, order, orders, push, tide } from '../Server/src/rules.ts'
+import { Dice, deck, earn, fill, flight, goldenOrder, grade, impact, order, orders, push, ticket, tide } from '../Server/src/rules.ts'
 
 export function vectors() {
   const every = (...lists) => lists.reduce((all, l) => all.flatMap((a) => l.map((x) => [...a, x])), [[]])
@@ -10,10 +10,12 @@ export function vectors() {
     about: 'Written by rules/vectors.mjs. In lists the last value is the result.',
     // the first four rolls, then pick(100) and pick(7)
     dice: seeds.map((s) => { const d = new Dice(s); return { seed: s, rolls: [d.roll(), d.roll(), d.roll(), d.roll()], picks: [d.pick(100), d.pick(7)] } }),
-    // one seed deals a whole match: orders, golden order, deck
-    deals: seeds.map((s) => { const d = new Dice(s); return { seed: s, orders: orders(d).join(' '), golden: order(5, d), deck: deck(d).join('') } }),
-    // size 6 = two patties
-    big: seeds.map((s) => { const d = new Dice(s); return [s, Array.from({ length: 12 }, () => order(6, d)).join(' ')] }),
+    // one seed deals a whole match: orders, golden order, moment of the call within 1000 ms, deck
+    deals: seeds.map((s) => { const d = new Dice(s); return { seed: s, orders: orders(d).join(' '), golden: goldenOrder(d), call: d.pick(1000), deck: deck(d).join('') } }),
+    // size, patties, patty second (0 or 1), twelve orders from one seed
+    sizes: every([3, 4, 5, 6, 7], [1, 2], [0, 1]).map(([n, p, b]) => { const d = new Dice(n * 100 + p * 10 + b); return [n, p, b, d.roll() % 1000, Array.from({ length: 12 }, () => order(n, p, b === 1, d)).join(' ')] }),
+    // order, begun at, what lies on the board
+    tickets: every(['BLT', 'LBC', 'kBL', 'LTBC', 'BkCO', 'LTCBE', 'BLBCTk', 'LBTBCO', 'OCTBkBE'], [0, 149999, 150000, 179000]).map(([o, at]) => [o, at, ticket(o, at)]),
     // quality, grade, percent of a float
     grades: Array.from({ length: 101 }, (_, q) => [q, grade(q), fill(q)]),
     // size, quality, lead, high tide, golden, push

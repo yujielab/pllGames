@@ -150,6 +150,7 @@ public struct Kitchen: Sendable {
     /// Goes from one change to the next, so that a long step gives the same result as many short ones.
     public mutating func step(_ dt: Double) {
         var rest = dt
+        nextInQueue()                                                          // a prank may have cleared the hook since the last step
         while rest > 0 {
             let d = min(rest, max(Self.hair, untilChange()))
             rest -= d; pass(d)

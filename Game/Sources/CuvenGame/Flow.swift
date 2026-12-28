@@ -55,7 +55,7 @@ public final class Flow {
         profile.hasLearnt = true; if !isSkipped { profile.hints.formUnion(Hint.basics.map(\.rawValue)) }
         if isFriendHere { isWilling = true; backToRoom() } else { practise(.easy) }
     }
-    public func practise(_ skill: PracticeNetwork.Skill) { endPractice(); practice = PracticeRoom(skill, me: profile.chef) }
+    public func practise(_ skill: PracticeNetwork.Skill, rival: Chef? = nil) { endPractice(); practice = PracticeRoom(skill, me: profile.chef, rival: rival) }
     /// While the friend is on his way: plays the computer until he comes. Newcomers learn first.
     public func warmUp() { if profile.hasLearnt || profile.hasPlayed { practise(.normal) } else { lesson() } }
     func endPractice() { practice?.end(); practice = nil; if isLearning { isLearning = false; client?.learn(false) } }

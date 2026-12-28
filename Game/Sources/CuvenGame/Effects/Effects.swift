@@ -69,7 +69,7 @@ public final class Effects {
         tint.color = c; tintAlpha = alpha; tintTime = duration; tintLeft = duration; tint.alpha = alpha; tint.isHidden = false
     }
 
-    public func layout(_ w: Window) { window = w; tint.size = w.size; shouts.layout(self) }
+    public func layout(_ w: Window) { let old = window; window = w; tint.size = w.size; if w != old { shouts.layout(self, from: old) } }
 
     public func update(_ dt: Double) {
         air.update(dt); shouts.update(dt, in: self); flights.update(dt)
