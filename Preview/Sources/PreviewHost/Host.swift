@@ -1,0 +1,79 @@
+// What the web page can call. Two files on purpose: a single file would be compiled as a script, and its globals would never be set up.
+import CuvenCore
+import CuvenGame
+import SpriteKit
+
+// MARK: The page calls these.
+
+final class WebServices: Services {
+    var language = Language.zh, reduceMotion = false
+    private var store: [String: String] = [:], lines: [Int: WebLine] = [:], posts: [Int: (Int, String) -> Void] = [:], next = 1
+    private func call(_ kind: Int32, _ text: String) { withText(text) { js_service(kind, $0, $1) } }
+    func play(_ sound: String, volume: Double, rate: Double, pan: Double) { call(1, "\(sound)|\(volume)|\(rate)|\(pan)") }
+    func loop(_ sound: String, volume: Double, rate: Double) { call(2, "\(sound)|\(volume)|\(rate)") }
+    func music(_ track: String?, fade: Double, then next: String?) { call(3, "\(track ?? "")|\(fade)|\(next ?? "")") }
+    func setVolumes(sound: Double, music: Double) { call(4, "\(sound)|\(music)") }
+    func feel(_ h: Haptic) { call(5, "\(h)") }
+    func load(_ key: String) -> String? { store[key] }
+    func save(_ key: String, _ value: String?) { store[key] = value; call(6, value == nil ? key : "\(key)=\(value!)") }
+    func preload(_ key: String, _ value: String) { store[key] = value }
+    func share(_ text: String, link: String) { call(7, "\(text) \(link)") }
+    func copy(_ text: String) { call(8, text) }
+    func openLink(_ link: String) { call(9, link) }
+    func announce(_ text: String) { call(10, text) }
+    func post(_ url: String, token: String, answer: @escaping @MainActor (Int, String) -> Void) { posts[next] = answer; call(11, "\(next)|\(url)|\(token)"); next += 1 }
+    func socket(_ url: String, token: String, _ event: @escaping @MainActor (SocketEvent) -> Void) -> any SocketLine {
+        let l = WebLine(id: next, event: event) { [unowned self] k, t in call(k, t) }
+        lines[next] = l; call(12, "\(next)|\(url)|\(token)"); next += 1; return l
+    }
+    func answer(_ text: String) {                                             // "post|id|status|body", "open|id", "text|id|…", "closed|id|status|code|body"
+        let p = text.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false).map(String.init); guard p.count >= 2, let id = Int(p[1]) else { return }
+        let rest = p.count > 2 ? p[2] : ""
+        switch p[0] {
+        case "post": let q = rest.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init); let f = posts.removeValue(forKey: id); f?(Int(q[0]) ?? 0, q.count > 1 ? q[1] : "")
+        case "open": lines[id]?.event(.open)
+        case "text": lines[id]?.event(.text(rest))
+        case "closed": let q = rest.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false).map(String.init); let l = lines.removeValue(forKey: id); l?.event(.closed(status: Int(q[0]) ?? 0, code: q.count > 1 ? Int(q[1]) ?? 0 : 0, body: q.count > 2 ? q[2] : ""))
+        default: break
+        }
+    }
+}
+final class WebLine: SocketLine {
+    let id: Int, event: (SocketEvent) -> Void, call: (Int32, String) -> Void
+    init(id: Int, event: @escaping (SocketEvent) -> Void, call: @escaping (Int32, String) -> Void) { self.id = id; self.event = event; self.call = call }
+    func send(_ text: String) { call(13, "\(id)|\(text)") }
+    func close() { call(14, "\(id)") }
+}
+
+let canvas = WebCanvas(), services = WebServices(), view = SKView(frame: .zero)
+var stage: Stage?
+
+/// JavaScript writes UTF-8 into this buffer and then calls `receive` or `command`.
+private var buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 1 << 16)
+private func taken(_ n: Int32) -> String { String(decoding: UnsafeBufferPointer(start: buffer, count: Int(n)), as: UTF8.self) }
+@_cdecl("alloc") func alloc() -> UnsafeMutablePointer<UInt8> { buffer }
+
+@_cdecl("boot") func boot(_ w: Double, _ h: Double, _ top: Double, _ left: Double, _ bottom: Double, _ right: Double) {
+    SKHost.canvas = canvas; view.resize(CGSize(width: w, height: h), safe: UIEdgeInsets(top: top, left: left, bottom: bottom, right: right))
+    let s = Stage(size: view.bounds.size, services: services) { Game.firstScreen($0) }
+    stage = s; view.presentScene(s)
+}
+@_cdecl("resize") func resize(_ w: Double, _ h: Double, _ top: Double, _ left: Double, _ bottom: Double, _ right: Double) {
+    view.resize(CGSize(width: w, height: h), safe: UIEdgeInsets(top: top, left: left, bottom: bottom, right: right)); stage?.refreshWindow()
+}
+@_cdecl("tick") func tick(_ time: Double, _ paint: Int32) { view.frame(at: time); if paint != 0 { view.draw(canvas) } }
+@_cdecl("pointer") func pointer(_ phase: Int32, _ id: Int32, _ x: Double, _ y: Double, _ time: Double) {
+    view.touch([UITouchPhase.began, .moved, .ended, .cancelled][Int(phase)], id: Int(id), x: x, y: y, time: time)
+}
+@_cdecl("receive") func receive(_ n: Int32) { services.answer(taken(n)) }
+/// "set key=value" before boot, "lang en", "calm 1", "active 0", or anything that `Game.debug` understands.
+@_cdecl("command") func command(_ n: Int32) {
+    let c = taken(n), p = c.split(separator: " ", maxSplits: 1).map(String.init)
+    switch p.first {
+    case "set": let kv = p[1].split(separator: "=", maxSplits: 1).map(String.init); services.preload(kv[0], kv.count > 1 ? kv[1] : "")
+    case "lang": services.language = Language(rawValue: p[1]) ?? .zh
+    case "calm": services.reduceMotion = p[1] == "1"
+    case "active": stage?.active(p[1] == "1")
+    default: if let stage { Game.debug(c, stage) }
+    }
+}

@@ -8,3 +8,5 @@ node_modules/
 .dev.vars
 *.xcuserstate
 /Preview/out/
+/Art/out/
+/Preview/.build*/

@@ -1,0 +1,116 @@
+import CuvenCore
+import SpriteKit
+
+/// The only SpriteKit scene of the game. It owns the current screen, the curtain between two screens, sheets on top, and all fingers.
+public final class Stage: SKScene {
+    public let services: any Services
+    public private(set) var window: Window
+    public private(set) var screen: Screen?
+    /// A smaller screen on top of the current one: settings, pause, a question.
+    public private(set) var sheets: [Screen] = []
+    /// Seconds since the start, never jumps by more than a tenth of a second per frame.
+    public private(set) var time = 0.0
+
+    private var last: TimeInterval?
+    private var fingers: [UITouch: (finger: Finger, start: Double, button: Button?, owner: Screen?)] = [:]
+    private var nextFinger = 0
+    private var curtain: Curtain?, waiting: (() -> Screen)?
+    private let first: (Stage) -> Screen
+
+    public init(size: CGSize, services: any Services, first: @escaping (Stage) -> Screen) {
+        self.services = services; self.first = first; window = Window(size: size, safe: .zero)
+        super.init(size: size)
+        scaleMode = .resizeFill; backgroundColor = Palette.sea
+    }
+    public required init?(coder aDecoder: NSCoder) { nil }
+
+    public override func didMove(to view: SKView) {
+        window = Window(size: size, safe: view.safeAreaInsets)
+        if screen == nil { put(first(self)); screen?.appeared() }
+    }
+    public override func didChangeSize(_ oldSize: CGSize) { refreshWindow() }
+    /// The app calls this too when only the safe area has changed.
+    public func refreshWindow() {
+        let w = Window(size: size, safe: view?.safeAreaInsets ?? window.safe)
+        guard w != window, size.width > 0 else { return }
+        window = w; cancelFingers(); curtain?.layout(w)
+        screen?.layout(); sheets.forEach { $0.layout() }
+    }
+
+    // MARK: Navigation
+
+    /// Changes the screen behind a wave that rolls across the picture. A second call during the wave replaces the first.
+    public func go(_ make: @escaping () -> Screen) {
+        guard curtain == nil else { waiting = make; return }
+        cancelFingers()
+        let c = Curtain(window: window, calm: services.reduceMotion); curtain = c; c.zPosition = 9000; addChild(c)
+        services.play("ui_wave", volume: 0.8, rate: 1, pan: 0)
+        c.run(covered: { [weak self] in
+            guard let self else { return }
+            let next = waiting ?? make; waiting = nil
+            sheets.forEach { $0.disappeared(); $0.removeFromParent() }; sheets = []
+            put(next())
+        }, done: { [weak self] in
+            guard let self else { return }
+            c.removeFromParent(); curtain = nil; screen?.appeared()
+            if let next = waiting { waiting = nil; go(next) }
+        })
+    }
+    /// Without the wave, for tests and for the first screen.
+    public func put(_ s: Screen) {
+        if let old = screen { old.disappeared(); old.removeFromParent() }
+        screen = s; s.stage = self; addChild(s); s.build(); s.layout()
+        if let m = s.music { services.music(m, fade: 0.6, then: nil) }
+    }
+    public func present(_ s: Screen) {
+        cancelFingers(); sheets.append(s); s.stage = self; s.zPosition = 5000 + CGFloat(sheets.count) * 100
+        addChild(s); s.build(); s.layout(); s.appeared()
+    }
+    public func dismiss(_ s: Screen) {
+        guard let i = sheets.firstIndex(where: { $0 === s }) else { return }
+        cancelFingers(); sheets.remove(at: i); s.disappeared(); s.removeFromParent()
+    }
+    public func active(_ on: Bool) {
+        if !on { cancelFingers() }
+        last = nil; screen?.active(on); sheets.forEach { $0.active(on) }
+    }
+    public func goBack() -> Bool { (sheets.last ?? screen)?.back() ?? false }
+
+    // MARK: Time
+
+    public override func update(_ currentTime: TimeInterval) {
+        let dt = min(0.1, max(0, currentTime - (last ?? currentTime))); last = currentTime; time += dt
+        screen?.update(dt); sheets.forEach { $0.update(dt) }
+    }
+
+    // MARK: Fingers
+
+    public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches {
+            let p = t.location(in: self); nextFinger += 1
+            let f = Finger(id: nextFinger, phase: .down, point: p, start: p, step: .zero, age: 0)
+            guard curtain == nil, let owner = sheets.last ?? screen else { continue }
+            let b = owner.button(at: p); b?.press(true)
+            fingers[t] = (f, time, b, owner)
+            if b == nil { owner.touch(f) }
+        }
+    }
+    public override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { for t in touches { moved(t, .move) } }
+    public override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { for t in touches { moved(t, .up) } }
+    public override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { for t in touches { moved(t, .cancel) } }
+
+    private func moved(_ t: UITouch, _ phase: Finger.Phase) {
+        guard var e = fingers[t] else { return }
+        let p = t.location(in: self)
+        e.finger.step = CGVector(dx: p.x - e.finger.point.x, dy: p.y - e.finger.point.y); e.finger.point = p; e.finger.phase = phase; e.finger.age = time - e.start
+        fingers[t] = phase == .move ? e : nil
+        guard let b = e.button else { e.owner?.touch(e.finger); return }
+        let inside = b.hits(p) || e.finger.travel < 12
+        b.press(phase == .move && inside)
+        if phase == .up, inside, b.isOn { b.trigger() }
+    }
+    private func cancelFingers() {
+        let all = fingers; fingers = [:]
+        for var e in all.values { e.button?.press(false); if e.button == nil { e.finger.phase = .cancel; e.owner?.touch(e.finger) } }
+    }
+}

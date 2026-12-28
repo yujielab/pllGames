@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Cuven Hamburger – preview</title>
+<style>html,body{margin:0;height:100%;background:#17355e;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import { start } from '/host.js'
+const c = document.getElementById('c'), q = new URLSearchParams(location.search)
+if (!globalThis.MANUAL) {
+  const game = globalThis.game = await start(c, { sound: true, before: q.getAll('do') }); game.run()
+  const ids = new Map(); let n = 0
+  const on = (type, phase) => c.addEventListener(type, (e) => { e.preventDefault(); if (phase === 0) ids.set(e.pointerId, ++n); const id = ids.get(e.pointerId); if (id) game.pointer(phase, id, e.clientX, e.clientY); if (phase > 1) ids.delete(e.pointerId) })
+  on('pointerdown', 0); on('pointermove', 1); on('pointerup', 2); on('pointercancel', 3); addEventListener('resize', () => game.resize(innerWidth, innerHeight, [0, 0, 0, 0])); document.addEventListener('visibilitychange', () => game.command('active ' + (document.hidden ? 0 : 1)))
+} else globalThis.start = (o) => start(c, o)
+</script>

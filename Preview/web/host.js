@@ -1,0 +1,103 @@
+// Runs the game in a web page: loads the WebAssembly build, paints on a canvas, passes fingers and time in.
+const dec = new TextDecoder(), enc = new TextEncoder()
+const FONTS = { 'ZCOOLQingKeHuangYou-Regular': 'ZCOOLQingKeHuangYou.ttf', LilitaOne: 'LilitaOne.ttf', 'ZCOOLKuaiLe-Regular': 'ZCOOLKuaiLe.ttf' }
+
+export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', size, safe = [0, 0, 0, 0], scale = devicePixelRatio, before = [], sound = false } = {}) {
+  const [index] = await Promise.all([fetch(art).then((r) => r.json()), ...Object.entries(FONTS).map(async ([n, f]) => { const face = new FontFace(n, `url(/fonts/${f})`); await face.load(); document.fonts.add(face) })])
+  let mem, ctx = canvas.getContext('2d'), ex
+  const S = { log: [], sounds: [], loops: {}, music: null, missing: new Set(), lines: new Map(), time: 0, running: false, draws: 0 }
+  const text = (p, n) => dec.decode(new Uint8Array(mem.buffer, p, n))
+  const names = [], images = []
+  const load = (name) => {
+    const i = names.push(name) - 1, a = index[name]
+    if (!a) { S.missing.add(name); images[i] = null; return i }
+    const im = new Image(); im.src = a.url; im.w = a.w; im.h = a.h; im.ready = im.decode().catch(() => S.missing.add(name + ' (broken)')); images[i] = im; return i
+  }
+  const tints = new Map()
+  const tinted = (id, tint) => {
+    if (tint < 0) return images[id]
+    const key = id + ':' + tint; let c = tints.get(key); if (c) return c
+    const im = images[id]; if (!im?.naturalWidth) return null
+    c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight); const g = c.getContext('2d'), v = (s) => Math.round(((tint >> s) & 31) * 255 / 31)
+    g.drawImage(im, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${v(10)},${v(5)},${v(0)})`; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0)
+    c.naturalWidth = c.width; c.naturalHeight = c.height; if (tints.size > 300) tints.delete(tints.keys().next().value); tints.set(key, c); return c
+  }
+  const BLEND = ['source-over', 'lighter', 'difference', 'multiply', 'multiply', 'screen', 'copy'], css = (r, g, b, a = 1) => `rgba(${r * 255},${g * 255},${b * 255},${a})`
+  const set = (g, a, b, c, d, x, y) => g.setTransform(a * scale, b * scale, c * scale, d * scale, x * scale, y * scale)
+  const layers = []
+  const env = {
+    js_begin(w, h, r, g, b) { S.draws = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = css(r, g, b); ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.imageSmoothingQuality = 'high' },
+    js_texture: (p, n) => load(text(p, n)),
+    js_texture_width: (i) => images[i]?.w ?? 40, js_texture_height: (i) => images[i]?.h ?? 40,
+    js_image(id, a, b, c, d, tx, ty, x, y, w, h, px, py, pw, ph, alpha, tint, blend) {
+      S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = BLEND[blend]
+      const im = tinted(id, tint); if (!im?.naturalWidth) { if (!images[id]) { ctx.fillStyle = '#ff00ff88'; ctx.fillRect(x, y, w, h) } return }
+      ctx.scale(1, -1); ctx.drawImage(im, px * im.naturalWidth, (1 - py - ph) * im.naturalHeight, pw * im.naturalWidth, ph * im.naturalHeight, x, -(y + h), w, h)
+    },
+    js_slice(id, a, b, c, d, tx, ty, x, y, w, h, sx, sy, l, bo, r, t, alpha, tint) {
+      const im = tinted(id, tint); if (!im?.naturalWidth) return
+      S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.scale(1 / sx, -1 / sy); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = 'source-over'
+      const W = w * sx, H = h * sy, X = x * sx, Y = -(y + h) * sy, iw = im.naturalWidth, ih = im.naturalHeight
+      const cx = [0, l * iw, iw - r * iw, iw], cy = [0, t * ih, ih - bo * ih, ih], dx = [X, X + l * w, X + W - r * w, X + W], dy = [Y, Y + t * h, Y + H - bo * h, Y + H]
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const e = .4; if (cx[i + 1] > cx[i] && cy[j + 1] > cy[j] && dx[i + 1] > dx[i] && dy[j + 1] > dy[j]) ctx.drawImage(im, cx[i], cy[j], cx[i + 1] - cx[i], cy[j + 1] - cy[j], dx[i], dy[j], dx[i + 1] - dx[i] + (i < 2 ? e : 0), dy[j + 1] - dy[j] + (j < 2 ? e : 0)) }
+    },
+    js_box(a, b, c, d, tx, ty, x, y, w, h, radius, fr, fg, fb, fa, sr, sg, sb, sa, line, alpha, blend) {
+      S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = BLEND[blend]
+      ctx.beginPath(); radius > 0 ? ctx.roundRect(x, y, w, h, Math.min(radius, w / 2, h / 2)) : ctx.rect(x, y, w, h)
+      if (fa > 0) { ctx.fillStyle = css(fr, fg, fb, fa); ctx.fill() } if (line > 0 && sa > 0) { ctx.strokeStyle = css(sr, sg, sb, sa); ctx.lineWidth = line; ctx.stroke() }
+    },
+    js_text(p, n, f, fn, size, a, b, c, d, tx, ty, x, y, r, g, bl, or, og, ob, ow, alpha) {
+      S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.scale(1, -1); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = 'source-over'; ctx.font = `${size}px "${text(f, fn)}"`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
+      const s = text(p, n); if (ow > 0) { ctx.lineJoin = 'round'; ctx.lineWidth = ow * 2; ctx.strokeStyle = css(or, og, ob); ctx.strokeText(s, x, -y) } ctx.fillStyle = css(r, g, bl); ctx.fillText(s, x, -y)
+    },
+    js_text_width(p, n, f, fn, size) { ctx.save(); ctx.font = `${size}px "${text(f, fn)}"`; const w = ctx.measureText(text(p, n)).width; ctx.restore(); return w },
+    js_crop(step) {
+      if (step === 0 || step === 1) { const c = new OffscreenCanvas(canvas.width, canvas.height); layers.push(ctx); ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high' } else {
+        const top = ctx; ctx = layers.pop(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = step === 2 ? 'destination-in' : 'source-over'; ctx.drawImage(top.canvas, 0, 0); ctx.globalCompositeOperation = 'source-over'
+      }
+    },
+    js_service(kind, p, n) { const t = text(p, n); service(kind, t) },
+  }
+  const send = (name, t) => { const b = enc.encode(t), p = ex.alloc(); new Uint8Array(mem.buffer, p, b.length).set(b); ex[name](b.length) }
+  const audio = sound ? (await import('/audio.js')).default(S) : null
+  const later = (f) => S.manual ? S.queue.push(f) : f()
+  S.queue = []; S.manual = false
+  function service(kind, t) {
+    const f = t.split('|')
+    if (kind === 1) { S.sounds.push(f[0]); audio?.play(f[0], +f[1], +f[2], +f[3]) } else if (kind === 2) { S.loops[f[0]] = +f[1]; audio?.loop(f[0], +f[1], +f[2]) } else if (kind === 3) { S.music = f[0]; audio?.music(f[0], +f[1], f[2]) } else if (kind === 4) audio?.volumes(+f[0], +f[1])
+    else if (kind === 6 && !S.manual) { const i = t.indexOf('='); i < 0 ? localStorage.removeItem('cuven.' + t) : localStorage.setItem('cuven.' + t.slice(0, i), t.slice(i + 1)) }
+    else if (kind === 11) { const [id, url, token] = f; fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).then(async (r) => [r.status, await r.text()], () => [0, '']).then(([s, b]) => later(() => send('receive', `post|${id}|${s}|${b}`))) }
+    else if (kind === 12) {                                                    // browsers cannot send headers with a socket: a test build of the server takes the token as sub-protocol
+      const [id, url, token] = f, ws = new WebSocket(url, ['cuven', token]); let opened = false; S.lines.set(id, ws)
+      ws.onopen = () => { opened = true; later(() => send('receive', `open|${id}`)) }; ws.onmessage = (e) => later(() => send('receive', `text|${id}|${e.data}`)); ws.onclose = (e) => later(() => { S.lines.delete(id); send('receive', `closed|${id}|${opened ? 0 : 404}|${e.code === 1005 || e.code === 1006 ? 0 : e.code}|${e.reason}`) })
+    } else if (kind === 13) { const i = t.indexOf('|'), ws = S.lines.get(t.slice(0, i)); if (ws?.readyState === 1) ws.send(t.slice(i + 1)) } else if (kind === 14) S.lines.get(t)?.close()
+    else if (kind !== 5) S.log.push([kind, t])
+    if (kind === 5) S.haptic = t
+  }
+  const view = () => new DataView(mem.buffer), never = () => 52
+  const wasi = new Proxy({
+    fd_write(fd, iov, n, out) { let s = '', len = 0; for (let i = 0; i < n; i++) { const p = view().getUint32(iov + 8 * i, true), l = view().getUint32(iov + 8 * i + 4, true); s += text(p, l); len += l } view().setUint32(out, len, true); if (s.trim()) { console.log(s.trimEnd()); S.log.push([0, s]) } return 0 },
+    clock_time_get(id, _, p) { view().setBigUint64(p, BigInt(Math.round((S.manual ? S.time : performance.now() / 1000) * 1e9)), true); return 0 },
+    random_get(p, n) { const b = new Uint8Array(mem.buffer, p, n); if (S.manual) { for (let i = 0; i < n; i++) { S.seed = (S.seed * 1103515245 + 12345) & 0x7fffffff; b[i] = S.seed >> 16 } } else crypto.getRandomValues(b); return 0 },
+    environ_sizes_get(a, b) { view().setUint32(a, 0, true); view().setUint32(b, 0, true); return 0 }, environ_get: () => 0, args_sizes_get(a, b) { view().setUint32(a, 0, true); view().setUint32(b, 0, true); return 0 }, args_get: () => 0,
+    fd_prestat_get: () => 8, fd_fdstat_get: () => 8, fd_close: () => 0, proc_exit(c) { throw new Error('the game ended with code ' + c) },
+  }, { get: (o, k) => o[k] ?? never })
+  S.seed = 7
+  const mod = await WebAssembly.compileStreaming(fetch(wasm))
+  const imports = { env, wasi_snapshot_preview1: wasi }
+  const inst = await WebAssembly.instantiate(mod, imports); ex = inst.exports; mem = ex.memory
+  const fit = (w, h) => { canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale); canvas.style.width = w + 'px'; canvas.style.height = h + 'px' }
+  size ??= [innerWidth, innerHeight]; fit(...size)
+  ex._initialize?.()
+  S.command = (t) => send('command', t)
+  S.manual = !!globalThis.MANUAL
+  if (!S.manual) for (const k of Object.keys(localStorage)) if (k.startsWith('cuven.')) S.command(`set ${k.slice(6)}=${localStorage.getItem(k)}`)
+  for (const c of before) S.command(c)
+  ex.boot(size[0], size[1], ...safe)
+  S.resize = (w, h, s) => { fit(w, h); ex.resize(w, h, ...s) }
+  S.pointer = (phase, id, x, y) => ex.pointer(phase, id, x, y, S.time)
+  /** Moves time on in frames of 1/60 s; paints only the last one. */
+  S.step = async (seconds) => { let left = Math.max(1, Math.round(seconds * 60)); while (left-- > 0) { S.time += 1 / 60; for (const f of S.queue.splice(0)) f(); ex.tick(S.time, 0) } ex.tick(S.time, 1); const wait = images.filter((i) => i && !i.complete); if (wait.length) { await Promise.all(wait.map((i) => i.ready)); ex.tick(S.time, 1) } }
+  S.run = () => { S.running = true; const f = (t) => { if (!S.running) return; S.time = t / 1000; ex.tick(S.time, 1); requestAnimationFrame(f) }; requestAnimationFrame(f) }
+  return S
+}
