@@ -8,31 +8,19 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  probe:
+  app:
     runs-on: xcode-27
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
-      - run: xcodebuild -version && xcrun swift --version && xcrun simctl list devices available
+      - name: Start the simulators
+        run: .github/simulators.sh boot
       - name: Build
-        run: xcodebuild build -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -40
+        run: set -o pipefail; xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
       - name: Screenshots
-        run: |
-          mkdir shots
-          i=0
-          for name in "iPhone Duo" "iPhone 17e" "iPad Air 11-inch (M4)"; do
-            i=$((i+1))
-            id=$(xcrun simctl list devices available | grep -F "    $name (" | tail -1 | grep -oE '[0-9A-F-]{36}' | head -1)
-            echo "$name -> $id"
-            xcrun simctl bootstatus "$id" -b
-            xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app
-            xcrun simctl launch "$id" com.cuven.hamburger
-            sleep 6
-            xcrun simctl io "$id" screenshot "shots/$i.png"
-            xcrun simctl shutdown "$id"
-          done
+        run: .github/simulators.sh shoot build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app
       - uses: actions/upload-artifact@v4
         if: always()
         with:
