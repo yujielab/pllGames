@@ -34,9 +34,13 @@ final class GameController: UIViewController {
             Task { try? await Task.sleep(for: .seconds(0.6)); if self.stage == nil { self.hasWaited = true; self.fit() } }
             return
         }
-        Game.launch(ProcessInfo.processInfo.arguments)
         let s = Stage(size: size, services: services) { Game.firstScreen($0) }
         stage = s; game.presentScene(s)
+        #if DEBUG
+        // Launch arguments "-debug <command>;<command>" open a screen in a chosen state, for pictures and tests.
+        let words = ProcessInfo.processInfo.arguments
+        if let i = words.firstIndex(of: "-debug") { for c in words[(i + 1)...].joined(separator: " ").split(separator: ";") { Game.debug(String(c), s) } }
+        #endif
         if let link { self.link = nil; open(link) }
     }
     func open(_ url: URL) {
