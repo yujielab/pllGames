@@ -2,7 +2,7 @@
 import { INK, C, cel, Fig, line, dab, shine, eye, ellipse, tube, soft, at, K } from '../../lib/toon.mjs';
 import { fishSign, burgerSign, floatLine, sunk } from '../../toon/result/props.mjs';
 import { mooring } from '../../toon/result/nabs_feast.mjs';
-import { S, CARD, COL } from '../../toon/duelhud/parts.mjs';
+import { S, CARD, COL, clip } from '../../toon/duelhud/parts.mjs';
 import { P, WHITE, GREY, YEL, PINK, feather, foot, leg, blush, tuft, fry, crumb, frame, skull } from '../../toon/gull/parts.mjs';
 import { cone } from '../../toon/gull/props.mjs';
 // the signs carry the loser; same place and size as in toon/result (keelLoses: .84 x .87, cuvenLoses: .88 x .765, mirrored)
@@ -15,6 +15,18 @@ export const ROWS = [[698, -1], [781, .6], [864, -.6]];
 export function scoreBoard() {
   const w = 440, h = 88, lw = 236, d = K.rpoly([[-w / 2, -h / 2 + 3], [w / 2 - 2, -h / 2 - 2], [w / 2 + 3, h / 2 - 3], [-w / 2 + 3, h / 2 + 1]], 17);
   const F = new Fig({ contour: 4, dx: 2, dy: 3 }).part(d, { ...S(CARD, 1.6), shadeOp: .5, w: 4.8, detail: `<path d="M${-w / 2 - 9} -60H${-w / 2 + lw}L${-w / 2 + lw - 16} 0L${-w / 2 + lw} 60H${-w / 2 - 9}Z" fill="${COL.sea}"/><path d="M${-w / 2 + lw} -60L${-w / 2 + lw - 16} 0L${-w / 2 + lw} 60" fill="none" stroke="${INK}" stroke-width="4"/>` });
+  return soft(`<path d="${d}" transform="translate(5 10)" fill="#17355E" opacity=".28"/>`, 7) + F;
+}
+// One score board: my number stands on turquoise, the rival's on navy, the word on the cream paper between them. mine = 0: I stand on the left side of the picture, 1: on the right.
+export function scoreRow(mine = 0) {
+  const w = 440, h = 80, e = 118, n = 13, d = K.rpoly([[-w / 2, -h / 2 + 3], [w / 2 - 2, -h / 2 - 2], [w / 2 + 3, h / 2 - 3], [-w / 2 + 3, h / 2 + 1]], 17);
+  const ME = { fill: '#2BC4D2', shade: '#0E7FA6', glow: '#C6FBF6', grain: '#1493B3' }, HIM = { fill: '#2A5298', shade: '#10295A', glow: '#8FB4EE', grain: '#16356F' };
+  const side = (s, c) => { const x = v => s * (w / 2 - v), f = `M${x(-12)} -60L${x(e)} -60L${x(e - n)} 0L${x(e)} 60L${x(-12)} 60Z`;
+    return `<path d="${f}" fill="${c.fill}"/>` + clip(f, soft(`<path d="M${x(-12)} ${-h / 2 - 8}H${x(e + 9)}V${-h / 2 + 8}H${x(-12)}Z" fill="${c.glow}" opacity=".8"/><path d="M${x(-12)} ${h / 2 + 8}H${x(e + 9)}V${h / 2 - 12}H${x(-12)}Z" fill="${c.shade}" opacity=".85"/>`, 4)
+      + line([[x(8), -22], [x(40), -25], [x(78), -23]], 3, { color: c.glow, taper: [.5, .6] }) + line([[x(e - 12), 19], [x(66), 23], [x(30), 21]], 2.6, { color: c.grain, taper: [.5, .6] }))
+      + `<path d="M${x(e)} -60L${x(e - n)} 0L${x(e)} 60" fill="none" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`; };
+  const grain = line([[-76, -25], [-20, -28], [58, -26]], 2.4, { color: '#E9CFA0', taper: [.6, .6] }) + line([[-50, 26], [10, 24], [84, 26]], 2.4, { color: '#E2C08A', taper: [.6, .6] });
+  const F = new Fig({ contour: 4, dx: 2, dy: 3 }).part(d, { ...S(CARD, 1.4), shadeOp: .45, w: 4.8, over: grain + side(-1, mine ? HIM : ME) + side(1, mine ? ME : HIM) });
   return soft(`<path d="${d}" transform="translate(5 10)" fill="#17355E" opacity=".28"/>`, 7) + F;
 }
 export const scorePost = () => soft(`<path d="M668 934L934 938L1010 968L960 984L690 964Z" fill="#5B4A78" opacity=".34"/>`, 8) + at(800, 652, 0, .71, mooring(420));

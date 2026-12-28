@@ -33,10 +33,14 @@ jobs:
       - id: plan
         run: |
           echo "pictures=$(grep -v '^#' .github/looks.txt | awk '$1 == "pictures" { print $2, $3 }' | jq -Rnc '[inputs | split(" ") | { device: .[0], lang: .[1] }]')" >> "$GITHUB_OUTPUT"
+          echo "phones=$(grep -v '^#' .github/looks.txt | awk '$1 == "phones" { $1 = ""; print substr($0, 2) }' | jq -Rnc '[inputs | { args: . }]')" >> "$GITHUB_OUTPUT"
+          echo "films=$(grep -v '^#' .github/looks.txt | awk '$1 == "films" { $1 = ""; print substr($0, 2) }' | jq -Rnc '[inputs | { args: . }]')" >> "$GITHUB_OUTPUT"
           echo "matches=$(grep -v '^#' .github/looks.txt | awk '$1 == "matches" { $1 = ""; print substr($0, 2) }' | jq -Rnc '[inputs | { args: . }]')" >> "$GITHUB_OUTPUT"
     outputs:
       pictures: ${{ steps.plan.outputs.pictures }}
       matches: ${{ steps.plan.outputs.matches }}
+      phones: ${{ steps.plan.outputs.phones }}
+      films: ${{ steps.plan.outputs.films }}
   pictures:
     name: ${{ matrix.device }} ${{ matrix.lang }}
     needs: game
@@ -73,10 +77,48 @@ jobs:
       - *code
       - *tools
       - *download
-      - run: node Preview/player.mjs ${{ matrix.args }} | tee matches.txt
+      - run: mkdir matches; node Preview/player.mjs ${{ matrix.args }} --grain matches/grain.txt | tee matches/matches.txt
       - id: name
         if: always()
         run: echo "name=$(echo '${{ matrix.args }}' | tr -cs 'a-zA-Z0-9.\n' '-' | sed 's/^-*//; s/-*$//')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'matches-${{ steps.name.outputs.name }}', path: matches.txt, retention-days: 7 }
+        with: { name: 'matches-${{ steps.name.outputs.name }}', path: matches, retention-days: 7 }
+  phones:
+    name: Phones ${{ matrix.args }}
+    needs: game
+    if: needs.game.outputs.phones != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.game.outputs.phones) }}
+    steps:
+      - *code
+      - *tools
+      - *download
+      - run: cd Server && npm ci --no-audit --no-fund
+      - run: node Preview/cases.mjs ${{ matrix.args }} --at-once 3 --shots phones
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'phones-${{ strategy.job-index }}', path: phones, retention-days: 7, compression-level: 1 }
+  films:
+    name: Films ${{ matrix.args }}
+    needs: game
+    if: needs.game.outputs.films != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.game.outputs.films) }}
+    steps:
+      - *code
+      - *tools
+      - *download
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg > /dev/null
+      - run: node Preview/films.mjs films ${{ matrix.args }} --jobs 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'films-${{ strategy.job-index }}', path: films, retention-days: 7, compression-level: 1 }

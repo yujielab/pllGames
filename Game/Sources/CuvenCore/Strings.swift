@@ -110,13 +110,10 @@ public enum Say {
         public static let missing = Phrase("还没齐", "Not complete")
         /// under the bell, 2 s
         public static let again = Phrase("再摇一次就这样出餐", "Ring again to serve it as it is")
-        /// quality 90 and more
+        /// the words for the four grades, best first
         public static let superb = Phrase("神了！", "Superb!")
-        /// quality 75 to 89
         public static let good = Phrase("不错！", "Good!")
-        /// quality 50 to 74
         public static let fair = Phrase("凑合", "Fair")
-        /// quality below 50
         public static let oops = Phrase("翻车了", "Oops")
         /// burst
         public static let gull = Phrase("赶走它！", "Shoo!")
@@ -175,7 +172,7 @@ public enum Say {
         /// only after the first mistake
         public static let undo = Phrase("放错了？点一下汉堡，拿掉最上面那层", "Wrong layer? Tap the burger to take it off")
         /// only at the first wave
-        public static let brace = Phrase("大浪来了，按住什么都行！", "Big wave! Hold on to anything!")
+        public static let brace = Phrase("大浪来了，按住屏幕别松手！", "Big wave! Press anywhere and hold on!")
         /// only at the first ink
         public static let ink = Phrase("看不见了？用力擦！", "Can't see? Rub it off!")
         /// top right, 72 x 44 pt

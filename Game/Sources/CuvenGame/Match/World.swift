@@ -32,7 +32,7 @@ public final class World: MatchPart {
     public func layout() {
         frame = BayFrame(table.window, table.layout); for l in layers { l.home = frame.sill }
         sky.layout(frame); light.layout(frame); sea.layout(frame); edge.layout(frame)
-        for (i, p) in [CGPoint(x: -0.75, y: -0.62), CGPoint(x: 0.5, y: -0.95), CGPoint(x: -0.1, y: 0.9)].prefix(haze.count).enumerated() { haze[i].home = Opening(sill: frame.sill, half: frame.half).beneath(p, depth: haze[i].depth) }
+        for (i, p) in [CGPoint(x: -0.75, y: -0.62), CGPoint(x: 0.5, y: -0.95), CGPoint(x: -0.1, y: 0.9)].prefix(haze.count).enumerated() { haze[i].home = Opening(bay: frame).beneath(p, depth: haze[i].depth) }
     }
 
     public func update(_ real: Double) {

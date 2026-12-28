@@ -56,13 +56,13 @@ import Testing
     // MARK: Water
 
     @Test func gradesAreWhatTheyLookLike() {
-        #expect([100, 90, 89, 75, 74, 50, 49, 0].map { Referee.grade($0, r) } == [.superb, .superb, .good, .good, .fair, .fair, .oops, .oops])
+        #expect([100, 95, 94, 75, 74, 50, 49, 0].map { Referee.grade($0, r) } == [.superb, .superb, .good, .good, .fair, .fair, .oops, .oops])
     }
     @Test func betterAndBiggerBurgersPushMore() {
         func push(_ size: Int, _ q: Int, lead: Int = 0, high: Bool = false, gold: Bool = false) -> Int { Referee.push(size: size, quality: q, lead: lead, highTide: high, golden: gold, r) }
-        #expect(push(3, 80) == 180 && push(4, 80) == 240 && push(3, 95) == 234 && push(3, 60) == 90 && push(3, 40) == 0)
-        #expect(push(3, 80, high: true) == 360 && push(3, 80, gold: true) == 360 && push(3, 80, high: true, gold: true) == 360)          // the bonus counts once
-        #expect(push(3, 80, lead: 1000) == 126 && push(3, 80, lead: -1000) == 234 && push(3, 80, lead: 5000) == 126)
+        #expect(push(3, 80) == 153 && push(4, 80) == 204 && push(3, 95) == 234 && push(3, 60) == 72 && push(3, 40) == 0)
+        #expect(push(3, 80, high: true) == 306 && push(3, 80, gold: true) == 306 && push(3, 80, high: true, gold: true) == 306)          // the bonus counts once
+        #expect(push(3, 80, lead: 1000) == 107 && push(3, 80, lead: -1000) == 199 && push(3, 80, lead: 5000) == 107)
         #expect(push(6, 100, lead: -1000, high: true) == r.push.most)                                                                    // no burger decides a match alone
         for lead in stride(from: -1000, through: 1000, by: 50) { for q in 0 ... 100 { #expect(push(6, q, lead: lead) >= push(5, q, lead: lead) && 0 ... r.push.most ~= push(6, q, lead: lead)) } }
     }

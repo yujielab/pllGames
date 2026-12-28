@@ -284,6 +284,7 @@ export async function production(): Promise<void> {
   try {
     const a = bot({ base: real.base, ip: "1", line: new Line(20) }), b = bot({ base: real.base, ip: "2", line: new Line(20) });
     await a.open();
+    const minute = Math.floor(Date.now() / 60_000);
     await a.join();
     await b.join(a.code);
     a.ready(); b.ready();
@@ -292,8 +293,10 @@ export async function production(): Promise<void> {
     const door = await Promise.all([`/test/${code}/peek`, `/test/${code}/crash`, `/tune/%7B%7D/v1/hello`].map((p) => fetch(real.base + p)));
     const post = await fetch(`${real.base}/tune/%7B%7D/v1/rooms?rules=1`, { method: "POST" });
     const sub = await new Promise<number>((done) => { const ws = new WebSocket(`${real.base.replace("http", "ws")}/v1/rooms/${code}/ws?rules=1&ch=0`, ["cuven", newToken()]); ws.on("open", () => done(101)); ws.on("unexpected-response", (_q, r) => done(r.statusCode ?? 0)); ws.on("error", () => {}); });
-    check("delivery", "the delivered build has the real times and no test doors", g?.dur === 180_000 && g.at - now >= 4_400 && door.every((r) => r.status === 404) && post.status === 404 && sub === 400 && !door[0]!.headers.has("access-control-allow-origin"), { dur: g?.dur, doors: door.map((r) => r.status), post: post.status, sub });
-    let opened = 1;
+    check("delivery", "the delivered build has the real times and no test doors", g?.dur === 180_000 && g.at - now >= 4_400 && door.every((r) => r.status === 404) && post.status === 405 && sub === 400 && !door[0]!.headers.has("access-control-allow-origin"), { dur: g?.dur, doors: door.map((r) => r.status), post: post.status, sub });
+    const left = 60_000 - (Date.now() % 60_000); // the local limiter counts by the minute of the clock: all tries have to be in the same one
+    if (left < 15_000) await sleep(left + 200);
+    let opened = Math.floor(Date.now() / 60_000) === minute ? 1 : 0;
     for (let i = 0; i < 22; i++) opened += await bot({ base: real.base, ip: `10.9.9.${i}` }).open().then(() => 1, () => 0);
     check("delivery", "one address opens at most 20 rooms a minute, whatever it claims to be", opened === 20, opened);
     a.stop(); b.stop();

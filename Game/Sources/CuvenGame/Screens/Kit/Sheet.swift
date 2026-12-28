@@ -16,15 +16,15 @@ public final class Sheet {
 
     private unowned let screen: Screen
     private let veil = SKSpriteNode(color: Palette.ink, size: .zero), hang = SKNode(), board = SKNode()
-    private let paper: Slices, ropes = [Sprite.rope.node(z: 1), Sprite.rope.node(z: 1)]
+    private let paper: Slices, ropes = [Sprite.cord.node(z: 1), Sprite.cord.node(z: 1)]
     private var title: Plate?, cross: IconButton?
     private let isClosable: Bool
     private var middle = CGPoint.zero, way: CGFloat = 0
     /// 1 = above the window, 0 = in its place; the turn of the whole thing in radians; the darkness behind it.
     private var drop = Spring(1, frequency: 1.75, damping: 0.6), swing = Spring(0, frequency: 0.8, damping: 0.13), shade = Spring(0, frequency: 2, damping: 1)
     private var clock = 0.0, after: (@MainActor () -> Void)?, isAside = false, isDown = false
-    /// Seconds until the paper may come down: the other one has to be out of the way first.
-    private var wait = 0.0
+    /// Seconds until the paper may come down: the other one has to be out of the way first, and its pictures have to be in memory.
+    private var wait = 0.0, isLoaded = false
     /// Screens whose paper is on its way up for good.
     private static var leaving: Set<ObjectIdentifier> = []
 
@@ -38,6 +38,11 @@ public final class Sheet {
         if isClosable { let c = IconButton(.iconClose, size: 46, label: screen.services.say(Self.close)) { [weak self] in self?.close() }; c.sound = "ui_back"; c.zPosition = 20; screen.add(c, to: board); cross = c }
         Self.leaving.remove(ObjectIdentifier(screen)); swing.velocity = 0.42; wait = isAbove ? 0.2 : 0
         screen.services.play("ui_whoosh", volume: 0.3, rate: 1.15, pan: 0)
+        #if canImport(UIKit)
+        Textures.shared.prepare(screen.pictures) { [weak self] in self?.isLoaded = true }
+        #else
+        isLoaded = true                                                                          // the browser has them already
+        #endif
     }
     /// Is there a sheet on top of this one, or one below it, that is going to stay?
     private var isCovered: Bool { others(after: true) }
@@ -62,7 +67,7 @@ public final class Sheet {
     }
     public func update(_ dt: Double) {
         clock += dt
-        if isCovered != isAside, !isLeaving { isAside.toggle(); isDown = false; if !isAside { swing.velocity = 0.3; wait = 0.24 } }
+        if isCovered != isAside, !isLeaving { isAside.toggle(); isDown = false; if !isAside { swing.velocity = 0.3; wait = 0.32 } }
         // The darkness belongs to the lowest sheet, so it does not flicker when one paper takes the place of another.
         shade.goal = isLeaving || isAbove ? 0 : 0.62; shade.step(dt)
         if isLeaving {
@@ -72,7 +77,7 @@ public final class Sheet {
         } else if isAside {
             drop.frequency = 2.6; drop.goal = 1.1; drop.step(dt)
         } else {
-            wait -= dt; if wait <= 0 { drop.frequency = 1.75; drop.goal = 0; drop.step(dt) }
+            wait -= dt; if wait <= 0, isLoaded || clock > 0.6 { drop.frequency = 1.75; drop.goal = 0; drop.step(dt) }
             if !isDown, drop.value <= 0 { isDown = true; if !screen.services.reduceMotion { screen.services.play("ui_page", volume: 0.5, rate: 0.85, pan: 0) } }
         }
         swing.step(dt); place()
@@ -85,7 +90,7 @@ public final class Sheet {
         board.yScale = calm ? 1 : 1 + max(-0.025, min(0.05, abs(drop.velocity) * 0.008)) * (drop.velocity < 0 ? 1 : -0.6)
         hang.zRotation = calm ? 0 : swing.value * 0.12
         // The calm paper does not fly, it fades.
-        hang.alpha = !calm ? 1 : isLeaving ? Ease.clamp(1 - clock / 0.3) : Ease.clamp(1.02 - drop.value)
+        hang.alpha = !calm ? 1 : Ease.clamp(1.02 - drop.value) * (isLeaving ? Ease.clamp(1 - clock / 0.3) : 1)
         hang.isHidden = drop.value > 1.04 || hang.alpha < 0.01
     }
     /// A finger that is not on a button: beside the paper it closes the sheet, if that does no harm. (Not in the first moment: that is still the finger that opened it.)

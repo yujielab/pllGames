@@ -78,13 +78,17 @@ export function grade(quality: number, r: Rules = RULES): number {
   const i = r.push.grades.findIndex((g) => quality >= g[0]!);
   return i < 0 ? 3 : i;
 }
-/** How much of a prank float a burger fills, in percent. */
-export const fill = (quality: number, r: Rules = RULES): number => r.push.grades[grade(quality, r)]![2]!;
-/** How far one burger pushes the water. `size` = layers of its ticket, `lead` = own lead before it (negative when behind): the one who is ahead pushes less. */
-export function push(size: number, quality: number, lead: number, highTide: boolean, golden: boolean, r: Rules = RULES): number {
+/** How much of a prank float a burger fills, in percent. `ducks` = how many the cook swims with: they help him here too. */
+export function fill(quality: number, ducks = 0, r: Rules = RULES): number {
+  const f = r.push.grades[grade(quality, r)]![2]!;
+  return f && f + r.ducks.floats[ducks]!;
+}
+/** How far one burger pushes the water. `size` = layers of its ticket, `lead` = own lead before it (negative when behind): the one who is ahead pushes less.
+ *  `ducks` = those of whoever serves, and those of the other one, who holds against it. */
+export function push(size: number, quality: number, lead: number, highTide: boolean, golden: boolean, ducks: Pair = [0, 0], r: Rules = RULES): number {
   const g = r.push.grades[grade(quality, r)]![1]!, m = Math.max(highTide ? r.push.highTide : 100, golden ? r.push.golden : 100);
-  const l = Math.max(-FULL, Math.min(FULL, lead));
-  return Math.min(r.push.most, Math.floor((r.push.perLayer * size * g * (m * (100 * FULL - r.push.leaderLoses * l)) + 500_000_000) / 1_000_000_000));
+  const l = Math.max(-FULL, Math.min(FULL, lead)), d = Math.floor((r.ducks.push[ducks[0]]! * r.ducks.against[ducks[1]]! + 50) / 100);
+  return Math.min(r.push.most, Math.floor((r.push.perLayer * size * g * (m * (100 * FULL - r.push.leaderLoses * l)) * d + 50e9) / 100e9));
 }
 /** The tide after a burger that was served at `at`. In the first part of the match it stops at the doorstep: nobody goes under that early.
  *  Later it may go beyond FULL, so that two burgers at the same moment both count, whichever is heard of first. */
@@ -104,7 +108,9 @@ export function earn(floats: Pair, percent: number): Pair {
   return f;
 }
 /** How long a prank is in the air. A fish that is thrown back flies faster every time. */
-export const flight = (leg: number, r: Rules = RULES): number => (leg === 0 ? r.pranks.flight : Math.max(r.pranks.fish.shortest, r.pranks.flight - r.pranks.fish.faster * leg));
+export const flight = (leg: number, r: Rules = RULES): number => (leg === 0 ? r.pranks.flight : Math.max(r.pranks.fish.least, r.pranks.fish.back - r.pranks.fish.sooner * (leg - 1)));
+/** Two pranks meet in the air: `hit` = when the one that is on its way to me arrives. It has set off already, and it is not too close yet. A fish that was thrown back is too quick for that. */
+export const meets = (now: number, hit: number, leg: number, r: Rules = RULES): boolean => leg === 0 && hit - flight(0, r) <= now && hit - now >= r.pranks.crash;
 /** When a prank that is thrown at `now` arrives; null = there is no time left for it. `last` = the last impact planned for the same victim. */
 export function impact(now: number, last: number | null, leg = 0, r: Rules = RULES): number | null {
   const soonest = now + flight(leg, r), hit = leg === 0 ? Math.max(soonest, (last ?? -r.pranks.gap) + r.pranks.gap) : soonest;

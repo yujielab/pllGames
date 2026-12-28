@@ -5,7 +5,7 @@ import type { Pair, Seat } from "./rules.ts";
 
 export const CODE = /^[1-9]\d{5}$/;
 export const TOKEN = /^[A-Za-z0-9_-]{22}$/; // 16 random bytes, base64url, made by the phone for one room
-export const COOKS = 4; // Cuven, Captain Keel, Granny Swell, Kid Cook
+export const COOKS = 4, DUCKS = 3, HATS = 8, TEASES = 4; // how many there are
 export const MAX_BYTES = 256; // one message from a phone; the longest legal one has about 70
 export const RATE = { perSecond: 8, burst: 40 }; // messages per connection; after a break up to 12 actions and 5 pings come at once
 /** How patient a room is, in ms. "Gone" counts from the last word of a phone, or from the moment it hung up. */
@@ -15,6 +15,7 @@ export const TIMES = {
   blink: 10_000, // gone for so long outside a match takes "ready" back
   quiet: 12_000, // no word for so long outside a match = gone; a phone says something every 4 s
   silent: 5_000, // the same during a match, where a phone says something every second
+  hat: 15_000, // so long after a match the gull chooses the hat; the winner's phone gives up earlier, after 4 s of show and 8 s to choose
   grace: 25_000, // gone for so long during a match = the match is called off; RoomClient.swift knows this number too
 };
 /** Test build only: other numbers for one room. only = deal nothing but this kind of prank. */
@@ -39,8 +40,12 @@ export type Up =
   | { t: "ping"; c: number }
   /** What the friend sees of my shop, and the heartbeat: a = what I do 0...31, b = layers on the bun 0...15, g = patties on the griddle 0...4. */
   | { t: "pose"; c: number; a: number; b: number; g: number }
-  /** Cook and life ring. Takes "ready" back. */
-  | { t: "pick"; ch: number; aid: 0 | 1 }
+  /** Cook, and how many ducks I swim with: 0...3. Takes "ready" back. */
+  | { t: "pick"; ch: number; aid: number }
+  /** I have won match m and choose the hat h for the loser, one of the three on offer. 0 = the gull shall choose. */
+  | { t: "hat"; m: number; h: number }
+  /** My cook makes a face, k = 0 tongue, 1 laughs, 2 shows off, or 3 = I poke my friend. Between two matches only. */
+  | { t: "tease"; k: number }
   /** Ready for a match, or not any more. m = the last match this phone knows. After a match it means "again". */
   | { t: "ready"; m: number; on: boolean }
   /** I leave for good. */
@@ -58,7 +63,9 @@ export function parseUp(text: string): Up | null {
   switch (t) {
     case "ping": return int(v.c, 0, BIG) ? { t, c: v.c } : null;
     case "pose": return int(v.c, 0, BIG) && int(v.a, 0, 31) && int(v.b, 0, 15) && int(v.g, 0, 4) ? { t, c: v.c, a: v.a, b: v.b, g: v.g } : null;
-    case "pick": return int(v.ch, 0, COOKS - 1) && int(v.aid, 0, 1) ? { t, ch: v.ch, aid: v.aid as 0 | 1 } : null;
+    case "pick": return int(v.ch, 0, COOKS - 1) && int(v.aid, 0, DUCKS) ? { t, ch: v.ch, aid: v.aid } : null;
+    case "hat": return int(m, 1, MATCH) && int(v.h, 0, HATS) ? { t, m, h: v.h } : null;
+    case "tease": return int(v.k, 0, TEASES - 1) ? { t, k: v.k } : null;
     case "ready": return int(m, 0, MATCH) && typeof v.on === "boolean" ? { t, m, on: v.on } : null;
     case "serve": return action && int(v.o, 0, 100) && int(v.q, 0, 100) && int(v.at, 0, 1e6) ? { t, n, m, o: v.o, q: v.q, at: v.at } : null;
     case "prank": return action && int(v.i, 0, 1) ? { t, n, m, i: v.i as 0 | 1 } : null;
@@ -75,8 +82,8 @@ export function parseUp(text: string): Up | null {
 export type Phase = "lobby" | "play" | "result";
 /** tide = a shop went under, time = final bell, away = somebody was missing too long and the match does not count, left = somebody gave up. */
 export type Why = "tide" | "time" | "away" | "left";
-/** w = seat of the winner, -1 = draw or no result; gone = the seat that left or stayed away. */
-export interface Result { w: Seat | -1; why: Why; tide: number; serves: Pair; best: Pair; landed: Pair; gone?: Seat }
+/** w = seat of the winner, -1 = draw or no result; gone = the seat that left or stayed away; ducks = how many came (1) or went (-1) for each seat because of it. */
+export interface Result { w: Seat | -1; why: Why; tide: number; serves: Pair; best: Pair; landed: Pair; ducks: Pair; gone?: Seat }
 /** A prank on its way: k = kind 1...4, hit = impact in ms since the opening bell, leg = how often a fish has been thrown back. */
 export interface Flight { p: number; k: number; from: Seat; hit: number; leg: number }
 export interface Game {
@@ -95,9 +102,13 @@ export interface Game {
   air: Flight[];
   res?: Result;
 }
-/** ch = -1: somebody has this place, but the room does not remember which cook he is.
+/** What the friend is doing: see "pose" above. Whoever comes in hears it right after the state of the room. */
+export interface Pose { a: number; b: number; g: number }
+/** ch = -1: somebody has this place, but the room does not remember which cook he is. aid = how many ducks he swims with, hat = 1...8 or 0 = none.
  *  on = false: his phone is not there; off = 1: he went to another app himself, else the line is dead; end = when the match is called off because of that. */
-export interface Player { ch: number; on: boolean; rdy: boolean; aid: 0 | 1; off?: 1; end?: number }
+export interface Player { ch: number; on: boolean; rdy: boolean; aid: number; hat: number; off?: 1; end?: number }
+/** The winner may choose one of three hats for the loser. When the time is up, the gull does it. */
+export interface Offer { by: Seat; of: [number, number, number]; until: number }
 /** The complete state: after every connection and after every change that is not one of the small messages below. */
 export interface RoomMsg {
   t: "room"; code: string; you: Seat; ph: Phase;
@@ -106,6 +117,8 @@ export interface RoomMsg {
   until: number; // when the room closes if nobody stays, 0 during a match
   n: number; // your last action that was counted
   seats: [Player | null, Player | null];
+  wins: Pair; // matches won since these two have been playing with each other
+  offer?: Offer;
   knock?: -1 | 1; // somebody wanted to come in whose app is older (-1) or newer (1) than the ones in here
   g?: Game;
 }
@@ -119,9 +132,11 @@ export type Down =
   | RoomMsg
   | TideMsg
   | ({ t: "prank"; hand: [Pair, Pair]; fill: [Pair, Pair] } & Flight)
-  /** Prank p is over: r = 1 countered, 0 it got him. */
-  | { t: "out"; p: number; r: 0 | 1; landed: Pair }
-  | { t: "pose"; a: number; b: number; g: number }
+  /** Prank p is over: r = 1 countered, 0 it got him, 2 it has met another one in the air. */
+  | { t: "out"; p: number; r: 0 | 1 | 2; landed: Pair }
+  /** My friend makes a face, or pokes me. */
+  | { t: "tease"; k: number }
+  | ({ t: "pose" } & Pose)
   | { t: "pong"; c: number; s: number }
   | { t: "ack"; n: number; no?: No };
 

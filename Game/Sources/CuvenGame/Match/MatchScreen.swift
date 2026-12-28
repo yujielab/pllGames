@@ -71,8 +71,20 @@ public final class MatchScreen: Screen {
         guard table.floats[i].isFull else { return }                                  // has rattled already when the finger came down
         if let why = course.send(i) { say(.refused(why, .float(i))) }
     }
-    /// A touch on bare wood: a little dust, so that nobody thinks the glass is dead.
-    func nothing(at p: CGPoint) { table.fx.burst(.dust, at: p, power: 0.35, inFront: true); services.play("press_0", volume: 0.25, rate: 1.4, pan: 0) }
+    /// Not a control. Perhaps it is something that can be tickled, and in any case a little dust, water or cloud flies up, so that nobody thinks the glass is dead.
+    func nothing(at p: CGPoint) {
+        if let thing = thing(at: p) { say(.poked(thing)); if thing == .rivalChef { course.tease() } }
+        let l = table.layout, y = Double(window.height - p.y), isOnWood = y >= l.counterTop, isWet = !isOnWood && y > l.rival.maxY - l.rival.h * 0.12
+        table.fx.burst(isOnWood ? .dust : isWet ? .water : .puff, at: p, power: 0.35, inFront: true)
+        services.play(isOnWood ? "press_0" : isWet ? "drop_wet" : "puff", volume: 0.25, rate: 1.4, pan: 0)
+    }
+    private func thing(at p: CGPoint) -> Place? {
+        let l = table.layout, x = Double(p.x), y = Double(window.height - p.y), wave = table.point(.bigWave)
+        if hypot(p.x - wave.x, p.y - wave.y) < CGFloat(l.rival.w) * 0.22 { return .bigWave }
+        if l.clock.contains(x, y) { return .clock }
+        for s in [Side.me, .rival] { let q = table.point(.porthole(s)); if hypot(p.x - q.x, p.y - q.y) < CGFloat(l.bar.h) * 0.6 { return .porthole(s) } }
+        return [(Place.ticket, l.ticket), (.nextTicket, l.nextTicket), (.tray, l.tray), (.rivalChef, l.rival)].first { $0.1.contains(x, y) }?.0
+    }
 
     // MARK: Pranks on my side
 

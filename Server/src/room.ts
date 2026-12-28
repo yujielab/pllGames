@@ -1,21 +1,25 @@
 // One room = one Durable Object. It knows who is here, has the one clock and the one alarm; Match decides about the game.
 // The state lives in memory, with a copy attached to every open connection, so the room may sleep between two messages.
-// Nothing that a phone has sent is ever written to storage: there is only the row below. When nobody has been connected for a while,
-// the room forgets the players and remembers no more than that somebody has a place.
+// Only the row below is ever written to storage: small numbers, nothing about a person and nothing about a burger. When nobody has been
+// connected for a while, the room forgets the players and remembers no more than that somebody has a place, and how the evening stands.
 // There is no clockwork: whatever is due is worked off when a message arrives or when the alarm rings.
 import { DurableObject } from "cloudflare:workers";
+import { evening, newcomer, offer, wear, won, type Evening } from "./evening.ts";
 import { Match, deal, type Due, type MatchState } from "./match.ts";
-import { CLOSE, MAX_BYTES, RATE, REFUSE, TIMES, other, parseUp, type Action, type Down, type Phase, type Player, type Tune, type Up } from "./protocol.ts";
+import { CLOSE, MAX_BYTES, RATE, REFUSE, TIMES, other, parseUp, type Action, type Down, type Phase, type Player, type Pose, type Tune, type Up } from "./protocol.ts";
 import { BOOKS, RULES, type Pair, type Rules, type Seat } from "./rules.ts";
 import type { Env } from "./worker.ts";
 
 declare const __TEST__: boolean; // false in production: the bundler removes every block behind it
 
-interface Guest { tok: string; ch: number; aid: 0 | 1; rdy: boolean; n: number } // tok = "" after the room has forgotten who it was
+/** tok = "" after the room has forgotten who it was; pose = what his friend has seen of him last. */
+interface Guest { tok: string; ch: number; aid: number; rdy: boolean; n: number; pose?: Pose }
 interface State {
   code: string;
   rules: number;
   seats: [Guest | null, Guest | null];
+  was: [string, string]; // who has given up this place last: his token, "" = the room does not know (any more)
+  e: Evening;
   gone: [number | null, number | null]; // when a phone that is away was last known to be there; null = it is here, or the place is free
   off: Pair; // 1 = it hung up properly, so its owner looks at another app
   left: number; // when the last phone has left
@@ -24,14 +28,15 @@ interface State {
   g: MatchState | null;
 }
 /** All that is ever stored, together with the time of the alarm. born = the room's 0 o'clock, kept = which places are taken. */
-export interface Row { code: string; rules: number; born: number; kept: Pair; tune?: Tune }
+export interface Row { code: string; rules: number; born: number; kept: Pair; e: Evening; tune?: Tune }
 /** What is attached to an open connection. Raise SHAPE when State changes: old copies are then ignored instead of misread. */
 interface Copy { v: number; seat: Seat; rev: number; s: State }
-const SHAPE = 1;
+const SHAPE = 2;
 const SEATS: Seat[] = [0, 1];
 /** Match numbers count the seconds since this day, so that they stay small and none is ever used twice. */
 const DAY_ONE = 1_790_000_000;
 
+const pick = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0]! % n;
 const refuse = (e: keyof typeof REFUSE) => Response.json({ e }, { status: REFUSE[e] });
 const forgotten = (): Guest => ({ tok: "", ch: -1, aid: 0, rdy: false, n: 0 });
 
@@ -69,7 +74,7 @@ export class Room extends DurableObject<Env> {
       this.armed = await ctx.storage.getAlarm();
       // Without any connection only the row is left. While the alarm rings there is none: then the time is up.
       const left = Math.min(now, (this.armed ?? 0) - row.born - this.T.idle);
-      this.s ??= { code: row.code, rules: row.rules, seats: [row.kept[0] ? forgotten() : null, row.kept[1] ? forgotten() : null], gone: [row.kept[0] ? left : null, row.kept[1] ? left : null], off: [0, 0], left, knock: 0, m: 0, g: null };
+      this.s ??= { code: row.code, rules: row.rules, seats: [row.kept[0] ? forgotten() : null, row.kept[1] ? forgotten() : null], was: ["", ""], e: row.e, gone: [row.kept[0] ? left : null, row.kept[1] ? left : null], off: [0, 0], left, knock: 0, m: 0, g: null };
     });
   }
   private know(row: Row): void {
@@ -104,13 +109,13 @@ export class Room extends DurableObject<Env> {
   }
   private found(code: string, rules: number, tune?: Tune): void {
     this.latest = 0;
-    this.know({ code, rules, born: Date.now(), kept: [0, 0], ...(__TEST__ && tune ? { tune } : {}) });
-    this.s = { code, rules, seats: [null, null], gone: [null, null], off: [0, 0], left: 0, knock: 0, m: 0, g: null };
+    this.know({ code, rules, born: Date.now(), kept: [0, 0], e: evening(), ...(__TEST__ && tune ? { tune } : {}) });
+    this.s = { code, rules, seats: [null, null], was: ["", ""], e: evening(), gone: [null, null], off: [0, 0], left: 0, knock: 0, m: 0, g: null };
     this.store();
   }
   private store(): void {
     const s = this.s!;
-    this.row = { ...this.row!, rules: s.rules, kept: [s.seats[0] ? 1 : 0, s.seats[1] ? 1 : 0] };
+    this.row = { ...this.row!, rules: s.rules, kept: [s.seats[0] ? 1 : 0, s.seats[1] ? 1 : 0], e: s.e };
     if (__TEST__) this.stat.puts++;
     this.ctx.storage.kv.put("room", this.row);
   }
@@ -131,14 +136,15 @@ export class Room extends DurableObject<Env> {
     const now = this.clock(), seat = (known >= 0 ? known : this.placeFor(Number(q.get("seat") ?? -1), now)) as Seat | -1;
     if (seat === -1) return refuse("full");
     if (rules !== s.rules && !this.follow(rules, seat)) return refuse(rules > s.rules ? "room_old" : "app_old");
-    const ch = Number(q.get("ch")), aid = Number(q.get("aid")) as 0 | 1;
     if (known < 0) {
-      const isNew = !s.seats[seat];
-      s.seats[seat] = { tok, ch, aid, rdy: false, n: 0 };
+      // Whoever had this place before goes on with his evening. When the room has forgotten who that was, it believes him.
+      const before = s.seats[seat]?.tok ?? s.was[seat], isSame = before === tok || (before === "" && Number(q.get("seat") ?? -1) === seat);
+      if (!isSame) newcomer(s.e, seat);
+      if (!isSame || !s.seats[seat]) { s.seats[seat] = null; this.isStored = false; }
+      s.seats[seat] = { tok, ch: Number(q.get("ch")), aid: Number(q.get("aid")), rdy: false, n: 0 };
       s.g = null; // the last result means nothing to somebody new
-      if (isNew) this.store();
-    } else if (!this.isPlaying) this.choose(seat, ch, aid);
-
+      if (!this.isStored) this.store();
+    }
     this.hangUp(seat, CLOSE.replaced, "replaced"); // the same token again = the same player on a new connection: the old one goes
     const { 0: client, 1: ws } = new WebSocketPair();
     this.ctx.acceptWebSocket(ws);
@@ -147,6 +153,8 @@ export class Room extends DurableObject<Env> {
     this.bucket[seat] = [RATE.burst, now];
     if (__TEST__) { this.stat.sockets++; this.note("connect", { seat }); }
     this.back(seat, Number(q.get("seen") ?? 0), now);
+    const pose = s.seats[other(seat)]?.pose;
+    if (pose) this.send(seat, { t: "pose", ...pose }); // so he sees at once that his friend is having a lesson, for example
     const headers = new Headers();
     if (__TEST__ && req.headers.has("x-browser")) headers.set("Sec-WebSocket-Protocol", "cuven");
     return new Response(null, { status: 101, webSocket: client, headers });
@@ -233,7 +241,9 @@ export class Room extends DurableObject<Env> {
       case "ping": return this.send(seat, { t: "pong", c: u.c, s: now });
       case "pose":
         this.send(seat, { t: "pong", c: u.c, s: now });
-        return this.send(other(seat), { t: "pose", a: u.a, b: u.b, g: u.g });
+        if (!this.isPlaying && u.a !== me.pose?.a) this.isChanged = true; // in a match it is old again after a second, so no copy is made for it
+        me.pose = { a: u.a, b: u.b, g: u.g };
+        return this.send(other(seat), { t: "pose", ...me.pose });
       case "pick":
         if (this.isPlaying) return;
         this.choose(seat, u.ch, u.aid);

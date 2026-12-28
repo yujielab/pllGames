@@ -171,6 +171,15 @@ def cue_flip():
     return ding(note(19), 0.55, 0.5, 0.35, 140) + 0.4 * mallet(note(7), 0.55)
 
 
+@sound("ting_0..2", -23, 0.22, tail=0.16)
+def ting(i):
+    """A flip exactly on the star: a fingernail on a thin glass, with a tiny note in front of it that makes it smile."""
+    top = [21, 24, 26][i]                      # D6 F6 G6: at home in the music of the match and above cue_flip
+    f = note(top)
+    glass = modes([f, f * 2.32, f * 4.25, f * 6.63], [1, 0.30, 0.16, 0.06], [0.20, 0.12, 0.07, 0.04], 0.30, 0.001, 1420 + i)
+    return mix(0.36, (ding(note(top - 5), 0.12, 0.10, 0.2, 1424 + i), 0, 0.35), (glass, 0.042, 1), (band_noise(0.03, 5200, 0.7, 1428 + i, 128) * decay(0.03, 0.01, 0.0005), 0.042, 0.10))
+
+
 @sound("cue_done", -20, 0.18, tail=0.25)
 def cue_done():
     return mix(0.8, (ding(note(19), 0.3, 0.35, 0.55, 141), 0, 0.75), (ding(note(24), 0.7, 0.6, 0.6, 142), 0.115, 1),

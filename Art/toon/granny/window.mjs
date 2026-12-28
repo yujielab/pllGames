@@ -1,6 +1,6 @@
 // Granny Swell in the shop window. Same coordinates as windowChef() in toon/rivals: origin on the ledge line in the middle, about 300 x 330, she looks to the LEFT. Nothing is drawn below y = 0.
 // spillGranny(frame): the part of the flood that runs over the front of the sill (belongs to 'soaked').
-// windowGranny(pose, frame) with pose cook 0-3, gloat 0-1, soaked 0-1, cheer 0-1, ouch 0, serve 0, blink 0 (cook 0 with the eyes shut).
+// windowGranny(pose, frame) with pose cook 0-3, gloat 0-1, soaked 0-1, cheer 0-1, ouch 0, serve 0, blink 0 (cook 0 with the eyes shut), start 0 (somebody has poked her), fist 0-1 (just you wait, young man).
 import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, poly, sw, at, put, bold, uid, flipLight } from './ink.mjs';
 import { head, FOAM, YEL, YEL_S, CORAL, G, star, roll, limp } from './head.mjs';
 import { MOODS } from './moods.mjs';
@@ -83,6 +83,27 @@ const POSE = {
     T.sub(tooth(), { x: -142, y: -238, rot: -28, s: 1.05 });
     return swish([[[-100, -164], [-114, -186], [-128, -204]], [[-114, -156], [-130, -174], [-146, -190]]]);
   },
+  // straight up in the air, both hands with her
+  start(F, T) {
+    trunk(F, { dy: -12 });
+    arm(F, [[60, -100], [112, -90], [146, -124], [142, -166]]); arm(F, [[-58, -100], [-108, -90], [-144, -122], [-142, -164]]);
+    cape(F, { dy: -13, l: -20, r: -20, sway: [-.45, .45] });
+    hd(F, 'panic', { x: 4, y: -14, rot: 4, s: HS * .98, lag: [-7, 9], cl: [5, -5] });
+    put(F, U, openHand, { x: 142, y: -167, rot: 16, s: .54 }); put(F, U, openHand, { x: -143, y: -165, rot: -14, s: .54, flip: -1 });
+    return swish([[[-198, -190], [-210, -206], [-216, -226]], [[196, -194], [208, -210], [214, -230]], [[-170, -250], [-178, -268], [-178, -286]], [[176, -252], [184, -270], [184, -288]]]);
+  },
+  // one hand on the sill, the other one shows you what a surfer's fist looks like
+  fist(F, T, n) {
+    const d = n ? 5 : -2;
+    trunk(F, { dy: d, dx: -4 });
+    arm(F, [[60, -84 + d], [108, -94], [142, -72], [122, -46]]);
+    arm(F, n ? [[-52, -84 + d], [-104, -76], [-140, -96], [-132, -134]] : [[-52, -84 + d], [-102, -92], [-134, -126], [-122, -168]]);
+    cape(F, { dx: -4, dy: d, l: n ? -2 : -12, r: 2, sway: n ? .14 : -.12 });
+    hd(F, 'soaked', { x: n ? -2 : 4, y: n ? 14 : 6, rot: n ? -7 : -3, j: n ? 22 : 12, gog: 'up', hair: undefined, lag: n ? [3, 6] : [-3, -5], cl: n ? [2, 6] : [-2, -5], angry: n ? 1.6 : 1 });
+    put(T, U, () => sillHand(), { x: 114, y: -2, s: .62 });
+    put(T, U, pump, { x: n ? -133 : -122, y: n ? -134 : -168, rot: n ? -20 : -2, s: .6, flip: -1 });
+    return swish(n ? [[[-184, -146], [-194, -160], [-196, -180]], [[-90, -168], [-84, -182], [-86, -198]]] : [[[-172, -198], [-182, -214], [-182, -234]], [[-186, -178], [-200, -192], [-204, -210]], [[-74, -200], [-68, -216], [-70, -230]]]);
+  },
   // order up: hand bell in one hand, the burger on the other
   serve(F, T) {
     trunk(F, { dx: -4 });
@@ -123,7 +144,7 @@ export function windowGranny(pose = 'cook', n = 0) {
   return bold(U, () => { const F = new Fig(), T = new Fig(), fx = POSE[pose](F, T, n), id = uid('w');
     return `<g><clipPath id="${id}"><path d="M-600-900H600V0H-600Z"/></clipPath><g clip-path="url(#${id})">${F}${pose === 'soaked' ? sea(330, { seed: 0, bob: n ? 1 : -.4 }) : ''}${T}${fx}</g></g>`; });
 }
-export const FRAMES = { cook: 4, gloat: 2, soaked: 2, cheer: 2, ouch: 1, serve: 1, blink: 1 };
+export const FRAMES = { cook: 4, gloat: 2, soaked: 2, cheer: 2, ouch: 1, serve: 1, blink: 1, start: 1, fist: 2 };
 export const spillGranny = n => { const id = uid('w'); return bold(U, () => `<clipPath id="${id}"><path d="M-600-9H600V300H-600Z"/></clipPath><g clip-path="url(#${id})">${sea(330, { seed: 0, bob: n ? 1 : -.4 })}</g>`); };
 // chest up, for the porthole; the head goes on top
 export function chest() { const F = new Fig(); trunk(F); cape(F); return F; }

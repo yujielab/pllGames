@@ -44,6 +44,8 @@ final class Hints {
         guard isNew(h) else { return }
         flow.profile.hints.insert(h.rawValue); current = h; speech.say(h.text(tapsTwice: flow.profile.tapsTwice), for: 4)
     }
+    /// For pictures: says this one now.
+    func debug(_ name: String) { if let h = Hint(rawValue: name) { flow.profile.hints.remove(name); show(h) } }
     /// The player has done it: he knows.
     func knows(_ h: Hint) {
         if isNew(h) { flow.profile.hints.insert(h.rawValue) }

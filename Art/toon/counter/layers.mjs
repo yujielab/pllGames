@@ -31,11 +31,13 @@ function patty(pal = PATTY.done) {
     over: line([[-94, cy + 1], [-74, cy - 9], [-40, cy - 13]], 6, { color: '#fff', taper: [.3, .3], opacity: M.op }) + shine(-24, cy - 14, 5, 2.2, -4, M.op) + shine(20, cy + 4, 6, 2.4, 0, M.op * .85) }));
   return F;
 }
-function cheddar() {
-  const F = new Fig({ contour: CO });
-  const d = C([[-126, -10, 's'], [-127, 0], [-112, 12], [-96, 17], [-90, 30], [-84, 46], [-70, 55], [-58, 45], [-54, 28], [-40, 22], [-14, 23], [8, 25], [19, 40], [24, 60], [38, 72], [53, 62], [57, 40], [66, 25], [80, 22], [87, 32], [96, 37], [105, 28], [110, 13], [126, 0], [127, -10, 's'], [70, -23], [0, -27], [-70, -23]]);
+// m = how far it has melted: 0 = a stiff slice just laid down, 1 = the drops hang down in front. The three drops start one after the other.
+export function cheddar(m = 1) {
+  const F = new Fig({ contour: CO }), t = [0, .12, .3].map(late => { const k = Math.max(0, Math.min(1, m * 1.3 - late)); return k * k * (3 - 2 * k); }), up = 7 * (1 - m);
+  const hang = (x, y, k) => { const edge = 11 + 11 * Math.sqrt(1 - (x / 126) ** 2); return [x, edge + (y - edge) * t[k]]; }, end = (x, y, ...o) => [x, y - up, ...o];
+  const d = C([end(-126, -10, 's'), end(-127, 0), end(-112, 12 - 3 * (1 - m)), hang(-96, 17, 0), hang(-90, 30, 0), hang(-84, 46, 0), hang(-70, 55, 0), hang(-58, 45, 0), hang(-54, 28, 0), [-40, 22], [-14, 23], hang(8, 25, 1), hang(19, 40, 1), hang(24, 60, 1), hang(38, 72, 1), hang(53, 62, 1), hang(57, 40, 1), hang(66, 25, 1), hang(80, 22, 2), hang(87, 32, 2), hang(96, 37, 2), hang(105, 28, 2), end(110, 13), end(126, 0), end(127, -10, 's'), [70, -23], [0, -27], [-70, -23]]);
   F.part(d, { fill: CHZ.f, shade: CHZ.s, shadeOp: .75, glow: CHZ.g, glowOp: .9, sx: 5, sy: 8, lx: 5, ly: 5, blur: 4.5, w: W,
-    over: soft(dab(C([[-112, -8], [-60, -18], [0, -21], [60, -18], [112, -8], [60, 7], [0, 12], [-60, 7]]), '#FFE273', .95), 4) + line([[-86, 3], [-40, 11], [10, 12]], 4, { color: '#fff', taper: [.2, .2], opacity: .9 }) + line([[-78, 20], [-79, 34], [-74, 44]], 7, { color: '#fff', taper: [.5, .5] }) + line([[32, 30], [34, 48], [39, 60]], 7.5, { color: '#fff', taper: [.5, .5] }) + shine(93, 27, 3, 4) + shine(-66, -10, 14, 3.6, -8, .9) });
+    over: soft(dab(C([[-112, -8], [-60, -18], [0, -21], [60, -18], [112, -8], [60, 7], [0, 12], [-60, 7]]), '#FFE273', .95), 4) + line([[-86, 3], [-40, 11], [10, 12]], 4, { color: '#fff', taper: [.2, .2], opacity: .9 }) + (t[0] < .35 ? '' : line([[-78, 20], [-79, 20 + 14 * t[0]], [-74, 20 + 24 * t[0]]], 7, { color: '#fff', taper: [.5, .5] })) + (t[1] < .35 ? '' : line([[32, 30], [34, 30 + 18 * t[1]], [39, 30 + 30 * t[1]]], 7.5, { color: '#fff', taper: [.5, .5] })) + (t[2] < .6 ? '' : shine(93, 27, 3, 4)) + shine(-66, -10, 14, 3.6, -8, .9) });
   return F;
 }
 // closed leaf with a frilled edge; the front half hangs down in plump waves
@@ -85,13 +87,24 @@ function pickles() {
   };
   disc(-84, -10, 39, 11, 8, .2); disc(86, -10, 39, 11, 8, .5); disc(-2, -14, 41, 11, 8, .1); disc(-44, -4, 42, 12, 9, .3); disc(44, -3, 42, 12, 9, .6); return F;
 }
+// The white, the yolk that wobbles on it, and the yolk that has been squashed by the next layer and runs down in front: run = 0...1.
+const YOLK = { fill: '#FFAE1F', shade: '#E0620E', shadeOp: .8, glow: '#FFE873', glowOp: .95, sx: 7, sy: 8, lx: 7, ly: 6, blur: 5, w: 4.4 };
+export const yolk = () => cel(C([[-26, 6], [-24, -10], [-6, -22], [14, -24], [36, -20], [52, -8], [54, 8], [40, 20], [14, 25], [-12, 20]]), { ...YOLK, over: dab(C([[-14, 2], [-10, -8], [2, -15], [12, -17], [6, -9], [-4, -2], [-8, 6]]), '#fff', .95) + shine(22, -18, 4, 2.4) });
+export const yolkRun = (run) => {
+  const k = q => { const v = Math.max(0, Math.min(1, run * 1.25 - q)); return v * v * (3 - 2 * v); }, a = k(0), b = k(.25), w = 1 + .5 * Math.sin(Math.min(1, run * 1.3) * Math.PI / 2);
+  return cel(C([[14 - 44 * w, 5], [14 - 40 * w, -8], [14, -15], [14 + 40 * w, -8], [14 + 44 * w, 6], [14 + 34 * w, 17], [43, 22], [41, 22 + 22 * a], [36, 22 + 34 * a], [27, 22 + 39 * a], [19, 22 + 31 * a], [16, 22 + 8 * a], [6, 22], [-4, 22 + 2 * b], [-6, 21 + 12 * b], [-12, 21 + 19 * b], [-19, 20 + 12 * b], [-21, 19], [14 - 36 * w, 15]]),
+    { ...YOLK, over: line([[-30, 6], [-20, 13], [-6, 16]], 5, { color: '#fff', taper: [.4, .4] }) + (a < .5 ? '' : line([[24, 28], [23, 24 + 16 * a], [26, 24 + 25 * a]], 5, { color: '#fff', taper: [.5, .5] })) + shine(60, 4, 5, 2.6, -18, .9) });
+};
 function egg(covered) {
+  const F = eggWhite();
+  F.raw(covered ? yolkRun(1) : yolk());
+  return F;
+}
+export function eggWhite() {
   const F = new Fig({ contour: CO });
   F.part(C([[-128, -8], [-133, 4], [-118, 14], [-104, 24], [-88, 22], [-72, 14], [-52, 22], [-34, 38], [-16, 36], [-4, 24], [20, 20], [48, 22], [60, 34], [78, 38], [92, 26], [108, 13], [130, 6], [131, -7], [96, -17], [50, -22], [0, -24], [-60, -22], [-100, -16]]), { fill: '#FFFDF4', shade: '#B9A3C4', shadeOp: .7, glow: '#FFFFFF', sx: 5, sy: 8, lx: 4, ly: 4, blur: 4, w: W,
     over: soft(line([[-126, 8], [-104, 20], [-74, 13], [-34, 34], [-4, 21], [48, 19], [78, 33], [108, 12], [128, 4]], 5, { color: '#F0B45A', taper: [.6, .6], opacity: .75 }), 1.5) + shine(-92, 0, 14, 3.6, 8) + shine(84, 8, 9, 3, -14) });
-  const Y = C([[-26, 6], [-24, -10], [-6, -22], [14, -24], [36, -20], [52, -8], [54, 8], [40, 20], [14, 25], [-12, 20]]);
-  F.raw(soft(dab(ellipse(16, 14, 46, 15), '#E8A23C', .5), 4), cel(covered ? C([[-26, 6], [-24, -8], [14, -14], [52, -8], [54, 8], [44, 19], [36, 24], [35, 40], [28, 50], [19, 42], [18, 28], [4, 24], [-14, 19]]) : Y, { fill: '#FFAE1F', shade: '#E0620E', shadeOp: .8, glow: '#FFE873', glowOp: .95, sx: 7, sy: 8, lx: 7, ly: 6, blur: 5, w: 4.4, over: (covered ? line([[-14, 7], [-6, 14], [4, 17]], 5, { color: '#fff', taper: [.4, .4] }) + shine(26, 34, 2.4, 6) : dab(C([[-14, 2], [-10, -8], [2, -15], [12, -17], [6, -9], [-4, -2], [-8, 6]]), '#fff', .95) + shine(22, -18, 4, 2.4)) }));
-  return F;
+  return F.raw(soft(dab(ellipse(16, 14, 46, 15), '#E8A23C', .5), 4));
 }
 const sauce = ({ fill, shade, glow, drips, bits = '' }) => (covered, u = 1) => { // drips = [[x, half width, length], ...] left to right; u < 1: the line is not finished yet, it grows from the right end
   const F = new Fig({ contour: 3 }), y = x => 18 * Math.sqrt(Math.max(0, 1 - (x / 116) ** 2)), x0 = 108 - 216 * u, P = u < 1 ? [[x0 + 6, -15], [x0 - 7, -8], [x0 - 8, 3], [x0 + 4, y(x0) + 5]] : [[-112, -4], [-108, 5]]; let last = u < 1 ? x0 + 8 : -104;
@@ -119,7 +132,7 @@ function bunTop() {
 }
 const HOUSE = '#FF9A66';
 export const LAYERS = {
-  bunBottom: { h: 36, give: .02, draw: bunBottom }, patty: { h: 40, give: .02, draw: () => patty() }, patty_pale: { h: 40, give: .02, draw: () => patty(PATTY.pale) }, patty_dark: { h: 38, give: .01, draw: () => patty(PATTY.dark) }, cheddar: { h: 9, give: .01, draw: cheddar }, lettuce: { h: 20, give: .07, draw: lettuce },
+  bunBottom: { h: 36, give: .02, draw: bunBottom }, patty: { h: 40, give: .02, draw: () => patty() }, patty_pale: { h: 40, give: .02, draw: () => patty(PATTY.pale) }, patty_dark: { h: 38, give: .01, draw: () => patty(PATTY.dark) }, cheddar: { h: 9, give: .01, draw: () => cheddar() }, lettuce: { h: 20, give: .07, draw: lettuce },
   tomato: { h: 20, give: .015, draw: tomato }, onion: { h: 14, give: .02, draw: onion }, pickles: { h: 14, give: .02, draw: pickles }, egg: { h: 12, give: .03, draw: egg },
   ketchup: { h: 5, give: 0, draw: sauce({ fill: '#E52F2B', shade: '#8E0F28', glow: '#FF8A70', drips: [[-66, 9, 26], [8, 7, 15], [76, 9, 30]] }) },
   house: { h: 5, give: 0, draw: ribbon(curl, { fill: '#FF9254', shade: '#D8522A', glow: '#FFE0B8' }, { drips: [[-78, 9, 24, 8.5], [-10, 12, 31, 9], [62, 10, 23, 8]], bits: [[-96, 6], [-62, 11], [-22, 13], [20, 12], [84, 7], [-40, -12], [36, -13]].map(([x, y]) => dab(ellipse(x, y, 2.6, 1.8), '#2F8A2A')).join('') }) },

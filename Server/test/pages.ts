@@ -18,7 +18,7 @@ export async function pages(): Promise<void> {
   const chat = await read("/r/482913", "zh-CN", "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.60 Language/zh_CN");
   check("pages", "inside WeChat the page explains the way to the browser, elsewhere it does not", chat.html.includes("在浏览器打开") && !zh.html.includes("在浏览器打开"));
   const other = await read("/r/482913", "en", "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36");
-  check("pages", "a phone that cannot play gets an honest answer", other.html.includes("iPhone and iPad") && !zh.html.includes("目前只有 iPhone"));
+  check("pages", "a phone that cannot play gets an honest answer", other.html.includes("iPhone and iPad") && !other.html.includes('id="open"') && !/>[^<]*目前只有 iPhone/.test(zh.html));
   const wrong = await read("/r/12ab56"), lost = await read("/nothing/here", "en"), odd = await read("/r/%3Cscript%3Ealert(1)%3C/script%3E");
   check("pages", "a wrong link leads to a friendly page with a way on", [wrong, lost, odd].every((p) => p.r.status === 404 && p.h("content-type").startsWith("text/html") && p.html.length > 500) && !odd.html.includes("<script>alert"));
   const [p1, p2, s1, s2] = await Promise.all([read("/privacy"), read("/privacy", "en"), read("/support"), read("/support", "en")]);

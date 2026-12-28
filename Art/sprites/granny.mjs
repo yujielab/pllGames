@@ -12,3 +12,4 @@ for (const m of ['calm', 'happy']) sprites[`granny_face_${m}_blink`] = { draw: (
 for (const i of [0, 1]) sprites[`granny_duel_${i}`] = { draw: () => grannyDuel(i), box: [-830, -460, 860, 1150] };
 for (const i of [0, 1, 2, 3]) sprites[`granny_win_${i}`] = { draw: () => grannyWins(i), box: [-620, -1080, 1240, 1160] };
 for (const i of [0, 1]) sprites[`granny_lose_${i}`] = { draw: () => grannyLoses(i), box: [-480, -720, 900, 820] };
+import { cast } from '../toon/granny/cast.mjs'; Object.assign(sprites, cast);

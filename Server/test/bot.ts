@@ -42,7 +42,7 @@ export class Match {
   queue: Action[] = []; // sent, but not yet confirmed
   next = 0;
   goldDone = false;
-  timers = new Map<number, NodeJS.Timeout>();
+  air = new Map<number, { f: Flight; soonest: number; timer?: NodeJS.Timeout }>(); // pranks that have not landed yet
   // diary for the checks
   served: { n: number; q: number }[] = [];
   refusals: { n: number; no: string }[] = [];
@@ -118,6 +118,7 @@ export class Bot {
     if (this.tries.length > 16) this.tries.shift();
     const best = [...this.tries].sort((a, b) => a.rtt - b.rtt).slice(0, Math.max(1, Math.min(5, this.tries.length >> 1))).map((x) => x.off).sort((a, b) => a - b);
     this.offset = best[best.length >> 1]!;
+    for (const p of this.d?.air.keys() ?? []) this.aim(p); // the clock is better now: whatever is in the air lands by it
   }
 
   // -------------------------------------------------------------- network
@@ -211,7 +212,7 @@ export class Bot {
   foreground(): void { this.asleep = false; void this.again(); }
   /** The app was closed and is started again: nothing is left but what the phone had stored. */
   reborn(): Bot { const b = new Bot(this.o); Object.assign(b, { token: this.token, hint: this.you, code: this.code, tune: this.tune }); this.stop(); return b; }
-  stop(): void { this.stopped = true; for (const d of this.matches) for (const t of d.timers.values()) clearTimeout(t); this.ws?.terminate(); this.ws = null; }
+  stop(): void { this.stopped = true; for (const d of this.matches) for (const x of d.air.values()) clearTimeout(x.timer); this.ws?.terminate(); this.ws = null; }
   async until(f: () => unknown, ms: number): Promise<boolean> {
     const end = performance.now() + ms;
     while (performance.now() < end) { if (f()) return true; await sleep(10); }
@@ -278,18 +279,25 @@ export class Bot {
     setTimeout(() => { if (!this.stopped && this.d === d && !d.over) this.act({ t: "done" }); }, g.at + g.dur - this.server() + 1);
     if (this.o.auto) void this.cook(d);
   }
-  /** Shows a prank at the right moment. The victim shows each one once, whatever is repeated or changed. */
-  private fly(a: Flight): void {
-    const d = this.d, mine = a.from !== this.you; // mine = it flies towards me
-    if (mine && d.shown.has(a.p)) return;
-    // The victim always sees at least 0.6 s of flight, even if the message was held up.
-    const at = Math.max(d.g.at + a.hit, mine ? this.server() + 600 : 0);
-    if (!d.warned.has(a.p)) d.warned.set(a.p, at - this.server());
-    clearTimeout(d.timers.get(a.p));
-    d.timers.set(a.p, setTimeout(() => {
-      d.shown.set(a.p, [...(d.shown.get(a.p) ?? []), Bot.real() - (this.server() - at)]); // exact moment, without the slack of Node's timers
-      if (mine && this.o.auto) setTimeout(() => { if (this.d === d && !d.over && !this.stopped) this.act({ t: "parry", p: a.p, r: Math.random() < 0.5 ? 1 : 0 }); }, 300 + Math.random() * 1200);
-    }, at - this.server()));
+  /** Shows a prank at the right moment. The victim shows each one once, whatever is repeated or changed,
+   *  and always sees at least 0.6 s of its flight, even if the message was held up. */
+  private fly(f: Flight): void {
+    const d = this.d, isMine = f.from !== this.you; // it flies towards me
+    if (isMine && d.shown.has(f.p)) return;
+    const soonest = d.air.get(f.p)?.soonest ?? (isMine ? this.server() + 600 : 0);
+    if (!d.warned.has(f.p)) d.warned.set(f.p, Math.max(d.g.at + f.hit, soonest) - this.server());
+    clearTimeout(d.air.get(f.p)?.timer);
+    d.air.set(f.p, { f, soonest });
+    this.aim(f.p);
+  }
+  private aim(p: number): void {
+    const d = this.d, x = d.air.get(p)!, at = Math.max(d.g.at + x.f.hit, x.soonest);
+    clearTimeout(x.timer);
+    x.timer = setTimeout(() => {
+      d.air.delete(p);
+      d.shown.set(p, [...(d.shown.get(p) ?? []), Bot.real() - (this.server() - at)]); // exact moment, without the slack of Node's timers
+      if (x.f.from !== this.you && this.o.auto) setTimeout(() => { if (this.d === d && !d.over && !this.stopped) this.act({ t: "parry", p, r: Math.random() < 0.5 ? 1 : 0 }); }, 300 + Math.random() * 1200);
+    }, at - this.server());
   }
   private floats(hand: [Pair, Pair], fill: [Pair, Pair]): void {
     const d = this.d, before = [d.isFull(this.you, 0), d.isFull(this.you, 1)];

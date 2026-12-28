@@ -6,7 +6,7 @@ import { SEA } from './far.mjs';
 import { tube } from '../../lib/toon.mjs';
 const { rng, R, C, P, mix, tone, fx, blur, glow, grad, flat, dab, clip, mul, sample, poly, lerp, clamp } = B;
 export const FRAMES = 6;
-const wrap = v => ((v % 1) + 1) % 1, hash = i => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+export const wrap = v => ((v % 1) + 1) % 1, hash = i => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
 // ---------- foam ----------
 // Every puff has its own number, so its outline stays the same while it travels.
@@ -28,17 +28,17 @@ export const drops = list => { let a = '', b = ''; for (const [x, y, q] of list)
 
 // A string of foam that runs along a line without a visible start: the pattern repeats every m puffs and moves on by one repeat per loop.
 // line(t) = [x, y] for t 0..1, size(t) = envelope, reps = how often the pattern fits in
-function string(line, size, p, { reps = 5, m = 11, id = 300, jit = 4 } = {}) {
+export function string(line, size, p, { reps = 5, m = 11, id = 300, jit = 4 } = {}) {
   const N = reps * m, L = [], up = [], dn = [];
   for (let i = -m; i < N; i++) { const j = ((i % m) + m) % m, t = (i + p * m) / N; if (t < 0 || t > 1) continue; const c = j / m * Math.PI * 2, amp = .5 + .32 * Math.sin(c + 1) + .3 * Math.sin(2 * c + .4) + .25 * (hash(j + id) - .5), z = size(t) * clamp(Math.min(t, 1 - t) * 12), [x, y] = line(t), q = z * clamp(amp, .16, 1.15); L.push([x + (hash(j + id + 30) - .5) * z * .6, y + (hash(j + id + 60) - .5) * jit - q * .2, q, id + j]); up.push([x, y - q * .5 - .4]); dn.push([x, y + q * .55 + .4]); }
   return P(poly([...up, ...dn.reverse()].map(([x, y]) => [x + 1, y + 2.6])), '#7FC3D3') + puffs(L.sort((a, b) => b[2] - a[2])).replace('fill="#F3FBF7"/>', 'fill="#F3FBF7"/>' + P(poly([...up, ...dn]), '#F3FBF7'));
 }
 // ---------- the shapes ----------
-const BACK = [[-560, 14], [-450, 2], [-340, -24], [-240, -64], [-160, -108], [-86, -144], [-10, -164]];
-const RIDGE = [[-10, -164], [60, -156], [120, -124], [190, -94], [270, -74], [370, -46], [480, -26], [570, -8], [640, 8]];
-const lineY = (line, x) => { let i = 0; while (i < line.length - 2 && x > line[i + 1][0]) i++; const a = line[i], b = line[i + 1], u = clamp((x - a[0]) / (b[0] - a[0])), e = u * u * (3 - 2 * u); return lerp(a[1], b[1], (u + e) / 2); };
+export const BACK = [[-560, 14], [-450, 2], [-340, -24], [-240, -64], [-160, -108], [-86, -144], [-10, -164]];
+export const RIDGE = [[-10, -164], [60, -156], [120, -124], [190, -94], [270, -74], [370, -46], [480, -26], [570, -8], [640, 8]];
+export const lineY = (line, x) => { let i = 0; while (i < line.length - 2 && x > line[i + 1][0]) i++; const a = line[i], b = line[i + 1], u = clamp((x - a[0]) / (b[0] - a[0])), e = u * u * (3 - 2 * u); return lerp(a[1], b[1], (u + e) / 2); };
 // The falling sheet of water: middle line and half width, one row per step. Row 0 is a swelling on the crest, row 7 the last rags of it.
-const LIP = [
+export const LIP = [
   [[-104, -118, 6], [-58, -140, 16], [-14, -153, 20], [28, -157, 18], [60, -152, 14], [84, -140, 9]],
   [[-104, -118, 6], [-46, -146, 20], [20, -165, 25], [84, -168, 23], [132, -154, 17], [160, -132, 9]],
   [[-104, -116, 6], [-40, -148, 21], [40, -172, 27], [122, -172, 25], [182, -148, 18], [216, -110, 9]],
@@ -47,16 +47,16 @@ const LIP = [
   [[-104, -110, 5], [-32, -126, 15], [52, -128, 18], [134, -100, 18], [186, -48, 17], [186, 10, 13]],
   [[-100, -104, 4], [-30, -118, 9], [50, -112, 11], [122, -80, 12], [166, -34, 12], [170, 12, 10]],
 ];
-function lipSheet(row, seed) {
+export function lipSheet(row, seed) {
   const s = LIP[row], t = tube(s, { cap0: 1, cap1: .7 }), g = grad([[0, '#E2FFF1'], [.42, '#8CE6DC'], [1, '#35AFC2']], .1, 0, .55, 1), old = row === 6, r = rng(seed); let l = '';
   for (let i = 0; i < 11; i++) { const v = -.8 + i * .16, a = .1 + hash(i + 3) * .25, b = .72 + hash(i + 9) * .26, q = []; for (let k = 0; k <= 6; k++) { const c = t.at(lerp(a, b, k / 6)); q.push([lerp(c.p[0], v < 0 ? c.l[0] : c.r[0], Math.abs(v)), lerp(c.p[1], v < 0 ? c.l[1] : c.r[1], Math.abs(v)), [.4, 1.6, 2.4, 2.8, 2.4, 1.6, .4][k] * (.7 + hash(i) * .8)]); } l += P(tube(q).d, v < -.2 ? '#F6FFF8' : i % 2 ? '#B9F2E6' : '#2A98B3', .45 + hash(i + 20) * .3); }
   const m = B.uid('lm'), mg = grad([[0, '#000'], [.08, '#000'], [.34, '#fff'], [1, '#fff']], 0, 0, 1, 0);
   return { t, body: `${mg.def}<mask id="${m}" maskUnits="userSpaceOnUse" x="-130" y="-210" width="360" height="260"><rect x="-130" y="-210" width="360" height="260" fill="${mg.fill}"/></mask>${g.def}<g mask="url(#${m})" opacity="${old ? .85 : 1}">${fx('e1', P(t.d, g.fill))}${clip(t.d, fx('e1', l))}</g>` };
 }
 // dark water behind a lip that is thrown far out, so that nothing of the background shows between sheet and hollow
-const hood = row => { const s = LIP[row]; if (row < 1 || row > 4) return ''; const e = [lerp(s[3][0], s[4][0], .55), lerp(s[3][1], s[4][1], .55)]; return fx('e1', P(C([[-10, -120, 'c'], [s[2][0], s[2][1], 's'], [s[3][0], s[3][1], 's'], [...e, 'c'], [e[0] + 8, lineY(RIDGE, e[0]) + 12, 'c'], [80, -96], [10, -100, 'c']]), '#39B5BE')); };
+export const hood = row => { const s = LIP[row]; if (row < 1 || row > 4) return ''; const e = [lerp(s[3][0], s[4][0], .55), lerp(s[3][1], s[4][1], .55)]; return fx('e1', P(C([[-10, -120, 'c'], [s[2][0], s[2][1], 's'], [s[3][0], s[3][1], 's'], [...e, 'c'], [e[0] + 8, lineY(RIDGE, e[0]) + 12, 'c'], [80, -96], [10, -100, 'c']]), '#39B5BE')); };
 // White edge of the sheet: a chain of puffs on top that grows towards the tip, fingers at the tip
-function lipFoam(row, t) {
+export function lipFoam(row, t) {
   const L = [], F = [], grow = [.6, .9, 1.05, 1.15, 1.15, 1, .7][row], rib = [];
   for (let i = 0; i <= 12; i++) { const u = .12 + .86 * i / 12, c = t.at(u), k = .8; rib.push([lerp(c.p[0], c.l[0], k), lerp(c.p[1], c.l[1], k), (1.5 + 6.5 * u * u) * grow]); }
   const under = tube(rib).d;
@@ -68,7 +68,7 @@ function lipFoam(row, t) {
 }
 // Where the sheet hits the sea: a fan that shoots up, stands, falls apart. k = steps since the hit (0 .. 5)
 const HX = 184, HY = 0;
-function burst(k) {
+export function burst(k) {
   const H = [34, 92, 104, 62, 0, 0][k], S = [.55, .9, 1.15, 1.35, 1.5, 1.6][k], F = [], L = [], D = [];
   if (H) for (const [x, a, h, w, q] of [[-62, -146, .5, 8, -14], [-40, -124, .78, 10, -10], [-14, -106, .95, 12, -5], [14, -84, 1.1, 13, 5], [42, -62, .92, 12, 10], [66, -44, .74, 10, 14], [92, -26, .52, 8, 18]]) F.push([HX + x * S, HY - 6, a, H * h, w * [.8, 1, 1, .8][k], q * (1 + k * .5)]);
   const n = 24, amp = [10, 17, 20, 17, 11, 7][k]; for (let i = 0; i < n; i++) { const u = (i + hash(i + 15) * .7) / n * 2 - .97, e = 1 - u * u * .75; L.push([HX + 14 * k + u * 104 * S, HY + 2 - (hash(i + 5) * [20, 40, 46, 30, 8, 4][k] * e * (1 - Math.abs(u) * .5)), amp * e * (.4 + hash(i + 90) * .85), i + 50]); }

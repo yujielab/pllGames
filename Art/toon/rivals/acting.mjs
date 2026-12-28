@@ -1,5 +1,6 @@
 // Cuven and Captain Keel in their shop windows, drawn frame by frame. Same coordinates as windowChef(): origin on the sill, middle; nothing of the body is drawn below y = 0.
 //   act(who, pose, frame)   pose 'cook' (4 frames) | 'gloat' 2 | 'soaked' 2 | 'cheer' 2 | 'ouch' 1 | 'serve' 1 | 'blink' 1 (first frame of 'cook' with the eyes shut)
+//                           'start' 1 (somebody has poked him) | 'fist' 2 (you just wait!)
 //   spill(who, frame)       the part of the flood that runs over the front of the sill (belongs to 'soaked')
 //   portFace(who, mood)     bust in the brass porthole of the duel bar (ring 102 wide), origin = middle of the ring; { blink: true } with the eyes shut
 import { INK, C, cel, Fig, line, dab, ellipse, poly, tube, soft, uid, at, put, bold } from './ink.mjs';
@@ -7,7 +8,7 @@ import { torso, arm, head, held, swish, HS, U, portrait } from './chefs.mjs';
 import { fist, pump, openHand, pointOut, sillHand, plateHand } from './hands.mjs';
 import { spatula, spatulaToss, ladle, ladleToss, patty, drop, juice, sea, handBell, star } from './props.mjs';
 import { burger } from '../result/food_burger.mjs';
-export const FRAMES = { cook: 4, gloat: 2, soaked: 2, cheer: 2, ouch: 1, serve: 1, blink: 1 };
+export const FRAMES = { cook: 4, gloat: 2, soaked: 2, cheer: 2, ouch: 1, serve: 1, blink: 1, start: 1, fist: 2 };
 
 // One frame: everything for Cuven, who faces right; mirrored positions for Keel, who faces left.
 //   body [x, y, turn]; far / near = arm from the shoulder to the wrist; hand: [kind, turn, scale, flip]; head { x, y, rot, s, mood, act }; front = hand drawn over everything; fx
@@ -77,6 +78,20 @@ export function act(who = 'cuven', pose = 'cook', i = 0, { water = 330 } = {}) {
       put(F, U, tool, { x: -142 * d, y: -262, rot: -58 * d, s: .5 });
       const S = [[-66, -318, 13, -14], [100, -300, 15, 12], [150, -252, 11, 24]];
       fx = bold(U, () => S.map(([x, y, r, q]) => star(x * d, y + (cu ? 0 : -8), r, q * d)).join('') + lines([P([[-176, -230], [-182, -244], [-180, -260]]), P([[-100, -266], [-94, -280], [-98, -292]]), P([[176, -176], [186, -186], [190, -200]]), P([[-178, -170], [-188, -180], [-190, -194]])]));
+    } else if (pose === 'start') {
+      // straight up as if he had sat on a crab: eyes like plates, the hat stays in the air a little longer than he does
+      chef(F, T, who, { mood: 'panic', body: [0, -14, 1], far: [[56, -104], [106, -92], [144, -122], [140, -170]], near: [[-46, -102], [-100, -88], [-140, -114], [-140, -162]],
+        hd: { x: 2, y: -22, rot: 3, act: { ear: [24, -22], hat: { y: -36, rot: 9 } }, k: { ear: [-12, 12], wsk: 20, hat: { y: -30, rot: -9 } } } }, 0);
+      hand(F, openHand, [140, -171], 14, .54, -1); hand(F, openHand, [-141, -163], -12, .54, 1);
+      fx = bold(U, () => lines([P([[-196, -190], [-208, -204], [-214, -222]]), P([[194, -200], [206, -214], [210, -232]]), P([[-176, -236], [-184, -254], [-184, -272]]), P([[178, -244], [186, -262], [186, -280]])]));
+    } else if (pose === 'fist') {
+      // leans out over the sill and shows whoever it was his fist
+      const f = [{ body: [8, -3, 3], front: [[48, -94], [104, -96], [136, -128], [124, -170]], hd: { x: -6, y: 4, rot: 6, act: { ear: [8, -6], hat: { y: 1 } }, k: { ear: [-6, 6], wsk: 10, hat: { y: 0 } } } },
+        { body: [10, 3, 5], front: [[48, -90], [106, -78], [144, -98], [136, -136]], hd: { x: 0, y: 13, rot: 10, act: { ear: [-8, 8], chin: 4, hat: { y: 4, rot: 2 }, brow: [5, 4] }, k: { ear: [6, -6], wsk: -9, chin: 6, hat: { y: 5, rot: -2 }, brow: [5, -4] } } }][i];
+      chef(F, T, who, { ...f, near: [[-46, -88], [-100, -98], [-138, -74], [-126, -48]], mood: 'angry' }, i);
+      const e = f.front[3];
+      hand(T, sillHand, [-116, -4], 0, .62, -1); hand(T, pump, [e[0], e[1] + 1], i ? 20 : 2, .62);
+      fx = bold(U, () => lines(i ? [P([[186, -150], [194, -166], [194, -184]]), P([[92, -168], [86, -182], [88, -196]])] : [P([[176, -200], [186, -216], [186, -236]]), P([[190, -180], [204, -194], [208, -212]]), P([[76, -196], [70, -212], [72, -226]])]));
     } else {
       chef(F, T, who, { mood: 'happy', body: [0, -2, 1], far: [[56, -92], [108, -72], [146, -104], [136, -152]], near: [[-46, -90], [-100, -72], [-138, -84], [-134, -112]],
         hd: { x: -6, y: -8, rot: -7, act: { look: [-.1, .05], ear: [6, -8], hat: { y: -5 }, brow: [-4, 0] }, k: { look: [.1, .05], ear: [-6, 6], wsk: 8, hat: { y: -4 } } } }, 0);

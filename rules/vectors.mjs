@@ -12,14 +12,14 @@ export function vectors() {
     dice: seeds.map((s) => { const d = new Dice(s); return { seed: s, rolls: [d.roll(), d.roll(), d.roll(), d.roll()], picks: [d.pick(100), d.pick(7)] } }),
     // one seed deals a whole match: orders, golden order, moment of the call within 1000 ms, deck
     deals: seeds.map((s) => { const d = new Dice(s); return { seed: s, orders: orders(d).join(' '), golden: goldenOrder(d), call: d.pick(1000), deck: deck(d).join('') } }),
-    // size, patties, patty second (0 or 1), twelve orders from one seed
-    sizes: every([3, 4, 5, 6, 7], [1, 2], [0, 1]).map(([n, p, b]) => { const d = new Dice(n * 100 + p * 10 + b); return [n, p, b, d.roll() % 1000, Array.from({ length: 12 }, () => order(n, p, b === 1, d)).join(' ')] }),
+    // size, patties, patty second (0 or 1), twelve orders from one seed. Two patties need a layer between them and one above.
+    sizes: every([3, 4, 5, 6, 7], [1, 2], [0, 1]).filter(([n, p, b]) => p === 1 || n >= 4 + b).map(([n, p, b]) => { const d = new Dice(n * 100 + p * 10 + b); return [n, p, b, d.roll() % 1000, Array.from({ length: 12 }, () => order(n, p, b === 1, d)).join(' ')] }),
     // order, begun at, what lies on the board
     tickets: every(['BLT', 'LBC', 'kBL', 'LTBC', 'BkCO', 'LTCBE', 'BLBCTk', 'LBTBCO', 'OCTBkBE'], [0, 149999, 150000, 179000]).map(([o, at]) => [o, at, ticket(o, at)]),
     // quality, grade, percent of a float
     grades: Array.from({ length: 101 }, (_, q) => [q, grade(q), fill(q)]),
     // size, quality, lead, high tide, golden, push
-    push: every([3, 4, 5, 6], [49, 50, 74, 75, 89, 90, 100], [-1200, -1000, -333, 0, 1, 500, 950, 1000], [0, 1], [0, 1]).map(([n, q, l, h, g]) => [n, q, l, h, g, push(n, q, l, h === 1, g === 1)]),
+    push: every([3, 4, 5, 6], [49, 50, 74, 75, 94, 95, 100], [-1200, -1000, -333, 0, 1, 500, 950, 1000], [0, 1], [0, 1]).map(([n, q, l, h, g]) => [n, q, l, h, g, push(n, q, l, h === 1, g === 1)]),
     // tide, seat, push, served at, tide afterwards
     tide: every([-999, -940, 0, 930, 990], [0, 1], [0, 37, 260], [0, 74999, 75000, 179999]).map(([t, s, p, at]) => [t, s, p, at, tide(t, s, p, at)]),
     // both floats, percent, both floats afterwards

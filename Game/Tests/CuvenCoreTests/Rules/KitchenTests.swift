@@ -42,7 +42,7 @@ extension Kitchen {
     // MARK: Griddle
 
     /// Seconds beside the star on the first side -> points lost.
-    @Test(arguments: [(0.0, 0), (0.6, 0), (-0.6, 0), (0.8, 4), (-1.1, 10), (1.4, 16), (3, 20)])
+    @Test(arguments: [(0.0, 0), (0.5, 0), (-0.5, 0), (0.7, 4), (-1, 10), (1.3, 16), (3, 20)])
     func flippingBesideTheStar(late: Double, loss: Int) {
         var k = kitchen("BLk")
         k.tap(spot: 1); k.step(0.45 + 5 + late)
@@ -59,7 +59,7 @@ extension Kitchen {
     }
     @Test func aFinishedPattyMayRestForAWhile() {
         var k = kitchen("LBk")
-        k.tap(spot: 0); k.step(5.45); k.tap(spot: 0); k.step(0.45 + 5 + 4.5)   // 4 seconds of rest and 0.5 of grace
+        k.tap(spot: 0); k.step(5.45); k.tap(spot: 0); k.step(0.45 + 5 + 4.4)   // 4 seconds of rest and 0.4 of grace
         #expect(!k.has(.smoking(spot: 0)))
         #expect(k.tap(spot: 0) == nil && k.tray == [Kitchen.Beef(loss: 0, look: .good)])
     }
@@ -73,7 +73,7 @@ extension Kitchen {
     }
     @Test func smokeBeginsExactlyWhenPointsAreLost() {
         var k = kitchen("LBk")
-        k.tap(spot: 0); k.step(0.45 + 5.59); #expect(!k.has(.smoking(spot: 0)))
+        k.tap(spot: 0); k.step(0.45 + 5.49); #expect(!k.has(.smoking(spot: 0)))
         k.step(0.02); #expect(k.has(.smoking(spot: 0)))
     }
     @Test func theTrayHoldsThree() {
@@ -172,7 +172,7 @@ extension Kitchen {
         var k = kitchen("BLk"); k.ready(); k.step(0.3)
         #expect(k.ring() == .missing(row: 1)); k.step(1.9)
         guard case .served(let s) = k.ring() else { Issue.record("the second ring serves"); return }
-        #expect(s.mistakes == 2 && s.quality == 60)
+        #expect(s.mistakes == 2 && s.quality == 50)
     }
     @Test func theQuestionIsForgottenAfterTwoSecondsAndAfterANewLayer() {
         var k = kitchen("BLk"); k.ready(); k.step(0.3)
@@ -187,12 +187,12 @@ extension Kitchen {
         k.ready(); k.step(0.4); _ = k.serve()
         #expect(k.ring() == .refused(.busy))                                   // no order on the board
     }
-    @Test func aWrongLayerCostsTwentyPointsAndTheRestStillCounts() {
+    @Test func aWrongLayerCostsPointsAndTheRestStillCounts() {
         var k = kitchen("BLTk"); k.ready(); k.step(0.3)
         k.stack(.tomato); #expect(k.has(.wrong(layer: 1, food: .tomato)) && k.wanted == .lettuce)
         k.stack(.lettuce); k.stack(.tomato); k.stack(.ketchup)
         #expect(k.isComplete && k.burger == "BTLTk")
-        let s = k.serve(); #expect(s?.mistakes == 1 && s?.quality == 80)
+        let s = k.serve(); #expect(s?.mistakes == 1 && s?.quality == 75 && s?.grade == .good)
     }
     @Test func withoutBeefThereIsNoPush() {
         for order in ["BLk", "BLTOC", "BLBTOk"] {

@@ -34,11 +34,12 @@ export function sizzle(i) {
   return o;
 }
 const star = (x, y, r, rot, w = 3.4) => new Fig({ contour: 2, dx: 1, dy: 1.4 }).part(C(Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5 + rot, q = i % 2 ? r * .52 : r; return [x + Math.cos(a) * q, y + Math.sin(a) * q, ...(i % 2 ? [] : ['s'])]; }), true, .2), { fill: '#FFC93C', shade: '#C8701A', shadeOp: .7, glow: '#FFF6B8', glowOp: .9, sx: r * .2, sy: r * .2, lx: r * .14, ly: r * .14, blur: r * .1, w }).toString();
-// one action: flash, burst, stars fly, last twinkles. Origin = middle of the thing that landed, about 300 wide
+// one action: a ring jumps open, rays, stars fly, last twinkles; drawn light only, no fog. Origin = middle of the thing that landed, about 300 wide
 export function spark(i) {
   const A = Array.from({ length: 12 }, (_, k) => k / 12 * TAU + .13), ky = .62, P = (a, r) => [Math.cos(a) * r, Math.sin(a) * r * ky], ray = (r0, r1, w, c, m = 0) => A.filter((_, k) => !m || k % 2 === m - 1).map((a, k) => line([P(a, r0), P(a, r0 + (r1 - r0) * (k % 2 ? .78 : 1))], w, { color: c, taper: [.25, .95], peak: .8 })).join('');
-  if (i === 0) return soft(dab(ellipse(0, 0, 92, 54), '#FFC93C', .8), 11) + soft(dab(ellipse(0, 0, 62, 36), '#FFFDEB', 1), 10) + ray(74, 112, 11, INK) + ray(76, 109, 6, '#FFE27A') + twinkle(-70, -46, 17) + twinkle(76, -40, 13);
-  if (i === 1) return soft(`<path d="M-128,0A128,78 0 1 1 128,0A128,78 0 1 1 -128,0ZM-84,0A84,50 0 1 0 84,0A84,50 0 1 0 -84,0Z" fill="#FFD23C" opacity=".75"/>`, 9) + ray(98, 158, 13, INK) + ray(100, 154, 7.500, '#FFF3B0') + star(-104, -58, 21, -.2) + star(100, -64, 24, .2) + star(-128, 28, 15, .3) + star(130, 26, 17, -.1) + twinkle(4, -88, 20);
+  const arcs = (r, w, c) => [.12, 1.7, 3.25, 4.85].map(a => line(Array.from({ length: 9 }, (_, k) => P(a + k / 8 * 1.18, r)), w, { color: c, taper: [.4, .4] })).join('');
+  if (i === 0) return arcs(66, 11, INK) + arcs(66, 5.500, '#FFF6D0') + ray(82, 116, 11, INK) + ray(84, 113, 6, '#FFE27A') + twinkle(-70, -46, 17) + twinkle(76, -40, 13);
+  if (i === 1) return ray(98, 158, 13, INK) + ray(100, 154, 7.500, '#FFF3B0') + star(-104, -58, 21, -.2) + star(100, -64, 24, .2) + star(-128, 28, 15, .3) + star(130, 26, 17, -.1) + twinkle(4, -88, 20);
   if (i === 2) return ray(140, 172, 9, INK, 1) + ray(141, 170, 4.600, '#FFF3B0', 1) + star(-140, -82, 17, .5) + star(134, -92, 20, -.4) + star(-164, 36, 11, .9) + star(166, 32, 13, .6) + twinkle(6, -112, 15) + twinkle(-76, -98, 9) + twinkle(84, -70, 9);
   return star(-152, -96, 9, 1, 2.8) + star(148, -110, 11, -.9, 2.8) + twinkle(10, -124, 9) + twinkle(-172, 34, 7) + twinkle(176, 28, 8);
 }

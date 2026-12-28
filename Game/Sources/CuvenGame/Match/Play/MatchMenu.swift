@@ -48,4 +48,6 @@ final class MatchMenu: Screen {
     override func disappeared() { closed() }
     override func back() -> Bool { sheet.close(); return true }
     override func retire() { sheet.close() }
+    /// For pictures: `quit` = the second question.
+    override func command(_ words: [String]) { if words.first == "quit" { quit() } }
 }

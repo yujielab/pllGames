@@ -48,6 +48,8 @@ public enum Wire {
             case .bye: #"{"t":"bye"}"#
             }
         }
+        /// How many ducks somebody wants to swim with, nil for every other message.
+        public var ducks: Int? { if case .pick(_, let aid) = self { aid ? 1 : 0 } else { nil } }
         /// Reads what a phone has sent: the practice referee needs it. nil = not one of these messages.
         public init?(_ text: String) {
             struct Raw: Decodable { var t: String, c, a, b, g, ch, aid, n, m, o, q, at, i, p, r: Int?, on: Bool? }

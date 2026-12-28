@@ -11,8 +11,8 @@
     private var soon: [@MainActor () -> Void] = []
     private var last: Double?, clock = 0.0, lived = 0.0
     private var pose = Wire.Pose(a: 0, b: 0, g: 0), posedAt = 0.0, seen = Wire.Pose(a: 0, b: 0, g: 0), agreesAt = 0
-    /// The match for which the computer has got ready.
-    private var cookedFor = 0
+    /// The match for which the computer has got ready, and the last one whose end he has seen.
+    private var cookedFor = 0, sawEndOf = 0
     /// The computer thinks 50 times a second, no matter how fast the screen is.
     private static let beat = 0.02
 
@@ -77,7 +77,9 @@
             if m.to != 1 { hear?(.text(m.message.text)) }
             guard m.to != 0 else { continue }
             if case .pose(let p) = m.message { seen = p }
-            if case .room(let r) = m.message, r.ph == .play, let g = r.g, r.now < g.at, r.m != cookedFor { cookedFor = r.m; cook.prepare(match: r.m, g) }
+            guard case .room(let r) = m.message, let g = r.g else { continue }
+            if r.ph == .play, r.now < g.at, r.m != cookedFor { cookedFor = r.m; cook.prepare(match: r.m, g) }
+            if let end = g.res, r.m != sawEndOf { sawEndOf = r.m; cook.remember(winner: end.w) }
         }
     }
 }

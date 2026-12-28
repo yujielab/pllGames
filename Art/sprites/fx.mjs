@@ -1,5 +1,5 @@
 // Small things for the effects of the game: drops, crumbs, puffs, splashes, strokes round a hit. Everything that flies looks along +x.
-import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, at, poly } from '../lib/toon.mjs';
+import { INK, C, cel, Fig, line, dab, shine, ellipse, soft, tube, at, poly } from '../lib/toon.mjs';
 export const sprites = {};
 const seq = (name, list, box, k = 3) => list.forEach((draw, i) => { sprites[`${name}_${i}`] = { draw: () => String(draw()), box, k }; });
 const fig = (d, o) => new Fig({ contour: 1.3, dx: .7, dy: 1 }).part(d, { shadeOp: .75, glowOp: .85, sx: 4, sy: 4, lx: 3, ly: 3, blur: 2.2, w: 2.7, ...o });
@@ -55,18 +55,27 @@ seq('bit_patty', [
 const stroke = (l, w, c) => line([[-l / 2, 0], [0, 0], [l / 2, 0]], w + 6.6, { taper: [.12, .8], peak: .86 }) + line([[-l / 2 + 9, 0], [0, 0], [l / 2 - 2.4, 0]], w, { color: c, taper: [.02, .8], peak: .86 });
 seq('streak', [() => stroke(104, 11, '#FFFDF6'), () => stroke(70, 13, '#FFD23F')], [-70, -24, 140, 48]);
 
-// ---------- one puff: pops, swells, tears, last wisps. dust = warm, wisp = white steam ----------
-const CLOUD = { dust: ['#FFF8E6', '#D8B489', '#B98F62'], wisp: ['#FFFFFF', '#A9C4DE', '#8FA9C6'] };
+// ---------- one puff of dust: pops, swells, tears, last wisps ----------
+const DUST = ['#FFF8E6', '#D8B489', '#B98F62'];
 const cloudOf = (list, [fill, shade, ink], curls = []) => {
   const F = new Fig({ contour: 2.8 }), d = list.map(([x, y, r]) => poly(Array.from({ length: 26 }, (_, k) => [x + Math.cos(k / 26 * 6.2832) * r, y + Math.sin(k / 26 * 6.2832) * r * .94]))).join('');
   F.edge(d, 4.6).raw(`<path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="7.6" stroke-linejoin="round"/>`, cel(d, { fill, shade, shadeOp: .8, sx: 6, sy: 8, blur: 5, w: 0 }), curls.map(([x, y, r, m = 1]) => line([[x - r * .1 * m, y + r * .5], [x - r * .55 * m, y + r * .1], [x - r * .3 * m, y - r * .45], [x + r * .25 * m, y - r * .4], [x + r * .35 * m, y], [x + r * .05 * m, y + r * .12]], 3.6, { color: ink, taper: [.1, .3] })).join('')); return String(F);
 };
-for (const [n, c] of Object.entries(CLOUD)) seq('puff_' + n, [
-  () => cloudOf([[-9, 2, 13], [7, -5, 14], [11, 8, 11], [-2, 9, 11]], c),
-  () => cloudOf([[-24, 4, 18], [-8, -15, 21], [16, -11, 20], [25, 8, 16], [3, 13, 19]], c, [[2, -4, 19]]),
-  () => cloudOf([[-32, -4, 13], [-22, -18, 11]], c) + cloudOf([[4, -29, 14], [20, -24, 11]], c) + cloudOf([[33, 6, 12], [24, 17, 9]], c) + cloudOf([[-10, 19, 11], [2, 23, 8]], c),
-  () => cloudOf([[-41, -11, 6]], c) + cloudOf([[9, -43, 7]], c) + cloudOf([[42, 5, 6]], c) + cloudOf([[-12, 30, 5]], c),
+seq('puff_dust', [
+  () => cloudOf([[-9, 2, 13], [7, -5, 14], [11, 8, 11], [-2, 9, 11]], DUST),
+  () => cloudOf([[-24, 4, 18], [-8, -15, 21], [16, -11, 20], [25, 8, 16], [3, 13, 19]], DUST, [[2, -4, 19]]),
+  () => cloudOf([[-32, -4, 13], [-22, -18, 11]], DUST) + cloudOf([[4, -29, 14], [20, -24, 11]], DUST) + cloudOf([[33, 6, 12], [24, 17, 9]], DUST) + cloudOf([[-10, 19, 11], [2, 23, 8]], DUST),
+  () => cloudOf([[-41, -11, 6]], DUST) + cloudOf([[9, -43, 7]], DUST) + cloudOf([[42, 5, 6]], DUST) + cloudOf([[-12, 30, 5]], DUST),
 ], [-80, -80, 160, 160], 2);
+// ---------- one curl of steam, light as breath and without ink: rises, uncoils, gets thinner from below and is gone. Origin = where it leaves the food ----------
+const curl = (high, wide, round, lean, from) => {
+  const p = []; for (let j = 0; j <= 12; j++) { const u = j / 12; p.push([Math.sin(u * 4.4 + .5) * 11 * (.3 + u) + lean * u, -u * high]); }
+  const [ex, ey] = p[12], a = Math.atan2(p[12][1] - p[11][1], p[12][0] - p[11][0]) + 1.57, cx = ex + Math.cos(a) * round, cy = ey + Math.sin(a) * round;
+  for (let j = 1; j <= 10; j++) { const q = a + Math.PI + j / 10 * 4.7, r = round * (1 - j / 10 * .72); p.push([cx + Math.cos(q) * r, cy + Math.sin(q) * r]); }
+  const way = p.slice(Math.round(from * p.length)), s = (c, m, dx, dy, op, blur) => soft(line(way.map(([x, y]) => [x + dx, y + dy]), wide * m, { color: c, taper: [.3, .3], peak: .55, opacity: op }), blur);
+  return s('#5F74AC', 1.15, 3, 4, .3, 2.6) + s('#F4FAFF', 1, 0, 0, .9, 1.6) + s('#FFFFFF', .42, -wide * .17, -1, .95, 1);
+};
+seq('puff_wisp', [() => curl(26, 15, 9, 0, 0), () => curl(58, 15, 13, 4, 0), () => curl(84, 11, 16, 8, .16), () => curl(104, 7, 18, 14, .42)], [-70, -150, 150, 170], 2);
 
 // ---------- a small thing falls into the water: `at` = the surface ----------
 const WET = { fill: '#8FE3F5', shade: '#2F86D6', shadeOp: .7, glow: '#FFFFFF', glowOp: .9, sx: 6, sy: 8, lx: 5, ly: 5, blur: 4, w: 4.4 };

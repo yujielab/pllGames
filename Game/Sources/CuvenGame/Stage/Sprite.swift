@@ -21,6 +21,17 @@ public struct Sprite: Hashable, Sendable {
     }
 }
 
+/// A place in a picture that the artist has marked: where a thing sits on a head, where a head sits on its neck. In art units from the registration point, y upwards; `tilt` in degrees, counterclockwise.
+public struct Mark: Sendable, Equatable {
+    public let x, y, tilt, width: CGFloat
+    public init(_ x: CGFloat, _ y: CGFloat, _ tilt: CGFloat = 0, _ width: CGFloat = 0) { self.x = x; self.y = y; self.tilt = tilt; self.width = width }
+    public var point: CGPoint { CGPoint(x: x, y: y) }
+    public var angle: CGFloat { tilt * .pi / 180 }
+}
+public extension Sprite {
+    func mark(_ place: String) -> Mark? { Sprite.marks["\(name)/\(place)"] }
+}
+
 public extension SKSpriteNode {
     /// Changes the picture and keeps position and scale. Every picture brings its own size and anchor.
     func show(_ s: Sprite) {

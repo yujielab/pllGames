@@ -5,7 +5,7 @@ import { logo } from '../toon/logo/cuven_logo.mjs';
 import { poster, posterGlow, wall } from '../lead/roster/posters.mjs';
 import { bgRoom, duelBurger } from '../toon/faceoff/faceoff.mjs'; import { duelSpark, ferryTicket } from '../lead/room/pieces.mjs';
 import * as E from '../lead/result/stage.mjs'; import * as L from '../lead/layers.mjs'; import { farbird, boatSprite } from '../toon/bay/pieces.mjs'; import { glint } from '../toon/bay/surge.mjs'; import { defs } from '../toon/bay/paint.mjs';
-const { backdrop, dryPier, drownedShop } = E; import { floatingSign, signWater, scorePost, scoreBoard, feast } from '../lead/result/pieces.mjs';
+const { backdrop, dryPier, drownedShop } = E; import { floatingSign, signWater, scorePost, scoreBoard, scoreRow, feast } from '../lead/result/pieces.mjs';
 import { help } from '../lead/comic/help.mjs';
 const PLATE = { box: [-407, 0, 2350, 1080], at: [768, 540], k: 1.5, opaque: true }, SHEET = { at: [768, 540], k: 1.5 }, CLOUD = [[-290, -260, 580, 440], [-460, -340, 920, 580], [-290, -140, 580, 260]], seq = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => f(i)));
 const wash = `<rect x="-407" y="800" width="2350" height="262" fill="#FFE9C7" opacity=".16"/>`;
@@ -52,6 +52,7 @@ export const sprites = {
   raft: raft(false), raft_home: raft(true),
   wreck_front: { draw: () => at(1276, 848, 0, .731, signWater(false)), box: [780, 780, 1000, 200], at: [1290, 779], k: 1.5 },
   score_post: { draw: scorePost, box: [540, 610, 520, 400], at: [800, 652] }, score_board: { draw: scoreBoard, box: [-270, -90, 540, 190] },
+  ...seq(2, i => ['score_row_' + i, { draw: () => scoreRow(i), box: [-270, -90, 540, 190] }]),
   ...seq(2, i => ['scoreboat_gull_' + i, { draw: () => at(0, 0, 0, .71, feast(i)), box: [-240, -300, 540, 340] }]),
   ...seq(6, i => ['help_' + i, { draw: () => help(i), box: [0, 0, 480, 384], at: [240, 192], k: 2, opaque: true }]),
 };

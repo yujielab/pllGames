@@ -6,6 +6,14 @@ const BLUE = { fill: '#2F86D6', shade: '#12306E', shadeOp: .75, glow: '#A8DDF8',
 export const rail = () => railAt({ x0: -340, x1: 340, y: 0 });                 // origin = middle of the bar
 // ---------- trolley: two spoked wheels ride on the bar, a chunky harbour-blue winch hangs under it. Origin = middle of the bar; the rope leaves at (0, ROPE_Y) ----------
 export const ROPE_Y = 70;
+// what turns: the spokes of a wheel (they stand at (+-34, -22)) and the crank of the drum (at (0, 33)). Origin = the axle. The crank is drawn once for every eighth of a turn, so that the light stays where it is.
+export const spokes = (x = 0, y = 0) => [0, 60, 120].map(a => `<rect x="${x - 12}" y="${y - 2}" width="24" height="4" rx="2" fill="#FFDC78" transform="rotate(${a + 12} ${x} ${y})"/>`).join('') + `<circle cx="${x}" cy="${y}" r="5" fill="#FFE9A0" stroke="${INK}" stroke-width="3"/>`;
+export function crank(i = 0) {
+  const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), R = ([x, y, ...o]) => [x * c - y * s, x * s + y * c, ...o], [kx, ky] = R([-41, 29]), F = new Fig({ contour: 1 });
+  F.part(tube([[0, 0, 6], [-20, 11, 5.5], [-38, 27, 6]].map(R)).d, { ...STEEL, sx: 2, sy: 3, blur: 1.6, lx: 2, ly: 2, w: 4.2, over: line([[-6, 0], [-22, 8], [-34, 19]].map(R), 2.6, { color: '#fff' }) });
+  F.raw(`<circle cx="0" cy="0" r="3" fill="${INK}"/>`); F.part(ellipse(kx, ky, 11.5, 12), { ...CORAL, sx: 4, sy: 4, blur: 2, lx: 3, ly: 3, w: 4.6, contour: 4, over: shine(kx - 4, ky - 5, 3.4, 2.6, -20, 1) });
+  return String(F);
+}
 export function trolley() {
   const F = new Fig({ contour: 4 });
   // rope guide
@@ -14,12 +22,9 @@ export function trolley() {
   F.part(C([[-54, 8, 's'], [0, 5], [54, 8, 's'], [60, 26], [52, 46, 's'], [30, 59], [0, 62], [-30, 59], [-52, 46, 's'], [-60, 26]]), { ...BLUE, sx: 9, sy: 9, lx: 6, ly: 6, blur: 5, w: 5, detail: dab('M-70,33Q0,40 70,33V43Q0,51 -70,43Z', CREAM), over: line([[-49, 18], [-42, 13], [-24, 11]], 5, { color: '#fff', taper: [.4, .3] }) });
   // side plates that hold the wheels
   for (const x of [-34, 34]) F.part(C([[x - 9, -26, 's'], [x, -32], [x + 10, -26, 's'], [x + 17, 14, 's'], [x, 21], [x - 17, 14, 's']]), { ...BRASS, fill: '#EDAC2C', sx: 5, sy: 4, blur: 2.4, lx: 3, ly: 3, w: 4.4 });
-  for (const x of [-34, 34]) F.part(ellipse(x, -22, 19.5), { ...BRASS, sx: 5, sy: 6, blur: 3, lx: 4, ly: 4, w: 4.8, over: `<circle cx="${x}" cy="-22" r="11.5" fill="#7A2E1E"/>` + [0, 60, 120].map(a => `<rect x="${x - 13}" y="-24" width="26" height="4" rx="2" fill="#FFDC78" transform="rotate(${a + 12} ${x} -22)"/>`).join('') + `<circle cx="${x}" cy="-22" r="5" fill="#FFE9A0" stroke="${INK}" stroke-width="3"/>` + line([[x - 15.5, -24], [x - 11, -33], [x - 3, -37.5]], 3.4, { color: '#fff', taper: [.3, .3] }) });
+  for (const x of [-34, 34]) F.part(ellipse(x, -22, 19.5), { ...BRASS, sx: 5, sy: 6, blur: 3, lx: 4, ly: 4, w: 4.8, over: `<circle cx="${x}" cy="-22" r="11.5" fill="#7A2E1E"/>` + line([[x - 15.5, -24], [x - 11, -33], [x - 3, -37.5]], 3.4, { color: '#fff', taper: [.3, .3] }) });
   // big drum with the rope on it
   F.part(ellipse(0, 33, 24), { ...BRASS, sx: 6, sy: 7, blur: 3.5, lx: 5, ly: 5, w: 5, over: `<circle cx="0" cy="33" r="15" fill="#F0CB8B" stroke="${INK}" stroke-width="3.4"/>` + [11, 7].map(r => `<circle cx="0" cy="33" r="${r}" fill="none" stroke="#A8662F" stroke-width="2.2"/>`).join('') + `<circle cx="0" cy="33" r="3.8" fill="${INK}"/>` + line([[-19, 29], [-14, 19], [-5, 14]], 3.6, { color: '#fff', taper: [.3, .3] }) });
-  // crank on the drum, coral knob
-  F.part(tube([[0, 33, 6], [-20, 44, 5.5], [-38, 60, 6]]).d, { ...STEEL, sx: 2, sy: 3, blur: 1.6, lx: 2, ly: 2, w: 4.2, contour: 1, over: line([[-6, 33], [-22, 41], [-34, 52]], 2.6, { color: '#fff' }) });
-  F.raw(`<circle cx="0" cy="33" r="3" fill="${INK}"/>`); F.part(ellipse(-41, 62, 11.5, 12), { ...CORAL, sx: 4, sy: 4, blur: 2, lx: 3, ly: 3, w: 4.6, over: shine(-45, 57, 3.4, 2.6, -20, 1) });
   return String(F);
 }
 // ---------- straight rope, 200 long, hangs down from the origin ----------

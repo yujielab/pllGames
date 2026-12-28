@@ -43,7 +43,6 @@ final class Curtain: SKNode {
     }
     /// The wave rolls on, `then` runs when it is gone. May be called while it is still coming.
     func open(then: @escaping () -> Void) { done = then; isWanted = true }
-    func run(covered: @escaping () -> Void, done: @escaping () -> Void) { close { [weak self] in covered(); self?.open(then: done) } }
 
     private func tick(_ t: CGFloat) {
         let dt = min(1 / 30, max(0, Double(t - last))); last = t; time += dt

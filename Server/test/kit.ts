@@ -20,7 +20,8 @@ export const base = srv.base;
 export const peek = async (code: string): Promise<any> => (await fetch(`${base}/test/${code}/peek`)).json();
 let ips = 0;
 export const ip = () => `10.1.${Math.floor(++ips / 250)}.${ips % 250}`;
-export const bot = (o: Partial<Options> = {}) => new Bot({ base, ip: ip(), line: new Line(40), auto: false, ...o });
+export const phones: Bot[] = [];
+export const bot = (o: Partial<Options> = {}) => phones[phones.push(new Bot({ base, ip: ip(), line: new Line(40), auto: false, ...o })) - 1]!;
 export const newToken = () => randomBytes(16).toString("base64url");
 
 /** One knock at the door, without a phone behind it. `query` changes single values of the address. */

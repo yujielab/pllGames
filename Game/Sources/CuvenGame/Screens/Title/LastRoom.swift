@@ -1,29 +1,50 @@
 import CuvenCore
 import SpriteKit
 
-/// The ticket of the last room, on a nail in the wall of the shop. Two friends who both tap theirs meet without any code.
+/// The ticket of the last room, hung up on a cord at the upper edge of the picture. Two friends who both tap theirs meet without any code.
 final class LastRoom: Button {
-    private let hang = SKNode(), hint: Lettering
-    private var swing = Spring(0.06, frequency: 0.9, damping: 0.1), pop = Spring(0, frequency: 2.6, damping: 0.45), clock = 0.0, base: CGFloat = 1
+    /// Units of the drawing, whose origin is the hole in the ticket: width of the paper, from the hole to the upper and to the lower edge.
+    private static let width = 300.0, above = 36.0, below = 262.0
+    private let hang = SKNode(), paper = SKNode(), cord = Sprite.cord.node(), services: any Services
+    /// 1 = above the window, 0 = in its place; the cord swings, the ticket on it swings after it. Radians.
+    private var drop = Spring(1, frequency: 1.6, damping: 0.55), swing = Spring(0.03, frequency: 0.8, damping: 0.1), turn = Spring(-0.05, frequency: 1.15, damping: 0.1)
+    private var wait = 1.35, clock = 0.0, length = 0.0, hasLanded = false
 
-    init(_ code: String, services: any Services, action: @escaping @MainActor () -> Void) {
-        let digits = code.prefix(3) + " " + code.suffix(3)
-        hint = Lettering(services.say(Say.Title.meet), size: 25, color: Palette.foam, outline: (Palette.ink, 4), wrap: 430)
-        let paper = Sprite.ferryTicket.node(at: CGPoint(x: 0, y: -104)), head = Lettering(services.say(Say.Title.last), size: 38, color: Palette.navy, face: .hand, maxWidth: 200), number = Lettering(String(digits), size: 70, color: Palette.ink, face: .digit, maxWidth: 290)
-        head.node.position = CGPoint(x: -44, y: -48); number.node.position = CGPoint(x: -44, y: -122); hint.node.position = CGPoint(x: 0, y: -222)
-        for n in [paper, head.node, number.node, hint.node] { hang.addChild(n) }; [head.node, number.node, hint.node].forEach { $0.zPosition = 1 }
+    init(_ code: String, services s: any Services, action: @escaping @MainActor () -> Void) {
+        services = s
+        let head = Lettering(s.say(Say.Title.last), size: 44, color: Palette.foam, face: .hand, outline: (Palette.ink, 4), maxWidth: 240)
+        let number = Lettering(code.prefix(3) + " " + code.suffix(3), size: 78, color: Palette.ink, face: .digit, maxWidth: 252)
+        let hint = Lettering(s.say(Say.Title.meet), size: 31, color: Palette.navy, face: .text, wrap: 256)
+        head.node.position.y = -42; number.node.position.y = -114; hint.node.position.y = -194 + hint.height / 2
+        paper.addChild(Sprite.titleTicket.node()); for l in [head, number, hint] { l.node.zPosition = 1; paper.addChild(l.node) }
+        cord.zPosition = -1; hang.addChild(cord); hang.addChild(paper)
         let face = SKNode(); face.addChild(hang)
-        super.init(face, area: .zero, label: services.say(Say.Title.last) + " " + code, action: action)
-        setScale(0.001)
+        super.init(face, area: .zero, label: s.say(Say.Title.last) + " " + code + ". " + s.say(Say.Title.meet), action: action)
+        sound = "ticket"; give = 0.04; hang.isHidden = true
     }
     required init?(coder aDecoder: NSCoder) { nil }
 
-    func place(_ u: CGFloat, x: CGFloat, y: CGFloat, middle: CGPoint) {
-        base = max(0.56 * u, 0.30); position = CGPoint(x: middle.x + x * u, y: middle.y + y * u); area = CGRect(x: -215, y: -270, width: 430, height: 280)
+    /// `x` = middle of the ticket and `width` = its width in points; the cord comes out of the upper edge of the window.
+    func place(x: CGFloat, width w: CGFloat, in window: Window) {
+        let k = w / Self.width; setScale(k); position = CGPoint(x: x, y: window.height)
+        length = max(12 * window.grow, window.safe.top + 6) / k + Self.above
+        cord.yScale = (length + 60) / 200; area = CGRect(x: -Self.width / 2, y: -length - Self.below, width: Self.width, height: Self.above + Self.below)
     }
-    override func pressed(_ on: Bool) { swing.velocity += (on ? -1.6 : 1) * (finger.x < 0 ? -1 : 1) }
+    override func pressed(_ on: Bool) {
+        guard !services.reduceMotion else { return }
+        let side: Double = finger.x < 0 ? -1 : 1
+        // The side under the finger goes back at once, the rest is swinging.
+        if on { turn.value += 0.035 * side; turn.velocity += 0.9 * side; swing.velocity -= 0.5 * side } else { turn.velocity -= 0.7 * side }
+    }
     func update(_ dt: Double) {
-        clock += dt; if clock > 1.4 { pop.goal = 1 }
-        pop.step(dt); swing.goal = 0.05 + 0.012 * sin(clock * 1.2); swing.step(dt); hang.zRotation = swing.value; setScale(max(0.001, pop.value) * base)
+        clock += dt; guard clock > wait else { return }
+        let calm = services.reduceMotion
+        if hang.isHidden { hang.isHidden = false; if calm { hang.alpha = 0; hang.run(.fadeIn(withDuration: 0.3)) } }
+        if calm { drop.jump(to: 0); hasLanded = true; swing.jump(to: 0); turn.jump(to: 0) }
+        drop.goal = 0; drop.step(dt)
+        if !hasLanded, drop.value <= 0 { hasLanded = true; swing.velocity = 0.35; turn.velocity = -0.9; services.play("ui_page", volume: 0.4, rate: 1.2, pan: -0.5) }
+        if !calm { swing.goal = 0.014 * sin(clock * 0.9); turn.goal = -swing.value + 0.018 * sin(clock * 1.3 + 1); swing.step(dt); turn.step(dt) }
+        hang.position.y = drop.value * (length + Self.below + 40); hang.zRotation = swing.value
+        cord.position.y = 50; paper.position.y = -length; paper.zRotation = turn.value
     }
 }

@@ -80,7 +80,7 @@ public enum Referee {
         return f
     }
     /// How long a prank is in the air. A fish that is thrown back flies faster every time.
-    public static func flight(leg: Int, _ r: Rules = .standard) -> Int { leg == 0 ? r.pranks.flight : max(r.pranks.fish.shortest, r.pranks.flight - r.pranks.fish.faster * leg) }
+    public static func flight(leg: Int, _ r: Rules = .standard) -> Int { leg == 0 ? r.pranks.flight : max(r.pranks.fish.least, r.pranks.fish.back - r.pranks.fish.sooner * (leg - 1)) }
     /// When a prank that is thrown at `now` arrives; nil = there is no time left for it. `last` = the last impact planned for the same victim.
     public static func impact(at now: Int, last: Int?, leg: Int = 0, _ r: Rules = .standard) -> Int? {
         let soonest = now + flight(leg: leg, r), hit = leg == 0 ? max(soonest, (last ?? -r.pranks.gap) + r.pranks.gap) : soonest

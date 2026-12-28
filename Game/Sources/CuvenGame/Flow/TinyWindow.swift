@@ -16,9 +16,13 @@ final class TinyWindow {
         gull?.removeFromParent(); words?.node.removeFromParent(); gull = nil; words = nil
         guard isOn else { return false }
         sea.size = w.size
-        let middle = w.point(w.free.midX, w.free.midY), size = max(11, min(17, w.free.width / 18))
-        let l = Lettering(services.say(Say.Window.small), size: size, color: Palette.foam, face: .text, wrap: w.free.width * 0.8), g = Sprite.gullFlat.node(at: CGPoint(x: middle.x, y: middle.y + 12), scale: min(0.4, w.free.width / 900), z: 1)
-        l.node.position = CGPoint(x: middle.x, y: middle.y - 8); l.node.zPosition = 1; node.addChild(l.node); node.addChild(g); gull = g; words = l
+        let middle = w.point(w.free.midX, w.free.midY), size = max(11, min(17, w.free.width / 18)), flat = Sprite.gullFlat, k = min(0.4, w.free.width / 900)
+        let l = Lettering(services.say(Say.Window.small), size: size, color: Palette.foam, face: .text, outline: (Palette.navy, size * 0.3), wrap: w.free.width * 0.8)
+        l.node.position = CGPoint(x: middle.x, y: middle.y - 10); l.node.zPosition = 1; node.addChild(l.node); words = l
+        let g = flat.node(at: CGPoint(x: middle.x, y: middle.y + flat.height * flat.anchor.y * k), scale: k, z: 1); node.addChild(g); gull = g
+        if !services.reduceMotion {                                                  // he still tries to breathe
+            g.run(.repeatForever(.sequence([.wait(forDuration: 1.1), .scaleX(to: k * 1.04, y: k * 0.9, duration: 0.18), .scaleX(to: k, y: k, duration: 0.3), .scaleX(to: k * 0.98, y: k * 1.1, duration: 0.2), .scaleX(to: k, y: k, duration: 0.24)])))
+        }
         return !was
     }
 }

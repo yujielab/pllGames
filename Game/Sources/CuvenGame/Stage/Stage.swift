@@ -53,7 +53,7 @@ public final class Stage: SKScene {
         let c = Curtain(window: window, calm: services.reduceMotion, isClosed: true); c.zPosition = 9000; addChild(c); curtain = c
         tiny.node.zPosition = 9500; addChild(tiny.node); tiny.layout(window, services)
         Textures.shared.prepare(["curtain"]) {}
-        if let link { self.link = nil; Game.open(link, self) } else { flow.comeBack(); if flow.returning != nil { patience = 1.2 } }
+        if let link { self.link = nil; Game.open(link, self) } else { flow.comeBack(); if flow.isComingBack { patience = 1.5 } }
         if screen == nil { go { first(self) } }                                                 // whoever comes by a link sees his room at once and not the title
     }
     public override func didChangeSize(_ oldSize: CGSize) { refreshWindow() }
@@ -142,7 +142,7 @@ public final class Stage: SKScene {
         let dt = min(0.1, max(0, currentTime - (last ?? currentTime))); last = currentTime; time += dt; now = currentTime; idle += dt
         flow.tick(dt); reader.tick(dt)
         if turn == .closed {
-            closed += dt; if patience > 0 { patience = flow.returning == nil ? 0 : patience - dt }
+            closed += dt; if patience > 0 { patience = flow.isComingBack ? patience - dt : 0 }
             if closed > 3 { isLoaded = true }                                                   // whatever is missing then has to come while the game goes on
             return open()
         }

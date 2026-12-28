@@ -4,7 +4,7 @@ import SpriteKit
 /// The first lesson on the real screen: one burger from the griddle to the bell, what the water does, a thief, and a prank in return.
 /// One sentence at a time. Only the control in the light works; nothing burns, nobody can fail, nobody has to hurry.
 final class LessonCourse: Course {
-    private enum Step: Int { case hello, smash, flip, lift, hold, drop, sauce, bell, tide, gull, prank, trick, real }
+    private enum Step: CaseIterable { case hello, smash, flip, lift, hold, drop, sauce, bell, tide, gull, prank, trick, real }
 
     static let hello = Phrase("我教你，四十秒就会！", "Let me show you: 40 seconds!")
     // For players who tap twice instead of holding.
@@ -27,7 +27,7 @@ final class LessonCourse: Course {
     /// The sentence that comes when the last action has been seen.
     private var nextWords: (left: Double, phrase: Phrase)?
     /// Taps while there is only something to look at.
-    private var isHurried = false, isOver = false
+    private var isHurried = false, isOver = false, sinceFace = 99.0
 
     private var tapsTwice: Bool { match.flow.profile.tapsTwice }
     var isRunning: Bool { table.clock > 0 && step != .real }
@@ -74,7 +74,7 @@ final class LessonCourse: Course {
     private func praise(at p: CGPoint) { match.say(.praised); table.fx.burst(.stars, at: p, inFront: true) }
 
     func update(_ dt: Double) {
-        since += dt; table.clock += table.clock < 0 && isHurried ? 3 * dt : dt
+        since += dt; sinceFace += dt; table.clock += table.clock < 0 && isHurried ? 3 * dt : dt
         if let n = nextWords { nextWords = n.left > dt ? (n.left - dt, n.phrase) : nil; if nextWords == nil { view.speech.say(n.phrase) } }
         switch step {
         case .hello: if table.clock >= 0 { start() }
@@ -94,6 +94,13 @@ final class LessonCourse: Course {
     private var isTricked = false
     private func start() {
         go(.smash); table.kitchen.begin(Order([.patty, .cheddar, .ketchup])); match.say(.order(table.kitchen.order!, golden: false))
+    }
+    /// For pictures: as if everything before this step had been done.
+    func debug(_ name: String) {
+        guard let s = Step.allCases.first(where: { "\($0)" == name }) else { return }
+        if table.kitchen.order == nil { table.clock = 0; start() }
+        if s == .flip { table.kitchen.tap(spot: spot) }; if s == .prank { table.floats[0] = Float2(.gull, fill: 1, isFull: true) }
+        view.speech.hush(); go(s)
     }
     private func finish() { go(.real); table.fx.burst(.confetti, at: table.point(.middle)); table.services.play("lead_up", volume: 0.9, rate: 1, pan: 0) }
 
@@ -155,6 +162,8 @@ final class LessonCourse: Course {
         default: break
         }
     }
+    /// The teacher makes a face as well.
+    func tease() { if sinceFace > Table.tease + 0.4 { sinceFace = 0; match.say(.teased(by: .rival)) } }
     func served(_ s: Kitchen.Served) {
         table.serves.me = 1; table.tide = 0.3; match.say(.pushed(by: .me, quality: s.quality, amount: 0.3, golden: false)); go(.tide, after: 0.7)
     }

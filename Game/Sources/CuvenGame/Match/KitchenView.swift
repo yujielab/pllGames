@@ -67,13 +67,13 @@ public final class KitchenView: MatchPart {
         case .kitchen(let e): event(e)
         case .touch(let p, let on): touch(p, on)
         case .refused(let r, let p): refuse(r, p)
-        case .missing: bell.refuse(); voice.play("bell_dull", at: .bell); voice.feel(.warning); table.fx.note(table.say(Say.Match.again), at: over(plan.bell.at, 60, plan.bell.unit))
+        case .missing: bell.refuse(); voice.play("bell_dull", at: .bell); voice.feel(.warning); table.fx.note(table.say(Say.Match.again), at: over(plan.bell.at, 60, plan.bell.unit), hold: 2)
         case .served(let s): serve(s)
         case .parked: isParked = true; parcels.expect()
         case .posted: post()
         case .order: hasOrder = true
-        case .opening: voice.set(isOver: false)
-        case .timeUp, .knockOut: voice.set(isOver: true)
+        case .opening: voice.set(isOver: false); griddle.isOut = false
+        case .timeUp, .knockOut: voice.set(isOver: true); griddle.isOut = true
         default: break
         }
     }
@@ -98,9 +98,13 @@ public final class KitchenView: MatchPart {
     }
     private func touch(_ p: Place, _ on: Bool) {
         switch p {
-        case .crate(let f): larder.press(f, on)
+        case .crate(let f):
+            larder.press(f, on)
+            // the crane is still busy: this one is next
+            if on, table.kitchen.waiting?.food == f { voice.play("hold", 0.6, at: p) }
+        case .spot(let i): if on, table.kitchen.spots[i] == nil { voice.play("pick_2", 0.3, rate: 1.35, at: p) }
         case .bell: bell.press(on)
-        case .burgerTop: if on { burger.poke() }
+        case .burgerTop: if on { burger.poke(); voice.play("drop_soft", 0.25, rate: 1.6, at: p) }
         default: break
         }
     }
@@ -228,7 +232,7 @@ public final class KitchenView: MatchPart {
         case .fliesOff(let n, let from):
             let isParcel = isParked, to = isParcel ? parcels.next : table.point(.bigWave); isParked = false
             voice.play("throw", 0.6, at: .board); table.fx.burst(.dust, at: point(.board) ?? .zero, power: 0.8)
-            table.fx.fly(n, from: from, to: to, height: 210 * plan.board.unit, duration: Self.toWater - BurgerView.duck, turns: 1, shrink: 0.35) { [weak self] in
+            table.fx.fly(n, from: from, to: to, height: 210 * plan.board.unit, duration: Self.toWater - BurgerView.duck, turns: 1, shrink: isParcel ? 0.35 : 0.45) { [weak self] in
                 guard let self, isParcel else { return }
                 parcels.land(); voice.play("plate", 0.6, rate: 0.85, at: .bell); voice.feel(.soft)
             }

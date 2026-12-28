@@ -7,6 +7,8 @@ final class GriddleView {
     /// Middles of the four places on the iron, art units.
     static let places = [CGPoint(x: -128, y: 77), CGPoint(x: 112, y: 79), CGPoint(x: -128, y: -91), CGPoint(x: 114, y: -97)]
     let spots: [GriddleSpot]
+    /// The match is over: the fire goes out, nothing sizzles or smokes any more.
+    var isOut = false { didSet { spots.forEach { $0.isCold = isOut } } }
     private let body = SKNode(), iron = Sprite.griddle.node(), fire = Sprite.fire[0].node(z: 0.1)
     private var time = 0.0, sink = Spring(0, frequency: 7, damping: 0.22), flare = Spring(1, frequency: 1.6, damping: 0.8), later: [(spot: Int, left: Double, power: Double)] = []
 
@@ -28,6 +30,7 @@ final class GriddleView {
     /// The counter has come to a stop.
     func jump() { sink.velocity += 90; for j in spots.indices { later.append((j, 0.03 * Double(j), 1.2)) } }
     func update(_ dt: Double, _ k: Kitchen, haze: Double, calm: Bool, rock: Double) {
+        if isOut { fire.alpha = max(0, fire.alpha - CGFloat(dt) * 2) } else { fire.alpha = 1 }
         sink.step(dt); flare.step(dt); time += dt * max(1, flare.value)
         for i in later.indices { later[i].left -= dt }
         for l in later where l.left <= 0 { spots[l.spot].jolt(l.power) }; later.removeAll { $0.left <= 0 }

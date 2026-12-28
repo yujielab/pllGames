@@ -24,11 +24,15 @@ export function flag(level = .5, target = 2, { hit = false } = {}) {
 
 // ---------- plate: round board with a check paper, x 610-930, y about 912-1025 ----------
 export const PLATE = [770, 957];                                          // where the stack stands
-export function plate() {
-  const [X, Y] = [770, 963], F = new Fig({ contour: 4 }), rx = 158, ry = 46, T = 13;
-F.part(`M${X - rx} ${Y}A${rx} ${ry} 0 0 1 ${X + rx} ${Y}V${Y + T}A${rx} ${ry} 0 0 1 ${X - rx} ${Y + T}Z`, { fill: '#B98A62', shade: '#5E3A3A', shadeOp: .75, glow: '#F2CFA0', sx: 12, sy: 7, blur: 6, w: 5 });
-  F.raw(cel(ellipse(X, Y, rx - 1, ry), { fill: '#F1D7AC', shade: '#BF8F63', shadeOp: .7, glow: '#FFF6DF', glowOp: .85, sx: 12, sy: 7, lx: 9, ly: 5, blur: 6, w: 4, detail: [-26, -12, 8, 24].map(d => line([[X - 150, Y + d + 2], [X - 20, Y + d - 1], [X + 150, Y + d + 2]], 2.2, { color: '#D3A772', opacity: .8 })).join('') + `<path d="${ellipse(X, Y, rx - 11, ry - 5)}" fill="none" stroke="#D3A772" stroke-width="3"/>` }));
-  F.raw(line([[X - 147, Y + 15], [X - 121, Y + 34], [X - 73, Y + 48]], 4, { color: '#FFF0CF', taper: [.3, .2] }));
+// isGold: the board on which the golden order is built
+export function plate(isGold = false) {
+  const [X, Y] = [770, 963], F = new Fig({ contour: 4 }), rx = 158, ry = 46, T = 13, G = isGold === true;
+  const side = G ? { fill: '#F0A51E', shade: '#8A3F0C', glow: '#FFF0A8' } : { fill: '#B98A62', shade: '#5E3A3A', glow: '#F2CFA0' }, top = G ? { fill: '#FFD75A', shade: '#D98A14', glow: '#FFFBD8' } : { fill: '#F1D7AC', shade: '#BF8F63', glow: '#FFF6DF' };
+  F.part(`M${X - rx} ${Y}A${rx} ${ry} 0 0 1 ${X + rx} ${Y}V${Y + T}A${rx} ${ry} 0 0 1 ${X - rx} ${Y + T}Z`, { ...side, shadeOp: .75, sx: 12, sy: 7, blur: 6, w: 5 });
+  F.raw(cel(ellipse(X, Y, rx - 1, ry), { ...top, shadeOp: .7, glowOp: .85, sx: 12, sy: 7, lx: 9, ly: 5, blur: 6, w: 4, detail: (G ? [] : [-26, -12, 8, 24]).map(d => line([[X - 150, Y + d + 2], [X - 20, Y + d - 1], [X + 150, Y + d + 2]], 2.2, { color: '#D3A772', opacity: .8 })).join('') + `<path d="${ellipse(X, Y, rx - 11, ry - 5)}" fill="none" stroke="${G ? '#B8700F' : '#D3A772'}" stroke-width="3"/>` + (G ? dab(poly([[X - 96, Y - 50], [X - 66, Y - 50], [X - 118, Y + 50], [X - 148, Y + 50]]), '#fff', .55) + dab(poly([[X + 104, Y - 50], [X + 118, Y - 50], [X + 72, Y + 50], [X + 58, Y + 50]]), '#fff', .45) : '') }));
+  // beads along the rim of the golden one
+  if (G) for (let i = 0; i < 17; i++) { const a = Math.PI * (.075 + .85 * i / 16), x = X + Math.cos(a) * (rx - 1), y = Y + Math.sin(a) * ry + T * .62; F.raw(dab(ellipse(x + .8, y + 1.2, 6.2, 5.4), INK), dab(ellipse(x, y, 4.6, 4), '#FFE27A'), shine(x - 1.4, y - 1.4, 1.5, 1.1)); }
+  if (!G) F.raw(line([[X - 147, Y + 15], [X - 121, Y + 34], [X - 73, Y + 48]], 4, { color: '#FFF0CF', taper: [.3, .2] }));
   // check paper: a crooked square, bigger than the board; three corners hang over the rim
   const A = [X - 146, Y - 6], B = [X + 8, Y - 48], D = [X + 151, Y + 4], E = [X - 14, Y + 57], q = (u, v) => [0, 1].map(i => A[i] * (1 - u) * (1 - v) + B[i] * u * (1 - v) + D[i] * u * v + E[i] * (1 - u) * v);
   const paper = C([[...A, 's'], q(.33, -.012), q(.66, .014), [...B, 's'], q(1.01, .4), q(.985, .7), [...D, 's'], q(.7, 1.02), q(.34, .985), [E[0] + 9, E[1] - 3, 's'], [E[0] - 10, E[1] - 2, 's'], q(-.014, .7), q(.012, .35)]);

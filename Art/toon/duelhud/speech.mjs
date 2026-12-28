@@ -1,17 +1,22 @@
 // Paper that talks: speech balloon with a loose tail, the yellow note for newcomers, the dots of a page row. Used by the menus.
 import { C, cel, Fig, INK, soft, line, shine, ellipse, rrect, dab, clip, at } from '../../lib/toon.mjs';
-const SKY = { fill: '#FFFDF6', shade: '#C9B8D8', glow: '#FFFFFF' }, f = v => +v.toFixed(2);
+const PAPER = '#FFFDF6', f = v => +v.toFixed(2);
 
-/** Balloon 300 x 170, stretchable, caps 60. The edges run dead straight through the middle, the corners are fat and a little uneven. */
+/** Balloon 300 x 170, stretchable, caps 72: a fat pillow, inked with a brush that presses harder at the lower right. The edges run dead straight only through the middle. */
 export function balloon(w = 300, h = 170) {
-  const x = w / 2, y = h / 2, r = 52, q = r * .5, k = [0, 3, -2, 2];                              // k = unevenness of the four corners
-  const d = `M${-x + r + 6},${-y}H${x - r - 6}C${x - q},${-y} ${x + k[1]},${-y + q - 4} ${x},${-y + r + 6}V${y - r - 6}C${x + k[2]},${y - q} ${x - q + 2},${y} ${x - r - 6},${y}H${-x + r + 6}C${-x + q - 4},${y} ${-x - k[3]},${y - q + 4} ${-x},${y - r - 6}V${-y + r + 6}C${-x},${-y + q} ${-x + q},${-y + k[0]} ${-x + r + 6},${-y}Z`;
-  return soft(`<path d="${d}" transform="translate(5 10)" fill="#17355E" opacity=".3"/>`, 6) + new Fig({ contour: 4, dx: 2, dy: 3.4 }).part(d, { ...SKY, shadeOp: .5, sx: 7, sy: 9, lx: 5, ly: 6, blur: 7, w: 5 }) + line([[-x + 17, -y + 46], [-x + 23, -y + 26], [-x + 44, -y + 16]], 7, { color: '#fff', taper: [.4, .4] });
+  // one outline: l, t, r, b = how far it lies outside the paper; c = how square the four corners are, clockwise from the upper left
+  const out = (l, t, r, b, c) => {
+    const x0 = -w / 2 - l, y0 = -h / 2 - t, x1 = w / 2 + r, y1 = h / 2 + b, X = [-w / 2 + 72, w / 2 - 72], Y = [-h / 2 + 68, h / 2 - 68];
+    const q = (ax, ay, bx, by, k, side) => side ? `C${f(ax + (bx - ax) * k)},${f(ay)} ${f(bx)},${f(by - (by - ay) * k)} ${f(bx)},${f(by)}` : `C${f(ax)},${f(ay + (by - ay) * k)} ${f(bx - (bx - ax) * k)},${f(by)} ${f(bx)},${f(by)}`;
+    return `M${X[0]},${f(y0)}H${X[1]}${q(X[1], y0, x1, Y[0], c[1], 1)}V${Y[1]}${q(x1, Y[1], X[1], y1, c[2], 0)}H${X[0]}${q(X[0], y1, x0, Y[1], c[3], 1)}V${Y[0]}${q(x0, Y[0], X[0], y0, c[0], 0)}Z`;
+  };
+  return `<path d="${out(5, 5.5, 8.5, 10, [.66, .71, .73, .66])}" fill="${INK}"/><path d="${out(0, 0, 0, 0, [.64, .7, .66, .7])}" fill="${PAPER}"/>`;
 }
-/** Tail below the balloon, tip to the left. (0, 0) = middle of its root on the lower line of the balloon; the open top covers that line. */
-export function tail() {
-  const side = [[-26, -3], [-25, 14], [-38, 38], [-56, 54, 'c'], [-20, 48], [10, 28], [24, -3]], d = C([[-26, -9, 'c'], ...side, [24, -9, 'c']]), ink = C(side, false);
-  return `<path d="${ink}" transform="translate(2 3.4)" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round" stroke-linecap="butt"/>` + cel(d, { ...SKY, shadeOp: .45, sx: 5, sy: 3, blur: 5, w: 5, ink });
+/** Tail of the balloon, drawn in one stroke with its edge: it covers the ink line between its two fillets. (0, 0) = middle of the root on the edge of the paper. It hangs from the lower edge with the tip to the left at (-56, 54); up = it rises from the upper edge, where the line is thinner. */
+export function tail(up = false) {
+  const t = up ? 5.5 : 10, ink = `M-45,${t}C-36,${t} -30,${t + 3} -30,${t + 10}C-30,31 -42,45 -63,53C-67,55 -65,60 -60,60C-33,61 4,52 20,31C28,19 30,${t + 1} 44,${t}V0H-45Z`;
+  const paper = `M-44,-6V0C-33,0 -24,2 -23,12C-22,27 -34,43 -53,54C-28,53 0,43 13,25C20,14 23,0 39,0V-6Z`;
+  return (up ? '<g transform="scale(1 -1)">' : '<g>') + `<path d="${ink}" fill="${INK}"/><path d="${paper}" fill="${PAPER}"/></g>`;
 }
 /** Yellow note on a brass nail, 216 x 96, lower edge torn, corner curled, a painted arrow that points up at what hangs above it. (0, 0) = the nail; free for words: x -96 ... 50, y 14 ... 70. */
 export function note() {
@@ -22,6 +27,16 @@ export function note() {
     .part(d, { fill: '#FFD34F', shade: '#D98B1F', glow: '#FFF0A8', shadeOp: .5, sx: 7, sy: 9, lx: 6, ly: 6, blur: 8, w: 4.8, detail: `<path d="M-${x} 2H${x}" stroke="#F0B32E" stroke-width="3" opacity=".6"/>` })
     .part(curl, { fill: '#FFF0A8', shade: '#D98B1F', sx: 3, sy: 4, blur: 3, w: 4, contour: 1 }) + arrow +
     `<ellipse cx="3" cy="5" rx="12" ry="10" fill="${INK}" opacity=".3"/>` + cel(ellipse(0, 0, 12), { fill: '#FFC93C', shade: '#C26A17', glow: '#FFF2B0', sx: 3, sy: 4, blur: 2, w: 4 }) + shine(-3.6, -4, 3.6, 2.6);
+}
+/** One stroke of the brush below a small word, 200 wide, stretchable. */
+export const underline = () => line([[-100, .6], [-52, -1.4], [8, 1.2], [64, -.6], [100, .8]], 4.6, { color: '#17355E', taper: [.45, .2], peak: .3 });
+/** A small paper flag on a toothpick, 'start here'. (0, 0) = where it sticks; free for words: x 22 ... 176, y -108 ... -56. */
+export function startFlag() {
+  const F = new Fig({ contour: 3.6, dx: 1.8, dy: 3 }), pole = C([[-4, 2, 'c'], [-3.4, -60], [-4.4, -112], [0, -121, 's'], [4.4, -112], [3.6, -60], [3, 2, 'c'], [0, 7, 's']]);
+  const cloth = C([[2, -113, 'c'], [46, -119], [96, -109], [146, -112], [191, -119, 'c'], [178, -85, 'c'], [194, -49, 'c'], [146, -46], [98, -42], [48, -53], [2, -48, 'c']]);
+  F.part(pole, { fill: '#E8B57A', shade: '#8A5236', glow: '#FFE3B4', sx: 2, sy: 1, blur: 1, w: 4 })
+    .part(cloth, { fill: '#FFD34F', shade: '#D98B1F', glow: '#FFF0A8', shadeOp: .5, sx: 6, sy: 8, lx: 5, ly: 6, blur: 7, w: 4.6, detail: line([[62, -117], [58, -84], [63, -50]], 12, { color: '#E8A52A', opacity: .35, taper: [.4, .4] }) + line([[136, -112], [131, -80], [136, -47]], 14, { color: '#FFF3B8', opacity: .6, taper: [.4, .4] }) });
+  return F + '';
 }
 /** One dot of a page row. */
 export const dot = on => soft(`<ellipse cx="2" cy="4" rx="12" ry="12" fill="#17355E" opacity=".3"/>`, 2) + cel(ellipse(0, 0, on ? 13 : 9.5), on ? { fill: '#FF6B57', shade: '#B4263C', glow: '#FFC0A6', sx: 3, sy: 4, lx: 3, ly: 3, blur: 2, w: 4 } : { fill: '#E9CF9E', shade: '#B9824A', sx: 2.5, sy: 3, blur: 2, w: 3.6 }) + (on ? shine(-4, -5, 3.4, 2.4, -30) : '');

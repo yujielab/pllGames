@@ -96,5 +96,13 @@ export const POSES = {
   serve: { body: { x: -6, y: -4, rot: 2 }, farArm: [[42, -98], [92, -94], [126, -124], [118, -168]], farHand: { hold: handBell, turn: 12, ty: -50, ts: .9 }, nearArm: [[-48, -96], [-100, -76], [-120, -110], [-92, -146]], nearHand: { kind: 'cup', turn: -8, front: 1, s: .5 },
     head: { mood: 'call', x: -8, y: -6, rot: 5, x2: { far: { shut: 'joy' }, look: [.6, -.2], drop: 6, hat: [22, -342, 13], swing: -4 } }, fx: () => swish([[[96, -300], [92, -318], [96, -334]], [[182, -296], [198, -306], [212, -308]], [[186, -262], [202, -262], [216, -256]]]) },
 };
+// somebody has poked her: up in the air, glasses and all
+POSES.start = { body: { y: -16, sy: 1.05 }, farArm: [[42, -112], [94, -108], [128, -140], [128, -184]], farHand: { kind: 'open', flip: -1, turn: 10 }, nearArm: [[-44, -112], [-98, -108], [-132, -138], [-132, -182]], nearHand: { kind: 'open', flip: 1, turn: -10 },
+  head: { mood: 'panic', x: 2, y: -26, rot: 4, x2: { swing: 0, fly: 28, hat: [34, -404, 22], lock: 22, drop: -12, tilt: -10 } }, fx: () => swish([[[-172, -214], [-184, -230], [-190, -250]], [[172, -218], [184, -234], [190, -254]], [[-150, -274], [-158, -292], [-158, -310]], [[158, -278], [166, -296], [166, -314]]]) };
+// a small fist, but a very angry one
+POSES.fist_0 = { body: { x: -4, y: -2, rot: -2 }, farArm: [[40, -96], [92, -100], [126, -130], [116, -172]], farHand: { kind: 'pump', turn: 2, front: 1, s: .56 }, nearArm: [[-50, -92], [-96, -106], [-128, -86], [-112, -50]], ledge: [[-116, -1, .58]],
+  head: { mood: 'angry', x: -10, y: 2, rot: 5, x2: { swing: 6, fly: 6, hat: [22, -336, 8], lock: 8 } }, fx: () => swish([[[166, -204], [176, -220], [176, -240]], [[180, -184], [194, -198], [198, -216]], [[72, -196], [66, -212], [68, -226]]]) };
+POSES.fist_1 = { body: { x: -2, y: 5, rot: 1, sy: .97 }, farArm: [[42, -90], [98, -82], [136, -100], [128, -140]], farHand: { kind: 'pump', turn: 20, front: 1, s: .56 }, nearArm: [[-48, -88], [-96, -100], [-128, -82], [-112, -50]], ledge: [[-116, -1, .58]],
+  head: { mood: 'angry', x: -4, y: 13, rot: 9, x2: { jaw: 16, swing: -6, fly: -4, hat: [22, -330, 6], lock: -6 } }, fx: () => swish([[[178, -152], [188, -168], [188, -188]], [[86, -172], [80, -186], [82, -200]]]) };
 // the first frame of the toss with the eyes shut
 POSES.blink = { ...POSES.cook_0, head: { ...POSES.cook_0.head, x2: { ...POSES.cook_0.head.x2, shut: 'blink' } } };

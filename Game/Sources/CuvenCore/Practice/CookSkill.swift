@@ -25,20 +25,20 @@ struct CookSkill {
     var ease = 100
     /// How long a prank may wait for a good moment.
     var patience: Double
-    /// How much he slows down when the other one is far behind: 0 = not at all.
+    /// How much he slows down when the other one is far behind, and in the next match when he has won the last one: 0 = not at all.
     var kindness: Chance
 
     /// The three strengths of the practice.
     static func practice(_ s: PracticeNetwork.Skill) -> CookSkill {
         switch s {
         case .easy:
-            CookSkill(read: 1.9, think: 1.25, reach: 0.6, pass: 3, aim: 0.13, flip: 0.9, forgets: 0.1, ahead: 2, slips: 0.07, notices: 0.5, isOneHanded: true, plansAhead: false,
+            CookSkill(read: 2.3, think: 1.55, reach: 0.8, pass: 3, aim: 0.13, flip: 0.9, forgets: 0.1, ahead: 2, slips: 0.07, notices: 0.5, isOneHanded: true, plansAhead: false,
                       alert: 1.0, surprised: 1.6, watches: 0.4, hits: 0.7, wipe: 3.4, patience: 9, kindness: 1)
         case .normal:
-            CookSkill(read: 0.9, think: 0.6, reach: 0.4, pass: 2, aim: 0.07, flip: 0.5, forgets: 0.04, ahead: 3, slips: 0.025, notices: 0.6, isOneHanded: false, plansAhead: false,
+            CookSkill(read: 1.55, think: 1.03, reach: 0.58, pass: 2, aim: 0.075, flip: 0.55, forgets: 0.04, ahead: 3, slips: 0.025, notices: 0.6, isOneHanded: false, plansAhead: false,
                       alert: 0.7, surprised: 1.05, watches: 0.6, hits: 0.88, wipe: 2.4, patience: 6, kindness: 0.6)
         case .hard:
-            CookSkill(read: 0.5, think: 0.32, reach: 0.31, pass: 2, aim: 0.045, flip: 0.3, forgets: 0.01, ahead: 3, slips: 0.01, notices: 0.8, isOneHanded: false, plansAhead: true,
+            CookSkill(read: 0.8, think: 0.51, reach: 0.46, pass: 2, aim: 0.045, flip: 0.3, forgets: 0.01, ahead: 3, slips: 0.01, notices: 0.8, isOneHanded: false, plansAhead: true,
                       alert: 0.55, surprised: 0.85, watches: 0.75, hits: 0.96, wipe: 1.8, patience: 4, kindness: 0.3)
         }
     }

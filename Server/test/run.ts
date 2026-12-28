@@ -1,10 +1,10 @@
 // Plays phones against each other on a simulated mobile network and checks the rules of the room. About a minute.
 // "node test/run.ts" runs everything, "node test/run.ts gold doors" only the scenarios with these words in their names.
 import * as doors from "./doors.ts";
-import { check, failures, lines, srv, table } from "./kit.ts";
+import { check, failures, lines, phones, srv, table } from "./kit.ts";
 import * as matches from "./matches.ts";
 import { pages } from "./pages.ts";
-import { pure } from "./pure.ts";
+import { examples, pure } from "./pure.ts";
 import * as scenes from "./scenes.ts";
 
 const t0 = performance.now(), times: [string, number][] = [];
@@ -22,6 +22,7 @@ try {
     await f().catch((e: Error) => check("crashed", k, false, e.stack));
     times.push([k, performance.now() - t]);
   }));
+  if (!some.length) examples(phones);
 } finally {
   await srv.stop();
 }

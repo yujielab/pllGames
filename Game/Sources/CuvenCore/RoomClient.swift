@@ -100,12 +100,14 @@ public enum LineEvent: Sendable, Equatable {
     /// `began` = since when this phone has been trying to get in; time asleep does not count.
     private var now = 0.0, began = 0.0, heard = 0.0, spoke = 0.0, quickPings = 0
     private var clock = RoomClock()
-    // What I have done. An action stays in the queue until the room has confirmed it.
+    // What I have done. An action stays in the queue until the room has confirmed it; `sent` = when it went out on the current line.
     struct Action { let n: Int, match: Int, up: Wire.Up; var sent: Double? }
     var queue: [Action] = [], lastNumber = 0
     /// Burgers whose effect on the water has not been told yet: place of the order and quality.
     var uncounted: [Int: Int] = [:]
     var lastPrank = 0
+    /// The latest impact that I have planned for the friend, in ms since the bell, and the match whose final bell has rung here.
+    private var lastHit: Int?, lastDone: Int?
     private var myPose = Wire.Pose(), sentPose: Wire.Pose?, wantsReady: Bool?
 
     /// A match waits so long for somebody who is gone, counted from his last word. The server has the same number (`TIMES.grace`).
@@ -124,7 +126,7 @@ public enum LineEvent: Sendable, Equatable {
         hangUp()
         let t = ticket?.split(separator: ".").map(String.init) ?? [], isMine = t.count == 3 && t[0] == code
         self.chef = chef; self.aid = aid; address = code; mayMake = false; isReturning = false; token = isMine ? t[2] : Self.newToken(); place = isMine ? Int(t[1]) ?? -1 : -1
-        room = nil; events = []; queue = []; lastNumber = 0; uncounted = [:]; lastPrank = 0; wantsReady = nil; clock = RoomClock(); friendPose = Wire.Pose()
+        room = nil; events = []; queue = []; lastNumber = 0; uncounted = [:]; lastPrank = 0; lastHit = nil; lastDone = nil; wantsReady = nil; clock = RoomClock(); friendPose = Wire.Pose()
         state = s; tries = 0; began = now; nextTry = now
     }
     static func newToken() -> String {
@@ -159,7 +161,7 @@ public enum LineEvent: Sendable, Equatable {
         let mail = inbox; inbox = []
         for m in mail where m.visit == visit { read(m.mail, at: arrival) }
         clock.step(dt * 1000, smooth: room?.isPlaying ?? false)
-        if isSynced { talk(pause: dt) } else if let asked, now - asked > Double(4 + 2 * min(tries, 2)) { failed(status: 0) }
+        if isSynced { talk(pause: dt) } else if let asked, now - asked > Double(isReturning ? 3 + min(tries, 2) : 4 + 2 * min(tries, 2)) { failed(status: 0) }
         if let t = nextTry, now >= t, !isAsleep { knock() }
         giveUpIfTooLong()
     }
@@ -214,13 +216,17 @@ public enum LineEvent: Sendable, Equatable {
     private func lose(since: Double) {
         hangUp(); clock.restart()
         if state == .online { state = .lost(since: since); events.append(.lost) }
-        isReturning = room?.isPlaying ?? false; tries = 0; began = now; again()
+        isReturning = room?.isPlaying ?? false; tries = 0; began = now; again(after: now)
     }
-    private func again() { let wait = [0.25, 0.5, 1, 2, 4][min(tries, 4)]; tries += 1; nextTry = now + wait * Double.random(in: 0.75 ... 1.25) }
+    /// The next try. An attempt that got stuck in a tunnel has waited long enough already, and while a match runs no pause is longer than two seconds.
+    private func again(after start: Double) {
+        let wait = [0.25, 0.5, 1, 2, room?.isPlaying == true ? 2 : 4][min(tries, 4)] * Double.random(in: 0.75 ... 1.25)
+        tries += 1; nextTry = max(now, start + wait)
+    }
     /// The room has forgotten me or is gone: come in like a newcomer, under the same digits.
     private func reopen() { hangUp(); isReturning = false; mayMake = true; if state == .online { state = .lost(since: now); events.append(.lost) }; nextTry = now }
     private func failed(status: Int) {
-        let known = room != nil; hangUp()
+        let known = room != nil, start = asked ?? now; hangUp()
         switch status {
         case 404: if known, isReturning || !mayMake { reopen() } else { end(.noRoom) }
         case 409: end(.full)
@@ -230,7 +236,7 @@ public enum LineEvent: Sendable, Equatable {
         case 400 ..< 500: end(.server)
         default:
             if state == .closed(.updateFriend) { nextTry = now + 5 }
-            else if known || tries < 3 && now - began < 8 { again() } else { end(status == 0 ? .offline : .server) }
+            else if known || tries < 3 && now - began < 8 { again(after: start) } else { end(status == 0 ? .offline : .server) }
         }
     }
     /// Longer away than the match waits: it is over without a winner, unless the final bell came first; then only the room knows how it ended.
@@ -254,9 +260,15 @@ public enum LineEvent: Sendable, Equatable {
         if now - heard > limit { return lose(since: heard) }
         if quickPings > 0 { if now - spoke >= 0.12 { quickPings -= 1; send(.ping(c: stamp)) } }
         else if now - spoke >= (isPlaying ? 1 : 4) || myPose != sentPose && now - spoke >= 0.25 { sentPose = myPose; send(.pose(c: stamp, act: myPose.a, layers: myPose.b, patties: myPose.g)) }
-        if let s = queue.first?.sent, now - s > 2.5 { sendQueue() }
+        if let s = queue.first?.sent, now - s > 2.5 { sendQueue(again: true) }
     }
-    private func sendQueue() { for i in queue.indices.prefix(12) { queue[i].sent = now; line?.send(queue[i].up.text) } }
+    /// Says something in the next tick: the room waits for a word from the shop under water before it ends the match.
+    func speakUp() { quickPings = max(quickPings, 1); spoke = 0 }
+    /// Not more than twelve unconfirmed actions are on their way, and none ever overtakes another: the room wants their numbers without a gap.
+    private func sendQueue(again: Bool = false) {
+        if again { for i in queue.indices { queue[i].sent = nil } }
+        for i in queue.indices.prefix(12) where queue[i].sent == nil { queue[i].sent = now; line?.send(queue[i].up.text) }
+    }
 
     // MARK: What the room says
 
@@ -265,15 +277,15 @@ public enum LineEvent: Sendable, Equatable {
         case .pong(let c, let s): clock.measure(sent: Double(c), room: Double(s), received: time * 1000)
         case .pose(let p): friendPose = p
         case .room(let r): take(r, at: time)
-        case .ack(let n, let no): confirm(n, no)
+        case .ack(let n, let no): confirm(n, no); sendQueue()
         default: if isSynced { work(m) }
         }
     }
     private func take(_ new: Wire.Room, at time: Double) {
         let old = room, isFirst = !isSynced
-        clock.hint(Double(new.now), at: time * 1000)
+        clock.hint(Double(new.now), at: time * 1000, wait: asked.map { (time - $0) * 1000 } ?? .infinity)
         queue.removeAll { $0.match != new.m || $0.n <= new.n }
-        if old?.m != new.m { uncounted = [:]; lastPrank = 0 }
+        if old?.m != new.m { uncounted = [:]; lastPrank = 0; lastHit = nil }
         if old?.m != new.m || new.seats[new.other] == nil { friendPose = Wire.Pose() }
         room = new; address = new.code; place = new.you
         if isFirst {
@@ -282,34 +294,44 @@ public enum LineEvent: Sendable, Equatable {
             state = .online
         }
         events += Changes.between(old, new, mine: uncounted)
-        if let g = new.g { lastPrank = max(lastPrank, g.air.map(\.p).max() ?? 0); uncounted = uncounted.filter { $0.key == Referee.golden ? g.gold.w == -1 : $0.key >= g.next[new.you] } }
-        if isFirst { sendQueue() }
+        if let g = new.g { remember(g.air); lastPrank = max(lastPrank, g.air.map(\.p).max() ?? 0); uncounted = uncounted.filter { $0.key == Referee.golden ? g.gold.w == -1 : $0.key >= g.next[new.you] } }
+        sendQueue(again: isFirst)
         if let w = wantsReady { if new.isPlaying || new.seats[new.you]?.rdy == w { wantsReady = nil } else if isFirst { send(.ready(match: new.m, on: w)) } }
     }
+
+    func remember(_ air: [Wire.Flight]) { for f in air where f.from == me.rawValue { lastHit = max(lastHit ?? f.hit, f.hit) } }
 
     // MARK: Actions
 
     /// Changes my cook or my life ring in the room. Takes "ready" back.
     public func pick(chef: Int, aid: Bool? = nil) {
-        self.chef = chef; self.aid = aid ?? self.aid; wantsReady = nil
+        self.chef = chef; self.aid = aid ?? self.aid; wantsReady = false
         if isSynced { send(.pick(chef: chef, aid: self.aid)) }
     }
     /// After a match it means "again".
     public func ready(_ on: Bool) { wantsReady = on; if isSynced, let r = room { send(.ready(match: r.m, on: on)) } }
+    /// True from the tap on and as long as the match runs, although the room takes everybody's "ready" back at its start.
+    public var isReady: Bool { room?.isPlaying == true || (wantsReady ?? room?.seats[me.rawValue]?.rdy ?? false) }
     private func act(_ make: (_ n: Int, _ match: Int) -> Wire.Up) {
         guard let r = room, r.isPlaying else { return }
         lastNumber += 1; let up = make(lastNumber, r.m)
-        queue.append(Action(n: lastNumber, match: r.m, up: up, sent: isSynced ? now : nil)); if isSynced { line?.send(up.text) }
+        queue.append(Action(n: lastNumber, match: r.m, up: up)); if isSynced { sendQueue() }
     }
     /// The bell. `order` = place in the list of orders, `Referee.golden` for the golden one.
     public func serve(order: Int, quality: Int) {
         guard let t = matchTime else { return }
         uncounted[order] = quality; act { .serve(n: $0, match: $1, order: order, quality: quality, at: max(0, Int(t))) }
     }
+    /// A prank that I throw now would not arrive in time any more. Once true, it stays true for this match.
+    public var arePranksOver: Bool {
+        guard let g = room?.g, let t = matchTime else { return false }
+        var r = Rules.standard; r.match.length = g.dur
+        return t > 0 && Referee.impact(at: Int(t + (roundTrip ?? 100) / 2) + 50, last: lastHit, r) == nil          // the room hears of it a moment later
+    }
     public func throwPrank(token: Int) { act { .prank(n: $0, match: $1, token: token) } }
     public func answer(_ prank: Int, countered: Bool) { act { .parry(n: $0, match: $1, prank: prank, countered: countered) } }
-    /// My final bell rang and everything before it has been sent.
-    public func done() { if !queue.contains(where: { if case .done = $0.up { true } else { false } }) { act { .done(n: $0, match: $1) } } }
+    /// My final bell rang and everything before it has been sent. Said once per match, however often it is called.
+    public func done() { if let m = room?.m, m != lastDone, room?.isPlaying == true { lastDone = m; act { .done(n: $0, match: $1) } } }
     /// What the friend sees of me, in the lobby as well as in the match. Call it as often as you like; it is sent when it changes, at most four times a second.
     public func pose(act: Int, layers: Int, patties: Int) { myPose = Wire.Pose(a: min(31, max(0, act)), b: min(15, max(0, layers)), g: min(4, max(0, patties))) }
 

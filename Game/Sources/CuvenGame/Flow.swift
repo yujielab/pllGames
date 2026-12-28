@@ -25,6 +25,8 @@ public final class Flow {
     /// Where I was when the system closed the app; until the room has answered.
     enum Return { case room, match }
     var returning: Return?
+    /// From the start of the app until my screen is there: the curtain waits for it, so that the title does not flash up in between.
+    var isComingBack: Bool { returning != nil || soon != nil }
     /// Whoever comes to a friend who is waiting already has said "ready" by coming: the stamp falls after a moment. "Not yet" or another cook takes that back.
     var isWilling = false
     /// Seconds both of us have been standing in the room, and seconds until the server hears from this phone for the first time.

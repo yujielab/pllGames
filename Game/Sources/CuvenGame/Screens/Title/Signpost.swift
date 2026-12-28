@@ -6,11 +6,12 @@ final class ArrowSign: Button {
     struct Look { let board: Sprite, nail: CGPoint, area: CGRect, tilt: Double, size: CGFloat, room: CGFloat, text: SKColor, rim: SKColor, shift: CGFloat }
     /// Size of the whole board; it is multiplied with the little pop when it appears.
     var zoom: CGFloat = 1 { didSet { setScale(max(0.001, pop.value) * zoom) } }
-    private let hinge = SKNode(), look: Look, seed: Double
-    private var angle: Spring, pop = Spring(0, frequency: 3.4, damping: 0.42), clock = 0.0, calm: Bool
+    private let hinge = SKNode(), look: Look, seed: Double, services: any Services
+    private var angle: Spring, pop = Spring(0, frequency: 3.4, damping: 0.42), clock = 0.0
+    private var calm: Bool { services.reduceMotion }
 
-    init(_ text: String, _ look: Look, seed: Double, calm: Bool, action: @escaping @MainActor () -> Void) {
-        self.look = look; self.seed = seed; self.calm = calm; angle = Spring(look.tilt, frequency: 1.5, damping: 0.13)
+    init(_ text: String, _ look: Look, seed: Double, services: any Services, action: @escaping @MainActor () -> Void) {
+        self.look = look; self.seed = seed; self.services = services; angle = Spring(look.tilt, frequency: 1.5, damping: 0.13)
         let board = look.board.node(at: CGPoint(x: -look.nail.x, y: -look.nail.y))
         let word = Lettering(text, size: look.size, color: look.text, face: .hand, outline: (look.rim, look.size * 0.05), shadow: (look.rim, CGVector(dx: look.size * 0.05, dy: -look.size * 0.07)), maxWidth: look.room)
         word.node.position = CGPoint(x: look.shift - look.nail.x, y: -look.nail.y - 2); word.node.zPosition = 1
@@ -34,37 +35,37 @@ final class ArrowSign: Button {
     }
     func update(_ dt: Double) {
         clock += dt
-        angle.goal = look.tilt + (calm ? 0 : 0.012 * sin(clock * 1.1 + seed * 2.1) + 0.008 * sin(clock * 1.9 + seed)); angle.step(dt)
+        if calm { angle.jump(to: look.tilt) } else { angle.goal = look.tilt + 0.012 * sin(clock * 1.1 + seed * 2.1) + 0.008 * sin(clock * 1.9 + seed); angle.step(dt) }
         hinge.zRotation = angle.value
         if !pop.settled { pop.step(dt); setScale(max(0.001, pop.value) * zoom) }
     }
 }
 
 /// The post on the pier with the three ways into the game. It falls from the sky, sticks in the planks and trembles; the boards slap onto it one after the other.
-/// Units: art units, origin = foot of the post.
+/// Newcomers find a yellow note below the lowest board. Units: art units, origin = foot of the post.
 final class Signpost {
     let node = SKNode()
-    let signs: [ArrowSign]
-    private let pole = SKNode(), calm: Bool, services: any Services
+    let signs: [ArrowSign], note: FirstNote?
+    private let pole = SKNode(), services: any Services
     private var fall = 1.0, tremble = Spring(0, frequency: 4.2, damping: 0.12), wait = 0.0, next = 0, clock = 0.0
+    private var calm: Bool { services.reduceMotion }
     /// Tells when the post hits the planks.
     var landed: (@MainActor () -> Void)?
 
-    init(_ s: any Services, calm: Bool, screen: Screen, host: @escaping @MainActor () -> Void, join: @escaping @MainActor () -> Void, practise: @escaping @MainActor () -> Void) {
-        services = s; self.calm = calm
+    init(_ s: any Services, isNew: Bool, screen: Screen, host: @escaping @MainActor () -> Void, join: @escaping @MainActor () -> Void, practise: @escaping @MainActor () -> Void) {
+        services = s; note = isNew ? FirstNote(services: s, action: practise) : nil
         let dark = Palette.hex(0x7E1B2B), deep = Palette.hex(0x0F3468)
         signs = [
-            ArrowSign(s.say(Say.Title.host), .init(board: .postCoral, nail: CGPoint(x: 12, y: 49), area: CGRect(x: -140, y: -64, width: 290, height: 128), tilt: 0.052, size: 74, room: 218, text: Palette.foam, rim: dark, shift: 10), seed: 1, calm: calm, action: host),
-            ArrowSign(s.say(Say.Title.join), .init(board: .postSea, nail: CGPoint(x: 12, y: 42), area: CGRect(x: -128, y: -64, width: 262, height: 124), tilt: -0.042, size: 62, room: 188, text: Palette.foam, rim: deep, shift: -8), seed: 2, calm: calm, action: join),
-            ArrowSign(s.say(Say.Title.practice), .init(board: .postCream, nail: CGPoint(x: 14, y: 34), area: CGRect(x: -106, y: -66, width: 214, height: 118), tilt: 0.035, size: 50, room: 146, text: Palette.navy, rim: Palette.hex(0xFFF7E4), shift: 8), seed: 3, calm: calm, action: practise),
+            ArrowSign(s.say(Say.Title.host), .init(board: .postCoral, nail: CGPoint(x: 12, y: 49), area: CGRect(x: -140, y: -64, width: 290, height: 128), tilt: 0.052, size: 74, room: 218, text: Palette.foam, rim: dark, shift: 10), seed: 1, services: s, action: host),
+            ArrowSign(s.say(Say.Title.join), .init(board: .postSea, nail: CGPoint(x: 12, y: 42), area: CGRect(x: -128, y: -64, width: 262, height: 124), tilt: -0.042, size: 62, room: 188, text: Palette.foam, rim: deep, shift: -8), seed: 2, services: s, action: join),
+            ArrowSign(s.say(Say.Title.practice), .init(board: .postCream, nail: CGPoint(x: 14, y: 34), area: CGRect(x: -106, y: -66, width: 214, height: 118), tilt: 0.035, size: 50, room: 146, text: Palette.navy, rim: Palette.hex(0xFFF7E4), shift: 8), seed: 3, services: s, action: practise),
         ]
         let post = Sprite.post.node(); pole.addChild(post); node.addChild(pole)
         for (i, p) in [CGPoint(x: -14, y: 484), CGPoint(x: -2, y: 340), CGPoint(x: -14, y: 212)].enumerated() { signs[i].position = p; signs[i].zPosition = CGFloat(3 - i); screen.add(signs[i], to: pole) }
+        if let note { note.position = CGPoint(x: -4, y: 112); note.zPosition = 4; screen.add(note, to: pole); note.hopped = { [weak self] in self?.signs[2].shove(1.6) } }
         node.isHidden = true
     }
     func enter(after s: Double) { wait = s }
-    /// The place of a board's lower edge in the coordinates of `node`.
-    func below(_ i: Int) -> CGPoint { CGPoint(x: signs[i].position.x, y: signs[i].position.y + signs[i].area.minY) }
 
     func update(_ dt: Double) {
         clock += dt
@@ -78,8 +79,9 @@ final class Signpost {
         }
         if fall == 0, next < signs.count, clock > 0.16 + 0.1 * Double(next) {
             signs[next].appear(); tremble.velocity += next % 2 == 0 ? 0.5 : -0.5; services.play("land_\(3 - next)", volume: 0.5, rate: 1, pan: 0.4); next += 1
+            if next == signs.count { note?.run(.sequence([.wait(forDuration: 0.35), .call { [weak self] in self?.note?.appear(); self?.services.play("ui_page", volume: 0.5, rate: 1.3, pan: 0.4) }])) }
         }
-        tremble.step(dt); if !calm { pole.zRotation = tremble.value * 0.35 }
-        signs.forEach { $0.update(dt) }
+        tremble.step(dt); pole.zRotation = calm ? 0 : tremble.value * 0.35
+        signs.forEach { $0.update(dt) }; note?.update(dt)
     }
 }

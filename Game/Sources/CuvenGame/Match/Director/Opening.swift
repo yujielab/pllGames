@@ -6,19 +6,17 @@ struct Opening {
     typealias Shot = CameraRig.Shot
     /// Seconds of the match clock.
     static let start = -3.7
-    /// The middle of the rival's window sill, in units from the middle of the picture.
-    var sill: CGPoint
-    /// Half of the window in units.
-    var half: CGSize
+    let bay: BayFrame
 
     /// Moments and places of the camera. In between it runs along a smooth curve.
+    /// The shop stays on the right side of the picture, because the big numbers of the countdown stand in the middle: his grin must not be covered.
     private var keys: [(at: Double, shot: Shot)] {
-        let x = Double(sill.x), y = Double(sill.y), close = min(1.9, Double(half.width) / 420)
+        let x = Double(bay.sill.x), y = Double(bay.sill.y), wide = Double(bay.half.width), close = min(1.9, wide / 420), aside = { (part: Double, zoom: Double) in part * wide / zoom }
         return [
-            (Self.start, Shot(x: x - 420, y: 640, zoom: 0.96, roll: 0.035)),
-            (-2.75, Shot(x: x - 170, y: 330, zoom: 1.12, roll: -0.022)),
-            (-2.05, Shot(x: x + 14, y: y + 104, zoom: close * 0.93, roll: 0)),
-            (-1.3, Shot(x: x + 4, y: y + 100, zoom: close, roll: 0.008)),
+            (Self.start, Shot(x: x - aside(0.52, 0.96), y: 640, zoom: 0.96, roll: 0.035)),
+            (-2.75, Shot(x: x - aside(0.5, 1.12), y: 330, zoom: 1.12, roll: -0.022)),
+            (-2.05, Shot(x: x - aside(0.47, close * 0.93), y: y + 104, zoom: close * 0.93, roll: 0)),
+            (-1.3, Shot(x: x - aside(0.45, close), y: y + 100, zoom: close, roll: 0.008)),
             (-0.34, Shot(x: 0, y: -10, zoom: 0.965, roll: -0.004)),
             (0, .rest),
         ]
@@ -37,12 +35,12 @@ struct Opening {
     /// Where a sheet at this depth must lie to be seen at `p` in the first picture, given in halves of the window.
     func beneath(_ p: CGPoint, depth: Double) -> CGPoint {
         let s = keys[0].shot, gap = 1 - (1 - 1 / s.zoom) * depth
-        return CGPoint(x: Double(p.x * half.width) * gap + s.x * depth, y: Double(p.y * half.height) * gap + s.y * depth)
+        return CGPoint(x: Double(p.x * bay.half.width) * gap + s.x * depth, y: Double(p.y * bay.half.height) * gap + s.y * depth)
     }
     /// Our counter comes up from below at the end, a little too high, and settles.
     func counter(at clock: Double) -> Shot {
-        let t = Ease.ramp(clock, -0.98, -0.06), below = Double(half.height) * 1.5
-        return Shot(y: -below * (1 - Ease.back(t, 0.9)), zoom: 1 + 0.35 * (1 - Ease.out(t)))
+        let t = Ease.ramp(clock, -0.98, -0.06)
+        return Shot(y: -bay.below(1.35) * (1 - Ease.back(t, 0.9)), zoom: 1 + 0.35 * (1 - Ease.out(t)))
     }
 }
 

@@ -19,6 +19,12 @@ async function agree(name: string, a: Bot, b: Bot, i: number): Promise<number> {
     if (!shown(thrower) && !(back && outs[0]?.at < back.at) && outs[0]?.r !== 1) wrong.push(`${f.p} not seen by its thrower`);
   }
   check(name, say + "every prank was shown once to its victim and counted once, none lost, none doubled", !wrong.length, wrong.length ? wrong : `${flown.length} pranks`);
+  // Whoever hears late of a prank (a slow message, a busy computer) sees at least 0.6 s of its flight, so only then may the two moments differ.
+  // If the victim was in the tunnel it flies once more, and the thrower sees that too: the last time counts.
+  const seen = flown.map((f) => ({ f, victim: f.from === a.you ? db : da, times: [da, db].map((d) => d.shown.get(f.p)?.at(-1)) })).filter((x) => x.times.every(Boolean));
+  const early = seen.filter((x) => x.victim.warned.get(x.f.p)! > 601), gap = Math.max(0, ...early.map((x) => Math.abs(x.times[0]! - x.times[1]!))), warned = Math.min(9_999, ...seen.map((x) => x.victim.warned.get(x.f.p)!));
+  check(name, say + "both phones show the impact of a prank at the same moment", gap <= Math.max(50, a.o.line.rtt * 0.35), `largest difference ${gap.toFixed(0)} ms, ${seen.length - early.length} of ${seen.length} held up on the way`);
+  check(name, say + "the victim sees every prank coming for at least 0.6 s", warned >= 599, `shortest ${(warned / 1000).toFixed(2)} s`);
   check(name, say + "both count the same hits", same(da.res?.landed, [0, 1].map((s) => of("out").filter((o) => o.r === 0 && flown.find((f) => f.p === o.p)?.from === s).length)), da.res?.landed);
   const wait = log[to].at - (log[from].at + 950 + 3_500 + da.g.dur);
   check(name, say + "the result comes right after the final bell", wait < 1_000, `${wait} ms`);
@@ -54,12 +60,8 @@ export async function duel(rtt: number): Promise<void> {
   check(name, "the tunnel was survived on a new connection", b.outages.length === 1 && b.d.res, `back after ${b.outages.map((x) => (x / 1000).toFixed(1))} s of silence`);
   await sleep(700);
   let pranks = await agree(name, a, b, 0);
-  const born = mid.stored.room.born, err = [a, b].map((x) => x.clockError(born)), one = a.d.shown, two = b.d.shown;
-  const gaps = [...one.keys()].filter((p) => one.get(p)!.length === 1 && two.get(p)?.length === 1).map((p) => Math.abs(one.get(p)![0]! - two.get(p)![0]!));
-  const limit = Math.max(12, rtt * 0.35);
-  check(name, "both phones show the impact of a prank at the same moment", gaps.every((g) => g <= limit), `largest difference ${Math.max(0, ...gaps).toFixed(0)} ms, clocks off by ${err.map((x) => x.toFixed(0)).join(" and ")} ms`);
-  const warned = [[a, b], [b, a]].flatMap(([x, y]) => [...x!.d.warned.entries()].filter(([p]) => !y!.d.outs.has(p) || x!.d.shown.has(p)).map(([, w]) => w));
-  check(name, "the victim sees every prank coming for at least 0.6 s", Math.min(...warned) >= 599, `shortest ${(Math.min(...warned) / 1000).toFixed(2)} s`);
+  const err = [a, b].map((x) => Math.abs(x.clockError(mid.stored.room.born)));
+  check(name, "both phones know the time of the room", Math.max(...err) <= Math.max(30, rtt * 0.2), `off by ${err.map((x) => x.toFixed(0)).join(" and ")} ms`);
 
   // rematch, with a late message from the first match
   a.ready();

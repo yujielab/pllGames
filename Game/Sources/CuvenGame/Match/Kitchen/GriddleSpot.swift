@@ -16,6 +16,8 @@ final class GriddleSpot {
     private var hot = Spring(0, frequency: 1.2, damping: 1), sooty = Spring(0, frequency: 1.2, damping: 1), bright = Spring(0, frequency: 2, damping: 0.8)
     /// The lesson wants the player to look here.
     var isWanted = false
+    /// There is no fire under it any more.
+    var isCold = false
     private var stage: Kitchen.Patty.Stage?, last = -1.0, age = 0.0, ghost: (picture: Sprite, left: Double)?
 
     init(seed: Double) {
@@ -143,6 +145,7 @@ final class GriddleSpot {
     }
     private func raise(_ f: (level: Double, mood: Flagpole.Mood), _ dt: Double, _ calm: Bool) { flag.update(dt, level: f.level, mood: f.mood, calm: calm) }
     private func vapour(_ dt: Double) {
+        if isCold { hot.goal = 0; sooty.goal = 0; fat.isHidden = true }
         hot.step(dt); sooty.step(dt)
         steam.isHidden = hot.value < 0.02; steam.alpha = hot.value; steam.show(Sprite.steam[Int(time * 6) % 4]); steam.position.y = 36 + hop.height
         fume.isHidden = sooty.value < 0.02; fume.alpha = min(1, sooty.value); fume.show(Sprite.smoke[Int(time * 8) % 4]); fume.setScale(0.62 + 0.38 * sooty.value)

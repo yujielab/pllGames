@@ -26,7 +26,9 @@ final class RoomCourse: Course {
     private var news: [RoomClient.Event] = [], rest = 0.0
     /// Pranks on their way to me that I cannot see yet.
     private var flights: [Wire.Flight] = []
-    private var hints: Hints!
+    private(set) var hints: Hints!
+    /// Seconds since I have made my last face, and whether my friend is making one right now.
+    private var sinceFace = 99.0, isTeased = false
     private var result: Wire.Result?, sinceBell = 0.0, sinceEnd = 0.0, isDone = false, isGone = false
 
     init(_ c: RoomClient, practice p: PracticeRoom?) { client = c; practice = p }
@@ -67,7 +69,7 @@ final class RoomCourse: Course {
         rest -= dt; while rest <= 0, !news.isEmpty, result == nil { hear(news.removeFirst()) }
         guard result == nil, let g = client.room?.g else { return }
         watchLines(); callGold(g); readRoom(g); startFlight()
-        client.pose(act: act.rawValue, layers: table.kitchen.layers.count, patties: table.kitchen.spots.count { $0 != nil })
+        sinceFace += dt; client.pose(act: sinceFace < Table.tease ? Self.teases : act.rawValue, layers: table.kitchen.layers.count, patties: table.kitchen.spots.count { $0 != nil })
         if table.clock >= length { settle(dt) }
         if news.isEmpty, let r = g.res { finish(r) }                                  // the report came before this screen was there
     }
@@ -100,6 +102,7 @@ final class RoomCourse: Course {
             if isNew, !isFirst { match.say(.floatFull(slot: i, table.floats[i].kind)) }
         }
         table.rivalFloats = g.fill[1 - seat].count { $0 >= 100 }; table.pose = client.friendPose; table.ping = client.roundTrip
+        let teases = table.pose.a == Self.teases; if teases, !isTeased { match.say(.teased(by: .rival)) }; isTeased = teases
     }
 
     // MARK: Orders
@@ -184,6 +187,16 @@ final class RoomCourse: Course {
         client.answer(d.flight.p, countered: d.outcome == .countered)
         let leg = d.flight.leg + 1
         if d.kind == .fish, d.outcome == .countered, leg < rules.pranks.fish.legs, Referee.impact(at: now, last: nil, leg: leg, rules) != nil { match.say(.thrown(.fish, by: .me, slot: nil, leg: leg)) }
+    }
+
+    // MARK: Faces
+
+    /// What the other phone is told while a cook makes a face, see `Act`.
+    private static let teases = 7
+    /// My cook thumbs his nose at my friend, who sees it in his window. A pause between two of them, else they would be one long face over there.
+    func tease() {
+        guard result == nil, !table.isOffline, !table.isRivalAway, sinceFace > Table.tease + 0.4 else { return }
+        sinceFace = 0; match.say(.teased(by: .me))
     }
 
     // MARK: Somebody is away

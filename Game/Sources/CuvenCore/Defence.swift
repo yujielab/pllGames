@@ -1,18 +1,24 @@
 /// What the player does against a prank that has arrived. One value per prank, fed with time and fingers; the views draw it.
-/// Gull: tap him. Ink: rub it off. Wave: put any finger down and keep it there. Fish: touch it and it flies back.
+/// Gull: tap him. Ink: rub it off. Wave: hold on to anything until it has broken. Fish: touch it and it flies back.
 /// Whoever hears of a prank too late, because the line was slow, still gets the whole window.
+/// Gull and fish want the right moment: whoever touches them while they are still in the air startles them, and they are out of reach for a while.
+/// So a quick eye helps and drumming with the fingers does not.
 public struct Defence: Sendable {
     public enum Outcome: Sendable, Equatable { case countered, hit }
     public let kind: Prank, flight: Wire.Flight
     /// Seconds since the impact, negative while it is still flying towards us.
     public internal(set) var age: Double
-    /// 0...1: how far the counter-move has got (ink rubbed off, seconds held).
+    /// 0...1: how far the counter-move has got: ink rubbed off, or how firmly a finger holds on (1 = the wave may come).
     public internal(set) var progress = 0.0
     /// Set once. The ink may still be rubbed off after it has hit.
     public internal(set) var outcome: Outcome?
-    /// Seconds after the impact in which the counter-move works, for the wave: has to begin. A fish gives less time with every leg.
+    /// Seconds after the impact in which the counter-move works. The wave towers over the counter for so long and breaks then. A fish gives less time with every leg.
     public let window: Double
+    /// The gull or the fish has dodged a touch that came too early. Touches do not reach it as long as this is true.
+    public var isStartled: Bool { age < startledUntil }
     private let rules: Rules.Pranks
+    /// A touch a hair before the impact counts from the impact on.
+    private var startledUntil = -Double.infinity, isCaught = false
     /// How long a finger has been down, and how many of the fingers were there before the wave set off: those do not count.
     private var held = 0.0, resting: Int?
 
@@ -21,7 +27,7 @@ public struct Defence: Sendable {
         let k = Prank(rawValue: max(0, min(Prank.allCases.count, flight.k) - 1)) ?? .gull, r = rules.pranks
         kind = k; self.flight = flight; self.rules = r
         age = min(0, matchTime - Double(flight.hit) / 1000)
-        window = Double(k.window(leg: flight.leg, rules) * ease) / 100_000
+        window = Double(max(r.shortest * 100, k.window(leg: flight.leg, rules) * ease)) / 100_000
     }
 
     /// 0...1: how much of the window is gone.
@@ -38,19 +44,21 @@ public struct Defence: Sendable {
     public mutating func step(_ dt: Double, fingersDown: Int) {
         age += dt
         if kind == .wave, outcome == nil { hold(dt, fingersDown) }
+        if isCaught, age >= 0, outcome == nil { counter() }
         if outcome == nil, age >= window, held == 0 { outcome = .hit }
     }
-    /// The wave: a finger that comes down in time holds on for a moment. Fingers that have been resting since before the wave set off do not count.
+    /// The wave: a finger must be down when it breaks, and for a moment at least. Whoever lets go before that has to hold on again.
+    /// Fingers that have been resting since before the wave set off do not count.
     private mutating func hold(_ dt: Double, _ fingers: Int) {
         let old = min(resting ?? fingers, fingers), need = Double(rules.wave.hold) / 1000
         resting = old
         held = fingers <= old ? 0 : held > 0 || age - dt < window ? held + dt : 0
         progress = min(1, held / need)
-        if held >= need, age >= 0 { outcome = .countered }
+        if held >= need, age >= window { outcome = .countered }
     }
-    /// The gull was touched.
+    /// The gull was touched. Call it once for every finger that comes down on him, not for one that rests there.
     public mutating func swat() { touch(.gull) }
-    /// The fish was touched or flicked. Speed makes no difference: a slow child sends it back as well as a fast adult.
+    /// The fish was touched or flicked. Speed makes no difference: a slow child sends it back as well as a fast adult. Once for every finger, as with the gull.
     public mutating func flick(speed: Double = 0) { touch(.fish) }
     /// A finger rubbed over the ink, distance in parts of the window's height.
     public mutating func rub(_ distance: Double) {
@@ -58,7 +66,14 @@ public struct Defence: Sendable {
         progress = min(1, progress + distance * 1000 / Double(rules.ink.wipe))
         if progress >= 1, outcome == nil { outcome = .countered }
     }
-    private mutating func touch(_ k: Prank) { if kind == k, age >= 0, outcome == nil { progress = 1; outcome = .countered } }
+    private mutating func touch(_ k: Prank) {
+        guard kind == k, outcome == nil, !isCaught else { return }
+        if age < -Double(rules.early) / 1000 { startledUntil = age + Double(rules.startled) / 1000 }
+        else if isStartled { return }
+        else if age < 0 { isCaught = true }
+        else { counter() }
+    }
+    private mutating func counter() { progress = 1; outcome = .countered }
 }
 
 extension Prank {

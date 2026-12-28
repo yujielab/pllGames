@@ -30,7 +30,7 @@ public final class Director: MatchPart {
         close.goal = table.isHighTide ? 1 : 0; lean.goal = table.tide; let c = close.step(dt), l = lean.step(dt), sway = 0.6 + 0.6 * c
         var shot = CameraRig.Shot(x: 7 * sin(time * 0.31) * sway, y: 4 * sin(time * 0.43 + 1) * sway + 6 * c, zoom: 1.006 + 0.006 * sin(time * 0.27) + 0.03 * c, roll: -0.009 * l + 0.0035 * sin(time * 0.5) * sway), stance = CameraRig.Shot.rest
         if table.clock < 0, end == nil {
-            let o = Opening(sill: frame.sill, half: frame.half)
+            let o = Opening(bay: frame)
             shot = .mix(o.shot(at: table.clock), shot, Ease.ramp(table.clock, -0.34, 0)); stance = o.counter(at: table.clock)
         }
         guide.update(dt, clock: table.isCalm ? 0 : table.clock, sill: frame.sill, half: frame.half)
@@ -44,7 +44,7 @@ public final class Director: MatchPart {
             // towards the shop that goes down; my kitchen leaves the picture
             let go = Ease.inOut(Ease.ramp(t, 0.1, 1.15)), slow = Ease.ramp(t, 1.15, 3.2)
             shot = .mix(shot, CameraRig.Shot(x: x + 40, y: y + 60 - 34 * slow, zoom: min(1.75, Double(frame.half.width) / 470) + 0.08 * slow, roll: 0.02), go)
-            stance = CameraRig.Shot(y: -h * 1.7 * Ease.into(Ease.ramp(t, 0.1, 0.95)), zoom: 1 + 0.25 * go)
+            stance = CameraRig.Shot(y: -frame.below(1.25) * Ease.into(Ease.ramp(t, 0.1, 0.95)), zoom: 1 + 0.25 * go)
         } else if e.isKnockOut {
             // my own kitchen sinks, and he laughs over there; the water stops just below his window
             let down = Ease.inOut(Ease.ramp(t, 0.15, 2.8)); stance = CameraRig.Shot(y: -h * 0.3 * down, roll: -0.045 * Ease.ramp(t, 0.1, 1.6) + 0.008 * sin(time * 2.2))
@@ -53,7 +53,7 @@ public final class Director: MatchPart {
         } else if e.winner == .rival {
             // away from my counter and over the water: he has every reason to laugh
             let go = Ease.inOut(Ease.ramp(t, 0.4, 2.3)); shot = .mix(shot, CameraRig.Shot(x: x + 10, y: y + 50, zoom: min(1.6, Double(frame.half.width) / 520), roll: 0.012), go)
-            stance = CameraRig.Shot(y: -h * 1.5 * Ease.into(Ease.ramp(t, 0.4, 1.9)), zoom: 1 + 0.12 * go)
+            stance = CameraRig.Shot(y: -frame.below(1.12) * Ease.into(Ease.ramp(t, 0.4, 1.9)), zoom: 1 + 0.12 * go)
         } else {
             let go = Ease.inOut(Ease.ramp(t, 0.25, 2.6)); shot = .mix(shot, CameraRig.Shot(x: x * 0.6, y: y * 0.5 + 20, zoom: 1.16), go)
         }

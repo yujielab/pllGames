@@ -32,6 +32,8 @@ protocol Course: AnyObject {
     func allows(_ p: Place) -> Bool
     /// The finger has left this crate or bottle. False = it was a mistake, the food goes back.
     func letsGo(_ f: Food) -> Bool
+    /// The player has poked the cook over there.
+    func tease()
     /// Something has happened in the room of this match.
     func room(_ e: RoomClient.Event)
     /// The menu button or the back key.
@@ -50,6 +52,7 @@ extension Course {
     func touched() {}
     func allows(_ p: Place) -> Bool { true }
     func letsGo(_ f: Food) -> Bool { true }
+    func tease() {}
     func room(_ e: RoomClient.Event) {}
     func openMenu() {}
     func active(_ on: Bool) {}

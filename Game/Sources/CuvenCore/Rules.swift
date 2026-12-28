@@ -22,11 +22,14 @@ public struct Rules: Codable, Sendable, Equatable {
         public struct Gull: Codable, Sendable, Equatable { public var window: Int }
         public struct Ink: Codable, Sendable, Equatable { public var window, stays, wipe: Int }
         public struct Wave: Codable, Sendable, Equatable { public var window, hold, rocks: Int }
-        public struct Fish: Codable, Sendable, Equatable { public var window, faster, shortest, legs, stun: Int }
+        /// Every leg gives `faster` less time to touch it, down to `shortest`. The first flight back takes `back`, every further one `sooner` less, down to `least`.
+        public struct Fish: Codable, Sendable, Equatable { public var window, faster, shortest, legs, stun, back, sooner, least: Int }
         /// Percent. Every player has his own share of the usual time to counter a prank, see `Referee.ease`.
         public struct Ease: Codable, Sendable, Equatable { public var start, countered, hit, least, most: Int }
         /// `last` = no impact in the last ms of the match. `answer` = whoever says nothing for so long after the impact was hit.
-        public var kinds: [String], start, flight, gap, last, answer: Int, ease: Ease, gull: Gull, ink: Ink, wave: Wave, fish: Fish
+        /// `shortest` = no window is shorter than that, whatever the own share is. `early` = a touch so little before the impact still counts;
+        /// an earlier one startles gull and fish for `startled`.
+        public var kinds: [String], start, flight, gap, last, answer, shortest, early, startled: Int, ease: Ease, gull: Gull, ink: Ink, wave: Wave, fish: Fish
     }
     /// Percent of the usual numbers.
     public struct LifeRing: Codable, Sendable, Equatable { public var perfect, good, reach, window: Int }

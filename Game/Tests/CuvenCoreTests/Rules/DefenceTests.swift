@@ -9,12 +9,34 @@ import Testing
 
     // MARK: Gull and fish
 
+    private func touch(_ d: inout Defence) { d.swat(); d.flick() }
+    /// The prank is `age` seconds behind its impact.
+    private func arrived(_ k: Prank, _ age: Double, ease: Int = 100) -> Defence { var d = prank(k, ease: ease); d.step(1.8 + age, fingersDown: 0); return d }
+
     @Test(arguments: [Prank.gull, .fish]) func aTouchInTimeSendsItBack(kind: Prank) {
-        func touch(_ d: inout Defence) { if kind == .gull { d.swat() } else { d.flick() } }
-        var early = prank(kind); early.step(1.7, fingersDown: 0); touch(&early); #expect(early.outcome == nil)        // it is still in the air
-        early.step(0.2, fingersDown: 0); touch(&early); #expect(early.outcome == .countered && early.isOver)
-        var late = prank(kind); late.step(1.8, fingersDown: 0); late.step(late.window + 0.01, fingersDown: 0)
-        #expect(late.outcome == .hit); touch(&late); #expect(late.outcome == .hit)
+        var d = arrived(kind, 0.1); touch(&d); #expect(d.outcome == .countered && d.isOver && d.progress == 1)
+        d = arrived(kind, 0); touch(&d); #expect(d.outcome == .countered)
+        d = arrived(kind, d.window - 0.01); touch(&d); #expect(d.outcome == .countered)
+        d = arrived(kind, d.window + 0.01); #expect(d.outcome == .hit); touch(&d); #expect(d.outcome == .hit)
+    }
+    @Test(arguments: [Prank.gull, .fish]) func aHairTooEarlyIsGoodEnough(kind: Prank) {
+        var d = arrived(kind, -0.08); touch(&d); #expect(d.outcome == nil && !d.isStartled)                // it is still in the air
+        d.step(0.05, fingersDown: 0); #expect(d.outcome == nil); d.step(0.05, fingersDown: 0); #expect(d.outcome == .countered)
+    }
+    @Test(arguments: [Prank.gull, .fish]) func whoeverIsTooEarlyStartlesIt(kind: Prank) {
+        var d = arrived(kind, -0.3); touch(&d); #expect(d.isStartled && d.outcome == nil)
+        d.step(0.4, fingersDown: 0); touch(&d); #expect(d.isStartled && d.outcome == nil)                   // here, but out of reach
+        d.step(0.21, fingersDown: 0); #expect(!d.isStartled); touch(&d); #expect(d.outcome == .countered)   // one more try, nobody is helpless
+    }
+    /// Drumming on it needs no reaction at all, so it must not be better than a quick eye.
+    @Test(arguments: [Prank.gull, .fish], [5.0, 8, 12]) func drummingIsNoAnswer(kind: Prank, perSecond: Double) {
+        func countered(ease: Int) -> Double? {
+            var d = prank(kind, ease: ease), next = 0.03
+            while d.outcome == nil { d.step(0.01, fingersDown: 0); next -= 0.01; if next <= 0 { touch(&d); next += 1 / perSecond } }
+            return d.outcome == .countered ? d.age : nil
+        }
+        #expect((countered(ease: 130) ?? 0) > 0.35)                            // a slow player gets there in the end
+        if kind == .gull { #expect(countered(ease: 40) == nil) }               // a quick one has no time for it
     }
     @Test func theWrongMoveDoesNothing() {
         var g = prank(.gull); g.step(1.9, fingersDown: 1); g.flick(); g.rub(5); #expect(g.outcome == nil)
@@ -24,12 +46,12 @@ import Testing
     }
     @Test func theFishGetsFasterWithEveryLegButNeverImpossible() {
         let w = (0 ..< 8).map { Prank.fish.window(leg: $0) }
-        #expect(w == w.sorted(by: >) && w.first == 1000 && w.last == 500)
-        #expect(prank(.fish, leg: 3).window == 0.7)
-        let f = (0 ..< 8).map { Referee.flight(leg: $0) }; #expect(f == f.sorted(by: >) && f.allSatisfy { $0 >= 500 })
+        #expect(w == [1300, 1200, 1100, 1000, 900, 800, 700, 600] && prank(.fish, leg: 3).window == 1)
+        #expect((0 ..< 8).map { Referee.flight(leg: $0) } == [1800, 1200, 1000, 800, 700, 700, 700, 700])
     }
     @Test func everybodyHasHisOwnWindow() {
         #expect(abs(prank(.gull, ease: 160).window - 1.44) < 1e-9 && abs(prank(.gull, ease: 60).window - 0.54) < 1e-9)
+        #expect(prank(.fish, leg: 7, ease: 60).window == 0.4)                  // no hand is quicker than that
     }
     @Test func aPrankThatIsHeardOfLateStillGivesTheWholeWindow() {
         var d = prank(.gull, heardAt: 62.5); #expect(d.age == 0 && d.urgency == 0)
@@ -45,13 +67,13 @@ import Testing
         d.rub(0.46); #expect(d.outcome == .countered && d.isOver && d.ink == 0)
     }
     @Test func inkThatStaysTooLongHasHitButDriesByItself() {
-        var d = prank(.ink); d.step(1.8, fingersDown: 0); d.rub(0.3); d.step(2.61, fingersDown: 0)
+        var d = prank(.ink); d.step(1.8, fingersDown: 0); d.rub(0.3); d.step(d.window + 0.01, fingersDown: 0)
         #expect(d.outcome == .hit && !d.isOver && d.ink > 0.6)
-        d.step(3.8, fingersDown: 0); #expect(d.ink > 0 && d.ink < 0.45)        // the last second
+        d.step(6.4 - d.age, fingersDown: 0); #expect(d.ink > 0 && d.ink < 0.45)   // the last second
         d.step(0.6, fingersDown: 0); #expect(d.ink == 0 && d.isOver)
     }
     @Test func inkMayStillBeRubbedOffAfterItHasHit() {
-        var d = prank(.ink); d.step(1.8, fingersDown: 0); d.step(3, fingersDown: 0); d.rub(1)
+        var d = prank(.ink); d.step(1.8, fingersDown: 0); d.step(3.1, fingersDown: 0); d.rub(1)
         #expect(d.outcome == .hit && d.ink == 0 && d.isOver)
     }
     @Test func rubbingBeforeItIsThereDoesNotCount() {
@@ -65,24 +87,26 @@ import Testing
         for p in plan { var rest = p.seconds; while rest > 1e-9 { let dt = min(rest, step); d.step(dt, fingersDown: p.fingers); rest -= dt } }
         return d
     }
-    @Test func aFingerThatComesDownAndHoldsStopsTheWave() {
-        #expect(wave([(2.0, 0), (0.35, 1)]).outcome == .countered)
-        #expect(wave([(1.6, 0), (0.5, 1)]).outcome == .countered)              // a little early is fine: he holds on when it arrives
-        #expect(wave([(2.65, 0), (0.35, 1)]).outcome == .countered)            // just in time, the hold may end after the window
+    // It sets off at 0, is here at 1.8 and breaks at 2.7.
+    @Test func aFingerThatHoldsOnUntilItBreaksStopsTheWave() {
+        #expect(wave([(2.0, 0), (0.6, 1)]).outcome == nil && wave([(2.0, 0), (0.75, 1)]).outcome == .countered)
+        #expect(wave([(1.0, 0), (1.75, 1)]).outcome == .countered)             // early is fine
+        #expect(wave([(2.65, 0), (0.2, 1)]).outcome == nil && wave([(2.65, 0), (0.35, 1)]).outcome == .countered)     // just in time: it curls over while he gets hold
+        #expect(wave([(2.65, 0), (0.2, 1), (0.05, 0)]).outcome == .hit)
         #expect(wave([(2.75, 0), (0.35, 1)]).outcome == .hit)
     }
-    @Test func lettingGoTooEarlyMeansTryingAgain() {
-        #expect(wave([(1.9, 0), (0.2, 1), (0.1, 0)]).outcome == nil)
-        #expect(wave([(1.9, 0), (0.2, 1), (0.1, 0), (0.35, 1)]).outcome == .countered)
-        #expect(wave([(1.9, 0), (0.2, 1), (1, 0)]).outcome == .hit)
+    @Test func lettingGoTooEarlyMeansHoldingOnAgain() {
+        #expect(wave([(1.6, 0), (0.7, 1), (0.1, 0)]).outcome == nil)
+        #expect(wave([(1.6, 0), (0.7, 1), (0.1, 0), (0.35, 1)]).outcome == .countered)
+        #expect(wave([(1.6, 0), (0.7, 1), (0.5, 0)]).outcome == .hit)          // whoever just goes on stacking gets wet
     }
     @Test func aThumbThatHasBeenRestingAllAlongHoldsNothing() {
         #expect(wave([(3, 1)]).outcome == .hit)                                 // the finger on the lettuce
-        #expect(wave([(2, 1), (0.35, 2)]).outcome == .countered)                // the other hand holds on
-        #expect(wave([(1.9, 1), (0.05, 0), (0.35, 1)]).outcome == .countered)   // let go and hold on again
+        #expect(wave([(2, 1), (0.75, 2)]).outcome == .countered)                // the other hand holds on
+        #expect(wave([(1.9, 1), (0.05, 0), (0.8, 1)]).outcome == .countered)    // let go and hold on again
     }
     @Test(arguments: [1.0 / 120, 1.0 / 60, 0.05, 0.1]) func everyPhoneJudgesTheSame(step: Double) {
-        #expect(wave([(2.1, 0), (0.4, 1)], step: step).outcome == .countered)
+        #expect(wave([(2.1, 0), (0.7, 1)], step: step).outcome == .countered)
         #expect(wave([(3.0, 0), (0.4, 1)], step: step).outcome == .hit)
     }
 

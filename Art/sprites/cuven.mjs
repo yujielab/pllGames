@@ -2,6 +2,7 @@
 import { act, spill, portFace, FRAMES } from '../toon/rivals/acting.mjs';
 import { bust, NOSE } from '../toon/faceoff/bust.mjs';
 import { winner, loser } from '../toon/result/cast.mjs';
+import { mine, crowns } from '../toon/cuven/cast.mjs';
 export function castSprites(w) {
   const o = {}, seq = (n, k, box, draw, more = {}) => { for (let i = 0; i < k; i++) o[`${w}_${n}_${i}`] = { draw: () => draw(i), box, ...more }; };
   for (const [pose, k] of Object.entries(FRAMES)) { const box = [-290, -390, 580, 400]; if (k > 1) seq(pose, k, box, i => act(w, pose, i)); else o[`${w}_${pose}`] = { draw: () => act(w, pose), box }; }
@@ -13,4 +14,5 @@ export function castSprites(w) {
   seq('lose', 2, [-330, -620, 660, 680], i => loser(w, i));
   return o;
 }
-export const sprites = castSprites('cuven');
+export const sprites = { ...castSprites('cuven'), ...mine };
+for (const [n, crown] of Object.entries(crowns)) if (sprites[n]) sprites[n] = { ...sprites[n], points: { ...sprites[n].points, crown } };

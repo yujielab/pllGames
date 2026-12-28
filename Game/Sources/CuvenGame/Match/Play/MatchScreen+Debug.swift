@@ -3,6 +3,7 @@ import CuvenCore
 /// Commands for pictures and tests.
 extension MatchScreen {
     /// tide 0.5 · left 25 · chefs 1 2 · floats gull 0.4 ink 1 · rivalfloats 2 · parcels 2 · ping 600 · hint tomato | bell | spot 2 | nothing
+    /// step <smash|flip|lift|hold|drop|sauce|bell|tide|gull|prank|real> (in the lesson) · tip <smash|flip|lift|hold|drop|bell|send|gull|ink|wave|fish|undo> (in a practice match)
     /// order [golden] BCLTKPhEs · lay 3 | wrong (the next layers lie on the bun at once) · moment <name> [values]
     func debug(_ w: [String]) {
         func number(_ i: Int) -> Double { w.count > i ? Double(w[i]) ?? 0 : 0 }
@@ -24,6 +25,8 @@ extension MatchScreen {
             flush()
         case "hint": kitchen.hint = w.count < 2 ? nil : w[1] == "bell" ? .bell : w[1] == "spot" ? .spot(Int(number(2))) : Food.allCases.first { "\($0)" == w[1] }.map { .crate($0) }
         case "moment": moment(Array(w.dropFirst()))
+        case "step": (course as? LessonCourse)?.debug(w.last ?? "")
+        case "tip": (course as? RoomCourse)?.hints.debug(w.last ?? "")
         case "fx": table.fx.debug(Array(w.dropFirst()))
         default: break
         }
@@ -42,8 +45,8 @@ extension MatchScreen {
     private func served(_ quality: Int, _ w: [String]) {
         var k = Kitchen(); k.begin(Order([.patty])); Self.lay(.patty, in: &k)
         guard case .served(var s) = k.ring() else { return }
-        let lost = 100 - quality, grade: Grade = quality >= 90 ? .superb : quality >= 75 ? .good : quality >= 50 ? .fair : .oops
-        s.quality = quality; s.grade = grade; if !table.kitchen.layers.isEmpty { s.layers = table.kitchen.layers }; s.neatness = w.contains("crooked") ? lost : 0; s.mistakes = w.contains("wrong") ? lost : 0; s.doneness = s.neatness + s.mistakes > 0 ? 0 : lost
+        let lost = 100 - quality
+        s.quality = quality; s.grade = Referee.grade(quality); if !table.kitchen.layers.isEmpty { s.layers = table.kitchen.layers }; s.neatness = w.contains("crooked") ? lost : 0; s.mistakes = w.contains("wrong") ? lost : 0; s.doneness = s.neatness + s.mistakes > 0 ? 0 : lost
         for i in s.layers.indices where s.layers[i].beef != nil { s.layers[i].beef = Kitchen.Beef(loss: s.doneness, look: w.contains("pale") ? .pale : w.contains("dark") ? .dark : .good) }
         say(.served(s))
     }
@@ -56,6 +59,8 @@ extension MatchScreen {
         }
         switch w.first {
         case "opening": say(.opening)
+        case "teased": say(.teased(by: who))
+        case "poked": say(.poked(w.contains("wave") ? .bigWave : w.contains("clock") ? .clock : w.contains("ticket") ? .ticket : w.contains("tray") ? .tray : side.map(Place.porthole) ?? .rivalChef))
         case "count": say(.count(number))
         case "push": table.tide = max(-1, min(1, table.tide + (who == .me ? 0.12 : -0.12))); say(.pushed(by: who, quality: 92, amount: 0.12, golden: false))
         case "lead": say(.lead(who))

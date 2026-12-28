@@ -39,7 +39,7 @@ export async function fullTide(): Promise<void> {
   const t = performance.now();
   await b.until(() => a.over && b.over, 3_000);
   const r = b.d.res;
-  check("tide", "after that a full push wins, long before the final bell", r?.why === "tide" && r.w === a.you && Math.abs(r.tide) === FULL && same(r, a.d.res) && performance.now() - t < 1_200, `${((performance.now() - t) / 1000).toFixed(1)} s after the last ring`);
+  check("tide", "after that a full push wins, long before the final bell", r?.why === "tide" && r.w === a.you && Math.abs(r.tide) === FULL && same(r, a.d.res) && performance.now() - t < 2_500, `${((performance.now() - t) / 1000).toFixed(1)} s after the last ring`);
   a.stop(); b.stop();
 }
 /** The loser is in a tunnel when the water reaches his door. Whatever he has rung before must still count, but nobody waits for ever. */

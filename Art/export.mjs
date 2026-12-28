@@ -11,6 +11,8 @@
 //   at      [x, y] the point that sits on the node's position (default 0, 0)
 //   k       pixels per unit (default 2)
 //   opaque  true for full backgrounds: JPEG, no transparency, not in an atlas
+//   points  { crown: [x, y, tilt, width], neck: [x, y] } places the code needs to know, in the coordinates of the drawing (tilt in degrees, clockwise). In Swift: sprite.mark("crown"),
+//           measured from the registration point, y upwards. Changing them does not draw the picture again.
 // Names that end in _0, _1, ... are the frames of one animation and become one array in Swift.
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import crypto from 'crypto'; import { fileURLToPath, pathToFileURL } from 'url'; import sharp from 'sharp';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -19,7 +21,7 @@ const args = process.argv.slice(2), sheet = args.includes('--sheet'), want = arg
 const groups = fs.readdirSync(path.join(here, 'sprites')).filter(f => /^[a-z0-9]+\.mjs$/.test(f)).map(f => f.slice(0, -4)).filter(g => !want.length || want.some(w => w.split('/')[0] === g));
 const face = (n, file) => `@font-face{font-family:${n};src:url("${pathToFileURL(path.join(here, 'fonts', file)).href}")}`;
 // A phone loads whole pages of an atlas. Pictures that are never on the screen together therefore lie in atlases of their own; everything else goes into the atlas of its group.
-const ATLAS = [[/^(cuven|keel|granny|cook)_(duel|win|lose)(_|$)/, m => `${m[1]}_${m[2]}`], [/^(cuven|keel|granny|cook)_face(_|$)/, () => 'faces'], [/^(title|logo|post)(_|$)/, () => 'title'], [/^poster(_|$)/, () => 'roster'], [/^(duel_(burger|spark)|ferry|room)(_|$)/, () => 'room'],
+const ATLAS = [[/^(cuven|keel|granny|cook)_(duel|win|lose|sunk|end)(_|$)/, m => `${m[1]}_${m[2]}`], [/^(cuven|keel|granny|cook)_face(_|$)/, () => 'faces'], [/^(title|logo|post)(_|$)/, () => 'title'], [/^poster(_|$)/, () => 'roster'], [/^(duel_(burger|spark|gull|question)|ferry|room)(_|$)/, () => 'room'],
   [/^(pier|wreck|raft|score|scoreboat|ribbon|medal|result)(_|$)/, () => 'result'], [/^burger_spin(_|$)/, () => 'burger'],
   [/^(burst|cloud_dust|stars|feather|confetti|star_turn|gull_shadow)(_|$)/, () => 'fx']];
 const atlas = (g, name) => { for (const [r, f] of ATLAS) { const m = name.match(r); if (m) return f(m); } return g; };
@@ -69,7 +71,8 @@ for (const g of groups) {
     const markup = s.draw(); if (/NaN|undefined/.test(markup)) { console.error(`${g}/${name}: NaN or undefined near ${markup.match(/.{50}(NaN|undefined).{30}/s)?.[0]}`); bad++; }
     const hash = crypto.createHash('sha1').update(JSON.stringify([markup.replace(/([a-zA-Z]+)(\d+)(?=["')\-_])/g, '$1'), s.box, s.at, s.k, s.opaque, s.box[2] > TW && tw(s.k ?? 2) !== TW ? tw(s.k) : 3])).digest('hex').slice(0, 12);
     const dir = s.opaque ? path.join(app, 'backgrounds', name + '.imageset') : path.join(app, atlas(g, name) + '.spriteatlas', name + '.imageset'), pic = name + (s.opaque ? '.jpg' : '.png');
-    if (old[name]?.hash === hash && fs.existsSync(path.join(dir, pic))) { now[name] = old[name]; continue; }
+    const [px, py] = s.at ?? [0, 0], marks = s.points && Object.fromEntries(Object.entries(s.points).map(([m, [x, y, tilt = 0, width = 0]]) => [m, [x - px, py - y, -tilt, width].map(v => +v.toFixed(2))]));
+    if (old[name]?.hash === hash && fs.existsSync(path.join(dir, pic))) { const { points, ...rest } = old[name]; now[name] = marks ? { ...rest, points: marks } : rest; continue; }
     while (pool.length < PAGES) await page();
     try {
       const r = await raster(s, markup); fs.mkdirSync(dir, { recursive: true });
@@ -77,7 +80,7 @@ for (const g of groups) {
       else await r.img.png({ palette: true, quality: 92, effort: 8, dither: 1, compressionLevel: 9 }).toFile(path.join(dir, pic));
       json(path.join(dir, 'Contents.json'), { images: [{ filename: pic, idiom: 'universal' }], info });
       if (r.touches) console.error(`${g}/${name}: the drawing is cut off by its box`);
-      now[name] = { ...r.meta, hash }; n++;
+      now[name] = { ...r.meta, hash, ...(marks ? { points: marks } : {}) }; n++;
     } catch (e) { console.error(`${g}/${name}: ${e.message}`); bad++; }
   }
   for (const a of new Set(Object.entries(now).filter(([, m]) => !m.opaque).map(([n]) => atlas(g, n)))) json(path.join(app, a + '.spriteatlas', 'Contents.json'), { info });
@@ -101,13 +104,14 @@ async function contact(g, now) {                                   // every spri
   await sharp({ create: { width: cols * cell, height: rows * cell, channels: 3, background: '#9FD3DA' } }).composite(comp).png().toFile(path.join(out, g + '.png')); console.log(`  sheet: Art/out/${g}.png`);
 }
 function table() {                                                 // the Swift side: one constant per sprite, one array per animation
-  const camel = s => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()), one = new Map(), seq = new Map(), all = new Map();
+  const camel = s => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()), one = new Map(), seq = new Map(), all = new Map(), marks = [];
   for (const f of fs.readdirSync(man).filter(f => f.endsWith('.json')).sort()) for (const [name, m] of Object.entries(JSON.parse(fs.readFileSync(path.join(man, f))))) {
     const a = atlas(f.slice(0, -5), name); if (!m.opaque) (all.get(a) ?? all.set(a, []).get(a)).push(name);
     const code = `Sprite("${name}", ${m.w}, ${m.h}, ${m.ax}, ${m.ay})`, q = name.match(/^(.*)_(\d+)$/); if (one.has(name)) throw new Error(`sprite name used twice: ${name}`); one.set(name, code);
+    for (const [k, v] of Object.entries(m.points ?? {})) marks.push(`        "${name}/${k}": Mark(${v.join(', ')}),`);
     if (q) (seq.get(q[1]) ?? seq.set(q[1], []).get(q[1])).push([+q[2], code]);
   }
   const groups = [...all].sort((a, b) => a[0] < b[0] ? -1 : 1), lines = [...one].filter(([n]) => !/_\d+$/.test(n)).map(([n, c]) => `    static let ${camel(n)} = ${c}`), arr = [...seq].map(([n, l]) => `    static let ${camel(n)}: [Sprite] = [\n${l.sort((a, b) => a[0] - b[0]).map(x => `        ${x[1]},`).join('\n')}\n    ]`);
   fs.writeFileSync(path.join(here, '../Game/Sources/CuvenGame/Sprites.generated.swift'), `// Written by Art/export.mjs. Do not edit.\n// name, width and height in art units, registration point as a SpriteKit anchor.\n\nextension Sprite {\n${[...lines, ...arr].join('\n')}\n
-    /// Names of all pictures of one atlas, for loading them ahead of time.\n    static let groups: [String: [String]] = [\n${groups.map(([g, l]) => `        "${g}": "${l.join(' ')}".split(separator: " ").map(String.init),`).join('\n')}\n    ]\n}\n`);
+    /// Names of all pictures of one atlas, for loading them ahead of time.\n    static let groups: [String: [String]] = [\n${groups.map(([g, l]) => `        "${g}": "${l.join(' ')}".split(separator: " ").map(String.init),`).join('\n')}\n    ]\n    /// Marked places in the pictures, for Sprite.mark.\n    static let marks: [String: Mark] = [${marks.length ? `\n${marks.join('\n')}\n    ` : ':'}]\n}\n`);
 }

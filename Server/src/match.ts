@@ -2,7 +2,7 @@
 // so the tests can play a match in a millisecond. All times are ms since the opening bell.
 import type { Action, Down, Flight, Game, No, Result, Why } from "./protocol.ts";
 import { other } from "./protocol.ts";
-import { Dice, FISH, FULL, GOLDEN, deck, earn, fill, flight, goldenOrder, impact, orders, push, ticket, tide, type Pair, type Rules, type Seat } from "./rules.ts";
+import { Dice, FISH, FULL, GOLDEN, deck, earn, fill, flight, goldenOrder, impact, meets, orders, push, ticket, tide, type Pair, type Rules, type Seat } from "./rules.ts";
 
 const BACK = 400; // a golden burger is dated back at most so far before it arrives
 const WARN = 1_000; // a prank with less time left starts its flight again when its victim comes back
@@ -15,6 +15,7 @@ interface Claim { seat: Seat; at: number; q: number }
 /** Everything about one match. Plain data, so that a copy can be attached to a connection. */
 export interface MatchState extends Omit<Game, "air" | "res"> {
   m: number;
+  ducks: Pair; // how many each of them swims with, from the first bell to the last
   deck: number[];
   dealt: Pair; // how many pranks each seat has taken from the deck
   air: Air[];
@@ -32,10 +33,10 @@ export interface MatchState extends Omit<Game, "air" | "res"> {
 export interface Due { at: number; hard: boolean; run: () => void }
 
 /** A new match: one seed deals orders, golden order and pranks, the same for both. */
-export function deal(m: number, bell: number, seed: number, r: Rules): MatchState {
+export function deal(m: number, bell: number, seed: number, r: Rules, ducks: Pair = [0, 0]): MatchState {
   const dice = new Dice(seed), list = orders(dice, r), gold = goldenOrder(dice, r), at = r.golden.from + dice.pick(r.golden.to - r.golden.from + 1), kinds = deck(dice);
   return {
-    m, at: bell, dur: r.match.length, high: r.match.highTide, orders: list, gold: { at, o: gold, w: -1 }, deck: kinds, dealt: [2, 2],
+    m, ducks, at: bell, dur: r.match.length, high: r.match.highTide, orders: list, gold: { at, o: gold, w: -1 }, deck: kinds, dealt: [2, 2],
     tide: 0, serves: [0, 0], best: [0, 0], landed: [0, 0], next: [0, 0], hand: [[kinds[0]!, kinds[1]!], [kinds[0]!, kinds[1]!]], fill: [[r.pranks.start, 0], [r.pranks.start, 0]],
     air: [], ids: 0, last: [null, null], rang: [null, null], tried: [false, false], claims: [], goldDue: null, full: null, done: [false, false], res: null,
   };
@@ -92,10 +93,10 @@ export class Match {
   }
   private count(seat: Seat, o: number, size: number, q: number, at: number, won: boolean, now: number): void {
     const s = this.s, r = this.r;
-    const by = push(size, q, seat === 0 ? s.tide : -s.tide, at >= s.high, won, r);
+    const by = push(size, q, seat === 0 ? s.tide : -s.tide, at >= s.high, won, [s.ducks[seat], s.ducks[other(seat)]], r);
     s.serves[seat]++;
     s.best[seat] = Math.max(s.best[seat], q);
-    s.fill[seat] = earn(s.fill[seat], fill(q, r));
+    s.fill[seat] = earn(s.fill[seat], fill(q, s.ducks[seat], r));
     s.tide = tide(s.tide, seat, by, at, r);
     if (Math.abs(s.tide) < FULL) s.full = null;
     else s.full ??= now;
@@ -108,19 +109,25 @@ export class Match {
     const s = this.s, k = s.hand[seat][i];
     if (now < 0 || s.fill[seat][i] < 100) return "none";
     if (!friendIsHere) return "away";
-    const a = this.launch(seat, k, 0, now);
+    // Whoever throws while something is flying at him hits it in mid-air: both fall into the sea. The one who has saved himself gets the usual break,
+    // because the impact that was planned for him still counts.
+    const met = s.air.find((a) => a.from !== seat && meets(now, a.hit, a.leg, this.r)), a = met ? this.put(seat, k, 0, now + flight(0, this.r)) : this.launch(seat, k, 0, now);
     if (!a) return "late";
     s.hand[seat][i] = s.deck[s.dealt[seat]++ % s.deck.length]!;
     s.fill[seat][i] = 0;
     this.tell(a);
+    if (met) for (const x of [met, a]) this.land(x, 2);
     return;
   }
   private launch(from: Seat, k: number, leg: number, now: number): Air | null {
     const s = this.s, victim = other(from), hit = impact(now, s.last[victim], leg, this.r);
     if (hit === null) return null;
     s.last[victim] = Math.max(s.last[victim] ?? hit, hit);
-    const a: Air = { p: ++s.ids, k, from, hit, leg, due: hit + this.r.pranks.answer };
-    s.air.push(a);
+    return this.put(from, k, leg, hit);
+  }
+  private put(from: Seat, k: number, leg: number, hit: number): Air {
+    const a: Air = { p: ++this.s.ids, k, from, hit, leg, due: hit + this.r.pranks.answer };
+    this.s.air.push(a);
     return a;
   }
   private tell(a: Air): void { this.say({ t: "prank", ...show(a), hand: this.s.hand, fill: this.s.fill }); }
@@ -131,7 +138,7 @@ export class Match {
     if (a.k === FISH && r === 1 && a.leg + 1 < this.r.pranks.fish.legs) { const b = this.launch(seat, FISH, a.leg + 1, now); if (b) this.tell(b); }
     return;
   }
-  private land(a: Air, r: 0 | 1): void {
+  private land(a: Air, r: 0 | 1 | 2): void {
     const s = this.s;
     s.air.splice(s.air.indexOf(a), 1);
     if (r === 0) s.landed[a.from]++;
@@ -174,7 +181,7 @@ export class Match {
   end(w: Seat | -1, why: Why, gone?: Seat): void {
     const s = this.s;
     if (s.res) return;
-    s.res = { w, why, tide: cut(s.tide), serves: [...s.serves], best: [...s.best], landed: [...s.landed], ...(gone === undefined ? {} : { gone }) };
+    s.res = { w, why, tide: cut(s.tide), serves: [...s.serves], best: [...s.best], landed: [...s.landed], ducks: [0, 0], ...(gone === undefined ? {} : { gone }) };
     s.air = [];
   }
   /** What becomes due. `isHere`: nobody is hit by a prank while his phone is away. `heard`: when each phone has said something last. */

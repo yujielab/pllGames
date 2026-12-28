@@ -1,6 +1,6 @@
 // Food: the stack on the board, the loads of the crane, the patty on the iron, small effects, the layers of the order ticket.
 import { soft, dab, ellipse, shine } from '../lib/toon.mjs';
-import { layer, sauceLine } from '../toon/counter/layers.mjs';
+import { layer, sauceLine, cheddar, eggWhite, yolk, yolkRun } from '../toon/counter/layers.mjs';
 import { squirt } from '../toon/food/squirt.mjs';
 import { STATES, meat, flip, meatShadow } from '../toon/food/states.mjs';
 import { steam, smoke, sizzle, spark, CRUMBS, grease } from '../toon/food/fx.mjs';
@@ -20,3 +20,7 @@ seq('crumb', 4, i => CRUMBS[i](), [-40, -40, 80, 80]); seq('grease', 2, grease, 
 for (const n in MINI) sprites['mini_' + n] = { draw: () => String(MINI[n]()), box: [-75, -35, 150, 70], k: 3 };
 // a line of sauce that grows from the right end, a tenth more with every picture (the whole line is layer_<sauce>), and the stream that feeds it
 for (const n of ['ketchup', 'house', 'mustard']) { seq('sauce_' + n, 9, i => sauceLine(n, (i + 1) / 10), [-160, -60, 320, 140]); seq('squirt_' + n, 2, i => squirt(n, i), [-50, -90, 100, 120]); }
+// cheese that melts (the last picture is layer_cheddar); the egg in parts: white, yolk (origin = where it sits), and the yolk that the next layer has squashed and that runs down in front
+seq('melt', 5, i => under('cheddar') + cheddar(i / 5), [-160, -140, 320, 230]);
+sprites.egg_white = { draw: () => under('egg') + eggWhite(), box: [-160, -140, 320, 230] }; sprites.egg_yolk = { draw: yolk, box: [-60, -60, 150, 120], at: [14, 18] };
+for (let i = 0; i < 4; i++) sprites['egg_run_' + i] = { draw: () => yolkRun((i + 1) / 4), box: [-90, -60, 210, 150], at: [14, 18] };

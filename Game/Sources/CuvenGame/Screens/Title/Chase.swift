@@ -10,23 +10,26 @@ final class Chase {
         init(_ wait: Double, _ act: @escaping @MainActor (Chase) -> Void) { self.wait = wait; self.act = act }
     }
     let node = SKNode()
-    let cuven = Runner(Sprite.titleCuven, phase: 0, shadow: 1), gull = Runner(Sprite.titleGull, phase: 1, shadow: 0.9)
+    let cuven = Runner(Sprite.titleCuven, upset: Sprite.titleCuvenFlee, wake: Sprite.titleCuvenTrail, phase: 0, shadow: 1, crown: CGPoint(x: 60, y: 452))
+    let gull = Runner(Sprite.titleGull, upset: Sprite.titleGullCross, wake: Sprite.titleGullTrail, phase: 1, shadow: 0.9, crown: CGPoint(x: 90, y: 400))
     let services: any Services
-    /// Without wild movement: both run on the spot, nobody dashes, jumps or turns round.
-    var calm: Bool { didSet { if calm != oldValue, hasEntered { settle() } } }
+    /// Without wild movement: both run on the spot, nobody dashes, jumps or turns round. Follows the switch of the player at once.
+    private(set) var calm: Bool
     /// Where the two belong, how far they may roam, and where they are out of sight.
     private(set) var cuvenHome = -434.0, gullHome = 98.0, room = 40.0, leftExit = -1200.0, rightExit = 1200.0
     /// Little things in the air and on the ground.
     let bits = Bits()
-    let brawl = Brawl(), fish = Sprite.fishFly[0].node(scale: 1.5)
+    let brawl = Brawl(), fish = Sprite.fishFly[0].node(scale: 2.1)
     /// The gag that is running, nil = the ordinary chase.
     private(set) var isGag = false
     private var untilGag = 9.0, last = -1, crumb = 0.0, dust = 0.0, step = 0, hasEntered = false
     /// Effects of the house, at a place in the coordinates of `node`.
     var burst: (@MainActor (Effects.Burst, CGPoint, CGFloat) -> Void)?
+    /// Something very heavy has come down on the planks at this x.
+    var thud: (@MainActor (Double) -> Void)?
 
-    init(_ s: any Services, calm: Bool) {
-        services = s; self.calm = calm
+    init(_ s: any Services) {
+        services = s; calm = s.reduceMotion
         gull.node.position.y = -444; cuven.node.position.y = -464; gull.node.zPosition = 2; cuven.node.zPosition = 6; brawl.node.zPosition = 8; bits.node.zPosition = 10; fish.zPosition = 9; fish.isHidden = true
         [gull.node, cuven.node, brawl.node, bits.node, fish].forEach { node.addChild($0) }
         pace()
@@ -82,21 +85,30 @@ final class Chase {
 
     // MARK: Fingers
 
-    /// The gull jumps and scolds, Cuven makes a dash. False = nobody was hit. `p` in stage units.
+    /// The gull jumps and scolds, Cuven gets a fright. False = nobody was hit. `p` in stage units.
     func poke(_ p: CGPoint) -> Bool {
         let q = CGPoint(x: p.x / node.xScale, y: (p.y - node.position.y) / node.yScale)
-        guard !calm, q.y < 90, q.y > -500 else { return false }
-        if abs(q.x - gull.x - 20) < 170 {
-            gull.jump(120, 0.42); gull.stretch.velocity = -3; bits.feather(from: CGPoint(x: gull.x - 60, y: -200)); bits.feather(from: CGPoint(x: gull.x + 40, y: -160))
-            services.play("gull_call_\(Int.random(in: 0 ... 1))", volume: 0.6, rate: .random(in: 0.95 ... 1.1), pan: 0); services.feel(.soft); return true
+        guard q.y < 90, q.y > -500, !node.isHidden else { return false }
+        if !gull.node.isHidden, abs(q.x - gull.x - 20) < 170 {
+            gull.startle(0.6); services.play("gull_call_\(Int.random(in: 0 ... 1))", volume: 0.6, rate: .random(in: 0.95 ... 1.1), pan: 0); services.feel(.soft)
+            if !calm { gull.jump(120, 0.42); gull.stretch.velocity = -3; bits.feather(from: CGPoint(x: gull.x - 60, y: -200)); bits.feather(from: CGPoint(x: gull.x + 40, y: -160)) }
+            return true
         }
-        if abs(q.x - cuven.x) < 230 {
-            cuven.jump(70, 0.3); cuven.stretch.velocity = 3; bits.puff(CGPoint(x: cuven.x - 150, y: -455), 1.2, drift: -500); services.play("flip_\(Int.random(in: 0 ... 1))", volume: 0.5, rate: 1, pan: 0); services.feel(.soft); return true
+        if !cuven.node.isHidden, abs(q.x - cuven.x) < 230 {
+            cuven.startle(0.55); services.play("flip_\(Int.random(in: 0 ... 1))", volume: 0.5, rate: 1, pan: 0); services.feel(.soft)
+            if !calm { cuven.jump(110, 0.38); cuven.stretch.velocity = -3; bits.puff(CGPoint(x: cuven.x - 150, y: -455), 1.2, drift: -500) }
+            return true
         }
         return false
     }
+    /// Something has hit the planks: whoever is on the ground hops.
+    func quake() {
+        guard !calm, !isGag else { return }
+        cuven.jump(34, 0.22); gull.jump(46, 0.26)
+    }
 
     func update(_ dt: Double) {
+        if calm != services.reduceMotion { calm.toggle(); if hasEntered { settle() } }
         [cuven, gull].forEach { $0.update(dt) }; bits.update(dt); brawl.update(dt)
         dust -= dt; crumb -= dt
         if dust <= 0 { dust = calm ? 0.42 : 0.17; step += 1; let r = step % 2 == 0 ? cuven : gull; if r.height < 5, abs(r.x) < 1400, !r.node.isHidden, r.speed > 6 { bits.puff(CGPoint(x: r.x - 130 * r.facing, y: r.node.position.y + 6), .random(in: 0.42 ... 0.62), drift: (calm ? -260 : -640) * r.facing) } }

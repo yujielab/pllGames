@@ -19,7 +19,7 @@ final class Tower {
         /// It does not belong on this burger: a red cross springs up at its edge.
         var isWrong = false { didSet { if isWrong, cross.parent == nil { sprite.addChild(cross); sign = Spring(0, frequency: 3.6, damping: 0.4) } } }
         fileprivate var tilt: Double, sign = Spring(0)
-        fileprivate let cross = Sprite.cross.node(z: 5)
+        fileprivate let cross = Sprite.cross.node(z: 0.95)
 
         init(_ s: Sprite, _ food: Food?, height: Double, offset: Double = 0, side: CGFloat = 1) {
             self.food = food; self.height = height; self.offset = offset; self.side = side; sprite = s.node()

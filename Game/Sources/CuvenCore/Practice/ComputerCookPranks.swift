@@ -27,17 +27,17 @@ extension ComputerCook {
 
     // MARK: Answering
 
-    /// Looks out for what arrives, does something about it if he is quick enough, bears it if he is not.
+    /// Looks out for what is on its way, does something about it if he is quick enough, bears it if he is not.
     mutating func defend(_ dt: Double, _ g: Wire.Game) {
-        if defence == nil, let f = g.air.filter({ $0.from != seat && !answered.contains($0.p) }).min(by: { $0.hit < $1.hit }), time * 1000 >= Double(f.hit) {
-            answered.insert(f.p); defence = Defence(f, matchTime: time, rules: rules, ease: ease)
+        if defence == nil || defence?.outcome != nil, let f = g.air.filter({ $0.from != seat && !answered.contains($0.p) }).min(by: { $0.hit < $1.hit }) {
+            answered.insert(f.p); let d = Defence(f, matchTime: time, rules: rules, ease: ease); defence = d
             let isReady = f.leg > 0 || chance(skill.watches)                 // a fish that comes back surprises nobody
-            reactsAt = time + about(isReady ? skill.alert : skill.surprised)
+            reactsAt = time - d.age + (d.kind == .wave && isReady ? -0.2 : about(isReady ? skill.alert : skill.surprised))         // whoever sees the wave coming holds on in time
         }
         guard var d = defence else { return }
         let wasOpen = d.outcome == nil, acts = time >= reactsAt && !kitchen.isStunned
         let isHolding = kitchen.load.map { !$0.isReleased } ?? false
-        d.step(dt, fingersDown: isHolding || acts && d.kind == .wave ? 1 : 0)
+        d.step(dt, fingersDown: (isHolding ? 1 : 0) + (acts && d.kind == .wave ? 1 : 0))
         if acts, d.outcome == nil || d.kind == .ink { counter(&d, dt) }
         if wasOpen, let o = d.outcome {
             say { .parry(n: $0, match: $1, prank: d.flight.p, countered: o == .countered) }

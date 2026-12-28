@@ -17,6 +17,8 @@ struct ComputerCook {
     private var says: [Wire.Up] = [], match = 0, number = 0
     /// More than 1 = slower than usual: his form today, and what the water does to him.
     private var form = 1.0, mood = 1.0
+    /// Matches he has won more than lost, 0...3: he takes it easier against somebody who keeps losing.
+    private(set) var mercy = 0
     var pace: Double { form * mood }
 
     /// Place of the order on his board, and of the next one from the list.
@@ -60,12 +62,16 @@ struct ComputerCook {
     /// The countdown runs: a clean kitchen, the first order on the board.
     mutating func prepare(match m: Int, _ g: Wire.Game) {
         kitchen = Kitchen(rules: rules); kitchen.warmUp()
-        match = m; time = 0; length = Double(g.dur) / 1000; form = 1 + 0.08 * noise(); mood = 1
+        match = m; time = 0; length = Double(g.dur) / 1000; mood = 1
+        form = (1 + 0.08 * noise()) * (1 + 0.07 * skill.kindness * Double(mercy))
         act = .looks; gold = .silent; following = 0; isDone = false; hasSeenMistake = false
         leftAt = 0; defence = nil; answered = []; fullSince = [nil, nil]
         for i in plan.indices { plan[i] = touchAge() }
         takeOrder(g); rightAt = about(skill.read) * 0.3                      // he has read it during the countdown
     }
+
+    /// The match is over, `winner` = seat, -1 = a draw.
+    mutating func remember(winner: Int) { if winner >= 0 { mercy = max(0, min(3, mercy + (winner == seat ? 1 : -1))) } }
 
     /// Lives on until `t` seconds after the bell. `g` and `other` = what everybody can see. Returns what he tells the referee.
     mutating func live(until t: Double, _ g: Wire.Game, other: Wire.Pose) -> [Wire.Up] {

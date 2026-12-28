@@ -18,7 +18,7 @@ Measure: `python3 Audio/check.py [names] [--sheet out.png] [--strict]`. It print
 
 Interface: ui_tap, ui_back, ui_toggle, ui_key wooden clicks; ui_error double knock; ui_join two notes, D5 and G5; ui_stamp press and lift of a rubber stamp; ui_page; ui_whoosh wave across the screen, densest at 0.45 s.
 
-Kitchen: sizzle_loop, sizzle_start (overlaps the loop), press_0..1, flip_0..1 (scrape 0, whistle 0.12, slap 0.42 s), cue_flip, cue_done, burn, pick_0..2, crane_loop, drop_leaf, drop_wet, drop_soft, drop_meat, squirt, land_0..4 (G4 A4 C5 D5 F5), wobble, slip (layer lands at 0.25 s), undo, bell (struck twice), bell_dull, ticket (leaves the peg at 0.15 s), plate.
+Kitchen: sizzle_loop, sizzle_start (overlaps the loop), press_0..1, flip_0..1 (scrape 0, whistle 0.12, slap 0.42 s), cue_flip, ting_0..2 (a flip exactly on the star, one step higher each time), cue_done, burn, pick_0..2, crane_loop, drop_leaf, drop_wet, drop_soft, drop_meat, squirt, land_0..4 (G4 A4 C5 D5 F5), wobble, slip (layer lands at 0.25 s), undo, bell (struck twice), bell_dull, ticket (leaves the peg at 0.15 s), plate.
 
 Match: tide_0..2 away from you, small to big; tide_back_0..1 towards you, reaches the pier at 1.04 and 1.44 s; lead_up, lead_down, golden, golden_won, horn, tick_0..1, whistle_start, whistle_end, count_0..2 (played in this order for 3, 2, 1), count_go, sink, stun.
 

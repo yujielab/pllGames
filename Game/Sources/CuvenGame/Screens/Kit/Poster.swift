@@ -10,13 +10,14 @@ final class Poster: Button {
     var side: CGFloat { chef == .granny ? -1 : 1 }
     /// Tells when it hangs on its nails.
     final var landed: (@MainActor () -> Void)?
-    private let hang = SKNode(), glow = Sprite.posterGlow.node(), tilt: Double, calm: Bool
+    private let hang = SKNode(), glow = Sprite.posterGlow.node(), tilt: Double, services: any Services
+    private var calm: Bool { services.reduceMotion }
     private var swing: Spring, size = Spring(1, frequency: 2.6, damping: 0.4), light = Spring(0, frequency: 1.6, damping: 0.8), stretch = Spring(0, frequency: 3.4, damping: 0.3)
     private var clock: Double, wait = 0.0, fall = 1.0, talk = 0.0
     var isChosen = false { didSet { size.goal = isChosen ? 1.05 : 0.985; light.goal = isChosen ? 1 : 0 } }
 
-    init(_ c: Chef, tilt: Double, services: any Services, calm: Bool, action: @escaping @MainActor () -> Void) {
-        chef = c; self.tilt = tilt; self.calm = calm; swing = Spring(tilt, frequency: 0.82, damping: 0.12); clock = Double(c.rawValue) * 1.7
+    init(_ c: Chef, tilt: Double, services: any Services, action: @escaping @MainActor () -> Void) {
+        chef = c; self.tilt = tilt; self.services = services; swing = Spring(tilt, frequency: 0.82, damping: 0.12); clock = Double(c.rawValue) * 1.7
         let face = SKNode(); face.addChild(hang)
         super.init(face, area: CGRect(x: -166, y: -704, width: 330, height: 726), label: services.say(c.name) + ". " + services.say(c.role), action: action)
         sound = nil; give = 0.03

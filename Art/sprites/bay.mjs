@@ -3,6 +3,9 @@ import * as B from '../toon/bay/bay.mjs';
 import { far, cloudSprite, shoreOnly } from '../toon/bay/far.mjs';
 import { counter, awningTop } from '../toon/bay/counter.mjs';
 import { crest, FRAMES } from '../toon/bay/crest.mjs';
+import { splatBurger, splatSmear } from '../toon/bay/splat.mjs';
+import * as G from '../toon/bay/gulper.mjs';
+import * as A from '../toon/bay/gulper_acts.mjs';
 import { shopStage, ledgeStage, shopWreck, shopFlood, bubble, SILL } from '../toon/bay/flood.mjs';
 import { sea } from '../toon/rivals/props.mjs';
 import { bold } from '../toon/rivals/ink.mjs';
@@ -31,6 +34,20 @@ export const sprites = {
   fade: { draw: () => `<linearGradient id="fd" x1="0" y1="0" x2="0" y2="1">${Array.from({ length: 9 }, (_, i) => `<stop offset="${i / 8}" stop-color="#fff" stop-opacity="${(1 - (i / 8) ** 2 * (3 - i / 4)).toFixed(3)}"/>`).join('')}</linearGradient><rect x="-8" y="0" width="16" height="128" fill="url(#fd)"/>`, box: [-8, 0, 16, 128], k: 1 },
   sea_back: { draw: frame(M.seaBack), box: [-557, 424, 2650, 160], k: 1.5 },
   ...seq(FRAMES, i => [`wave_${i}`, { draw: one(() => crest(i)), box: [-600, -290, 1280, 370] }]),
+  // the burger that the wave has spat back: how it sticks where it lands (0, 0 = its middle), and the trail it leaves when it slides down (0, 0 = lower end)
+  splat_burger: { draw: splatBurger, box: [-215, -215, 430, 420], k: 1.6 }, splat_smear: { draw: splatSmear, box: [-80, -220, 160, 272], k: 1.6 },
+  // The big wave (Gulper). 0, 0 = foot of its crest on the water line, it rolls to the right. While it rolls it is a sandwich: gulper_roll_i behind, then tongue, eyes, brows as pictures of their own, then gulper_lip_i; an act is one whole picture instead.
+  ...seq(6, i => [`gulper_roll_${i}`, { draw: one(() => A.roll(i)), box: [-600, -345, 1280, 425], k: 1.6 }]),
+  ...seq(6, i => [`gulper_lip_${i}`, { draw: one(() => A.lips(i)), box: [-200, -280, 720, 360] }]),
+  ...Object.fromEntries(Object.entries({ gape: [375, 65], open: [425, 90], gulp: [285, 75], swallow: [420, 65], bliss: [345, 65], full: [465, 65], hic: [470, 65], grin: [360, 65], pardon: [345, 65] }).map(([k, [up, down]]) => [`gulper_${k}`, { draw: one(A[k]), box: [-600, -up, 1280, up + down], k: 1.6 }])),
+  ...Object.fromEntries(Object.entries({ chew: [340, 65], burp: [420, 65], bleh: [355, 120] }).flatMap(([k, [up, down]]) => [0, 1].map(i => [`gulper_${k}_${i}`, { draw: one(() => A[k](i)), box: [-600, -up, 1280, up + down], k: 1.6 }]))),
+  // its face in pieces: eyes 0, 0 = middle of the eye; lids 0 a little, 1 half, 2 nearly shut, 3 shut, 4 sad, 5 cross, 6 joy, 7 pressed shut
+  ...seq(2, i => [`gulper_eye_${i}`, { draw: one(() => G.ball(i)), box: [-56, -76, 112, 152], k: 3 }]), gulper_pupil: { draw: one(G.pupil), box: [-24, -33, 48, 66], k: 3 },
+  ...seq(8, i => [`gulper_lid_${i}`, { draw: one(() => G.lid(0, i)), box: [-56, -76, 112, 152], k: 3 }]), ...seq(8, i => [`gulper_farlid_${i}`, { draw: one(() => G.lid(1, i)), box: [-56, -76, 112, 152], k: 3 }]),
+  gulper_brow: { draw: one(() => G.brow(0, 0, 82, 0, { flip: -1 })), box: [-52, -42, 104, 74], k: 3 },
+  ...seq(4, i => [`gulper_tongue_${i}`, { draw: one(() => A.tongue(['tip', 'low', 'out', 'up'][i])), box: [-36, -84, 212, 186] }]),
+  gulper_lump: { draw: one(A.lump), box: [-96, -76, 192, 150] }, gulper_drool: { draw: one(() => G.drool(0, 0)), box: [-15, -26, 30, 48], k: 3 },
+  ...seq(3, i => [`gulper_ring_${i}`, { draw: one(() => G.ring(i)), box: [-200, -190, 320, 380] }]), ...seq(2, i => [`gulper_bubble_${i}`, { draw: one(() => G.burpBubble(i)), box: [-62, -62, 124, 124] }]),
   ...seq(SURGES, i => [`surge_${i}`, { draw: one(() => surge(i)), box: [-380, -170, 760, 220] }]),
   sign_rope: { draw: one(signRope), box: [-16, -92, 32, 104], k: 3 }, ...seq(2, i => [`glint_${i}`, { draw: () => glint(i), box: [-32, -24, 64, 48], k: 2 }]),
   shutter: { draw: one(shutter), box: [-160, -192, 320, 210] },

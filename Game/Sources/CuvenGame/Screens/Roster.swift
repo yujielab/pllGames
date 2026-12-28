@@ -12,18 +12,18 @@ public final class RosterScreen: Screen {
     /// Seconds until the balloon goes, until somebody on the wall loses patience, and what is about to be said.
     private var hush = 0.0, patience = 11.0, coming: (wait: Double, poster: Poster, text: Phrase)?, knocks = (left: 0, wait: 0.0, pitch: 1.0)
     public override var music: String? { "music_title" }
-    public override var pictures: [String] { ["menus", "hud"] }
+    public override var pictures: [String] { Backdrop.pictures(.roster) + ["roster", "hud"] }
 
     public override func build() {
         chosen = flow.profile.chef
         backdrop = Backdrop(.roster, services: services); addChild(backdrop.node); backdrop.stage.addChild(wall)
         let word = Lettering(services.say(Self.title), size: 74, color: Palette.navy, face: .hand, shadow: (Palette.hex(0xF2D6A2), CGVector(dx: 4, dy: -4)), maxWidth: 430); word.node.position = CGPoint(x: -10, y: -4); word.node.zPosition = 1; head.addChild(Sprite.headlineCream.node()); head.addChild(word.node); head.zRotation = 0.02; wall.addChild(head)
         for (i, (c, tilt)) in Self.order.enumerated() {
-            let p = Poster(c, tilt: tilt, services: services, calm: services.reduceMotion) { [weak self] in self?.pick(c) }
+            let p = Poster(c, tilt: tilt, services: services) { [weak self] in self?.pick(c) }
             add(p, to: wall); posters.append(p); p.enter(after: 0.12 + 0.08 * Double(i)); p.isChosen = c == chosen
             p.landed = { [weak self] in self?.services.play("ui_page", volume: 0.55, rate: 0.85 + 0.1 * Double(i), pan: Double(i) * 0.3 - 0.45) }
         }
-        done = ArrowSign(services.say(Self.choose), .init(board: .headlineCoral, nail: CGPoint(x: 0, y: 47), area: CGRect(x: -240, y: -72, width: 490, height: 142), tilt: 0.017, size: 66, room: 370, text: Palette.foam, rim: Palette.hex(0x7E1B2B), shift: -10), seed: 1, calm: services.reduceMotion) { [weak self] in self?.finish() }
+        done = ArrowSign(services.say(Self.choose), .init(board: .headlineCoral, nail: CGPoint(x: 0, y: 47), area: CGRect(x: -240, y: -72, width: 490, height: 142), tilt: 0.017, size: 66, room: 370, text: Palette.foam, rim: Palette.hex(0x7E1B2B), shift: -10), seed: 1, services: services) { [weak self] in self?.finish() }
         done.zPosition = 80; add(done, to: wall)
         home = IconButton(.iconBack, size: 50, label: services.say(Say.back)) { [weak self] in _ = self?.back() }; home.sound = "ui_back"; home.zPosition = 100; home.setScale(0.001); add(home)
         home.run(.sequence([.wait(forDuration: 0.7), .pop()])); done.run(.sequence([.wait(forDuration: 0.62), .call { [weak self] in self?.done.appear(push: 1.8); self?.services.play("land_1", volume: 0.5, rate: 1, pan: 0) }]))

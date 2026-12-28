@@ -42,11 +42,11 @@ export function flask(name, { on = false } = {}) { // chubby squeeze bottle, 122
     o = String(S) + o + drop(-17, -142, 150, .5, s.fill) + drop(36, -138, 205, .56, s.fill) + [[-50, -48, -36, -42], [-53, -34, -38, -34], [50, -48, 36, -42], [53, -34, 38, -34]].map(([a, b, c, d]) => line([[a, b], [c, d]], 5.5, { taper: [.9, .4], peak: .3 })).join(''); }
   return soft(dab(ellipse(5, 2, 40, 9), '#5A3A52', .45), 4) + o;
 }
-// long low shelf for three bottles, 330 wide. Origin = middle of the top edge of the front; the bottles stand 14 below it
-export function shelfFront() {
-  const Q = new Fig({ contour: 2.8 }), p = PAINT[1];
-  Q.part(rpoly([[-163, 1, 6], [163, -1, 6], [160, 41, 7], [-160, 42, 7]]), { ...p, shadeOp: .7, glowOp: .8, sx: 8, sy: 9, lx: 4, ly: 4, blur: 5, w: 4.6, detail: dab('M-170,17H170V30H-170Z', '#3F95DB'), over: line([[-150, 8], [-60, 7], [90, 7]], 3.4, { color: '#fff', taper: [.2, .1] }) });
+// long low shelf for three bottles, 330 wide. Origin = middle of the top edge of the front; the bottles stand 14 below it. low = a flatter front for windows that end right below the bottles
+export function shelfFront(low = false) {
+  const Q = new Fig({ contour: 2.8 }), p = PAINT[1], h = low ? 28 : 41, band = low ? [12, 21] : [17, 30];
+  Q.part(rpoly([[-163, 1, 6], [163, -1, 6], [160, h, 7], [-160, h + 1, 7]]), { ...p, shadeOp: .7, glowOp: .8, sx: 8, sy: 9, lx: 4, ly: 4, blur: 5, w: 4.6, detail: dab(`M-170,${band[0]}H170V${band[1]}H-170Z`, '#3F95DB'), over: line([[-150, 8], [-60, 7], [90, 7]], 3.4, { color: '#fff', taper: [.2, .1] }) });
   for (const x of [-148, -55, 55, 148]) Q.raw(dab(ellipse(x + .8, 10, 3.6), INK, .7) + dab(ellipse(x, 9, 3), '#FFD67A') + shine(x - .8, 8, 1.1, .9));
-  return soft(dab(rpoly([[-154, 26, 8], [168, 22, 8], [172, 50, 8], [-150, 52, 8]]), '#5A3A52', .5), 6) + Q;
+  return soft(dab(rpoly([[-154, h - 15, 8], [168, h - 19, 8], [172, h + 9, 8], [-150, h + 11, 8]]), '#5A3A52', .5), 6) + Q;
 }
 export const shelfBack = () => String(new Fig({ contour: 2.8 }).part(rpoly([[-156, -22, 6], [156, -22, 6], [163, 14, 5], [-163, 14, 5]]), { fill: '#5A2F2C', shade: '#1F1022', shadeOp: .8, sx: -4, sy: -10, blur: 5, w: 4.6 }));

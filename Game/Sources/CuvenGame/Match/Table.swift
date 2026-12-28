@@ -15,6 +15,11 @@ public enum Moment {
     case count(Int)
     /// A finger has come down on a control (true) or left it again. Only for the pressed look: what the touch does follows as a moment of its own.
     case touch(Place, Bool)
+    /// A finger has touched something that is no control: the cook over there, the wave, a portrait, the clock, a ticket, the tray.
+    /// It does nothing for the match, but the thing should start, squeak or giggle. Whoever draws it answers.
+    case poked(Place)
+    /// A cook makes a face at the other one across the water, for `Table.tease` seconds. By me: it comes right after `poked(.rivalChef)`.
+    case teased(by: Side)
     /// Something happened on my griddle, crane or board.
     case kitchen(Kitchen.Event)
     /// A finger asked for something that does not work right now.
@@ -80,6 +85,8 @@ public struct Float2: Equatable, Sendable {
 
 /// Everything the parts may read. Only `MatchScreen` writes it.
 public final class Table {
+    /// How long a face lasts, in seconds.
+    public static let tease = 1.1
     public let services: any Services
     public let fx: Effects
     public var window: Window, layout: MatchLayout
