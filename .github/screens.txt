@@ -1,1 +1,4 @@
-start||6
+title|-debug title|7
+match|-debug match|12
+room|-debug room|5
+result|-debug result win|6

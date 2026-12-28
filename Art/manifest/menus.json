@@ -308,20 +308,20 @@
     "hash": "cfebca72814e"
   },
   "scoreboat_gull_0": {
-    "w": 439.5,
+    "w": 469,
     "h": 254.5,
-    "ax": 0.4881,
+    "ax": 0.4574,
     "ay": 0.057,
     "k": 2,
-    "hash": "fbd0d66a73aa"
+    "hash": "ed06d8fd96c7"
   },
   "scoreboat_gull_1": {
-    "w": 432.5,
+    "w": 451,
     "h": 269,
-    "ax": 0.496,
+    "ax": 0.4756,
     "ay": 0.0539,
     "k": 2,
-    "hash": "3b6ae4b601ec"
+    "hash": "0aad15a2d400"
   },
   "help_0": {
     "w": 480,

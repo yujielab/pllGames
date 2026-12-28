@@ -32,6 +32,6 @@ export const sprites = {
   wreck: { draw: wreck(false), box: [780, 120, 1160, 900], at: [1290, 779], k: 1.5 }, wreck_home: { draw: wreck(true), box: [780, 120, 1160, 900], at: [1290, 779], k: 1.5 },
   wreck_front: { draw: () => at(1276, 848, 0, .731, signWater(false)), box: [780, 780, 1000, 200], at: [1290, 779], k: 1.5 },
   scoreboat: { draw: scoreboard, box: [540, 610, 520, 400], at: [800, 652] },
-  ...seq(2, i => ['scoreboat_gull_' + i, { draw: () => at(0, 0, 0, .71, feast(i)), box: [-240, -300, 480, 340] }]),
+  ...seq(2, i => ['scoreboat_gull_' + i, { draw: () => at(0, 0, 0, .71, feast(i)), box: [-240, -300, 540, 340] }]),
   ...seq(6, i => ['help_' + i, { draw: () => help(i), box: [0, 0, 480, 384], at: [240, 192], k: 2, opaque: true }]),
 };

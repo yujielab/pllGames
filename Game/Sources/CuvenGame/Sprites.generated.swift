@@ -540,8 +540,8 @@ extension Sprite {
         Sprite("duel_spark_3", 213.5, 150.5, 0.5457, 0.412),
     ]
     static let scoreboatGull: [Sprite] = [
-        Sprite("scoreboat_gull_0", 439.5, 254.5, 0.4881, 0.057),
-        Sprite("scoreboat_gull_1", 432.5, 269, 0.496, 0.0539),
+        Sprite("scoreboat_gull_0", 469, 254.5, 0.4574, 0.057),
+        Sprite("scoreboat_gull_1", 451, 269, 0.4756, 0.0539),
     ]
     static let help: [Sprite] = [
         Sprite("help_0", 480, 384, 0.5, 0.5),

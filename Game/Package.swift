@@ -5,8 +5,10 @@ import PackageDescription
 var products: [Product] = [.library(name: "CuvenCore", targets: ["CuvenCore"])]
 var targets: [Target] = [.target(name: "CuvenCore"), .testTarget(name: "CuvenCoreTests", dependencies: ["CuvenCore"])]
 #if !os(Linux)
-products.append(.library(name: "CuvenGame", targets: ["CuvenGame"]))
-targets.append(.target(name: "CuvenGame", dependencies: ["CuvenCore"], swiftSettings: [.defaultIsolation(MainActor.self)]))
+if Context.environment["RULES_ONLY"] == nil {                                  // CI tests the rules on a Mac, where the game itself (UIKit) does not build
+    products.append(.library(name: "CuvenGame", targets: ["CuvenGame"]))
+    targets.append(.target(name: "CuvenGame", dependencies: ["CuvenCore"], swiftSettings: [.defaultIsolation(MainActor.self)]))
+}
 #endif
 
 let package = Package(name: "Game", platforms: [.iOS(.v17), .macOS(.v14)], products: products, targets: targets)

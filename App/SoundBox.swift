@@ -11,6 +11,11 @@ final class SoundBox: NSObject, AVAudioPlayerDelegate {
     private var soundVolume: Float = 1, musicVolume: Float = 1
     private var track: (name: String, player: AVAudioPlayer)?, old: [AVAudioPlayer] = [], next: String?, wanted: String?
     private var isActive = true
+    /// Pieces were mastered to the same loudness; this is how far each of them stays behind the effects.
+    private static let levels: [String: Float] = ["music_title": 0.8, "music_match": 0.55, "music_rush": 0.65, "music_room": 0.7, "music_win_loop": 0.6, "music_lose_loop": 0.6]
+    /// Signals for which the music steps back for a moment.
+    private static let signals: Set<String> = ["horn", "golden_won", "sink", "whistle_end"]
+    private var duckedUntil = 0.0
 
     override init() {
         super.init()
@@ -63,7 +68,14 @@ final class SoundBox: NSObject, AVAudioPlayerDelegate {
         let v = voices[i]; voices[i].busyUntil = now + Double(b.frameLength) / b.format.sampleRate / Double(rate)
         v.player.stop(); v.player.volume = volume; v.player.pan = pan; v.speed.rate = rate
         v.player.scheduleBuffer(b, at: nil, options: .interrupts, completionHandler: nil); v.player.play()
+        if Self.signals.contains(name) { duck(for: min(2.5, Double(b.frameLength) / b.format.sampleRate)) }
     }
+    private func duck(for seconds: Double) {
+        duckedUntil = CACurrentMediaTime() + seconds; track?.player.setVolume(level * 0.63, fadeDuration: 0.08)
+        Task { try? await Task.sleep(for: .seconds(seconds)); if CACurrentMediaTime() >= self.duckedUntil - 0.05 { self.track?.player.setVolume(self.level, fadeDuration: 0.4) } }
+    }
+    /// Volume of the piece that is playing.
+    private var level: Float { musicVolume * (track.flatMap { Self.levels[$0.name] } ?? 0.9) }
     func loop(_ name: String, volume: Float, rate: Float) {
         if loops[name] == nil { guard volume > 0, buffers[name] != nil else { return }; loops[name] = (voice(), 0) }
         guard var l = loops[name] else { return }
@@ -83,11 +95,11 @@ final class SoundBox: NSObject, AVAudioPlayerDelegate {
         }
         track = nil
         guard let name, musicVolume > 0, isActive, !AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint, let url = Bundle.main.url(forResource: name, withExtension: "flac"), let p = try? AVAudioPlayer(contentsOf: url) else { return }
-        p.numberOfLoops = next == nil ? -1 : 0; p.delegate = self; p.volume = 0; p.prepareToPlay(); p.play(); p.setVolume(musicVolume, fadeDuration: max(0.05, fade)); track = (name, p)
+        p.numberOfLoops = next == nil ? -1 : 0; p.delegate = self; p.volume = 0; p.prepareToPlay(); p.play(); track = (name, p); p.setVolume(level, fadeDuration: max(0.05, fade))
     }
     private func refreshMusic() {
         if musicVolume <= 0 || AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint { change(to: nil, fade: 0.2); return }
-        if let p = track?.player { p.setVolume(musicVolume, fadeDuration: 0.1); if isActive, !p.isPlaying { p.play() } } else { change(to: wanted, fade: 0.4) }
+        if let p = track?.player { p.setVolume(level, fadeDuration: 0.1); if isActive, !p.isPlaying { p.play() } } else { change(to: wanted, fade: 0.4) }
     }
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in if let n = self.next { self.next = nil; self.wanted = n; self.track = nil; self.change(to: n, fade: 0.05) } }
