@@ -14,7 +14,7 @@ enum Changes {
         if let before = old.g, let after = new.g, old.m == new.m {
             out += game(before, after, me: new.you, mine)
             if before.res == nil, let r = after.res { out.append(.ended(r)) }
-        } else if old.isPlaying { out.append(.ended(void(old))) }                 // the room has forgotten our match
+        } else if old.isPlaying { out.append(.ended(void(old, gone: nil))) }      // the room has forgotten our match
         if new.isPlaying, old.m != new.m || !old.isPlaying { out.append(.starting(match: new.m)) }
         let a = old.seats[new.other], b = new.seats[new.other]
         switch (a, b) {
@@ -27,10 +27,9 @@ enum Changes {
         }
         return out
     }
-    /// A match without a winner, because the room is not there any more or this phone was away too long.
-    static func void(_ r: Wire.Room) -> Wire.Result {
-        let g = r.g!
-        return Wire.Result(w: -1, why: .away, tide: g.tide, serves: g.serves, best: g.best, landed: g.landed, gone: r.you)
+    /// A match without a winner: this phone was away too long, or (`gone` nil) the room has lost its memory.
+    static func void(_ r: Wire.Room, gone: Int?) -> Wire.Result {
+        Wire.Result(w: -1, why: .away, tide: r.g?.tide ?? 0, serves: r.g?.serves ?? [0, 0], best: r.g?.best ?? [0, 0], landed: r.g?.landed ?? [0, 0], gone: gone)
     }
 
     // MARK: Within one match
@@ -65,7 +64,7 @@ enum Changes {
     private static func pranks(_ old: Wire.Game, _ new: Wire.Game) -> [RoomClient.Event] {
         var out: [RoomClient.Event] = [], landed = old.landed
         func over(_ f: Wire.Flight?, from seat: Int) {
-            let hit = landed[seat] < new.landed[seat]; if hit { landed[seat] += 1 }
+            let hit = landed[seat] < new.landed[seat]; if hit { landed[seat] += 1 } else if new.res != nil { return }     // the match ended while it was in the air
             out.append(.answered(Wire.Out(p: f?.p ?? 0, r: hit ? 0 : 1, landed: landed), flight: f))
         }
         for f in old.air where !new.air.contains(where: { $0.p == f.p }) { over(f, from: f.from) }

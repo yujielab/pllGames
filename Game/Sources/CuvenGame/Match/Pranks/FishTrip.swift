@@ -5,37 +5,43 @@ import SpriteKit
 final class FishTrip: Caper {
     let kind = Prank.fish, node = SKNode(), behind = SKNode()
     private(set) var isOver = false
-    private let s: Scenery, start: CGPoint, leg: Int
-    private let fish = Sprite.fishFly[0].node(z: 4)
+    private let s: Scenery, start: CGPoint, leg: Int, flight: Double
+    private let body = Fish()
     private var air: Beat, tail: Beat?, ending = Ending.suffered
-    /// It swells from round to round.
-    static func size(_ leg: Int) -> CGFloat { leg < 2 ? 0.95 : min(1.4, 0.62 + 0.12 * CGFloat(leg)) }
 
     init(_ s: Scenery, from p: CGPoint, isFloat: Bool, leg: Int) {
-        self.s = s; start = p; self.leg = leg; air = Beat(-s.flight); node.addChild(fish)
-        if isFloat { s.fx.pop(.fish, at: p); s.play("throw", x: p.x) } else { s.play("fish_throw", x: p.x); s.fx.burst(.impact, at: p, inFront: true); s.fx.burst(.water, at: p, power: 1.2) }
+        self.s = s; start = p; self.leg = leg; flight = s.flight(leg); air = Beat(-flight); node.addChild(body.node)
+        if isFloat { s.fx.pop(.fish, at: p); s.play("throw", x: p.x) } else {
+            s.play("fish_throw", x: p.x); s.table.services.feel(.heavy); s.fx.burst(.impact, at: p, power: 1.2, inFront: true); s.fx.burst(.water, at: p, power: 1.2, inFront: true)
+        }
     }
-    func strike() {}
-    func end(_ e: Ending) { guard tail == nil else { return }; ending = e; if e == .countered { isOver = true } else { tail = Beat(min(0, air.now)) } }
+    /// Sent back again it goes on as a `FishRaid`. After the last round nobody throws it any more, and it jumps into the water.
+    func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(min(0, air.now)) }
+
+    private var side: CGFloat { s.shop.x > start.x ? 1 : -1 }
+    private var sill: CGPoint { s.shift(s.shop, -100 * side, 2) }
 
     func update(_ dt: Double) {
-        air.step(dt); tail?.step(dt); let u = s.unit, fat = leg >= 2, size = u * Self.size(leg), far = size * Scenery.far * 1.15, sill = s.shift(s.shop, 0, 8), right = sill.x > start.x
-        if air.now < 0 {
-            let p = Ease.clamp(1 + air.now / s.flight), high = max(start.y, sill.y) + 420 * u
-            fish.position = CGPoint(x: Ease.mix(start.x, sill.x, p), y: (1 - p) * (1 - p) * start.y + 2 * p * (1 - p) * high + p * p * sill.y)
-            fish.play(fat ? [.fishPuffed] : Sprite.fishFly, air.now + 9, fps: 10); fish.squash(CGFloat(Ease.mix(Double(size) * min(1, 0.4 + p * 8), Double(far), p)), 0, flipped: right); fish.zRotation = CGFloat(p) * 2 * .pi * (right ? -2 : 2); return
+        air.step(dt); tail?.step(dt)
+        let u = s.unit, near = u * Fish.size(leg), far = near * CGFloat(Scenery.far) * 1.15, t = air.now
+        if t < 0 {
+            let p = Ease.clamp(1 + t / flight), g = s.glide(p), way = Arc.toss(start, sill, high: 330 * u), out = s.isCalm ? 1 : Ease.back(Ease.clamp(p * flight / 0.2), 2.4)
+            body.turn(t + 9, leg, p); body.node.position = way.at(g.way); body.node.alpha = g.veil
+            body.scale(CGFloat(Ease.mix(Double(near) * (0.6 + 0.4 * out), Double(far), Ease.out(g.way))), -0.08 * s.swing, flipped: side > 0 && !Fish.isFat(leg)); return
         }
-        fish.zRotation = 0
+        body.node.zRotation = 0; body.node.alpha = 1
+        if air.hits(0) { s.fx.burst(.water, at: sill, power: 0.4); s.play("fish_flop_0", x: sill.x, volume: 0.4) }
         guard let k = tail, k.now >= 0 else {
-            let t = air.now; if air.hits(0) { s.fx.burst(.water, at: sill, power: 0.4); s.play("fish_flop_0", x: sill.x, volume: 0.4) }
-            fish.position = s.shift(sill, 0, CGFloat(abs(sin(t * 9))) * 8); fish.play(fat ? [.fishPuffed] : Sprite.fishFlop, t, fps: 10); fish.squash(far, 0, flipped: right); if t > 8 { isOver = true }; return
+            body.lie(t, leg, winds: false); body.node.position = s.shift(sill, 0, CGFloat(abs(sin(t * 9)) * 8 * s.swing)); body.scale(far, 0.25 * exp(-t * 9) * cos(t * 30) * s.swing, flipped: side > 0); isOver = t > 9; return
         }
-        let t = k.now
-        if k.hits(0) { s.play("fish_slap", x: sill.x, volume: 0.6); s.fx.burst(.stars, at: s.cook, power: 0.7); s.fx.burst(.impact, at: s.cook, power: 0.5) }
-        fish.show(Sprite.fishSlap[1]); fish.position = sill
-        let p = Ease.clamp((t - 0.7) / 0.5); if p > 0 { fish.position = s.shift(sill, CGFloat(p) * -150, CGFloat(4 * 60 * p * (1 - p) - 60 * p)); fish.zRotation = CGFloat(p) * 1.6; fish.show(Sprite.fishFly[0]) }
-        fish.squash(far, CGFloat(0.3 * exp(-t * 8) * cos(t * 32)), flipped: right)
-        if k.hits(1.2) { s.fx.burst(.splash, at: fish.position, power: 0.3) }
-        if t > 1.2 { isOver = true }
+        finish(k, far)
+    }
+    private func finish(_ k: Beat, _ size: CGFloat) {
+        let t = k.now, sea = s.shift(sill, -120 * side, -70), stay = ending == .suffered ? 0.7 : 0
+        if k.hits(0) { s.play(ending == .suffered ? "fish_slap" : "fish_throw", x: sill.x, volume: 0.6); s.fx.burst(.impact, at: ending == .suffered ? s.cook : sill, power: 0.5); if ending == .suffered { s.fx.burst(.stars, at: s.cook, power: 0.7) } }
+        if t < stay { body.slap(); body.node.position = sill; body.scale(size, 0.3 * exp(-t * 8) * cos(t * 32) * s.swing, flipped: side > 0); return }
+        let p = Ease.clamp((t - stay) / 0.5), g = s.glide(p); body.turn(t, leg, p); body.node.position = Arc.toss(sill, sea, high: 50 * s.unit).at(g.way); body.node.alpha = g.veil; body.scale(size * CGFloat(1 - 0.3 * g.way), 0)
+        if k.hits(stay + 0.48) { s.fx.burst(.splash, at: sea, power: 0.3); s.play("drop_wet", x: sea.x, volume: 0.35) }
+        isOver = t > stay + 0.5
     }
 }

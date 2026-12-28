@@ -21,20 +21,28 @@ public enum Referee {
     public static func orders(_ dice: inout Dice, _ r: Rules = .standard) -> [Order] {
         (0 ..< r.orders.count).map { i in
             let s = r.orders.sizes, n = i < s.count ? s[i] : s[r.orders.repeatFrom + (i - s.count) % (s.count - r.orders.repeatFrom)]
-            return order(size: n, &dice, r)
+            return order(size: n, patties: n >= r.orders.twoPattiesFrom ? 2 : 1, beefSecond: i < r.orders.beefSecond, &dice, r)
         }
     }
-    /// One patty (two in big ones, with one layer between them), at most one sauce, toppings without repetition, never a patty on top of everything.
-    public static func order(size n: Int, _ dice: inout Dice, _ r: Rules = .standard) -> Order {
-        let patties = n >= r.orders.twoPattiesFrom ? 2 : 1
+    public static func goldenOrder(_ dice: inout Dice, _ r: Rules = .standard) -> Order { order(size: r.golden.size, patties: r.golden.patties, beefSecond: false, &dice, r) }
+    /// One patty, or two with one layer between them and one above, at most one sauce, toppings without repetition, never a patty on top of everything.
+    static func order(size n: Int, patties: Int, beefSecond: Bool, _ dice: inout Dice, _ r: Rules) -> Order {
         var rest: [Food] = [], pool = Array(r.orders.toppings)
         if dice.pick(100) < r.orders.saucePercent { let s = Array(r.orders.sauces); rest.append(Food(code: s[dice.pick(s.count)])!) }
         while rest.count < n - patties { rest.append(Food(code: pool.remove(at: dice.pick(pool.count)))!) }
         for i in stride(from: rest.count - 1, to: 0, by: -1) { rest.swapAt(i, dice.pick(i + 1)) }
-        let first = dice.pick(rest.count - patties + 1)
+        let any = dice.pick(rest.count - patties + 1), first = beefSecond ? 1 : any
         rest.insert(.patty, at: first)
         if patties == 2 { rest.insert(.patty, at: first + 2) }
         return Order(rest)
+    }
+    /// What lies on the board of somebody who begins this order at `at`. In the high tide everything must go fast: only the first layers are left, with one patty.
+    public static func ticket(_ o: Order, begunAt at: Int, _ r: Rules = .standard) -> Order {
+        let n = r.orders.rushSize
+        guard at >= r.match.highTide, o.size > n else { return o }
+        var layers = Array(o.layers.filter { $0 != .patty }.prefix(n - 1))
+        layers.insert(.patty, at: min(o.layers.firstIndex(of: .patty) ?? 0, n - 2))
+        return Order(layers)
     }
     /// The kinds of pranks in the order in which they are dealt, the same for both: every kind once before any kind comes again.
     public static func deck(_ dice: inout Dice, count: Int = 24, _ r: Rules = .standard) -> [Prank] {
@@ -48,11 +56,12 @@ public enum Referee {
     public static func grade(_ quality: Int, _ r: Rules = .standard) -> Grade { Grade(rawValue: r.push.grades.firstIndex { quality >= $0[0] } ?? 3)! }
     /// How much of a prank float a burger fills, in percent.
     public static func fill(_ quality: Int, _ r: Rules = .standard) -> Int { r.push.grades[grade(quality, r).rawValue][2] }
-    /// How far one burger pushes the water. `lead` = own lead before it (negative when behind): the one who is ahead pushes less.
+    /// How far one burger pushes the water. `size` = layers of its ticket, `lead` = own lead before it (negative when behind): the one who is ahead pushes less.
     public static func push(size: Int, quality: Int, lead: Int, highTide: Bool, golden: Bool, _ r: Rules = .standard) -> Int {
         let g = r.push.grades[grade(quality, r).rawValue][1], m = max(highTide ? r.push.highTide : 100, golden ? r.push.golden : 100)
         let l = max(-full, min(full, lead))
-        return Int((Int64(r.push.perLayer * size * g) * Int64(m * (100 * full - r.push.leaderLoses * l)) + 500_000_000) / 1_000_000_000)   // 64 bits: the browser preview counts with 32
+        let p = Int((Int64(r.push.perLayer * size * g) * Int64(m * (100 * full - r.push.leaderLoses * l)) + 500_000_000) / 1_000_000_000)   // 64 bits: the browser preview counts with 32
+        return min(r.push.most, p)
     }
     /// The tide after a burger that was served at `at`. In the first part of the match it stops at the doorstep: nobody goes under that early.
     /// Later it may go beyond `full`, so that two burgers at the same moment both count, whichever is heard of first.
@@ -76,5 +85,13 @@ public enum Referee {
     public static func impact(at now: Int, last: Int?, leg: Int = 0, _ r: Rules = .standard) -> Int? {
         let soonest = now + flight(leg: leg, r), hit = leg == 0 ? max(soonest, (last ?? -r.pranks.gap) + r.pranks.gap) : soonest
         return hit > r.match.length - r.pranks.last ? nil : hit
+    }
+    /// The sea learns how quick a player is: his share of the usual time for a counter-move, in percent. It shrinks a little with every prank he counters
+    /// and grows with every hit, so that a child and an adult both send back about half of them. His phone keeps it from match to match, starting with
+    /// `ease.start`. The fish follows it but does not change it: its rally ends with a hit for one of the two anyway.
+    public static func ease(_ percent: Int, after o: Defence.Outcome, of k: Prank, _ r: Rules = .standard) -> Int {
+        let e = r.pranks.ease
+        guard k != .fish else { return percent }
+        return max(e.least, min(e.most, (percent * (o == .countered ? e.countered : e.hit) + 50) / 100))
     }
 }

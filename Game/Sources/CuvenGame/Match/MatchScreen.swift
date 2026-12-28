@@ -25,7 +25,7 @@ public final class MatchScreen: Screen {
         world = World(table); kitchen = KitchenView(table); hud = Hud(table); pranks = PrankView(table); director = Director(table, rig: rig, counter: kitchen.node)
         table.parts = [world, kitchen, pranks, hud, director]
         world.mount(on: rig)
-        for (i, n) in [rig.node, pranks.behind, kitchen.node, table.fx.back, pranks.node, hud.node, table.fx.front, director.node].enumerated() { n.zPosition = CGFloat(i) * 100; addChild(n) }
+        for (i, n) in [rig.node, pranks.behind, kitchen.node, table.fx.back, hud.node, pranks.node, table.fx.front, director.node].enumerated() { n.zPosition = CGFloat(i) * 100; addChild(n) }
     }
     static func measure(_ w: Window, mirrored: Bool) -> MatchLayout { MatchLayout(width: w.width, height: w.height, top: w.safe.top, left: w.safe.left, bottom: w.safe.bottom, right: w.safe.right, mirrored: mirrored) }
     public override func layout() {
@@ -77,11 +77,11 @@ public final class MatchScreen: Screen {
     // MARK: Pranks on my side
 
     /// A prank is on its way to me.
-    func face(_ d: Defence) { table.defence = d; isAnswered = false; say(.thrown(d.kind, by: .rival, slot: nil, leg: d.flight.leg)); if d.age >= 0 { say(.strikes(d.kind)) } }
+    func face(_ d: Defence) { table.defence = d; isAnswered = false; say(.thrown(d.kind, by: .rival, slot: nil, leg: d.flight.leg)); if d.age >= 0 { say(.strikes(d.kind)); course.strikes() } }
     private func defend(_ dt: Double) {
         guard let before = table.defence?.age else { return }
         table.defence?.step(dt, fingersDown: hands.holding)
-        if before < 0, let d = table.defence, d.age >= 0 { say(.strikes(d.kind)) }
+        if before < 0, let d = table.defence, d.age >= 0 { say(.strikes(d.kind)); course.strikes() }
         judge()
     }
     /// A finger has touched the gull or the fish.
@@ -103,7 +103,7 @@ public final class MatchScreen: Screen {
 
     // MARK: Fingers
 
-    public override func touch(_ f: Finger) { hands.touch(f) }
+    public override func touch(_ f: Finger) { if f.phase == .down { course.touched() }; hands.touch(f) }
     func openMenu() { course.openMenu() }
 
     // MARK: Other things
@@ -111,5 +111,5 @@ public final class MatchScreen: Screen {
     /// The friend has come while I play the computer: a moment later both are in the room.
     func friendCame() { table.fx.shout(services.say(Say.Room.here), at: table.point(.middle), .golden, hold: 1.3); services.play("ui_join", volume: 1, rate: 1, pan: 0) }
     public override func command(_ words: [String]) { debug(words) }
-    public override var pictures: [String] { ["bay", "food", "hud", "kitchen", "pranks", "spin"] }
+    public override var pictures: [String] { ["bay", "bay_far", "food", "hud", "kitchen", "pranks", "spin", "fx", "lesson"] + (course.cooks + [flow.profile.chef]).map { "\($0)" } }
 }

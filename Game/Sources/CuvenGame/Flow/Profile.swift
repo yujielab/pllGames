@@ -3,6 +3,7 @@ import FoundationEssentials
 #else
 import Foundation
 #endif
+import CuvenCore
 
 /// What the phone remembers about the player. Nothing of this leaves the device except the number of the cook.
 public struct Profile: Codable, Equatable, Sendable {
@@ -13,8 +14,12 @@ public struct Profile: Codable, Equatable, Sendable {
     public var isCalm = false, wasCalm = false
     /// Has finished a match, against whomever; has seen the lesson or skipped it.
     public var hasPlayed = false, hasLearnt = false
+    /// The server has answered this phone once.
+    public var hasSaidHello = false
     /// Hints of the match that were shown already.
     public var hints: Set<String> = []
+    /// My share of the usual time to counter a prank, in percent. The sea learns it from match to match (`Referee.ease`).
+    public var pranksEase = Rules.standard.pranks.ease.start
     /// Six digits of the room of the last match with a friend.
     public var lastRoom: String?
     public var chef: Chef { get { Chef(wire: chefNumber) } set { chefNumber = newValue.rawValue } }
@@ -25,7 +30,7 @@ public struct Profile: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let v = try? c.decode(T.self, forKey: key) { value = v } }
         read(.chefNumber, &chefNumber); read(.isLeftHanded, &isLeftHanded); read(.isSoundOn, &isSoundOn); read(.isMusicOn, &isMusicOn); read(.isVibrationOn, &isVibrationOn)
-        read(.tapsTwice, &tapsTwice); read(.isCalm, &isCalm); read(.wasCalm, &wasCalm); read(.hasPlayed, &hasPlayed); read(.hasLearnt, &hasLearnt); read(.hints, &hints)
+        read(.tapsTwice, &tapsTwice); read(.isCalm, &isCalm); read(.wasCalm, &wasCalm); read(.hasPlayed, &hasPlayed); read(.hasLearnt, &hasLearnt); read(.hasSaidHello, &hasSaidHello); read(.hints, &hints); read(.pranksEase, &pranksEase)
         lastRoom = try? c.decode(String.self, forKey: .lastRoom)
     }
     /// The text in the storage of the phone.

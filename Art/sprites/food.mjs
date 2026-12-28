@@ -1,6 +1,7 @@
 // Food: the stack on the board, the loads of the crane, the patty on the iron, small effects, the layers of the order ticket.
 import { soft, dab, ellipse, shine } from '../lib/toon.mjs';
-import { layer } from '../toon/counter/layers.mjs';
+import { layer, sauceLine } from '../toon/counter/layers.mjs';
+import { squirt } from '../toon/food/squirt.mjs';
 import { STATES, meat, flip, meatShadow } from '../toon/food/states.mjs';
 import { steam, smoke, sizzle, spark, CRUMBS, grease } from '../toon/food/fx.mjs';
 import { MINI } from '../toon/food/minis.mjs';
@@ -17,3 +18,5 @@ const seq = (name, n, f, box) => { for (let i = 0; i < n; i++) sprites[`${name}_
 seq('steam', 4, steam, [-110, -190, 220, 220]); seq('smoke', 4, smoke, [-130, -230, 260, 280]); seq('sizzle', 4, sizzle, [-170, -130, 340, 260]); seq('spark', 4, spark, [-240, -190, 480, 340]);
 seq('crumb', 4, i => CRUMBS[i](), [-40, -40, 80, 80]); seq('grease', 2, grease, [-80, -40, 160, 80]);
 for (const n in MINI) sprites['mini_' + n] = { draw: () => String(MINI[n]()), box: [-75, -35, 150, 70], k: 3 };
+// a line of sauce that grows from the right end, a tenth more with every picture (the whole line is layer_<sauce>), and the stream that feeds it
+for (const n of ['ketchup', 'house', 'mustard']) { seq('sauce_' + n, 9, i => sauceLine(n, (i + 1) / 10), [-160, -60, 320, 140]); seq('squirt_' + n, 2, i => squirt(n, i), [-50, -90, 100, 120]); }

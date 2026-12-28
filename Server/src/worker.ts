@@ -1,8 +1,8 @@
 // The front door: opens rooms, checks everything that needs no room, and serves the few web pages.
-import { COOKS, CODE, PLACES, REFUSE, TOKEN, ipKey, makeCode, placeDigit } from "./protocol.ts";
+import { COOKS, CODE, PLACES, REFUSE, TOKEN, ipKey, makeCode, placeDigit, type Tune } from "./protocol.ts";
 import { BOOKS } from "./rules.ts";
 import { page } from "./pages.ts";
-import type { Room, Tune } from "./room.ts";
+import type { Room } from "./room.ts";
 export { Room } from "./room.ts";
 
 declare const __TEST__: boolean;

@@ -98,7 +98,7 @@ final class Hands {
         case .spot(let i): guard_(); match.say(.touch(.spot(i), false))
         case .float(let i): if !t.isOff { match.say(.touch(.float(i), false)); if real { match.throwFloat(i) } }
         case .food(let food):
-            if real { table.kitchen.release(food, ago: ago(f)) } else { table.kitchen.cancel(food) }
+            if real, match.course.letsGo(food) { table.kitchen.release(food, ago: ago(f)) } else { table.kitchen.cancel(food) }
             press(crate: food, false); match.flush()
         case .burger:
             match.say(.touch(.burgerTop, false))
@@ -151,7 +151,7 @@ final class Hands {
     /// First tap: the crane or the bottle starts. Second tap, on whatever crate: it lets go; another crate starts right after it.
     private func tapCrate(_ food: Food, _ id: Int, _ f: Finger?) {
         let last = latched
-        if let last { table.kitchen.release(last, ago: f.map(ago) ?? 0); press(crate: last, false); latched = nil }
+        if let last { if match.course.letsGo(last) { table.kitchen.release(last, ago: f.map(ago) ?? 0) } else { table.kitchen.cancel(last) }; press(crate: last, false); latched = nil }
         if last != food { if let r = table.kitchen.hold(food) { match.say(.refused(r, .crate(food))) } else { latched = food; press(crate: food, true) } }
         match.flush()
     }
@@ -170,7 +170,7 @@ final class Hands {
 
     private func isIntruder(at p: CGPoint) -> Bool {
         guard let d = table.defence, d.kind == .gull || d.kind == .fish, d.outcome == nil, d.age > -0.25 else { return false }
-        let q = table.point(.intruder); return hypot(p.x - q.x, p.y - q.y) <= match.pranks.reach
+        return match.pranks.point(.intruder).map { hypot(p.x - $0.x, p.y - $0.y) <= match.pranks.reach } ?? false
     }
     private var isInked: Bool { table.defence.map { $0.kind == .ink && $0.age >= 0 } ?? false }
 

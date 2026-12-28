@@ -5,7 +5,9 @@ import SpriteKit
 public enum Game {
     public static func firstScreen(_ stage: Stage) -> Screen { TitleScreen() }
     /// A room link: cuvenhamburger://r/482913 or https://…/r/482913
-    public static func open(_ link: String, _ stage: Stage) { if let code = code(in: link) { stage.flow.visit(code) } }
+    public static func open(_ link: String, _ stage: Stage) {
+        if stage.screen == nil { stage.link = link } else if let code = code(in: link) { stage.flow.visit(code) }
+    }
     /// The six digits behind "/r/", or nil when the link is none of ours.
     static func code(in link: String) -> String? {
         guard link.hasPrefix("cuvenhamburger:") || link.hasPrefix("http"), let r = link.firstRange(of: "/r/") else { return nil }
@@ -22,9 +24,7 @@ public enum Game {
         case "roster": stage.put(RosterScreen())
         case "room": RoomScreen.debug(rest, stage)
         case "join": JoinSheet.debug(rest, stage)
-        case "result":
-            let w = rest.first == "lose" ? 1 : rest.first == "draw" ? -1 : 0
-            stage.put(ResultScreen(Wire.Result(w: w, why: .time, tide: 420, serves: [14, 11], best: [97, 88], landed: [3, 1]), me: stage.flow.profile.chef, rival: .keel, seat: .host))
+        case "result": ResultScreen.debug(rest, stage)
         case "practice": stage.present(PracticeSheet())
         case "settings": stage.present(SettingsSheet())
         case "help": stage.present(HelpSheet())

@@ -5,6 +5,8 @@ public protocol Services: AnyObject {
     var language: Language { get }
     /// True when the person has switched off animation in the system settings.
     var reduceMotion: Bool { get }
+    /// An iPhone can, an iPad cannot: without it the settings show no switch for it.
+    var canVibrate: Bool { get }
 
     func play(_ sound: String, volume: Double, rate: Double, pan: Double)
     /// Starts, changes or (volume 0) stops an endless sound such as the sizzling griddle.

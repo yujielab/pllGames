@@ -3,6 +3,7 @@
 //   node export.mjs kitchen pranks  only these groups
 //   node export.mjs kitchen/bell    one sprite (or all sprites whose name starts so)
 //   ... --sheet                     also writes out/<group>.png, a contact sheet to look at
+//   node export.mjs none            draws nothing, only writes the Swift list again
 //
 // A group is a file sprites/<group>.mjs with   export const sprites = { name: { draw, box, at, k, opaque }, ... }
 //   draw    () => SVG markup, back to front, in any coordinate system
@@ -17,6 +18,11 @@ const here = path.dirname(fileURLToPath(import.meta.url)), app = path.join(here,
 const args = process.argv.slice(2), sheet = args.includes('--sheet'), want = args.filter(a => !a.startsWith('--'));
 const groups = fs.readdirSync(path.join(here, 'sprites')).filter(f => /^[a-z0-9]+\.mjs$/.test(f)).map(f => f.slice(0, -4)).filter(g => !want.length || want.some(w => w.split('/')[0] === g));
 const face = (n, file) => `@font-face{font-family:${n};src:url("${pathToFileURL(path.join(here, 'fonts', file)).href}")}`;
+// A phone loads whole pages of an atlas. Pictures that are never on the screen together therefore lie in atlases of their own; everything else goes into the atlas of its group.
+const ATLAS = [[/^(cuven|keel|granny|cook)_(duel|win|lose)(_|$)/, m => `${m[1]}_${m[2]}`], [/^(title|logo|post)(_|$)/, () => 'title'], [/^poster(_|$)/, () => 'roster'], [/^(duel_(burger|spark)|ferry)(_|$)/, () => 'room'],
+  [/^(pier|wreck|raft|score|scoreboat|ribbon|medal)(_|$)/, () => 'result'], [/^burger_spin(_|$)/, () => 'burger'],
+  [/^(burst|cloud_dust|stars|feather|confetti|star_turn|gull_shadow)(_|$)/, () => 'fx']];
+const atlas = (g, name) => { for (const [r, f] of ATLAS) { const m = name.match(r); if (m) return f(m); } return g; };
 const css = [face('KuaiLe', 'ZCOOLKuaiLe.ttf'), face('HuangYou', 'ZCOOLQingKeHuangYou.ttf'), face('Lilita', 'LilitaOne.ttf')].join('');
 const TW = 768, TH = 540, PAGES = +(process.env.PAGES ?? 3);
 const tw = (k) => { let w = TW; while (Math.abs(w * k - Math.round(w * k)) > 1e-6) w--; return w; };      // tiles must end on whole pixels, or a hairline shows between them
@@ -62,7 +68,7 @@ for (const g of groups) {
     if (only.length && !only.some(o => name.startsWith(o))) { if (old[name]) now[name] = old[name]; continue; }
     const markup = s.draw(); if (/NaN|undefined/.test(markup)) { console.error(`${g}/${name}: NaN or undefined near ${markup.match(/.{50}(NaN|undefined).{30}/s)?.[0]}`); bad++; }
     const hash = crypto.createHash('sha1').update(JSON.stringify([markup.replace(/([a-zA-Z]+)(\d+)(?=["')\-_])/g, '$1'), s.box, s.at, s.k, s.opaque, s.box[2] > TW && tw(s.k ?? 2) !== TW ? tw(s.k) : 3])).digest('hex').slice(0, 12);
-    const dir = s.opaque ? path.join(app, 'backgrounds', name + '.imageset') : path.join(app, g + '.spriteatlas', name + '.imageset'), pic = name + (s.opaque ? '.jpg' : '.png');
+    const dir = s.opaque ? path.join(app, 'backgrounds', name + '.imageset') : path.join(app, atlas(g, name) + '.spriteatlas', name + '.imageset'), pic = name + (s.opaque ? '.jpg' : '.png');
     if (old[name]?.hash === hash && fs.existsSync(path.join(dir, pic))) { now[name] = old[name]; continue; }
     while (pool.length < PAGES) await page();
     try {
@@ -74,9 +80,9 @@ for (const g of groups) {
       now[name] = { ...r.meta, hash }; n++;
     } catch (e) { console.error(`${g}/${name}: ${e.message}`); bad++; }
   }
-  if (Object.values(now).some(m => !m.opaque)) json(path.join(app, g + '.spriteatlas', 'Contents.json'), { info });
+  for (const a of new Set(Object.entries(now).filter(([, m]) => !m.opaque).map(([n]) => atlas(g, n)))) json(path.join(app, a + '.spriteatlas', 'Contents.json'), { info });
   if (Object.values(now).some(m => m.opaque)) json(path.join(app, 'backgrounds', 'Contents.json'), { info });
-  for (const name of Object.keys(old)) if (!now[name] && !sprites[name]) for (const d of [path.join(app, g + '.spriteatlas'), path.join(app, 'backgrounds')]) fs.rmSync(path.join(d, name + '.imageset'), { recursive: true, force: true });
+  for (const name of Object.keys(old)) if (!now[name] && !sprites[name]) for (const d of [path.join(app, atlas(g, name) + '.spriteatlas'), path.join(app, 'backgrounds')]) fs.rmSync(path.join(d, name + '.imageset'), { recursive: true, force: true });
   json(file, now); console.log(`${g}: ${Object.keys(now).length} sprites, ${n} drawn, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   if (sheet) await contact(g, now);
 }
@@ -86,7 +92,7 @@ table(); process.exitCode = bad ? 1 : 0;
 async function contact(g, now) {                                   // every sprite of a group on one picture, registration point in red
   const list = Object.entries(now), cell = 240, cols = 8, rows = Math.ceil(list.length / cols), comp = [];
   for (const [i, [name, m]] of list.entries()) {
-    const f = m.opaque ? path.join(app, 'backgrounds', name + '.imageset', name + '.jpg') : path.join(app, g + '.spriteatlas', name + '.imageset', name + '.png'), z = Math.min(1, 224 / (m.w * m.k), 196 / (m.h * m.k));
+    const f = m.opaque ? path.join(app, 'backgrounds', name + '.imageset', name + '.jpg') : path.join(app, atlas(g, name) + '.spriteatlas', name + '.imageset', name + '.png'), z = Math.min(1, 224 / (m.w * m.k), 196 / (m.h * m.k));
     const w = Math.max(1, Math.round(m.w * m.k * z)), h = Math.max(1, Math.round(m.h * m.k * z)), x = (i % cols) * cell + 8, y = Math.floor(i / cols) * cell + 6;
     comp.push({ input: await sharp(f).resize(w, h).png().toBuffer(), left: x, top: y });
     comp.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${cell}" height="34"><text x="4" y="13" font-size="13" font-family="DejaVu Sans" fill="#123">${name}</text><text x="4" y="28" font-size="11" font-family="DejaVu Sans" fill="#345">${Math.round(m.w)} x ${Math.round(m.h)}</text></svg>`), left: x - 4, top: y + 198 });
@@ -95,13 +101,13 @@ async function contact(g, now) {                                   // every spri
   await sharp({ create: { width: cols * cell, height: rows * cell, channels: 3, background: '#9FD3DA' } }).composite(comp).png().toFile(path.join(out, g + '.png')); console.log(`  sheet: Art/out/${g}.png`);
 }
 function table() {                                                 // the Swift side: one constant per sprite, one array per animation
-  const camel = s => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()), one = new Map(), seq = new Map(), groups = [];
-  for (const f of fs.readdirSync(man).filter(f => f.endsWith('.json')).sort()) for (const [i, [name, m]] of Object.entries(JSON.parse(fs.readFileSync(path.join(man, f)))).entries()) {
-    if (!i) groups.push([f.slice(0, -5), []]); if (!m.opaque) groups.at(-1)[1].push(name);
+  const camel = s => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()), one = new Map(), seq = new Map(), all = new Map();
+  for (const f of fs.readdirSync(man).filter(f => f.endsWith('.json')).sort()) for (const [name, m] of Object.entries(JSON.parse(fs.readFileSync(path.join(man, f))))) {
+    const a = atlas(f.slice(0, -5), name); if (!m.opaque) (all.get(a) ?? all.set(a, []).get(a)).push(name);
     const code = `Sprite("${name}", ${m.w}, ${m.h}, ${m.ax}, ${m.ay})`, q = name.match(/^(.*)_(\d+)$/); if (one.has(name)) throw new Error(`sprite name used twice: ${name}`); one.set(name, code);
     if (q) (seq.get(q[1]) ?? seq.set(q[1], []).get(q[1])).push([+q[2], code]);
   }
-  const lines = [...one].filter(([n]) => !/_\d+$/.test(n)).map(([n, c]) => `    static let ${camel(n)} = ${c}`), arr = [...seq].map(([n, l]) => `    static let ${camel(n)}: [Sprite] = [\n${l.sort((a, b) => a[0] - b[0]).map(x => `        ${x[1]},`).join('\n')}\n    ]`);
+  const groups = [...all].sort((a, b) => a[0] < b[0] ? -1 : 1), lines = [...one].filter(([n]) => !/_\d+$/.test(n)).map(([n, c]) => `    static let ${camel(n)} = ${c}`), arr = [...seq].map(([n, l]) => `    static let ${camel(n)}: [Sprite] = [\n${l.sort((a, b) => a[0] - b[0]).map(x => `        ${x[1]},`).join('\n')}\n    ]`);
   fs.writeFileSync(path.join(here, '../Game/Sources/CuvenGame/Sprites.generated.swift'), `// Written by Art/export.mjs. Do not edit.\n// name, width and height in art units, registration point as a SpriteKit anchor.\n\nextension Sprite {\n${[...lines, ...arr].join('\n')}\n
     /// Names of all pictures of one atlas, for loading them ahead of time.\n    static let groups: [String: [String]] = [\n${groups.map(([g, l]) => `        "${g}": "${l.join(' ')}".split(separator: " ").map(String.init),`).join('\n')}\n    ]\n}\n`);
 }

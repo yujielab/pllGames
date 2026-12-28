@@ -9,7 +9,7 @@ public struct Dice: RandomNumberGenerator, Sendable {
         return t ^ (t >> 14)
     }
     /// 0 ..< n
-    public mutating func pick(_ n: Int) -> Int { Int(UInt64(roll()) * UInt64(n) >> 32) }
+    public mutating func pick(_ n: Int) -> Int { Int((UInt64(roll()) * UInt64(n)) >> 32) }
     public mutating func next() -> UInt64 { UInt64(roll()) << 32 | UInt64(roll()) }
     /// 0 ..< 1
     public mutating func unit() -> Double { Double(roll()) / 4_294_967_296 }

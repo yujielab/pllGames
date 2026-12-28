@@ -20,8 +20,14 @@ public final class Stage: SKScene {
     private var last: TimeInterval?
     private var fingers: [UITouch: (finger: Finger, start: Double, button: Button?, owner: Screen?)] = [:]
     private var nextFinger = 0
-    private var curtain: Curtain?, waiting: (() -> Screen)?
+    private var curtain: Curtain?, waiting: (() -> Screen)?, after: (() -> Void)?
     private let first: (Stage) -> Screen
+    /// A room link that came before the first picture.
+    var link: String?
+    /// True while no curtain is in front of the screen.
+    public var isAtRest: Bool { curtain == nil }
+    /// Seconds since the last finger.
+    public private(set) var idle = 0.0
 
     public init(size: CGSize, services: any Services, first: @escaping (Stage) -> Screen) {
         comfort = Comfort(services); self.first = first; window = Window(size: size, safe: .zero)
@@ -32,7 +38,7 @@ public final class Stage: SKScene {
 
     public override func didMove(to view: SKView) {
         window = Window(size: size, safe: view.safeAreaInsets)
-        if screen == nil { put(first(self)); screen?.appeared(); flow.comeBack() }
+        if screen == nil { put(first(self)); screen?.appeared(); flow.comeBack(); if let link { self.link = nil; Game.open(link, self) } }
     }
     public override func didChangeSize(_ oldSize: CGSize) { refreshWindow() }
     /// The app calls this too when only the safe area has changed.
@@ -45,8 +51,9 @@ public final class Stage: SKScene {
 
     // MARK: Navigation
 
-    /// Changes the screen behind a wave that rolls across the picture. A second call during the wave replaces the first.
-    public func go(_ make: @escaping () -> Screen) {
+    /// Changes the screen behind a wave that rolls across the picture. A second call during the wave replaces the first. `then` runs when the new screen can be used.
+    public func go(_ make: @escaping () -> Screen, then: (() -> Void)? = nil) {
+        after = then
         guard curtain == nil else { waiting = make; return }
         cancelFingers()
         let c = Curtain(window: window, calm: services.reduceMotion); curtain = c; c.zPosition = 9000; addChild(c)
@@ -59,7 +66,8 @@ public final class Stage: SKScene {
         }, done: { [weak self] in
             guard let self else { return }
             c.removeFromParent(); curtain = nil; Textures.shared.forget(); screen?.appeared()
-            if let next = waiting { waiting = nil; go(next) }
+            let more = after; after = nil
+            if let next = waiting { waiting = nil; go(next, then: more) } else { more?() }
         })
     }
     /// Without the wave, for tests and for the first screen.
@@ -90,7 +98,7 @@ public final class Stage: SKScene {
     // MARK: Time
 
     public override func update(_ currentTime: TimeInterval) {
-        let dt = min(0.1, max(0, currentTime - (last ?? currentTime))); last = currentTime; time += dt; now = currentTime
+        let dt = min(0.1, max(0, currentTime - (last ?? currentTime))); last = currentTime; time += dt; now = currentTime; idle += dt
         flow.tick(dt)
         screen?.update(dt); sheets.forEach { $0.update(dt) }
     }
@@ -98,7 +106,8 @@ public final class Stage: SKScene {
     // MARK: Fingers
 
     public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches {
+        idle = 0
+        for t in touches where !Self.isPalm(t) {
             let p = t.location(in: self); nextFinger += 1
             let f = Finger(id: nextFinger, phase: .down, point: p, start: p, step: .zero, age: 0, time: t.timestamp)
             guard curtain == nil, let owner = sheets.last ?? screen else { continue }
@@ -120,6 +129,14 @@ public final class Stage: SKScene {
         let inside = b.hits(p) || e.finger.travel < 12
         b.press(phase == .move && inside)
         if phase == .up, inside, b.isOn { b.trigger() }
+    }
+    /// The ball of the thumb that lies on the glass is not a finger.
+    private static func isPalm(_ t: UITouch) -> Bool {
+        #if canImport(UIKit)
+        t.majorRadius > 64
+        #else
+        false
+        #endif
     }
     private func cancelFingers() {
         let all = fingers; fingers = [:]

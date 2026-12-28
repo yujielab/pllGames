@@ -8,6 +8,17 @@ export const TOKEN = /^[A-Za-z0-9_-]{22}$/; // 16 random bytes, base64url, made 
 export const COOKS = 4; // Cuven, Captain Keel, Granny Swell, Kid Cook
 export const MAX_BYTES = 256; // one message from a phone; the longest legal one has about 70
 export const RATE = { perSecond: 8, burst: 40 }; // messages per connection; after a break up to 12 actions and 5 pings come at once
+/** How patient a room is, in ms. "Gone" counts from the last word of a phone, or from the moment it hung up. */
+export const TIMES = {
+  idle: 900_000, // a room closes so long after the last phone has left
+  keep: 180_000, // outside a match somebody else may take the place of a phone that has been gone for so long
+  blink: 10_000, // gone for so long outside a match takes "ready" back
+  quiet: 12_000, // no word for so long outside a match = gone; a phone says something every 4 s
+  silent: 5_000, // the same during a match, where a phone says something every second
+  grace: 25_000, // gone for so long during a match = the match is called off; RoomClient.swift knows this number too
+};
+/** Test build only: other numbers for one room. only = deal nothing but this kind of prank. */
+export interface Tune { rules?: object; times?: Partial<typeof TIMES>; only?: number }
 export const other = (s: Seat): Seat => (s === 0 ? 1 : 0);
 
 // ---------------------------------------------------------------- phone -> room
@@ -84,8 +95,9 @@ export interface Game {
   air: Flight[];
   res?: Result;
 }
-/** ch = -1: somebody has this place, but the room does not remember which cook he is. on = false: his phone does not answer or shows another app. */
-export interface Player { ch: number; on: boolean; rdy: boolean; aid: 0 | 1 }
+/** ch = -1: somebody has this place, but the room does not remember which cook he is.
+ *  on = false: his phone is not there; off = 1: he went to another app himself, else the line is dead; end = when the match is called off because of that. */
+export interface Player { ch: number; on: boolean; rdy: boolean; aid: 0 | 1; off?: 1; end?: number }
 /** The complete state: after every connection and after every change that is not one of the small messages below. */
 export interface RoomMsg {
   t: "room"; code: string; you: Seat; ph: Phase;
@@ -94,6 +106,7 @@ export interface RoomMsg {
   until: number; // when the room closes if nobody stays, 0 during a match
   n: number; // your last action that was counted
   seats: [Player | null, Player | null];
+  knock?: -1 | 1; // somebody wanted to come in whose app is older (-1) or newer (1) than the ones in here
   g?: Game;
 }
 /** A burger was counted. gold = 1: it won the golden order. All values are totals, never differences, so nothing can be counted twice. */

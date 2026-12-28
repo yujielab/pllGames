@@ -4,32 +4,22 @@
 // the room forgets the players and remembers no more than that somebody has a place.
 // There is no clockwork: whatever is due is worked off when a message arrives or when the alarm rings.
 import { DurableObject } from "cloudflare:workers";
-import { PATIENCE, Match, deal, type Due, type MatchState, type Patience } from "./match.ts";
-import { CLOSE, MAX_BYTES, RATE, REFUSE, other, parseUp, type Action, type Down, type Phase, type Up } from "./protocol.ts";
+import { Match, deal, type Due, type MatchState } from "./match.ts";
+import { CLOSE, MAX_BYTES, RATE, REFUSE, TIMES, other, parseUp, type Action, type Down, type Phase, type Player, type Tune, type Up } from "./protocol.ts";
 import { BOOKS, RULES, type Pair, type Rules, type Seat } from "./rules.ts";
 import type { Env } from "./worker.ts";
 
 declare const __TEST__: boolean; // false in production: the bundler removes every block behind it
-
-/** All in ms. */
-export const TIMES = {
-  idle: 900_000, // a room closes so long after the last phone has left
-  keep: 180_000, // outside a match somebody else may take the place of a phone that has been away for so long
-  blink: 10_000, // away for so long outside a match takes "ready" back
-  quiet: 12_000, // no word for so long outside a match = away; a phone says something every 4 s
-  silent: 5_000, // the same during a match, where a phone says something every second
-  grace: 20_000, // away for so long during a match = the match is called off
-};
-/** Test build only: other numbers for one room. */
-export interface Tune { rules?: object; times?: Partial<typeof TIMES>; patience?: Partial<Patience>; only?: number }
 
 interface Guest { tok: string; ch: number; aid: 0 | 1; rdy: boolean; n: number } // tok = "" after the room has forgotten who it was
 interface State {
   code: string;
   rules: number;
   seats: [Guest | null, Guest | null];
-  gone: [number | null, number | null]; // since when a phone is away; null = it is here, or the place is free
+  gone: [number | null, number | null]; // when a phone that is away was last known to be there; null = it is here, or the place is free
+  off: Pair; // 1 = it hung up properly, so its owner looks at another app
   left: number; // when the last phone has left
+  knock: -1 | 0 | 1; // somebody with an older or newer app was at the door
   m: number; // the newest match
   g: MatchState | null;
 }
@@ -49,7 +39,6 @@ export class Room extends DurableObject<Env> {
   private s: State | null = null; // null = there is no such room
   private row: Row | null = null;
   private T = TIMES;
-  private P = PATIENCE;
   private sock: [WebSocket | null, WebSocket | null] = [null, null];
   private seen: Pair = [0, 0]; // last sign of life
   private bucket: [Pair, Pair] = [[RATE.burst, 0], [RATE.burst, 0]];
@@ -80,12 +69,12 @@ export class Room extends DurableObject<Env> {
       this.armed = await ctx.storage.getAlarm();
       // Without any connection only the row is left. While the alarm rings there is none: then the time is up.
       const left = Math.min(now, (this.armed ?? 0) - row.born - this.T.idle);
-      this.s ??= { code: row.code, rules: row.rules, seats: [row.kept[0] ? forgotten() : null, row.kept[1] ? forgotten() : null], gone: [row.kept[0] ? left : null, row.kept[1] ? left : null], left, m: 0, g: null };
+      this.s ??= { code: row.code, rules: row.rules, seats: [row.kept[0] ? forgotten() : null, row.kept[1] ? forgotten() : null], gone: [row.kept[0] ? left : null, row.kept[1] ? left : null], off: [0, 0], left, knock: 0, m: 0, g: null };
     });
   }
   private know(row: Row): void {
     this.row = row;
-    if (__TEST__) { this.T = { ...TIMES, ...row.tune?.times }; this.P = { ...PATIENCE, ...row.tune?.patience }; }
+    if (__TEST__) this.T = { ...TIMES, ...row.tune?.times };
   }
   /** The room's clock. It never goes back. */
   private clock(): number { return (this.latest = Math.max(this.latest, Date.now() - (this.row?.born ?? Date.now()))); }
@@ -97,7 +86,7 @@ export class Room extends DurableObject<Env> {
   private get match(): Match | null {
     const g = this.s?.g;
     if (!g) return null;
-    if (this.table?.s !== g) this.table = new Match(g, this.rules, this.P, (m) => this.both(m));
+    if (this.table?.s !== g) this.table = new Match(g, this.rules, (m) => this.both(m));
     return this.table;
   }
   private get isPlaying(): boolean { return !!this.s?.g && !this.s.g.res; }
@@ -116,7 +105,7 @@ export class Room extends DurableObject<Env> {
   private found(code: string, rules: number, tune?: Tune): void {
     this.latest = 0;
     this.know({ code, rules, born: Date.now(), kept: [0, 0], ...(__TEST__ && tune ? { tune } : {}) });
-    this.s = { code, rules, seats: [null, null], gone: [null, null], left: 0, m: 0, g: null };
+    this.s = { code, rules, seats: [null, null], gone: [null, null], off: [0, 0], left: 0, knock: 0, m: 0, g: null };
     this.store();
   }
   private store(): void {
@@ -139,21 +128,16 @@ export class Room extends DurableObject<Env> {
     const s = this.s, known = s ? s.seats.findIndex((p) => p?.tok === tok) : -1;
     // re = 1 is hardly limited by the Worker, so for an unknown token it must not even tell whether the room exists.
     if (!s || (isBack && known < 0)) return refuse("no_room");
-    if (rules !== s.rules) {
-      // The friend who had to update comes back with new rules: if nobody else is here, the room follows him.
-      if (this.isPlaying || SEATS.some((x) => x !== known && this.isHere(x))) return refuse(rules > s.rules ? "room_old" : "app_old");
-      s.rules = rules;
-      this.store();
-    }
     const now = this.clock(), seat = (known >= 0 ? known : this.placeFor(Number(q.get("seat") ?? -1), now)) as Seat | -1;
     if (seat === -1) return refuse("full");
-    const me = { ch: Number(q.get("ch")), aid: Number(q.get("aid")) as 0 | 1 };
+    if (rules !== s.rules && !this.follow(rules, seat)) return refuse(rules > s.rules ? "room_old" : "app_old");
+    const ch = Number(q.get("ch")), aid = Number(q.get("aid")) as 0 | 1;
     if (known < 0) {
       const isNew = !s.seats[seat];
-      s.seats[seat] = { tok, ...me, rdy: false, n: 0 };
+      s.seats[seat] = { tok, ch, aid, rdy: false, n: 0 };
       s.g = null; // the last result means nothing to somebody new
       if (isNew) this.store();
-    } else if (!this.isPlaying) Object.assign(s.seats[seat]!, me);
+    } else if (!this.isPlaying) this.choose(seat, ch, aid);
 
     this.hangUp(seat, CLOSE.replaced, "replaced"); // the same token again = the same player on a new connection: the old one goes
     const { 0: client, 1: ws } = new WebSocketPair();
@@ -176,6 +160,20 @@ export class Room extends DurableObject<Env> {
     return SEATS.find(free) ?? SEATS.find((x) => s.gone[x] !== null && now - s.gone[x]! >= this.T.keep) ?? -1;
   }
 
+  /** Somebody comes with other rules. The room follows him upwards as soon as nobody is here who still plays by the old ones: that is how the friend
+   *  who had to update gets in again. Downwards only if no place is taken. Otherwise he stays outside, and those who are here are told. */
+  private follow(rules: number, seat: Seat): boolean {
+    const s = this.s!, isFree = (x: Seat) => (rules > s.rules ? !this.isHere(x) : !s.seats[x]);
+    if (!this.isPlaying && SEATS.every((x) => x === seat || isFree(x))) {
+      s.rules = rules;
+      this.store();
+      return true;
+    }
+    s.knock = rules > s.rules ? 1 : -1;
+    this.tellRoom();
+    return false;
+  }
+
   // ------------------------------------------------------------ messages
 
   /** Everything that happens to the room happens in here. An error of ours must never take a room down. */
@@ -188,8 +186,8 @@ export class Room extends DurableObject<Env> {
     this.arm();
   }
   override webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): void { this.turn((now) => this.hear(ws, data, now), ws); }
-  override webSocketClose(ws: WebSocket): void { this.turn((now) => this.lost(ws, now)); }
-  override webSocketError(ws: WebSocket): void { this.turn((now) => this.lost(ws, now)); }
+  override webSocketClose(ws: WebSocket, code: number): void { this.turn((now) => this.lost(ws, now, code)); }
+  override webSocketError(ws: WebSocket): void { this.turn((now) => this.lost(ws, now, 0)); }
 
   private hear(ws: WebSocket, data: string | ArrayBuffer, now: number): void {
     const seat = this.sock.indexOf(ws) as Seat | -1, s = this.s;
@@ -203,16 +201,19 @@ export class Room extends DurableObject<Env> {
     if (!u) return this.drop(seat, CLOSE.bad, "bad message", now);
 
     // Silent for a moment and not missed by anybody: nothing has happened. Longer than the patience of a match: it ends first.
-    if (now - this.seen[seat] < (this.isPlaying ? this.T.silent + this.T.grace : Infinity)) this.seen[seat] = now;
+    if (now - this.seen[seat] < (this.isPlaying ? this.T.grace : Infinity)) this.seen[seat] = now;
     this.advance(now);
     this.seen[seat] = now;
     if (this.sock[seat] !== ws) return;
     if (s.gone[seat] !== null) this.back(seat, Infinity, now); // it was only silent: the old connection still delivers everything
     this.handle(seat, u, now);
   }
-  private lost(ws: WebSocket, now: number): void {
+  private lost(ws: WebSocket, now: number, code: number): void {
     const seat = this.sock.indexOf(ws) as Seat | -1;
-    if (seat !== -1) this.sock[seat] = null;
+    if (seat !== -1) {
+      this.sock[seat] = null;
+      if (this.isHere(seat)) this.s!.off[seat] = code === 1000 || code === 1001 ? 1 : 0;
+    }
     this.advance(now); // sees the empty place
   }
   private drop(seat: Seat, code: number, why: string, now: number): void {
@@ -234,8 +235,8 @@ export class Room extends DurableObject<Env> {
         return this.send(other(seat), { t: "pose", a: u.a, b: u.b, g: u.g });
       case "pick":
         if (this.isPlaying) return;
-        if (me.aid !== u.aid && friend) friend.rdy = false; // he agreed to something else
-        Object.assign(me, { ch: u.ch, aid: u.aid, rdy: false });
+        this.choose(seat, u.ch, u.aid);
+        me.rdy = false;
         return this.tellRoom();
       case "ready":
         if (this.isPlaying || u.m !== s.m) return; // from a time before the last match
@@ -253,6 +254,12 @@ export class Room extends DurableObject<Env> {
         return this.tellRoom();
       default: return this.act(seat, me, u, now);
     }
+  }
+  /** Another cook, or the life ring on or off. Who has said "ready" has agreed to something else then. */
+  private choose(seat: Seat, ch: number, aid: 0 | 1): void {
+    const me = this.s!.seats[seat]!, friend = this.s!.seats[other(seat)];
+    if (me.aid !== aid) { me.rdy = false; if (friend) friend.rdy = false; }
+    Object.assign(me, { ch, aid });
   }
   /** Each action counts exactly once. A phone that leaves out a number has lost its way: it starts anew with the full state. */
   private act(seat: Seat, me: Guest, u: Action, now: number): void {
@@ -285,7 +292,7 @@ export class Room extends DurableObject<Env> {
     if (__TEST__) this.note("end", { ...this.s!.g!.res });
     this.tellRoom();
   }
-  /** The phone in this seat is not there any more. Its place is kept. */
+  /** The phone in this seat is not there any more. Its place is kept. `since` = its last sign of life. */
   private away(seat: Seat, since: number): void {
     const s = this.s!;
     s.gone[seat] = since;
@@ -296,6 +303,8 @@ export class Room extends DurableObject<Env> {
   private back(seat: Seat, seen: number, now: number): void {
     const s = this.s!, since = s.gone[seat];
     s.gone[seat] = null;
+    s.off[seat] = 0;
+    if (this.isHere(other(seat))) s.knock = 0; // both have found their way in
     if (this.isPlaying) this.match!.welcomeBack(seat, seen, now - s.g!.at);
     else if (since != null) this.startIfReady(now); // both had said "ready" before the line broke
     this.tellRoom();
@@ -306,7 +315,7 @@ export class Room extends DurableObject<Env> {
     const s = this.s, T = this.T, d: Due[] = [];
     if (!s) return d;
     const isPlaying = this.isPlaying;
-    for (const x of SEATS) if (this.isHere(x)) { const at = this.seen[x] + (isPlaying ? T.silent : T.quiet); d.push({ at, hard: false, run: () => this.away(x, at) }); }
+    for (const x of SEATS) if (this.isHere(x)) d.push({ at: this.seen[x] + (isPlaying ? T.silent : T.quiet), hard: false, run: () => this.away(x, this.seen[x]) });
     if (isPlaying) {
       const g = this.match!;
       for (const due of g.dues([this.isHere(0), this.isHere(1)])) d.push({ at: g.s.at + due.at, hard: due.hard, run: () => { due.run(); this.isChanged = true; if (g.s.res) this.over(); } });
@@ -385,10 +394,13 @@ export class Room extends DurableObject<Env> {
     if (!s) return;
     this.isChanged = true;
     const now = this.clock(), ph: Phase = !s.g ? "lobby" : s.g.res ? "result" : "play", g = this.match?.view();
-    const show = (x: Seat) => { const p = s.seats[x]; return p && { ch: p.ch, on: s.gone[x] === null, rdy: p.rdy, aid: p.aid }; };
+    const show = (x: Seat): Player | null => {
+      const p = s.seats[x], gone = s.gone[x];
+      return p && { ch: p.ch, on: gone === null, rdy: p.rdy, aid: p.aid, ...(gone !== null && s.off[x] ? { off: 1 } : {}), ...(gone !== null && ph === "play" ? { end: gone + this.T.grace } : {}) };
+    };
     for (const you of SEATS) {
       const p = s.seats[you];
-      if (p) this.send(you, { t: "room", code: s.code, you, ph, m: s.m, now, until: ph === "play" ? 0 : now + this.T.idle, n: p.n, seats: [show(0), show(1)], ...(g ? { g } : {}) });
+      if (p) this.send(you, { t: "room", code: s.code, you, ph, m: s.m, now, until: ph === "play" ? 0 : now + this.T.idle, n: p.n, seats: [show(0), show(1)], ...(s.knock ? { knock: s.knock } : {}), ...(g ? { g } : {}) });
     }
   }
 

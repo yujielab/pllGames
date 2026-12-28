@@ -1,6 +1,6 @@
 // layers.mjs: the burger in side view, seen a touch from above. Every layer is about 250 wide; origin = centre of its base plane, up is negative y.
 // LAYERS[name] = { h: how much it lifts the next layer, soft: how far it gives under weight, draw(covered) => Fig }
-import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, rng, mix, uid, clip } from '../../lib/toon.mjs';
+import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, rng, mix, uid, clip, sample, poly } from '../../lib/toon.mjs';
 import { rim, seeds, hole, BUN, LEAF, TOM, CHZ, MEAT, TAU } from './foodparts.mjs';
 const W = 4.8, CO = 3.4;
 const spots = (l, c, op = 1) => l.map(([x, y, a, b, r = 0]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" transform="rotate(${r} ${x} ${y})" fill="${c}" opacity="${op}"/>`).join('');
@@ -93,18 +93,20 @@ function egg(covered) {
   F.raw(soft(dab(ellipse(16, 14, 46, 15), '#E8A23C', .5), 4), cel(covered ? C([[-26, 6], [-24, -8], [14, -14], [52, -8], [54, 8], [44, 19], [36, 24], [35, 40], [28, 50], [19, 42], [18, 28], [4, 24], [-14, 19]]) : Y, { fill: '#FFAE1F', shade: '#E0620E', shadeOp: .8, glow: '#FFE873', glowOp: .95, sx: 7, sy: 8, lx: 7, ly: 6, blur: 5, w: 4.4, over: (covered ? line([[-14, 7], [-6, 14], [4, 17]], 5, { color: '#fff', taper: [.4, .4] }) + shine(26, 34, 2.4, 6) : dab(C([[-14, 2], [-10, -8], [2, -15], [12, -17], [6, -9], [-4, -2], [-8, 6]]), '#fff', .95) + shine(22, -18, 4, 2.4)) }));
   return F;
 }
-const sauce = ({ fill, shade, glow, drips, bits = '' }) => () => { // drips = [[x, half width, length], ...] left to right
-  const F = new Fig({ contour: 3 }), y = x => 18 * Math.sqrt(Math.max(0, 1 - (x / 116) ** 2)), P = [[-112, -4], [-108, 5]]; let last = -104;
-  for (const [x, w, l] of drips) { if (x - w - 9 - last > 24) P.push([(last + x - w - 9) / 2, y((last + x) / 2) - 1]); const b = y(x); P.push([x - w - 7, y(x - w - 7) + 1], [x - w, b + l * .4], [x - w * .8, b + l * .82], [x, b + l], [x + w * .8, b + l * .82], [x + w, b + l * .4], [x + w + 7, y(x + w + 7) + 1]); last = x + w + 9; }
-  P.push([108, 5], [112, -4], [90, -13], [50, -18], [0, -20], [-50, -18], [-90, -13]);
-  return F.part(C(P), { fill, shade, shadeOp: .7, glow, glowOp: .85, sx: 5, sy: 6, lx: 4, ly: 4, blur: 3.5, w: 4.4, detail: bits, over: soft(line([[-86, -4], [-52, -12], [-24, 2], [6, -12], [34, 2], [62, -10], [90, -2]], 6, { color: glow, taper: [.3, .3], opacity: .9 }), 1.2) + line([[-70, -10], [-58, -12], [-48, -9]], 3.4, { color: '#fff' }) + drips.map(([x, w, l]) => line([[x - w * .35, y(x) + 1], [x - w * .4, y(x) + l * .45], [x - w * .1, y(x) + l * .75]], w * .55, { color: '#fff', taper: [.5, .5], opacity: .95 })).join('') });
+const sauce = ({ fill, shade, glow, drips, bits = '' }) => (covered, u = 1) => { // drips = [[x, half width, length], ...] left to right; u < 1: the line is not finished yet, it grows from the right end
+  const F = new Fig({ contour: 3 }), y = x => 18 * Math.sqrt(Math.max(0, 1 - (x / 116) ** 2)), x0 = 108 - 216 * u, P = u < 1 ? [[x0 + 6, -15], [x0 - 7, -8], [x0 - 8, 3], [x0 + 4, y(x0) + 5]] : [[-112, -4], [-108, 5]]; let last = u < 1 ? x0 + 8 : -104;
+  const D = drips.filter(([x, w]) => u === 1 || x - w - 8 > x0 + 6);
+  for (const [x, w, l] of D) { if (x - w - 9 - last > 24) P.push([(last + x - w - 9) / 2, y((last + x) / 2) - 1]); const b = y(x); P.push([x - w - 7, y(x - w - 7) + 1], [x - w, b + l * .4], [x - w * .8, b + l * .82], [x, b + l], [x + w * .8, b + l * .82], [x + w, b + l * .4], [x + w + 7, y(x + w + 7) + 1]); last = x + w + 9; }
+  P.push(...[[108, 5], [112, -4], [90, -13], [50, -18], [0, -20], [-50, -18], [-90, -13]].filter(([x]) => u === 1 || x > x0 + 24 || x > 100));
+  return F.part(C(P), { fill, shade, shadeOp: .7, glow, glowOp: .85, sx: 5, sy: 6, lx: 4, ly: 4, blur: 3.5, w: 4.4, detail: bits, over: soft(line([[-86, -4], [-52, -12], [-24, 2], [6, -12], [34, 2], [62, -10], [90, -2]].filter(([x], i) => u === 1 || x > x0 + 10 || i > 4), 6, { color: glow, taper: [.3, .3], opacity: .9 }), 1.2) + (u < 1 ? '' : line([[-70, -10], [-58, -12], [-48, -9]], 3.4, { color: '#fff' })) + D.map(([x, w, l]) => line([[x - w * .35, y(x) + 1], [x - w * .4, y(x) + l * .45], [x - w * .1, y(x) + l * .75]], w * .55, { color: '#fff', taper: [.5, .5], opacity: .95 })).join('') });
 };
 // sauce squirted in one line: zigzag (mustard) or curls (house sauce); tips hang over the front edge
-const ribbon = (pts, { fill, shade, glow }, { corner = false, drips = [], bits = '' } = {}) => () => {
-  const F = new Fig({ contour: 3 }), d = C(pts, false), S = (w, c, dx = 0, dy = 0, op = 1) => `<path d="${d}" transform="translate(${dx} ${dy})" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+const ribbon = (pts, { fill, shade, glow }, { corner = false, drips = [], bits = '' } = {}) => (covered, u = 1) => {
+  const x0 = 106 - 212 * u, F = new Fig({ contour: 3 }), all = u < 1 && sample(pts, false, 4), d = u < 1 ? poly(all.slice(Math.min(all.length - 3, Math.round(all.length * (1 - u)))), false) : C(pts, false), S = (w, c, dx = 0, dy = 0, op = 1) => `<path d="${d}" transform="translate(${dx} ${dy})" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+  const D = drips.filter(([x]) => u === 1 || x > x0 + 14), seen = u < 1 ? clip(`M${x0 + 4},-60H200V90H${x0 + 4}Z`, bits) : bits;
   F.under.push(`<path d="${d}" fill="none" stroke-width="27"/>`); F.raw(S(23, INK));
-  for (const [x, y, l, w] of drips) F.part(tube([[x, y - 6, w * .8], [x, y + l * .5, w * .8], [x, y + l, w]]).d, { fill, shade, shadeOp: .7, glow, sx: 3, sy: 4, blur: 2, lx: 2, ly: 2, w: 4.4 });
-  F.raw(S(14.5, shade), S(12.5, fill, -.8, -1.2), S(4, glow, -2, -3.4, .95), bits, drips.map(([x, y, l, w]) => line([[x - w * .3, y + 2], [x - w * .35, y + l * .6], [x - w * .1, y + l]], w * .5, { color: '#fff', taper: [.5, .5] })).join('')); return F;
+  for (const [x, y, l, w] of D) F.part(tube([[x, y - 6, w * .8], [x, y + l * .5, w * .8], [x, y + l, w]]).d, { fill, shade, shadeOp: .7, glow, sx: 3, sy: 4, blur: 2, lx: 2, ly: 2, w: 4.4 });
+  F.raw(S(14.5, shade), S(12.5, fill, -.8, -1.2), S(4, glow, -2, -3.4, .95), seen, D.map(([x, y, l, w]) => line([[x - w * .3, y + 2], [x - w * .35, y + l * .6], [x - w * .1, y + l]], w * .5, { color: '#fff', taper: [.5, .5] })).join('')); return F;
 };
 const zig = Array.from({ length: 10 }, (_, i) => [-103 + i * 23, i % 2 ? 13 * (1 - ((-103 + i * 23) / 150) ** 2) + 3 : -13 + 6 * ((-103 + i * 23) / 110) ** 2, 's']);
 const curl = [[-108, 0]]; for (let i = 0; i < 5; i++) { const x = -78 + i * 38; curl.push([x - 6, 13 - Math.abs(i - 2) * 2.4], [x + 19, 4], [x + 13, -13], [x - 9, -13], [x - 15, 0]); } curl.push([106, 4]);
@@ -127,6 +129,8 @@ export const LAYERS = {
 };
 // one layer on its own, origin = centre of its base
 export const layer = (name, covered = false) => { const l = LAYERS[name]; if (!l) throw new Error('unknown layer ' + name); return l.draw(covered); };
+// a line of sauce of which only the part u (0..1) has been squeezed out, from the right end
+export const sauceLine = (name, u) => LAYERS[name].draw(false, u);
 // Height of a stack; used by the crane and the game to know where the next layer lands.
 export function stackHeight(layers) { return place(layers).top; }
 function place(layers) {

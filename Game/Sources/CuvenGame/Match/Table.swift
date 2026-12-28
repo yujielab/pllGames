@@ -33,12 +33,16 @@ public enum Moment {
     case pushed(by: Side, quality: Int, amount: Double, golden: Bool)
     /// The lead has changed hands.
     case lead(Side)
+    /// In ten seconds a golden order comes: time to put two patties on.
+    case goldenSoon
     case goldenCalls(Order)
     case goldenWon(Side)
     /// The last thirty seconds begin.
     case highTide
     /// 10 ... 1.
     case seconds(Int)
+    /// Nothing can be thrown any more, `Table.arePranksOver` is true from now on.
+    case pranksOver
     /// A prank float is full and can be sent.
     case floatFull(slot: Int, Prank)
     /// A prank is in the air, for `Rules.pranks.flight`. `slot` = which of my floats it came from. A fish thrown back is a new `thrown` with a higher leg.
@@ -52,6 +56,8 @@ public enum Moment {
     case suffered(Prank, by: Side)
     /// A phone does not answer, or it is back. The seconds that are left run in `Table.patience`.
     case away(Side, Bool)
+    /// Only in the lesson: this step was right. The cook over there is the teacher.
+    case praised
     /// A shop is under water: the match is over at once.
     case knockOut(winner: Side)
     case timeUp(winner: Side?)
@@ -94,12 +100,16 @@ public final class Table {
     /// The golden order while nobody has won it. `isMine` = it lies on my board right now, otherwise it is my next one.
     public var golden: (order: Order, isMine: Bool)?
     public var floats = [Float2(.gull), Float2(.ink)]
+    /// The last seconds belong to the kitchen: full floats stay closed.
+    public var arePranksOver = false
     /// Full floats on the other side, 0...2.
     public var rivalFloats = 0
     /// What the rival's kitchen looks like: action (`Act`), layers on the bun, patties on the griddle.
     public var pose = Wire.Pose(a: 0, b: 0, g: 0)
     public var act: Act { Act(rawValue: pose.a) ?? .looks }
     public var isRivalAway = false, isOffline = false
+    /// The friend looks at another app: his line is fine.
+    public var isRivalElsewhere = false
     /// Seconds until the match is called off, while one of us is away.
     public var patience: Double?
     /// My burgers that wait at the bell for the connection.

@@ -24,7 +24,7 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
   }
   const BLEND = ['source-over', 'lighter', 'difference', 'multiply', 'multiply', 'screen', 'copy'], css = (r, g, b, a = 1) => `rgba(${r * 255},${g * 255},${b * 255},${a})`
   const set = (g, a, b, c, d, x, y) => g.setTransform(a * scale, b * scale, c * scale, d * scale, x * scale, y * scale)
-  const layers = []
+  const layers = [], sliced = new Map()
   const env = {
     js_begin(w, h, r, g, b) { S.draws = 0; if (S.texts) S.texts = []; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = css(r, g, b); ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.imageSmoothingQuality = 'high' },
     js_texture: (p, n) => load(text(p, n)),
@@ -36,10 +36,16 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
     },
     js_slice(id, a, b, c, d, tx, ty, x, y, w, h, sx, sy, l, bo, r, t, alpha, tint) {
       const im = tinted(id, tint); if (!im?.naturalWidth) return
-      S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.scale(1 / sx, -1 / sy); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = 'source-over'
-      const W = w * sx, H = h * sy, X = x * sx, Y = -(y + h) * sy, iw = im.naturalWidth, ih = im.naturalHeight
-      const cx = [0, l * iw, iw - r * iw, iw], cy = [0, t * ih, ih - bo * ih, ih], dx = [X, X + l * w, X + W - r * w, X + W], dy = [Y, Y + t * h, Y + H - bo * h, Y + H]
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const e = .4; if (cx[i + 1] > cx[i] && cy[j + 1] > cy[j] && dx[i + 1] > dx[i] && dy[j + 1] > dy[j]) ctx.drawImage(im, cx[i], cy[j], cx[i + 1] - cx[i], cy[j + 1] - cy[j], dx[i], dy[j], dx[i + 1] - dx[i] + (i < 2 ? e : 0), dy[j + 1] - dy[j] + (j < 2 ? e : 0)) }
+      // put together once in whole pixels of the picture: no seams, whatever size and angle it is shown at
+      const iw = im.naturalWidth, ih = im.naturalHeight, W = Math.max(1, Math.round(sx * iw)), H = Math.max(1, Math.round(sy * ih)), key = [id, tint, W, H].join()
+      let sheet = sliced.get(key)
+      if (!sheet) {
+        sheet = new OffscreenCanvas(W, H); const g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high'
+        const L = Math.round(l * iw), R = Math.round(r * iw), T = Math.round(t * ih), B = Math.round(bo * ih), cx = [0, L, iw - R, iw], cy = [0, T, ih - B, ih], dx = [0, L, W - R, W], dy = [0, T, H - B, H]
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (cx[i + 1] > cx[i] && cy[j + 1] > cy[j] && dx[i + 1] > dx[i] && dy[j + 1] > dy[j]) g.drawImage(im, cx[i], cy[j], cx[i + 1] - cx[i], cy[j + 1] - cy[j], dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j])
+        if (sliced.size > 60) sliced.delete(sliced.keys().next().value); sliced.set(key, sheet)
+      }
+      S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.scale(1, -1); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(sheet, x, -(y + h), w, h)
     },
     js_box(a, b, c, d, tx, ty, x, y, w, h, radius, fr, fg, fb, fa, sr, sg, sb, sa, line, alpha, blend) {
       S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = BLEND[blend]

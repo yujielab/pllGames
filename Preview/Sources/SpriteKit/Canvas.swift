@@ -2,7 +2,7 @@
 @MainActor public protocol SKCanvas: AnyObject {
     func begin(size: CGSize, background: UIColor)
     /// `rect` is in the local, y-up space of the matrix. `slice` holds the four fixed borders of a stretched picture as parts of its size (left, bottom, right, top).
-    func image(_ name: String, _ m: SKMatrix, rect: CGRect, part: CGRect, slice: UIEdgeInsets?, alpha: Double, tint: UIColor?, blend: SKBlendMode)
+    func image(_ name: String, _ m: SKMatrix, rect: CGRect, part: CGRect, slice: UIEdgeInsets?, own: CGSize, alpha: Double, tint: UIColor?, blend: SKBlendMode)
     func box(_ m: SKMatrix, rect: CGRect, radius: Double, fill: UIColor, stroke: UIColor?, line: Double, alpha: Double, blend: SKBlendMode)
     func text(_ s: String, _ m: SKMatrix, x: Double, y: Double, font: String, size: Double, color: UIColor, outline: UIColor?, width: Double, alpha: Double)
     /// Everything until `endCrop` is kept only where the pictures painted between `beginMask` and `endMask` are.

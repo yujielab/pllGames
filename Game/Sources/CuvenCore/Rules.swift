@@ -9,19 +9,24 @@ public struct Rules: Codable, Sendable, Equatable {
     /// `curtain` = from "both ready" until the countdown begins. Before `knockoutFrom` the water stops at `door`. `firstServe`, `serveGap` = faster than
     /// any hands can be. `settle` = how long the result waits after the final bell for a phone with a slow line.
     public struct Match: Codable, Sendable, Equatable { public var length, curtain, countdown, highTide, knockoutFrom, door, firstServe, serveGap, settle: Int }
-    public struct Orders: Codable, Sendable, Equatable { public var count: Int, sizes: [Int], repeatFrom: Int, toppings, sauces: String, saucePercent, twoPattiesFrom: Int }
+    /// The first `beefSecond` orders have their patty in second place, so that both hands have work at once. From the high tide on new orders have only `rushSize` layers.
+    public struct Orders: Codable, Sendable, Equatable { public var count: Int, sizes: [Int], repeatFrom, beefSecond, rushSize: Int, toppings, sauces: String, saucePercent, twoPattiesFrom: Int }
     public struct Griddle: Codable, Sendable, Equatable { public var spots, press, side, perfect, good, rest, dark, burnt, flip, tray: Int }
     public struct Crane: Codable, Sendable, Equatable { public var carry, reach, decay, period, fall, neat, fine, wobbly, sauce, undo: Int }
     public struct Quality: Codable, Sendable, Equatable { public var donenessLoss, neatLoss, neatFree, neatZero, mistake, ringAgain: Int }
-    public struct Push: Codable, Sendable, Equatable { public var perLayer, highTide, golden, leaderLoses: Int, grades: [[Int]] }
-    public struct Golden: Codable, Sendable, Equatable { public var from, to, size, minimum, hold: Int }
+    /// `grades` = least quality, percent of the push, percent of a prank float. No burger pushes further than `most`.
+    public struct Push: Codable, Sendable, Equatable { public var perLayer, highTide, golden, leaderLoses, most: Int, grades: [[Int]] }
+    /// Called between `from` and `to`, announced `notice` ms before.
+    public struct Golden: Codable, Sendable, Equatable { public var from, to, notice, size, patties, minimum, hold: Int }
     public struct Pranks: Codable, Sendable, Equatable {
         public struct Gull: Codable, Sendable, Equatable { public var window: Int }
         public struct Ink: Codable, Sendable, Equatable { public var window, stays, wipe: Int }
         public struct Wave: Codable, Sendable, Equatable { public var window, hold, rocks: Int }
         public struct Fish: Codable, Sendable, Equatable { public var window, faster, shortest, legs, stun: Int }
+        /// Percent. Every player has his own share of the usual time to counter a prank, see `Referee.ease`.
+        public struct Ease: Codable, Sendable, Equatable { public var start, countered, hit, least, most: Int }
         /// `last` = no impact in the last ms of the match. `answer` = whoever says nothing for so long after the impact was hit.
-        public var kinds: [String], start, flight, gap, last, answer: Int, gull: Gull, ink: Ink, wave: Wave, fish: Fish
+        public var kinds: [String], start, flight, gap, last, answer: Int, ease: Ease, gull: Gull, ink: Ink, wave: Wave, fish: Fish
     }
     /// Percent of the usual numbers.
     public struct LifeRing: Codable, Sendable, Equatable { public var perfect, good, reach, window: Int }

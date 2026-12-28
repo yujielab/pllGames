@@ -1,6 +1,6 @@
 // Granny Swell in the shop window. Same coordinates as windowChef() in toon/rivals: origin on the ledge line in the middle, about 300 x 330, she looks to the LEFT. Nothing is drawn below y = 0.
 // spillGranny(frame): the part of the flood that runs over the front of the sill (belongs to 'soaked').
-// windowGranny(pose, frame) with pose cook 0-3, gloat 0-1, soaked 0-1, cheer 0-1, ouch 0, serve 0.
+// windowGranny(pose, frame) with pose cook 0-3, gloat 0-1, soaked 0-1, cheer 0-1, ouch 0, serve 0, blink 0 (cook 0 with the eyes shut).
 import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, poly, sw, at, put, bold, uid, flipLight } from './ink.mjs';
 import { head, FOAM, YEL, YEL_S, CORAL, G, star, roll, limp } from './head.mjs';
 import { MOODS } from './moods.mjs';
@@ -23,12 +23,12 @@ const cape = (F, { dx = 0, dy = 0, l = 0, r = 0, sway = 0 } = {}) => poncho(F, {
 
 const POSE = {
   // three patties in the air at any time; the right hand catches them and passes them on below the ledge, the spatula sends them up again. She does not even break a sweat.
-  cook(F, T, n) {
+  cook(F, T, n, eyes) {
     const dy = [2, -3, -1, 3][n], sx = [-3, -1, 2, 1][n], L = [[-126, -116], [-128, -106], [-124, -96], [-122, -88]][n], R = [[136, -92], [136, -44], [132, -62], [134, -98]][n], lr = [6, 0, -4, -10][n];
     trunk(F, { dy, dx: sx });
     arm(F, [[-62, -84 + dy], [-104, -50], [-140, -50 + (L[1] + 100) * .4], [L[0] - 2, L[1] + 8]]); arm(F, n === 1 || n === 2 ? [[62, -84 + dy], [98, -58], [R[0] - 6, R[1] + 6]] : [[62, -84 + dy], [104, -48], [146, -48 + (R[1] + 94) * .4], [R[0] + 1, R[1] + 8]]);
     cape(F, { dx: sx, dy, l: [-6, -2, 2, 4][n], r: [2, 6, 2, -4][n], sway: [.12, -.1, -.16, .06][n] });
-    hd(F, 'cook', { x: sx * 1.6, y: dy * 1.4 + 15, s: .58, rot: [-3, 0, 4, 1][n], lag: [[4, 5], [2, -6], [-5, -4], [-2, 5]][n], cl: [[2, 5], [2, -4], [-3, -4], [-2, 4]][n], ey: { look: [[-.75, -.55], [-.5, -.95], [.3, -.95], [.55, -.6]][n] }, j: [9, 3, 5, 14][n], by: [-10, -4, -8, -14][n], mo: { twinkle: [0, .6, 1, .5][n] } });
+    hd(F, 'cook', { eyes, x: sx * 1.6, y: dy * 1.4 + 15, s: .58, rot: [-3, 0, 4, 1][n], lag: [[4, 5], [2, -6], [-5, -4], [-2, 5]][n], cl: [[2, 5], [2, -4], [-3, -4], [-2, 4]][n], ey: { look: [[-.75, -.55], [-.5, -.95], [.3, -.95], [.55, -.6]][n] }, j: [9, 3, 5, 14][n], by: [-10, -4, -8, -14][n], mo: { twinkle: [0, .6, 1, .5][n] } });
     put(T, U, () => held(spatulaToss), { x: L[0], y: L[1], rot: lr, s: .56, flip: -1 });
     const air = [0, 1, 2].map(i => (i + n / 4) / 3 + .02), pos = t => [-158 + 308 * t, -206 - 122 * (1 - Math.abs(2 * t - 1) ** 2.7) + 30 * t], full = (x, y, r, q = 1) => put(T, U, patty, { x, y, rot: r, s: .36, sq: q });
     const load = n === 0 || n === 3;
@@ -38,6 +38,7 @@ const POSE = {
     air.forEach((t, i) => { if (n === 0 && i === 0) return full(-156, -206, -10, 1.08); const [x, y] = pos(t); full(x, y, -52 + t * 104, [.94, .72, .95, .8][(i + n) % 4]); });
     const s = n % 2 ? 4 : 0; return swish([[[-196, -196 - s], [-206, -220 - s], [-200, -246 - s]], [[176, -164 + s], [188, -190 + s], [184, -214 + s]]]) + (n === 0 ? juice(-180, -170, 20, .6) + juice(-134, -168, -14, .7) : n === 1 ? juice(-176, -196, 40, .6) + juice(-124, -190, -20, .55) : '');
   },
+  blink: (F, T) => POSE.cook(F, T, 0, 'joy'),
   // head thrown back, she holds her side and points straight at you
   gloat(F, T, n) {
     const d = n ? 5 : -4;
@@ -122,7 +123,7 @@ export function windowGranny(pose = 'cook', n = 0) {
   return bold(U, () => { const F = new Fig(), T = new Fig(), fx = POSE[pose](F, T, n), id = uid('w');
     return `<g><clipPath id="${id}"><path d="M-600-900H600V0H-600Z"/></clipPath><g clip-path="url(#${id})">${F}${pose === 'soaked' ? sea(330, { seed: 0, bob: n ? 1 : -.4 }) : ''}${T}${fx}</g></g>`; });
 }
-export const FRAMES = { cook: 4, gloat: 2, soaked: 2, cheer: 2, ouch: 1, serve: 1 };
+export const FRAMES = { cook: 4, gloat: 2, soaked: 2, cheer: 2, ouch: 1, serve: 1, blink: 1 };
 export const spillGranny = n => { const id = uid('w'); return bold(U, () => `<clipPath id="${id}"><path d="M-600-9H600V300H-600Z"/></clipPath><g clip-path="url(#${id})">${sea(330, { seed: 0, bob: n ? 1 : -.4 })}</g>`); };
 // chest up, for the porthole; the head goes on top
 export function chest() { const F = new Fig(); trunk(F); cape(F); return F; }

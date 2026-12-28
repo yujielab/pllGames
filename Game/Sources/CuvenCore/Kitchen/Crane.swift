@@ -23,19 +23,24 @@ extension Kitchen {
         switch l.stage {
         case .carrying: if isDue(l.age, sec(rules.crane.carry)) { load?.stage = .hanging; decide() }
         case .hanging: break
-        case .squeezing: if l.amount >= 1 - Self.hair || l.isReleased && !l.isAlone { land() }
+        case .squeezing: if l.amount >= 1 - Self.hair { land() }
         case .falling: if l.fall >= 1 - Self.hair { land() }
         }
     }
     /// The load hangs over the burger: does it drop, does it squeeze, or does it wait for the beef?
     mutating func decide(beefLanded: Bool = false) {
         guard var l = load, l.stage == .hanging else { return }
-        if wanted == .patty || l.waitsForBeef && !beefLanded {
+        if goesOn(l.food) {
+            l.stage = .squeezing; l.amount = min(1, (takeTop()?.amount ?? 0) + Self.drop)
+        } else if wanted == .patty || l.waitsForBeef && !beefLanded {
             if !l.waitsForBeef, l.isReleased || l.food.isSauce { l.waitsForBeef = true; events.append(.waitsForBeef) }
         } else if l.food.isSauce { l.stage = .squeezing; l.isAlone = l.waitsForBeef && l.isReleased; l.waitsForBeef = false
         } else if l.isReleased { l.stage = .falling; l.waitsForBeef = false }
         load = l
+        if l.stage == .squeezing, l.isReleased, !l.isAlone { land() }                     // the bottle was only tapped: a drop
     }
+    /// A line of sauce that was too short goes on where it ended, as long as nothing lies on it.
+    func goesOn(_ food: Food) -> Bool { food.isSauce && !isComplete && layers.last.map { $0.food == food && $0.amount < 1 } ?? false }
     mutating func land() {
         guard let l = load else { return }
         load = nil; put(l.food, offset: l.offset, amount: l.food.isSauce ? max(Self.drop, l.amount) : 1)

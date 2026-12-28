@@ -20,6 +20,7 @@ final class DeviceServices: NSObject, Services {
 
     var language: Language { Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true ? .zh : .en }
     var reduceMotion: Bool { UIAccessibility.isReduceMotionEnabled }
+    let canVibrate = UIDevice.current.userInterfaceIdiom == .phone
 
     func active(_ on: Bool) { box.active(on) }
     func play(_ sound: String, volume: Double, rate: Double, pan: Double) { box.play(sound, volume: Float(volume), rate: Float(rate), pan: Float(pan)) }

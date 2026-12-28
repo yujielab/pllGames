@@ -195,8 +195,10 @@ export function rayBurst(R0 = 600) {
   const g2 = g.def.replace('<radialGradient ', '<radialGradient gradientUnits="userSpaceOnUse" ').replace('cx="0.5" cy="0.5" r="0.5"', `cx="0" cy="0" r="${R0}"`);
   return g2 + soft(`<path d="${o}" fill="${g.url}"/>`, 5) + soft(`<circle r="150" fill="#FFF8D6" opacity=".55"/>`, 45);
 }
-export function slider(on) {
-  const w = 104, h = 50, d = rrect(-w / 2, -h / 2, w, h, 25), x = on ? 27 : -27;
-  return sh(d, 3, 6, .22, 4) + new Fig({ contour: 3.2, dx: 1.6, dy: 2.4 }).part(d, { ...(on ? MINE : DARK), shadeOp: .7, sx: -4, sy: -6, blur: 4, glow: undefined, w: 4.4, detail: on ? `<path d="M-46 5q7 -9 14 0t14 0t14 0" fill="none" stroke="#D8FFFA" stroke-width="5" stroke-linecap="round"/>` : `<path d="M14 0H36" stroke="#8496B2" stroke-width="5" stroke-linecap="round"/>` }) +
-    new Fig({ contour: 3, dx: 1.4, dy: 2.4 }).part(ellipse(x, 0, 23), { ...S(on ? GOLD : { fill: '#FFFDF6', shade: '#8FA9CC', glow: '#fff' }, 1), w: 4.2 }) + shine(x - 8, -9, 6, 4, -35);
+/** The switch: whole, or taken apart (`part` = 'track' or 'ball' around 0, 0) so that the ball can roll from side to side. */
+export function slider(on, part) {
+  const w = 104, h = 50, d = rrect(-w / 2, -h / 2, w, h, 25), x = part ? 0 : on ? 27 : -27;
+  const track = sh(d, 3, 6, .22, 4) + new Fig({ contour: 3.2, dx: 1.6, dy: 2.4 }).part(d, { ...(on ? MINE : DARK), shadeOp: .7, sx: -4, sy: -6, blur: 4, glow: undefined, w: 4.4, detail: on ? `<path d="M-46 5q7 -9 14 0t14 0t14 0${part ? 't14 0t14 0t14 0' : ''}" fill="none" stroke="#D8FFFA" stroke-width="5" stroke-linecap="round"/>` : `<path d="M14 0H36" stroke="#8496B2" stroke-width="5" stroke-linecap="round"/>` });
+  const ball = new Fig({ contour: 3, dx: 1.4, dy: 2.4 }).part(ellipse(x, 0, 23), { ...S(on ? GOLD : { fill: '#FFFDF6', shade: '#8FA9CC', glow: '#fff' }, 1), w: 4.2 }) + shine(x - 8, -9, 6, 4, -35);
+  return part === 'track' ? track : part === 'ball' ? ball : track + ball;
 }

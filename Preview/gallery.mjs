@@ -16,7 +16,7 @@ await Promise.all(Array.from({ length: +opt('jobs', 4) }, async () => {
     const [device, lang, name] = j, g = await b.open({ device, lang, scale }), note = (problem, more = {}) => found.push({ name, device, lang, problem, ...more })
     try {
       await g.step(); await act(g, states[name]); await g.page.evaluate(() => { game.texts = [] }); await g.step(1 / 60); await g.page.locator('canvas').screenshot({ path: join(out, `${name}_${device}_${lang}.png`) })
-      for (const f of await g.page.evaluate(async (safe) => { const { audit } = await import('/audit.js'); return audit(document.querySelector('canvas'), game.texts, safe) }, g.safe)) note(f.problem, { text: f.text, box: f.box })
+      for (const f of await g.page.evaluate(async ([safe, lang]) => { const { audit, auditButtons } = await import('/audit.js'), c = document.querySelector('canvas'); return [...audit(c, game.texts, safe), ...auditButtons(game.state(), parseFloat(c.style.width), parseFloat(c.style.height), safe, lang)] }, [g.safe, lang])) note(f.problem, { text: f.text, box: f.box })
       const r = await g.report(); for (const m of r.missing) note('missing ' + m); for (const e of g.errors) note('ERROR ' + e)
     } catch (e) { note('ERROR ' + String(e.message).split('\n')[0]) }
     await g.close()

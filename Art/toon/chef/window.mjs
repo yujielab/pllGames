@@ -96,3 +96,5 @@ export const POSES = {
   serve: { body: { x: -6, y: -4, rot: 2 }, farArm: [[42, -98], [92, -94], [126, -124], [118, -168]], farHand: { hold: handBell, turn: 12, ty: -50, ts: .9 }, nearArm: [[-48, -96], [-100, -76], [-120, -110], [-92, -146]], nearHand: { kind: 'cup', turn: -8, front: 1, s: .5 },
     head: { mood: 'call', x: -8, y: -6, rot: 5, x2: { far: { shut: 'joy' }, look: [.6, -.2], drop: 6, hat: [22, -342, 13], swing: -4 } }, fx: () => swish([[[96, -300], [92, -318], [96, -334]], [[182, -296], [198, -306], [212, -308]], [[186, -262], [202, -262], [216, -256]]]) },
 };
+// the first frame of the toss with the eyes shut
+POSES.blink = { ...POSES.cook_0, head: { ...POSES.cook_0.head, x2: { ...POSES.cook_0.head.x2, shut: 'blink' } } };

@@ -56,13 +56,11 @@ import SpriteKit
         return out
     }
 
-    private static let ruler = SKLabelNode()
     private static var known: [String: Double] = [:]
     /// Width of a text at size 1.
     static func measure(_ s: String, _ font: String) -> Double {
         let key = font + s; if let w = known[key] { return w }
-        ruler.fontName = font; ruler.fontSize = 100; ruler.text = s
-        let w = Double(ruler.frame.width) / 100; if known.count > 1500 { known = [:] }
+        let w = Double(LetterRow.width(s, font: font, size: 100)) / 100; if known.count > 1500 { known = [:] }
         known[key] = w; return w
     }
 }

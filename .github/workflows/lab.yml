@@ -1,20 +1,28 @@
 name: Lab
-# Runs when the experiment itself changes.
+# Questions that only a Mac can answer. Runs when the questions change.
 on:
   push:
     paths: ['.github/lab.sh', '.github/workflows/lab.yml']
+# The newest push counts: an older run that is still busy gives its Mac back.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 jobs:
-  textures:
-    name: Compressed textures
+  lab:
+    name: ${{ matrix.question }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        question: [facts, fold, textures]
     steps:
       - uses: actions/checkout@v5
-      - run: .github/lab.sh "iPhone 17e" | tee lab.txt
+      - run: .github/lab.sh ${{ matrix.question }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: lab, path: 'lab*/*' }
+        with: { name: 'lab-${{ matrix.question }}', path: lab }

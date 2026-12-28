@@ -24,7 +24,10 @@ public struct Sprite: Hashable, Sendable {
 public extension SKSpriteNode {
     /// Changes the picture and keeps position and scale. Every picture brings its own size and anchor.
     func show(_ s: Sprite) {
+        let x = xScale, y = yScale                                                       // the size counts at scale 1, whatever SpriteKit makes of it at another one
+        if x != 1 || y != 1 { xScale = 1; yScale = 1 }
         texture = s.texture; size = s.size; anchorPoint = s.anchor
+        if x != 1 || y != 1 { xScale = x; yScale = y }
     }
 }
 
@@ -42,9 +45,9 @@ public extension SKSpriteNode {
     /// The next screen begins. What it shares with the last one is not loaded again; the rest is given back by `forget`.
     public func turn() { old.merge(cache) { a, _ in a }; cache = [:] }
     public func forget() { old = [:] }
-    /// Brings all pictures of these groups (the folders `App/Art.xcassets/<group>.spriteatlas`) into memory, so that nothing stutters when it appears for the first time.
+    /// Brings single pictures and all pictures of these groups (the folders `App/Art.xcassets/<group>.spriteatlas`) into memory, so that nothing stutters when it appears for the first time.
     public func prepare(_ groups: [String], then done: @escaping @MainActor () -> Void) {
-        let names = groups.flatMap { Sprite.groups[$0] ?? [] }
+        let names = groups.flatMap { Sprite.groups[$0] ?? [$0] }                                     // a group or a single picture
         guard !names.isEmpty else { return done() }
         SKTexture.preload(names.map { self[$0] }) { Task { @MainActor in done() } }
     }

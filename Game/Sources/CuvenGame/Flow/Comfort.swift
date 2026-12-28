@@ -10,6 +10,7 @@ final class Comfort: Services {
     /// What the system says; the game asks `reduceMotion`.
     var isSystemCalm: Bool { device.reduceMotion }
     var reduceMotion: Bool { profile.isCalm }
+    var canVibrate: Bool { device.canVibrate }
     func feel(_ h: Haptic) { if profile.isVibrationOn { device.feel(h) } }
 
     func play(_ sound: String, volume: Double, rate: Double, pan: Double) { device.play(sound, volume: volume, rate: rate, pan: pan) }

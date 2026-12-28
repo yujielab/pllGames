@@ -92,22 +92,27 @@
     open var color: UIColor
     open var colorBlendFactor: CGFloat = 0
     open var blendMode: SKBlendMode = .alpha
-    open var size: CGSize
+    /// Like on the phone, the size is seen from the parent: it changes with the scale, and setting it at another scale than 1 sets the picture behind it.
+    open var size: CGSize {
+        get { CGSize(width: base.width * abs(xScale), height: base.height * abs(yScale)) }
+        set { base = CGSize(width: xScale == 0 ? base.width : newValue.width / abs(xScale), height: yScale == 0 ? base.height : newValue.height / abs(yScale)) }
+    }
+    private var base = CGSize.zero
     open var anchorPoint = CGPoint(x: 0.5, y: 0.5)
     open var centerRect = CGRect(x: 0, y: 0, width: 1, height: 1)
-    public init(texture: SKTexture?, color: UIColor, size: CGSize) { self.texture = texture; self.color = color; self.size = size; super.init() }
+    public init(texture: SKTexture?, color: UIColor, size: CGSize) { self.texture = texture; self.color = color; base = size; super.init() }
     public convenience init(texture: SKTexture?) { self.init(texture: texture, color: .white, size: texture?.size() ?? .zero) }
     public convenience init(texture: SKTexture?, size: CGSize) { self.init(texture: texture, color: .white, size: size) }
     public convenience init(color: UIColor, size: CGSize) { self.init(texture: nil, color: color, size: size) }
     public convenience init(imageNamed name: String) { self.init(texture: SKTexture(imageNamed: name)) }
     public required init?(coder aDecoder: NSCoder) { nil }
-    override var ownRect: CGRect { CGRect(x: -anchorPoint.x * size.width, y: -anchorPoint.y * size.height, width: size.width, height: size.height) }
+    override var ownRect: CGRect { CGRect(x: -anchorPoint.x * base.width, y: -anchorPoint.y * base.height, width: base.width, height: base.height) }
     override func paint(_ canvas: any SKCanvas, _ m: SKMatrix, _ alpha: Double) {
         guard let t = texture else { canvas.box(m, rect: ownRect, radius: 0, fill: color, stroke: nil, line: 0, alpha: alpha, blend: blendMode); return }
         let c = centerRect, full = c.minX == 0 && c.minY == 0 && c.width == 1 && c.height == 1
         // like SpriteKit, a sprite with a centerRect is stretched by its scale, so its borders keep the size they have at scale 1
         let slice = full ? nil : UIEdgeInsets(top: 1 - c.maxY, left: c.minX, bottom: c.minY, right: 1 - c.maxX)
-        canvas.image(t.name, m, rect: ownRect, part: t.part, slice: slice, alpha: alpha, tint: colorBlendFactor > 0 ? UIColor.white.mixed(with: color.withAlphaComponent(1), colorBlendFactor) : nil, blend: blendMode)
+        canvas.image(t.name, m, rect: ownRect, part: t.part, slice: slice, own: CGSize(width: abs(xScale), height: abs(yScale)), alpha: alpha, tint: colorBlendFactor > 0 ? UIColor.white.mixed(with: color.withAlphaComponent(1), colorBlendFactor) : nil, blend: blendMode)
     }
 }
 

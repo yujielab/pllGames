@@ -3,7 +3,7 @@ import SpriteKit
 /// A small thing in the air: one picture or a short row of pictures, with speed, weight and a short life. Points and seconds.
 struct Bit {
     var frames: [Sprite]
-    /// Pictures per second. The row runs once through the life unless it loops.
+    /// Pictures per second. The row runs once unless it loops; a loop begins anywhere, so that two of a kind are never in step.
     var fps = 0.0, loops = false
     var at = CGPoint.zero, speed = CGVector.zero
     /// Pull downwards, and the part of the speed that the air takes away per second.
@@ -31,8 +31,8 @@ struct Bit {
 /// Keeps all bits in the air. The nodes are used again and again; when too many are flying, the oldest ones make room.
 final class Air {
     static let most = 80
-    private final class Slot { let node = SKSpriteNode(texture: nil, size: .zero); var bit = Bit(frames: []), age = 0.0, frame = -1, isFree = true, phase: CGFloat = 0 }
-    private var slots: [Slot] = []
+    private final class Slot { let node = SKSpriteNode(texture: nil, size: .zero); var bit = Bit(frames: []), age = 0.0, number = 0, frame = -1, isFree = true, phase: CGFloat = 0 }
+    private var slots: [Slot] = [], born = 0
     private let back: SKNode, front: SKNode
     init(back: SKNode, front: SKNode) { self.back = back; self.front = front }
     var count: Int { slots.count { !$0.isFree } }
@@ -40,8 +40,8 @@ final class Air {
     func add(_ b: Bit, front isFront: Bool) {
         guard !b.frames.isEmpty else { return }
         let s: Slot
-        if let free = slots.first(where: \.isFree) { s = free } else if slots.count < Self.most { s = Slot(); slots.append(s) } else { s = slots.max { $0.age / $0.bit.life < $1.age / $1.bit.life }! }
-        s.bit = b; s.age = -b.delay; s.frame = -1; s.isFree = false; s.phase = .random(in: 0 ..< 2 * .pi)
+        if let free = slots.first(where: \.isFree) { s = free } else if slots.count < Self.most { s = Slot(); slots.append(s) } else { s = slots.min { $0.number < $1.number }! }
+        born += 1; s.number = born; s.bit = b; s.age = -b.delay; s.frame = -1; s.isFree = false; s.phase = .random(in: 0 ..< 2 * .pi)
         let layer = isFront ? front : back
         if s.node.parent !== layer { s.node.removeFromParent(); layer.addChild(s.node) }
         s.node.zPosition = b.z; s.node.isHidden = true
@@ -56,7 +56,7 @@ final class Air {
         guard s.age >= 0 else { return }
         guard s.age < s.bit.life else { s.isFree = true; s.node.isHidden = true; return }
         let n = s.node, t = s.age / s.bit.life, d = CGFloat(dt)
-        let f = s.bit.fps > 0 ? s.bit.loops ? Int(s.age * s.bit.fps) % s.bit.frames.count : min(s.bit.frames.count - 1, Int(s.age * s.bit.fps)) : 0
+        let f = s.bit.fps > 0 ? s.bit.loops ? Int(s.age * s.bit.fps + Double(s.phase) * 7) % s.bit.frames.count : min(s.bit.frames.count - 1, Int(s.age * s.bit.fps)) : 0
         if f != s.frame { s.frame = f; n.show(s.bit.frames[f]) }
         s.bit.speed.dy -= s.bit.gravity * d
         let keep = CGFloat(exp(-Double(s.bit.drag) * dt)); s.bit.speed.dx *= keep; s.bit.speed.dy *= keep

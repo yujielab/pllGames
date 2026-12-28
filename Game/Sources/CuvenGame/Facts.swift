@@ -11,7 +11,15 @@ public final class FactsScreen: Screen {
         let back = SKSpriteNode(color: Palette.hex(0x8FB7D9), size: window.size); back.anchorPoint = .zero; addChild(back)
     }
     public override func layout() { while children.count > 1 { children.last?.removeFromParent() }; picture() }
-    public override func appeared() { Facts.numbers().forEach { print("FACT \($0)") }; print("FACT end") }
+    public override func appeared() {
+        for f in Facts.numbers() {
+            #if canImport(Metal)
+            print("FACT \(f)")
+            #else
+            services.announce("FACT \(f)")                                             // the output of a web page is kept back until its buffer is full
+            #endif
+        }
+    }
 
     /// Every cell shows one rule. If a cell looks different on the phone, the stand-in is wrong.
     private func picture() {
@@ -71,6 +79,10 @@ public final class FactsScreen: Screen {
                 let l = Lettering(t.0, size: 24, face: t.1, outline: (Palette.ink, 2.4)); l.node.position = CGPoint(x: 0, y: CGFloat(j) * -32 + 48); l.node.zPosition = 1; n.addChild(l.node)
                 n.addChild(box(SKColor(white: 1, alpha: 0.5), CGRect(x: -l.width / 2, y: l.node.position.y - l.height / 2, width: l.width, height: l.height)))
             }
+        }
+        next("sliced: narrow, balloon, large balloon") { n in
+            let a = Slices.sign(.signCoral, width: 260), b = Slices.balloon(width: 200, height: 125), c = Slices.balloon(width: 420, height: 300)
+            a.setScale(0.3); a.position = CGPoint(x: -30, y: 40); b.setScale(0.4); b.position = CGPoint(x: 38, y: 34); c.setScale(0.25); c.position = CGPoint(x: 0, y: -30); n.addChild(a); n.addChild(b); n.addChild(c)
         }
         next("a paragraph") { n in n.addChild(Lettering("没连上网。看看 Wi-Fi 或流量开了没有。", size: 15, color: Palette.navy, face: .text, wrap: 120).node) }
         next("a paragraph") { n in n.addChild(Lettering("Your friend taps the link or types these six digits.", size: 15, color: Palette.navy, face: .text, wrap: 130).node) }

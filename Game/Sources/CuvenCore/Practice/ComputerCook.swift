@@ -35,9 +35,11 @@ struct ComputerCook {
     var defence: Defence?, reactsAt = 0.0, answered: Set<Int> = []
     /// Since when each float has been full.
     var fullSince: [Double?] = [nil, nil]
+    /// The sea learns how quick he is, as it does with everybody.
+    var ease: Int
 
     init(_ skill: CookSkill, seat: Int, seed: UInt32, rules: Rules = .standard) {
-        self.skill = skill; self.seat = seat; self.rules = rules; kitchen = Kitchen(rules: rules); dice = Dice(seed: seed)
+        self.skill = skill; self.seat = seat; self.rules = rules; kitchen = Kitchen(rules: rules); dice = Dice(seed: seed); ease = skill.ease
         plan = Array(repeating: 0, count: rules.griddle.spots)
     }
 
@@ -96,7 +98,7 @@ struct ComputerCook {
         let isGold = gold == .called
         if isGold { place = Referee.golden; gold = .over } else { place = following; following += 1 }
         guard let o = Order(isGold ? g.gold.o : g.orders[place % g.orders.count]) else { return }
-        kitchen.begin(o); task = nil; hasSeenMistake = false; rightAt = time + about(skill.read); thinksSince = rightAt
+        kitchen.begin(isGold ? o : Referee.ticket(o, begunAt: Int(time * 1000), rules)); task = nil; hasSeenMistake = false; rightAt = time + about(skill.read); thinksSince = rightAt
     }
     /// The golden order lies at once on an empty board, else it is his next one, unless the other one was faster.
     private mutating func hearGold(_ g: Wire.Game) {

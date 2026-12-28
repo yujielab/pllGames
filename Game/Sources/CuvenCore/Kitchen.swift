@@ -161,7 +161,7 @@ public struct Kitchen: Sendable {
     private func untilChange() -> Double {
         var t = 1.0
         for i in spots.indices { if let p = spots[i] { t = min(t, nextMark(p) - p.age) } }
-        if wanted == .patty, !tray.isEmpty { t = min(t, Self.hopAfter - hop) }
+        if isHopping { t = min(t, Self.hopAfter - hop) }
         if waiting?.isReleased == true { t = min(t, Self.patience - waited) }
         guard let l = load else { return waiting != nil && !isFull && time < busyUntil ? min(t, busyUntil - time) : t }
         switch l.stage {
@@ -175,7 +175,7 @@ public struct Kitchen: Sendable {
     private mutating func pass(_ d: Double) {
         time += d
         for i in spots.indices { spots[i]?.age += d }
-        if wanted == .patty, !tray.isEmpty { hop += d } else { hop = 0 }
+        if isHopping { hop += d } else { hop = 0 }
         if waiting?.isReleased == true { waited += d }
         guard var l = load else { return }
         l.age += d
@@ -223,8 +223,10 @@ public struct Kitchen: Sendable {
         let points = min(20, Int((max(0, off - sec(g.perfect)) * 20).rounded()))
         return (points, points < 8 ? .good : d < 0 ? .pale : .dark)
     }
+    /// The burger wants a patty and there is one on the tray. It waits while a line of sauce is being finished.
+    private var isHopping: Bool { wanted == .patty && !tray.isEmpty && !(load.map { goesOn($0.food) } ?? false) }
     private mutating func serveFromTray() {
-        guard wanted == .patty, !tray.isEmpty, isDue(hop, Self.hopAfter) else { return }
+        guard isHopping, isDue(hop, Self.hopAfter) else { return }
         hop = 0; let b = tray.removeFirst(); events.append(.hopped(b)); put(beef: b)
     }
 

@@ -1,5 +1,5 @@
 // Cuven and Captain Keel in their shop windows, drawn frame by frame. Same coordinates as windowChef(): origin on the sill, middle; nothing of the body is drawn below y = 0.
-//   act(who, pose, frame)   pose 'cook' (4 frames) | 'gloat' 2 | 'soaked' 2 | 'cheer' 2 | 'ouch' 1 | 'serve' 1
+//   act(who, pose, frame)   pose 'cook' (4 frames) | 'gloat' 2 | 'soaked' 2 | 'cheer' 2 | 'ouch' 1 | 'serve' 1 | 'blink' 1 (first frame of 'cook' with the eyes shut)
 //   spill(who, frame)       the part of the flood that runs over the front of the sill (belongs to 'soaked')
 //   portFace(who, mood)     bust in the brass porthole of the duel bar (ring 102 wide), origin = middle of the ring
 import { INK, C, cel, Fig, line, dab, ellipse, poly, tube, soft, uid, at, put, bold } from './ink.mjs';
@@ -7,7 +7,7 @@ import { torso, arm, head, held, swish, HS, U, portrait } from './chefs.mjs';
 import { fist, pump, openHand, pointOut, sillHand, plateHand } from './hands.mjs';
 import { spatula, spatulaToss, ladle, ladleToss, patty, drop, juice, sea, handBell, star } from './props.mjs';
 import { burger } from '../result/food_burger.mjs';
-export const FRAMES = { cook: 4, gloat: 2, soaked: 2, cheer: 2, ouch: 1, serve: 1 };
+export const FRAMES = { cook: 4, gloat: 2, soaked: 2, cheer: 2, ouch: 1, serve: 1, blink: 1 };
 
 // One frame: everything for Cuven, who faces right; mirrored positions for Keel, who faces left.
 //   body [x, y, turn]; far / near = arm from the shoulder to the wrist; hand: [kind, turn, scale, flip]; head { x, y, rot, s, mood, act }; front = hand drawn over everything; fx
@@ -17,6 +17,7 @@ const COOK = [
   { body: [0, -2], far: [[56, -88], [92, -58], [112, -76], [94, -108]], hand: ['toss', -12], p: [108, -262, -34, .92, 1.12], drips: 1, hd: { y: 0, rot: -3, act: { look: [.8, -.35], ear: [9, -8], hat: { y: 2, rot: -2 }, brow: [-6, -4] }, k: { look: [-.85, -.3], lids: [[.1, .1], [.2, .16]], ear: [-6, 6], wsk: 10, brow: [-6, 4] } } },
   { body: [0, -4], far: [[56, -88], [90, -48], [112, -58], [98, -88]], hand: ['toss', -2], p: [122, -284, 28, 1, .78], hd: { y: -6, rot: 1, act: { look: [.66, -.95], ear: [16, -12], hat: { y: -9, rot: 3 }, brow: [-12, -6], mouth: 'happy', chin: 0 }, k: { look: [-.75, -1], lids: [[.04, .04], [.08, .06]], ear: [-10, 9], wsk: 16, brow: [-13, 6], hat: { y: -8, rot: 3 }, mouth: 'happy', chin: 8 } } },
   { body: [0, 0], far: [[56, -88], [88, -44], [114, -50], [98, -80]], hand: ['toss', 2], p: [132, -242, 12, .95, 1], fall: 1, hd: { y: 1, rot: -4, act: { look: [.78, -.3], ear: [5, -3], hat: { y: -3, rot: 1 } }, k: { look: [-.9, -.2], lids: [[.14, .16], [.26, .22]], ear: [-2, 3], wsk: 4, brow: [-3, 2] } } }];
+const BLINK = { ...COOK[0], hd: { ...COOK[0].hd, act: { ...COOK[0].hd.act, eyes: { shut: 2 } }, k: { ...COOK[0].hd.k, blink: true } } };
 function chef(F, T, who, f, i) {
   const cu = who === 'cuven', d = cu ? 1 : -1, [bx = 0, by = 0, br = 0] = f.body || [], m = p => p.map(([x, y], j) => j ? [x * d, y] : [x * d + bx * d, y + by]), un = p => m(p).map(([x, y]) => [x - bx * d, y - by]);
   if (f.far) arm(F, who, m(f.far));
@@ -30,8 +31,8 @@ export function act(who = 'cuven', pose = 'cook', i = 0, { water = 330 } = {}) {
     const F = new Fig(), T = new Fig(), cu = who === 'cuven', d = cu ? 1 : -1, tool = cu ? spatula : ladle, id = uid('w'); let fx = '', over = '';
     const hand = (G, fn, [x, y], rot = 0, s = .56, flip = 0) => put(G, U, fn, { x: x * d, y, rot: rot * d, s, flip: flip ? flip * d : 1 });
     const P = p => p.map(([x, y]) => [x * d, y]);
-    if (pose === 'cook') {
-      const f = COOK[i], w = f.far[3];
+    if (pose === 'cook' || pose === 'blink') {
+      const f = pose === 'blink' ? BLINK : COOK[i], w = f.far[3];
       chef(F, T, who, { ...f, near: cu ? [[-46, -90], [-98, -94 + f.body[1]], [-132, -72], [-122, -50]] : [[-50, -90], [-104, -88], [-136, -50], [-108, -24]] }, i);
       const [px, py, pr, sx, sy] = f.p, X = cu ? px : px + 2;
       F.sub(bold(U / .5, patty), { x: X * d, y: py, rot: pr * d, sx: .5 * sx, sy: .5 * sy });

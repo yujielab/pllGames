@@ -38,7 +38,7 @@ public final class SignButton: Button {
 
     private func write() {
         word?.node.removeFromParent()
-        let h = size.height, room = size.width - h * 0.62 - (picture == nil ? 0 : h * 0.62)
+        let h = size.height, room = size.width - h * 0.8 - (picture == nil ? 0 : h * 0.62)
         let l = Lettering(text, size: h * 0.42, color: look == .cream ? Palette.navy : Palette.foam, outline: look == .cream ? nil : (Palette.ink, h * 0.05), maxWidth: room)
         words.addChild(l.node); word = l
         if let picture, let s = picture.texture?.size(), s.height > 0 {

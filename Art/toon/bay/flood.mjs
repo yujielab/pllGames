@@ -90,3 +90,6 @@ export function ledgeStage(i = 0) {
   const y = LEVEL[i], m = B.uid('lx'), n = B.uid('ly'), gx = grad([[0, '#000'], [.1, '#fff'], [.9, '#fff'], [1, '#000']], 0, 0, 1, 0), gy = grad([[0, '#fff'], [.55, '#fff'], [1, '#000']]), a = 996, b = 1366, box0 = `x="${a}" y="${y - 40}" width="${b - a}" height="150"`;
   return `${gx.def}${gy.def}<mask id="${m}" maskUnits="userSpaceOnUse" ${box0}><rect ${box0} fill="${gx.fill}"/></mask><mask id="${n}" maskUnits="userSpaceOnUse" ${box0}><rect ${box0} fill="${gy.fill}"/></mask><g mask="url(#${m})"><g mask="url(#${n})">${front(i)}</g></g>`;
 }
+/** Stage 4 in two parts, for the end of a match: the whole house without any water, and the water with everything that floats in it. */
+export const shopWreck = () => house(4, building(4)) + sill(4), shopFlood = () => fx('e1', railTips(4)) + front(4);
+export const bubble = () => bubbles([[0, 0, 13]]);

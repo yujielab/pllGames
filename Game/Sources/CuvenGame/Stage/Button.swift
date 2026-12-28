@@ -9,7 +9,7 @@ open class Button: SKNode {
     public var area: CGRect
     public var sound: String? = "ui_tap"
     public var haptic = Haptic.tap
-    public var action: @MainActor () -> Void
+    public final var action: @MainActor () -> Void
     /// What VoiceOver says.
     public var label: String { didSet { accessibilityLabel = label } }
     public internal(set) weak var screen: Screen?
@@ -52,7 +52,7 @@ open class Button: SKNode {
     /// Also used by VoiceOver's double tap.
     public func trigger() {
         guard isEnabled, isListening else { return }
-        if let sound { screen?.services.play(sound, volume: 1, rate: 1, pan: 0) }
+        if let sound { screen?.services.play(sound, volume: 1, rate: .random(in: 0.96 ... 1.04), pan: 0) }
         screen?.services.feel(haptic); action()
     }
 }

@@ -5,6 +5,10 @@ on:
     paths-ignore: ['.github/lab.sh', '.github/workflows/lab.yml', 'docs/**', '*.md']
   pull_request:
   workflow_dispatch:
+# The newest push counts: an older run that is still busy gives its Mac back.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 env:

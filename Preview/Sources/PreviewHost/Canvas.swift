@@ -23,10 +23,10 @@ final class WebCanvas: SKCanvas {
     private func id(_ name: String) -> Int32 { if let i = ids[name] { return i }; let i = withText(name) { js_texture($0, $1) }; ids[name] = i; return i }
     private func pack(_ c: UIColor?) -> Int32 { guard let c else { return -1 }; func b(_ v: Double) -> Int32 { Int32(max(0, min(31, (v * 31).rounded()))) }; return b(c.r) << 10 | b(c.g) << 5 | b(c.b) }
     func begin(size: CGSize, background c: UIColor) { js_begin(size.width, size.height, c.r, c.g, c.b) }
-    func image(_ name: String, _ m: SKMatrix, rect r: CGRect, part p: CGRect, slice: UIEdgeInsets?, alpha: Double, tint: UIColor?, blend: SKBlendMode) {
+    func image(_ name: String, _ m: SKMatrix, rect r: CGRect, part p: CGRect, slice: UIEdgeInsets?, own: CGSize, alpha: Double, tint: UIColor?, blend: SKBlendMode) {
         if let s = slice {
-            let sx = (m.a * m.a + m.b * m.b).squareRoot(), sy = (m.c * m.c + m.d * m.d).squareRoot()
-            js_slice(id(name), m.a, m.b, m.c, m.d, m.tx, m.ty, r.minX, r.minY, r.width, r.height, sx, sy, s.left, s.bottom, s.right, s.top, alpha, pack(tint))
+            // the edges keep their size against the sprite's own scale only; a larger parent makes them larger
+            js_slice(id(name), m.a, m.b, m.c, m.d, m.tx, m.ty, r.minX, r.minY, r.width, r.height, own.width, own.height, s.left, s.bottom, s.right, s.top, alpha, pack(tint))
         } else { js_image(id(name), m.a, m.b, m.c, m.d, m.tx, m.ty, r.minX, r.minY, r.width, r.height, p.minX, p.minY, p.width, p.height, alpha, pack(tint), Int32(blend.rawValue)) }
     }
     func box(_ m: SKMatrix, rect r: CGRect, radius: Double, fill f: UIColor, stroke: UIColor?, line: Double, alpha: Double, blend: SKBlendMode) {

@@ -4,6 +4,8 @@ import SpriteKit
 /// One arrow board of the signpost. It hangs on its two nails: a finger makes it swing, the wind moves it a little.
 final class ArrowSign: Button {
     struct Look { let board: Sprite, nail: CGPoint, area: CGRect, tilt: Double, size: CGFloat, room: CGFloat, text: SKColor, rim: SKColor, shift: CGFloat }
+    /// Size of the whole board; it is multiplied with the little pop when it appears.
+    var zoom: CGFloat = 1 { didSet { setScale(max(0.001, pop.value) * zoom) } }
     private let hinge = SKNode(), look: Look, seed: Double
     private var angle: Spring, pop = Spring(0, frequency: 3.4, damping: 0.42), clock = 0.0, calm: Bool
 
@@ -34,7 +36,7 @@ final class ArrowSign: Button {
         clock += dt
         angle.goal = look.tilt + (calm ? 0 : 0.012 * sin(clock * 1.1 + seed * 2.1) + 0.008 * sin(clock * 1.9 + seed)); angle.step(dt)
         hinge.zRotation = angle.value
-        if !pop.settled { pop.step(dt); setScale(max(0.001, pop.value)) }
+        if !pop.settled { pop.step(dt); setScale(max(0.001, pop.value) * zoom) }
     }
 }
 

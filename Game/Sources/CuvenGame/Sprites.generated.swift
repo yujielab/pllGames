@@ -5,6 +5,10 @@ extension Sprite {
     static let bayFar = Sprite("bay_far", 2350, 1080, 0.1732, 1)
     static let boat = Sprite("boat", 86, 153.5, 0.4593, 0.4235)
     static let buoy = Sprite("buoy", 122, 97, 0.4877, 0.2371)
+    static let shopWreck = Sprite("shop_wreck", 582.5, 426.5, 0.533, 0.1008)
+    static let shopFlood = Sprite("shop_flood", 1161, 204.5, 0.3514, 0.7017)
+    static let bubble = Sprite("bubble", 30, 30, 0.5, 0.5)
+    static let fade = Sprite("fade", 16, 124, 0.5, 1)
     static let seaBack = Sprite("sea_back", 2647.3333, 155.3333, 0.2099, 3.7597)
     static let signRope = Sprite("sign_rope", 20.6667, 95.6667, 0.4839, 0.0627)
     static let shutter = Sprite("shutter", 297.5, 201, 0.4992, 0.0597)
@@ -13,12 +17,16 @@ extension Sprite {
     static let awning = Sprite("awning", 2350, 88, 0.1732, 0.7273)
     static let cookOuch = Sprite("cook_ouch", 396, 338.5, 0.5076, 0)
     static let cookServe = Sprite("cook_serve", 349.5, 349, 0.382, 0)
+    static let cookBlink = Sprite("cook_blink", 334, 315.5, 0.4461, 0)
     static let cookFaceCalm = Sprite("cook_face_calm", 103, 120.75, 0.5898, 0.3623)
     static let cookFaceHappy = Sprite("cook_face_happy", 101, 126.5, 0.6089, 0.3715)
     static let cookFacePanic = Sprite("cook_face_panic", 103, 129.5, 0.5898, 0.3533)
     static let cookFaceWet = Sprite("cook_face_wet", 103.5, 120, 0.57, 0.3792)
+    static let curtainFront = Sprite("curtain_front", 799.2, 1122.4, 0.998, 0.0552)
+    static let curtainTail = Sprite("curtain_tail", 980.8, 1126.4, 0.002, 0.055)
     static let cuvenOuch = Sprite("cuven_ouch", 471, 349.5, 0.5435, 0)
     static let cuvenServe = Sprite("cuven_serve", 446, 319.5, 0.4697, 0)
+    static let cuvenBlink = Sprite("cuven_blink", 353, 296.5, 0.4377, 0)
     static let cuvenFaceCalm = Sprite("cuven_face_calm", 90, 113.6667, 0.5407, 0.3754)
     static let cuvenFaceHappy = Sprite("cuven_face_happy", 89.3333, 114.6667, 0.5299, 0.3721)
     static let cuvenFacePanic = Sprite("cuven_face_panic", 112.3333, 129, 0.546, 0.3307)
@@ -71,6 +79,7 @@ extension Sprite {
     static let miniMustard = Sprite("mini_mustard", 105.6667, 28.6667, 0.4921, 0.5349)
     static let grannyOuch = Sprite("granny_ouch", 471, 297.5, 0.5074, 0)
     static let grannyServe = Sprite("granny_serve", 471.5, 336, 0.4062, 0)
+    static let grannyBlink = Sprite("granny_blink", 417.5, 332.5, 0.4982, 0)
     static let grannyFaceCalm = Sprite("granny_face_calm", 85, 106.75, 0.5, 0.3981)
     static let grannyFaceHappy = Sprite("granny_face_happy", 85, 107.5, 0.5, 0.3953)
     static let grannyFacePanic = Sprite("granny_face_panic", 90.25, 110.5, 0.5069, 0.3846)
@@ -119,8 +128,14 @@ extension Sprite {
     static let plateHis = Sprite("plate_his", 207, 108, 0.4807, 0.5694)
     static let switchOn = Sprite("switch_on", 117, 65, 0.4744, 0.5769)
     static let switchOff = Sprite("switch_off", 117, 65, 0.4744, 0.5769)
+    static let trackOn = Sprite("track_on", 117, 65, 0.4744, 0.5769)
+    static let trackOff = Sprite("track_off", 117, 65, 0.4744, 0.5769)
+    static let ballOn = Sprite("ball_on", 53, 54, 0.4811, 0.5278)
+    static let ballOff = Sprite("ball_off", 53, 54, 0.4811, 0.5278)
     static let iconShare = Sprite("icon_share", 72.8, 84.8, 0.4863, 0.5401)
     static let iconCopy = Sprite("icon_copy", 75.6, 78.4, 0.4947, 0.5077)
+    static let iconTap2 = Sprite("icon_tap2", 89.6, 96, 0.4665, 0.5271)
+    static let iconCalm = Sprite("icon_calm", 85.6, 77.2, 0.493, 0.5829)
     static let iconBack = Sprite("icon_back", 77.2, 69.2, 0.4896, 0.5173)
     static let iconAgain = Sprite("icon_again", 70.8, 76, 0.4887, 0.5237)
     static let iconCap = Sprite("icon_cap", 82.4, 62, 0.4976, 0.5387)
@@ -149,6 +164,7 @@ extension Sprite {
     static let rayBurst = Sprite("ray_burst", 1188.8, 1185.6, 0.5, 0.5007)
     static let keelOuch = Sprite("keel_ouch", 468, 345, 0.4551, 0)
     static let keelServe = Sprite("keel_serve", 448, 332.5, 0.5279, 0)
+    static let keelBlink = Sprite("keel_blink", 361.5, 310.5, 0.5546, 0)
     static let keelFaceCalm = Sprite("keel_face_calm", 98.3333, 112.6667, 0.4339, 0.3787)
     static let keelFaceHappy = Sprite("keel_face_happy", 98.3333, 118.6667, 0.4339, 0.3596)
     static let keelFacePanic = Sprite("keel_face_panic", 117, 120, 0.4302, 0.3556)
@@ -253,7 +269,7 @@ extension Sprite {
         Sprite("shop_1", 1129.5, 504.5, 0.3302, 0.3251),
         Sprite("shop_2", 1160.5, 487, 0.3516, 0.2947),
         Sprite("shop_3", 1160, 461.5, 0.3517, 0.3109),
-        Sprite("shop_4", 1161, 509.5, 0.3514, 0.2816),
+        Sprite("shop_4", 1161, 527, 0.3514, 0.2723),
     ]
     static let shopLedge: [Sprite] = [
         Sprite("shop_ledge_0", 344, 32, 0.4942, 0.7188),
@@ -261,6 +277,10 @@ extension Sprite {
         Sprite("shop_ledge_2", 349.5, 55.5, 0.5007, 0.8468),
         Sprite("shop_ledge_3", 369, 120.5, 0.5, 0.751),
         Sprite("shop_ledge_4", 369, 121.5, 0.5, 0.5556),
+    ]
+    static let swash: [Sprite] = [
+        Sprite("swash_0", 357.5, 189.5, 0.5007, 0.3061),
+        Sprite("swash_1", 357.5, 192.5, 0.5007, 0.3013),
     ]
     static let wave: [Sprite] = [
         Sprite("wave_0", 1194, 274.5, 0.4682, 0.2168),
@@ -338,6 +358,19 @@ extension Sprite {
         Sprite("cook_lose_0", 340, 400.5, 0.6338, 0.0487),
         Sprite("cook_lose_1", 340, 397.5, 0.6338, 0.0491),
     ]
+    static let curtainFlow: [Sprite] = [
+        Sprite("curtain_flow_0", 616, 168, 0.3588, 0.5119),
+        Sprite("curtain_flow_1", 588, 168, 0.5595, 0.5119),
+        Sprite("curtain_flow_2", 669, 177, 0.441, 0.5085),
+    ]
+    static let curtainBubble: [Sprite] = [
+        Sprite("curtain_bubble_0", 38, 38, 0.5, 0.5),
+        Sprite("curtain_bubble_1", 23, 23, 0.5, 0.5),
+    ]
+    static let curtainBead: [Sprite] = [
+        Sprite("curtain_bead_0", 33.5, 36.5, 0.4627, 0.5205),
+        Sprite("curtain_bead_1", 21.5, 27.5, 0.4419, 0.4727),
+    ]
     static let cuvenCook: [Sprite] = [
         Sprite("cuven_cook_0", 353, 296.5, 0.4377, 0),
         Sprite("cuven_cook_1", 316.5, 308, 0.4882, 0),
@@ -414,6 +447,51 @@ extension Sprite {
     static let grease: [Sprite] = [
         Sprite("grease_0", 116.5, 32.5, 0.5021, 0.4769),
         Sprite("grease_1", 84, 26.5, 0.4702, 0.4528),
+    ]
+    static let sauceKetchup: [Sprite] = [
+        Sprite("sauce_ketchup_0", 41.5, 40.5, -1.8193, 0.5679),
+        Sprite("sauce_ketchup_1", 63, 46.5, -0.8571, 0.6129),
+        Sprite("sauce_ketchup_2", 84.5, 69, -0.3846, 0.7101),
+        Sprite("sauce_ketchup_3", 106, 69.5, -0.1038, 0.705),
+        Sprite("sauce_ketchup_4", 128, 70.5, 0.0859, 0.695),
+        Sprite("sauce_ketchup_5", 149.5, 72, 0.2174, 0.6806),
+        Sprite("sauce_ketchup_6", 171, 72, 0.3158, 0.6806),
+        Sprite("sauce_ketchup_7", 192.5, 72, 0.3922, 0.6806),
+        Sprite("sauce_ketchup_8", 214.5, 71.5, 0.4545, 0.6853),
+    ]
+    static let squirtKetchup: [Sprite] = [
+        Sprite("squirt_ketchup_0", 58.5, 85.5, 0.453, 0.1871),
+        Sprite("squirt_ketchup_1", 59, 85.5, 0.5, 0.1871),
+    ]
+    static let sauceHouse: [Sprite] = [
+        Sprite("sauce_house_0", 74.5, 51.5, -0.6309, 0.4757),
+        Sprite("sauce_house_1", 74.5, 54, -0.6309, 0.4722),
+        Sprite("sauce_house_2", 112.5, 75, -0.08, 0.62),
+        Sprite("sauce_house_3", 117.5, 75, -0.034, 0.62),
+        Sprite("sauce_house_4", 150.5, 75, 0.1927, 0.62),
+        Sprite("sauce_house_5", 165.5, 75, 0.2659, 0.62),
+        Sprite("sauce_house_6", 188.5, 86, 0.3554, 0.6686),
+        Sprite("sauce_house_7", 208.5, 86, 0.4173, 0.6686),
+        Sprite("sauce_house_8", 226.5, 86, 0.4636, 0.6686),
+    ]
+    static let squirtHouse: [Sprite] = [
+        Sprite("squirt_house_0", 58.5, 85.5, 0.453, 0.1871),
+        Sprite("squirt_house_1", 59, 85.5, 0.5, 0.1871),
+    ]
+    static let sauceMustard: [Sprite] = [
+        Sprite("sauce_mustard_0", 48.5, 46.5, -1.4639, 0.5591),
+        Sprite("sauce_mustard_1", 71.5, 51, -0.6713, 0.5784),
+        Sprite("sauce_mustard_2", 92, 76.5, -0.2989, 0.719),
+        Sprite("sauce_mustard_3", 110.5, 79, -0.0814, 0.6962),
+        Sprite("sauce_mustard_4", 128.5, 79, 0.07, 0.6962),
+        Sprite("sauce_mustard_5", 149, 79.5, 0.198, 0.6918),
+        Sprite("sauce_mustard_6", 167.5, 79.5, 0.2866, 0.6918),
+        Sprite("sauce_mustard_7", 188.5, 83.5, 0.366, 0.7066),
+        Sprite("sauce_mustard_8", 211.5, 83.5, 0.435, 0.7066),
+    ]
+    static let squirtMustard: [Sprite] = [
+        Sprite("squirt_mustard_0", 58.5, 85.5, 0.453, 0.1871),
+        Sprite("squirt_mustard_1", 59, 85.5, 0.5, 0.1871),
     ]
     static let dripWater: [Sprite] = [
         Sprite("drip_water_0", 57.3333, 27.3333, 0.6163, 0.5366),
@@ -950,18 +1028,36 @@ extension Sprite {
 
     /// Names of all pictures of one atlas, for loading them ahead of time.
     static let groups: [String: [String]] = [
-        "bay": "cloud_0 cloud_1 cloud_2 boat buoy farbird_0 farbird_1 shop_0 shop_1 shop_2 shop_3 shop_4 shop_ledge_0 shop_ledge_1 shop_ledge_2 shop_ledge_3 shop_ledge_4 sea_back wave_0 wave_1 wave_2 wave_3 wave_4 wave_5 surge_0 surge_1 surge_2 surge_3 sign_rope glint_0 glint_1 shutter sea_front foam_0 foam_1 foam_2 splash_0 splash_1 splash_2 splash_3 splash_4 splash_5 drop_0 drop_1 drop_2 counter awning".split(separator: " ").map(String.init),
-        "cook": "cook_cook_0 cook_cook_1 cook_cook_2 cook_cook_3 cook_giggle_0 cook_giggle_1 cook_gloat_0 cook_gloat_1 cook_soaked_0 cook_soaked_1 cook_cheer_0 cook_cheer_1 cook_ouch cook_serve cook_spill_0 cook_spill_1 cook_face_calm cook_face_happy cook_face_panic cook_face_wet cook_duel_0 cook_duel_1 cook_win_0 cook_win_1 cook_win_2 cook_win_3 cook_lose_0 cook_lose_1".split(separator: " ").map(String.init),
-        "cuven": "cuven_cook_0 cuven_cook_1 cuven_cook_2 cuven_cook_3 cuven_gloat_0 cuven_gloat_1 cuven_soaked_0 cuven_soaked_1 cuven_cheer_0 cuven_cheer_1 cuven_ouch cuven_serve cuven_spill_0 cuven_spill_1 cuven_face_calm cuven_face_happy cuven_face_panic cuven_face_wet cuven_duel_0 cuven_duel_1 cuven_win_0 cuven_win_1 cuven_win_2 cuven_win_3 cuven_lose_0 cuven_lose_1".split(separator: " ").map(String.init),
-        "food": "layer_bun_bottom layer_bun_top layer_patty layer_patty_pale layer_patty_dark layer_cheddar layer_lettuce layer_tomato layer_onion layer_pickles layer_egg layer_ketchup layer_house layer_mustard load_patty load_patty_pale load_patty_dark load_cheddar load_lettuce load_tomato load_onion load_pickles load_egg load_ketchup load_house load_mustard meat_ball meat_raw meat_sear meat_turned meat_done meat_dark meat_burnt meat_flip_0 meat_flip_1 meat_flip_2 meat_flip_3 meat_flip_4 meat_shadow steam_0 steam_1 steam_2 steam_3 smoke_0 smoke_1 smoke_2 smoke_3 sizzle_0 sizzle_1 sizzle_2 sizzle_3 spark_0 spark_1 spark_2 spark_3 crumb_0 crumb_1 crumb_2 crumb_3 grease_0 grease_1 mini_bun_top mini_bun_bottom mini_patty mini_cheddar mini_lettuce mini_tomato mini_onion mini_pickles mini_egg mini_ketchup mini_house mini_mustard".split(separator: " ").map(String.init),
-        "fx": "drip_water_0 drip_water_1 drip_ketchup_0 drip_ketchup_1 drip_house_0 drip_house_1 drip_mustard_0 drip_mustard_1 drip_ink_0 drip_ink_1 drip_fat_0 drip_fat_1 bit_bun_0 bit_bun_1 bit_bun_2 bit_lettuce_0 bit_lettuce_1 bit_tomato_0 bit_tomato_1 bit_onion_0 bit_onion_1 bit_pickles_0 bit_pickles_1 bit_cheddar_0 bit_cheddar_1 bit_egg_0 bit_egg_1 bit_patty_0 bit_patty_1 bit_patty_2 streak_0 streak_1 puff_dust_0 puff_dust_1 puff_dust_2 puff_dust_3 puff_wisp_0 puff_wisp_1 puff_wisp_2 puff_wisp_3 plop_0 plop_1 plop_2 plop_3 plop_4 shard_0 shard_1 shard_2 shard_3 flake_0 flake_1 gleam_0 gleam_1 gleam_2 gleam_3".split(separator: " ").map(String.init),
-        "granny": "granny_cook_0 granny_cook_1 granny_cook_2 granny_cook_3 granny_gloat_0 granny_gloat_1 granny_soaked_0 granny_soaked_1 granny_cheer_0 granny_cheer_1 granny_ouch granny_serve granny_spill_0 granny_spill_1 granny_face_calm granny_face_happy granny_face_panic granny_face_wet granny_duel_0 granny_duel_1 granny_win_0 granny_win_1 granny_win_2 granny_win_3 granny_lose_0 granny_lose_1".split(separator: " ").map(String.init),
-        "hud": "bar_glass bar_left bar_right bar_wave_0 bar_wave_1 bar_wave_2 bar_wave_3 bar_wave_his_0 bar_wave_his_1 bar_wave_his_2 bar_wave_his_3 bar_collar bar_rope porthole porthole_sea porthole_glow star_lead lifebuoy lifebuoy_red tag_mine tag_his ticket ticket_gold ticket_small ticket_rope peg tick cross arrow cog pause sign_coral sign_coral_down sign_sea sign_sea_down sign_cream sign_cream_down paper card balloon balloon_tail note dot_on dot_off field field_on key key_down plate_mine plate_his switch_on switch_off icon_share icon_copy icon_back icon_again icon_cap icon_sound icon_mute icon_music icon_vibrate icon_hand icon_help icon_close icon_delete icon_wifi icon_wifi_off icon_robot icon_trophy icon_burger icon_clock icon_star icon_globe icon_wait_0 icon_wait_1 icon_wait_2 icon_wait_3 stamp_ready stamp_red stamp_blue ribbon ribbon_grey medal confetti_0 confetti_1 confetti_2 confetti_3 confetti_4 confetti_5 ray_burst".split(separator: " ").map(String.init),
-        "keel": "keel_cook_0 keel_cook_1 keel_cook_2 keel_cook_3 keel_gloat_0 keel_gloat_1 keel_soaked_0 keel_soaked_1 keel_cheer_0 keel_cheer_1 keel_ouch keel_serve keel_spill_0 keel_spill_1 keel_face_calm keel_face_happy keel_face_panic keel_face_wet keel_duel_0 keel_duel_1 keel_win_0 keel_win_1 keel_win_2 keel_win_3 keel_lose_0 keel_lose_1".split(separator: " ").map(String.init),
+        "bay": "cloud_0 cloud_1 cloud_2 boat buoy farbird_0 farbird_1 shop_0 shop_1 shop_2 shop_3 shop_4 shop_ledge_0 shop_ledge_1 shop_ledge_2 shop_ledge_3 shop_ledge_4 shop_wreck shop_flood swash_0 swash_1 bubble fade sea_back wave_0 wave_1 wave_2 wave_3 wave_4 wave_5 surge_0 surge_1 surge_2 surge_3 sign_rope glint_0 glint_1 shutter sea_front foam_0 foam_1 foam_2 splash_0 splash_1 splash_2 splash_3 splash_4 splash_5 drop_0 drop_1 drop_2 counter awning".split(separator: " ").map(String.init),
+        "burger": "burger_spin_0 burger_spin_7 burger_spin_3 burger_spin_1 burger_spin_2 burger_spin_4 burger_spin_5 burger_spin_6 burger_spin_8 burger_spin_9 burger_spin_10 burger_spin_11 burger_spin_12 burger_spin_13 burger_spin_14 burger_spin_15 burger_spin_16 burger_spin_17 burger_spin_18 burger_spin_19 burger_spin_20 burger_spin_21 burger_spin_22 burger_spin_23".split(separator: " ").map(String.init),
+        "cook": "cook_cook_0 cook_cook_1 cook_cook_2 cook_cook_3 cook_giggle_0 cook_giggle_1 cook_gloat_0 cook_gloat_1 cook_soaked_0 cook_soaked_1 cook_cheer_0 cook_cheer_1 cook_ouch cook_serve cook_blink cook_spill_0 cook_spill_1 cook_face_calm cook_face_happy cook_face_panic cook_face_wet".split(separator: " ").map(String.init),
+        "cook_duel": "cook_duel_0 cook_duel_1".split(separator: " ").map(String.init),
+        "cook_lose": "cook_lose_0 cook_lose_1".split(separator: " ").map(String.init),
+        "cook_win": "cook_win_0 cook_win_1 cook_win_2 cook_win_3".split(separator: " ").map(String.init),
+        "curtain": "curtain_front curtain_tail curtain_flow_0 curtain_flow_1 curtain_flow_2 curtain_bubble_0 curtain_bead_0 curtain_bubble_1 curtain_bead_1".split(separator: " ").map(String.init),
+        "cuven": "cuven_cook_0 cuven_cook_1 cuven_cook_2 cuven_cook_3 cuven_gloat_0 cuven_gloat_1 cuven_soaked_0 cuven_soaked_1 cuven_cheer_0 cuven_cheer_1 cuven_ouch cuven_serve cuven_blink cuven_spill_0 cuven_spill_1 cuven_face_calm cuven_face_happy cuven_face_panic cuven_face_wet".split(separator: " ").map(String.init),
+        "cuven_duel": "cuven_duel_0 cuven_duel_1".split(separator: " ").map(String.init),
+        "cuven_lose": "cuven_lose_0 cuven_lose_1".split(separator: " ").map(String.init),
+        "cuven_win": "cuven_win_0 cuven_win_1 cuven_win_2 cuven_win_3".split(separator: " ").map(String.init),
+        "food": "layer_bun_bottom layer_bun_top layer_patty layer_patty_pale layer_patty_dark layer_cheddar layer_lettuce layer_tomato layer_onion layer_pickles layer_egg layer_ketchup layer_house layer_mustard load_patty load_patty_pale load_patty_dark load_cheddar load_lettuce load_tomato load_onion load_pickles load_egg load_ketchup load_house load_mustard meat_ball meat_raw meat_sear meat_turned meat_done meat_dark meat_burnt meat_flip_0 meat_flip_1 meat_flip_2 meat_flip_3 meat_flip_4 meat_shadow steam_0 steam_1 steam_2 steam_3 smoke_0 smoke_1 smoke_2 smoke_3 sizzle_0 sizzle_1 sizzle_2 sizzle_3 spark_0 spark_1 spark_2 spark_3 crumb_0 crumb_1 crumb_2 crumb_3 grease_0 grease_1 mini_bun_top mini_bun_bottom mini_patty mini_cheddar mini_lettuce mini_tomato mini_onion mini_pickles mini_egg mini_ketchup mini_house mini_mustard sauce_ketchup_0 sauce_ketchup_1 sauce_ketchup_2 sauce_ketchup_3 sauce_ketchup_4 sauce_ketchup_5 sauce_ketchup_6 sauce_ketchup_7 sauce_ketchup_8 squirt_ketchup_0 squirt_ketchup_1 sauce_house_0 sauce_house_1 sauce_house_2 sauce_house_3 sauce_house_4 sauce_house_5 sauce_house_6 sauce_house_7 sauce_house_8 squirt_house_0 squirt_house_1 sauce_mustard_0 sauce_mustard_1 sauce_mustard_2 sauce_mustard_3 sauce_mustard_4 sauce_mustard_5 sauce_mustard_6 sauce_mustard_7 sauce_mustard_8 squirt_mustard_0 squirt_mustard_1".split(separator: " ").map(String.init),
+        "fx": "drip_water_0 drip_water_1 drip_ketchup_0 drip_ketchup_1 drip_house_0 drip_house_1 drip_mustard_0 drip_mustard_1 drip_ink_0 drip_ink_1 drip_fat_0 drip_fat_1 bit_bun_0 bit_bun_1 bit_bun_2 bit_lettuce_0 bit_lettuce_1 bit_tomato_0 bit_tomato_1 bit_onion_0 bit_onion_1 bit_pickles_0 bit_pickles_1 bit_cheddar_0 bit_cheddar_1 bit_egg_0 bit_egg_1 bit_patty_0 bit_patty_1 bit_patty_2 streak_0 streak_1 puff_dust_0 puff_dust_1 puff_dust_2 puff_dust_3 puff_wisp_0 puff_wisp_1 puff_wisp_2 puff_wisp_3 plop_0 plop_1 plop_2 plop_3 plop_4 shard_0 shard_1 shard_2 shard_3 flake_0 flake_1 gleam_0 gleam_1 gleam_2 gleam_3 confetti_0 confetti_1 confetti_2 confetti_3 confetti_4 confetti_5 gull_shadow feather_0 feather_1 burst_0 burst_1 burst_2 stars_0 stars_1 stars_2 stars_3 cloud_dust_0 cloud_dust_1 cloud_dust_2 cloud_dust_3 star_turn_0 star_turn_2 star_turn_1 star_turn_3 star_turn_4 star_turn_5 star_turn_6 star_turn_7".split(separator: " ").map(String.init),
+        "granny": "granny_cook_0 granny_cook_1 granny_cook_2 granny_cook_3 granny_gloat_0 granny_gloat_1 granny_soaked_0 granny_soaked_1 granny_cheer_0 granny_cheer_1 granny_ouch granny_serve granny_blink granny_spill_0 granny_spill_1 granny_face_calm granny_face_happy granny_face_panic granny_face_wet".split(separator: " ").map(String.init),
+        "granny_duel": "granny_duel_0 granny_duel_1".split(separator: " ").map(String.init),
+        "granny_lose": "granny_lose_0 granny_lose_1".split(separator: " ").map(String.init),
+        "granny_win": "granny_win_0 granny_win_1 granny_win_2 granny_win_3".split(separator: " ").map(String.init),
+        "hud": "bar_glass bar_left bar_right bar_wave_0 bar_wave_1 bar_wave_2 bar_wave_3 bar_wave_his_0 bar_wave_his_1 bar_wave_his_2 bar_wave_his_3 bar_collar bar_rope porthole porthole_sea porthole_glow star_lead lifebuoy lifebuoy_red tag_mine tag_his ticket ticket_gold ticket_small ticket_rope peg tick cross arrow cog pause sign_coral sign_coral_down sign_sea sign_sea_down sign_cream sign_cream_down paper card balloon balloon_tail note dot_on dot_off field field_on key key_down plate_mine plate_his switch_on switch_off track_on track_off ball_on ball_off icon_share icon_copy icon_tap2 icon_calm icon_back icon_again icon_cap icon_sound icon_mute icon_music icon_vibrate icon_hand icon_help icon_close icon_delete icon_wifi icon_wifi_off icon_robot icon_trophy icon_burger icon_clock icon_star icon_globe icon_wait_0 icon_wait_1 icon_wait_2 icon_wait_3 stamp_ready stamp_red stamp_blue ray_burst".split(separator: " ").map(String.init),
+        "keel": "keel_cook_0 keel_cook_1 keel_cook_2 keel_cook_3 keel_gloat_0 keel_gloat_1 keel_soaked_0 keel_soaked_1 keel_cheer_0 keel_cheer_1 keel_ouch keel_serve keel_blink keel_spill_0 keel_spill_1 keel_face_calm keel_face_happy keel_face_panic keel_face_wet".split(separator: " ").map(String.init),
+        "keel_duel": "keel_duel_0 keel_duel_1".split(separator: " ").map(String.init),
+        "keel_lose": "keel_lose_0 keel_lose_1".split(separator: " ").map(String.init),
+        "keel_win": "keel_win_0 keel_win_1 keel_win_2 keel_win_3".split(separator: " ").map(String.init),
         "kitchen": "griddle fire_0 fire_1 fire_2 fire_3 pole pennant_0 pennant_1 pennant_2 pennant_3 star_hit tray crate_lettuce crate_lettuce_on crate_tomato crate_tomato_on crate_onion crate_onion_on crate_pickles crate_pickles_on crate_cheddar crate_cheddar_on crate_egg crate_egg_on bottle_ketchup bottle_ketchup_on bottle_house bottle_house_on bottle_mustard bottle_mustard_on shelf shelf_back rail trolley hook hook_front rope board bell bell_arm bell_ring_0 bell_ring_1 bell_ring_2 spatula_press_0 spatula_press_1 spatula_press_2 spatula_press_3 spatula_flip_0 spatula_flip_1 spatula_flip_2 spatula_flip_3 spatula_flip_4".split(separator: " ").map(String.init),
         "lesson": "guide_0 guide_1 iris".split(separator: " ").map(String.init),
-        "menus": "logo logo_tag title_cuven_0 title_cuven_1 title_cuven_2 title_cuven_3 title_gull_0 title_gull_1 title_gull_2 title_gull_3 title_shadow post post_coral post_sea post_cream headline_coral headline_cream poster_cuven poster_keel poster_granny poster_cook poster_glow duel_burger duel_spark_0 duel_spark_1 duel_spark_2 duel_spark_3 ferry_ticket pier pier_rival wreck wreck_home raft raft_home wreck_front score_post score_board scoreboat_gull_0 scoreboat_gull_1".split(separator: " ").map(String.init),
-        "pranks": "gull_fly_0 gull_fly_1 gull_fly_2 gull_fly_3 gull_hover_0 gull_hover_1 gull_grab_0 gull_grab_1 gull_flat gull_dizzy_0 gull_dizzy_1 gull_boot gull_sulk_0 gull_sulk_1 gull_shadow feather_0 feather_1 swat_0 swat_1 swat_2 octopus_0 octopus_1 octopus_2 inkball ink_a_0 ink_a_1 ink_a_2 ink_a_3 ink_b_0 ink_b_1 ink_b_2 ink_b_3 ink_c_0 ink_c_1 ink_c_2 ink_c_3 roller_0 roller_1 roller_2 roller_3 roller_4 hold_ring hands_hold fish_fly_0 fish_fly_1 fish_flop_0 fish_flop_1 fish_flop_2 fish_flop_3 fish_slap_0 fish_slap_1 fish_puffed puddle float float_back float_glow float_water float_water_gull icon_gull icon_gull_off float_water_ink icon_ink icon_ink_off float_water_wave icon_wave icon_wave_off float_water_fish icon_fish icon_fish_off burst_0 burst_1 burst_2 stars_0 stars_1 stars_2 stars_3 cloud_dust_0 cloud_dust_1 cloud_dust_2 cloud_dust_3".split(separator: " ").map(String.init),
-        "spin": "patty_turn_0 patty_turn_4 patty_turn_11 bun_turn_0 bun_turn_4 bun_turn_7 fall_lettuce_0 fall_lettuce_5 fall_tomato_0 fall_tomato_5 fall_onion_0 fall_onion_5 fall_pickles_0 fall_pickles_5 fall_cheddar_0 fall_cheddar_5 fall_egg_0 fall_egg_5 fall_patty_0 fall_patty_5 burger_spin_0 burger_spin_7 bell_swing_0 bell_swing_4 fish_turn_0 fish_turn_3 star_turn_0 star_turn_2 coin_burger_0 coin_burger_2 buoy_turn_0 buoy_turn_1 boot_turn_0 boot_turn_3 spatula_turn_0 spatula_turn_2 burger_spin_3 patty_turn_1 patty_turn_2 patty_turn_3 patty_turn_5 patty_turn_6 patty_turn_7 patty_turn_8 patty_turn_9 patty_turn_10 bun_turn_1 bun_turn_2 bun_turn_3 bun_turn_5 bun_turn_6 bun_turn_8 bun_turn_9 bun_turn_10 bun_turn_11 fall_lettuce_1 fall_lettuce_2 fall_lettuce_3 fall_lettuce_4 fall_tomato_1 fall_tomato_2 fall_tomato_3 fall_tomato_4 fall_onion_1 fall_onion_2 fall_onion_3 fall_onion_4 fall_pickles_1 fall_pickles_2 fall_pickles_3 fall_pickles_4 fall_cheddar_1 fall_cheddar_2 fall_cheddar_3 fall_cheddar_4 fall_egg_1 fall_egg_2 fall_egg_3 fall_egg_4 fall_patty_1 fall_patty_2 fall_patty_3 fall_patty_4 burger_spin_1 burger_spin_2 burger_spin_4 burger_spin_5 burger_spin_6 burger_spin_8 burger_spin_9 burger_spin_10 burger_spin_11 burger_spin_12 burger_spin_13 burger_spin_14 burger_spin_15 burger_spin_16 burger_spin_17 burger_spin_18 burger_spin_19 burger_spin_20 burger_spin_21 burger_spin_22 burger_spin_23 bell_swing_1 bell_swing_2 bell_swing_3 bell_swing_5 bell_swing_6 bell_swing_7 bell_swing_8 fish_turn_1 fish_turn_2 fish_turn_4 fish_turn_5 fish_turn_6 fish_turn_7 star_turn_1 star_turn_3 star_turn_4 star_turn_5 star_turn_6 star_turn_7 coin_burger_1 coin_burger_3 coin_burger_4 coin_burger_5 coin_burger_6 coin_burger_7 buoy_turn_2 buoy_turn_3 buoy_turn_4 buoy_turn_5 buoy_turn_6 buoy_turn_7 boot_turn_1 boot_turn_2 boot_turn_4 boot_turn_5 boot_turn_6 boot_turn_7 spatula_turn_1 spatula_turn_3 spatula_turn_4 spatula_turn_5 spatula_turn_6 spatula_turn_7".split(separator: " ").map(String.init),
+        "menus": "headline_coral headline_cream".split(separator: " ").map(String.init),
+        "pranks": "gull_fly_0 gull_fly_1 gull_fly_2 gull_fly_3 gull_hover_0 gull_hover_1 gull_grab_0 gull_grab_1 gull_flat gull_dizzy_0 gull_dizzy_1 gull_boot gull_sulk_0 gull_sulk_1 swat_0 swat_1 swat_2 octopus_0 octopus_1 octopus_2 inkball ink_a_0 ink_a_1 ink_a_2 ink_a_3 ink_b_0 ink_b_1 ink_b_2 ink_b_3 ink_c_0 ink_c_1 ink_c_2 ink_c_3 roller_0 roller_1 roller_2 roller_3 roller_4 hold_ring hands_hold fish_fly_0 fish_fly_1 fish_flop_0 fish_flop_1 fish_flop_2 fish_flop_3 fish_slap_0 fish_slap_1 fish_puffed puddle float float_back float_glow float_water float_water_gull icon_gull icon_gull_off float_water_ink icon_ink icon_ink_off float_water_wave icon_wave icon_wave_off float_water_fish icon_fish icon_fish_off".split(separator: " ").map(String.init),
+        "result": "ribbon ribbon_grey medal pier pier_rival wreck wreck_home raft raft_home wreck_front score_post score_board scoreboat_gull_0 scoreboat_gull_1".split(separator: " ").map(String.init),
+        "room": "duel_burger duel_spark_0 duel_spark_1 duel_spark_2 duel_spark_3 ferry_ticket".split(separator: " ").map(String.init),
+        "roster": "poster_cuven poster_keel poster_granny poster_cook poster_glow".split(separator: " ").map(String.init),
+        "spin": "patty_turn_0 patty_turn_4 patty_turn_11 bun_turn_0 bun_turn_4 bun_turn_7 fall_lettuce_0 fall_lettuce_5 fall_tomato_0 fall_tomato_5 fall_onion_0 fall_onion_5 fall_pickles_0 fall_pickles_5 fall_cheddar_0 fall_cheddar_5 fall_egg_0 fall_egg_5 fall_patty_0 fall_patty_5 bell_swing_0 bell_swing_4 fish_turn_0 fish_turn_3 coin_burger_0 coin_burger_2 buoy_turn_0 buoy_turn_1 boot_turn_0 boot_turn_3 spatula_turn_0 spatula_turn_2 patty_turn_1 patty_turn_2 patty_turn_3 patty_turn_5 patty_turn_6 patty_turn_7 patty_turn_8 patty_turn_9 patty_turn_10 bun_turn_1 bun_turn_2 bun_turn_3 bun_turn_5 bun_turn_6 bun_turn_8 bun_turn_9 bun_turn_10 bun_turn_11 fall_lettuce_1 fall_lettuce_2 fall_lettuce_3 fall_lettuce_4 fall_tomato_1 fall_tomato_2 fall_tomato_3 fall_tomato_4 fall_onion_1 fall_onion_2 fall_onion_3 fall_onion_4 fall_pickles_1 fall_pickles_2 fall_pickles_3 fall_pickles_4 fall_cheddar_1 fall_cheddar_2 fall_cheddar_3 fall_cheddar_4 fall_egg_1 fall_egg_2 fall_egg_3 fall_egg_4 fall_patty_1 fall_patty_2 fall_patty_3 fall_patty_4 bell_swing_1 bell_swing_2 bell_swing_3 bell_swing_5 bell_swing_6 bell_swing_7 bell_swing_8 fish_turn_1 fish_turn_2 fish_turn_4 fish_turn_5 fish_turn_6 fish_turn_7 coin_burger_1 coin_burger_3 coin_burger_4 coin_burger_5 coin_burger_6 coin_burger_7 buoy_turn_2 buoy_turn_3 buoy_turn_4 buoy_turn_5 buoy_turn_6 buoy_turn_7 boot_turn_1 boot_turn_2 boot_turn_4 boot_turn_5 boot_turn_6 boot_turn_7 spatula_turn_1 spatula_turn_3 spatula_turn_4 spatula_turn_5 spatula_turn_6 spatula_turn_7".split(separator: " ").map(String.init),
+        "title": "logo logo_tag title_cuven_0 title_cuven_1 title_cuven_2 title_cuven_3 title_gull_0 title_gull_1 title_gull_2 title_gull_3 title_shadow post post_coral post_sea post_cream".split(separator: " ").map(String.init),
     ]
 }

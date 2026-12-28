@@ -7,6 +7,7 @@ import SpriteKit
 
 final class WebServices: Services {
     var language = Language.zh, reduceMotion = false
+    var canVibrate: Bool { min(view.bounds.width, view.bounds.height) < 700 }
     private var store: [String: String] = [:], lines: [Int: WebLine] = [:], posts: [Int: (Int, String) -> Void] = [:], next = 1
     private func call(_ kind: Int32, _ text: String) { withText(text) { js_service(kind, $0, $1) } }
     func play(_ sound: String, volume: Double, rate: Double, pan: Double) { call(1, "\(sound)|\(volume)|\(rate)|\(pan)") }

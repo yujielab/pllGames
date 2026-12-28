@@ -12,8 +12,11 @@ struct RoomClock {
 
     /// A new line: old measurements say nothing about it. The old offset stays in use until there are better ones.
     mutating func restart() { samples = [] }
-    /// The room has mentioned its time in passing. Only good enough as long as nothing better is known.
-    mutating func hint(_ room: Double, at mine: Double) { if used == nil { used = room - mine } }
+    /// The room has mentioned its time in passing. Good enough as long as nothing better is known, and better than an old offset from before the phone slept.
+    mutating func hint(_ room: Double, at mine: Double) {
+        if let u = used, !samples.isEmpty || abs(room - mine - u) < 1000 { return }
+        used = room - mine; goal = nil
+    }
     mutating func measure(sent: Double, room: Double, received: Double) {
         let trip = received - sent
         guard trip >= 0 else { return }

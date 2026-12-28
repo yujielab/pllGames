@@ -42,7 +42,7 @@ public final class TitleScreen: Screen {
         let tip = post.below(2); bubble?.node.position = CGPoint(x: middle.x + (x + 14 * k + tip.x * k) * u, y: middle.y + (-452 + tip.y * k) * u)
     }
     /// Development only: gag <n> · ticket <code> · played · poke <x> <y> in stage units.
-    func debug(_ w: [String]) {
+    public override func command(_ w: [String]) {
         switch w.first {
         case "gag": chase.begin(gag: Chase.gags[(w.count > 1 ? Int(w[1]) ?? 0 : 0) % Chase.gags.count])
         case "ticket": flow.profile.lastRoom = w.count > 1 ? w[1] : "482913"; stage.put(TitleScreen())

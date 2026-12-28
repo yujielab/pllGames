@@ -3,7 +3,9 @@ import * as B from '../toon/bay/bay.mjs';
 import { far, cloudSprite } from '../toon/bay/far.mjs';
 import { counter, awningTop } from '../toon/bay/counter.mjs';
 import { crest, FRAMES } from '../toon/bay/crest.mjs';
-import { shopStage, ledgeStage, SILL } from '../toon/bay/flood.mjs';
+import { shopStage, ledgeStage, shopWreck, shopFlood, bubble, SILL } from '../toon/bay/flood.mjs';
+import { sea } from '../toon/rivals/props.mjs';
+import { bold } from '../toon/rivals/ink.mjs';
 import * as M from '../toon/bay/pieces.mjs';
 import { surge, SURGES, shutter, signRope, glint } from '../toon/bay/surge.mjs';
 import { paper } from '../toon/bay/paint.mjs';
@@ -14,8 +16,14 @@ export const sprites = {
   boat: { draw: one(M.boatSprite), box: [-60, -100, 120, 170] },
   buoy: { draw: one(M.buoy), box: [-80, -120, 170, 150] },
   ...seq(2, i => [`farbird_${i}`, { draw: one(() => M.farbird(i)), box: [-45, -40, 100, 80], k: 3 }]),
-  ...seq(5, i => [`shop_${i}`, { draw: one(() => shopStage(i)), box: [750, 10, 1200, 530], at: SILL }]),
+  ...seq(5, i => [`shop_${i}`, { draw: one(() => shopStage(i)), box: [740, -50, 1210, 590], at: SILL }]),
   ...seq(5, i => [`shop_ledge_${i}`, { draw: one(() => ledgeStage(i)), box: [980, 280, 400, 190], at: SILL }]),
+  shop_wreck: { draw: one(shopWreck), box: [740, -50, 810, 520], at: SILL }, shop_flood: { draw: one(shopFlood), box: [750, 280, 1200, 260], at: SILL },
+  // water in the window for the poses of a cook that bring none of their own; same place and scale as the cook, in front of the ledge
+  ...seq(2, i => [`swash_${i}`, { draw: () => bold(.66, () => sea(330, { bob: i ? 1 : -.4 })), box: [-240, -150, 480, 240] }]),
+  bubble: { draw: one(bubble), box: [-18, -18, 36, 36], k: 3 },
+  // white, from full at the top (0, 0) to nothing 128 lower, to be stretched and tinted: shade, haze, light
+  fade: { draw: () => `<linearGradient id="fd" x1="0" y1="0" x2="0" y2="1">${Array.from({ length: 9 }, (_, i) => `<stop offset="${i / 8}" stop-color="#fff" stop-opacity="${(1 - (i / 8) ** 2 * (3 - i / 4)).toFixed(3)}"/>`).join('')}</linearGradient><rect x="-8" y="0" width="16" height="128" fill="url(#fd)"/>`, box: [-8, 0, 16, 128], k: 1 },
   sea_back: { draw: frame(M.seaBack), box: [-557, 424, 2650, 160], k: 1.5 },
   ...seq(FRAMES, i => [`wave_${i}`, { draw: one(() => crest(i)), box: [-600, -290, 1280, 370] }]),
   ...seq(SURGES, i => [`surge_${i}`, { draw: one(() => surge(i)), box: [-380, -170, 760, 220] }]),

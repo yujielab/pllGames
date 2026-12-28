@@ -6,12 +6,16 @@ import SpriteKit
 /// The recipes of the bursts are in `Bursts.swift`, the words in `Shouts.swift`, thrown things in `Flights.swift`.
 public final class Effects {
     public enum Burst: Sendable {
-        /// Perfect landing, stars round a hit, puff of dust, white puff of steam, dark smoke, grease from the griddle.
-        case spark, stars, dust, steam, smoke, grease
-        /// Bits of the food itself.
-        case crumbs(Food), drops(Food)
-        case splash, water, feathers, ink, confetti
-        /// Lines running outwards from a hit.
+        /// Perfect landing, stars round a hit, dust on both sides of a landing, one small puff, white puff of steam, dark smoke, grease from the griddle.
+        case spark, stars, dust, puff, steam, smoke, grease
+        /// Bits of the food itself, its juice, bits of the bun.
+        case crumbs(Food), drops(Food), bun
+        /// Something falls into the water, water slaps over an edge, drops.
+        case splash, surf, water
+        case feathers, ink, confetti
+        /// Dry ink that comes off, glass and rope of a float, the gleam of something clean.
+        case flakes, glass, gleam
+        /// Strokes running outwards from a hit.
         case impact
     }
     public enum Shout: Sendable { case good, great, bad, prank, golden, tide }
@@ -20,6 +24,8 @@ public final class Effects {
     let services: any Services
     /// Points per art unit; the match screen sets it with every layout.
     public var unit: CGFloat = 0.6
+    /// Height of the strip at the top, in points, that no word may cover: the bar of the tide and the clock.
+    public var ceiling: CGFloat = 0
     var window = Window(size: CGSize(width: 852, height: 393), safe: .zero)
     let air: Air, shouts: Shouts, flights: Flights
     private let tint = SKSpriteNode(color: Palette.foam, size: .zero)
@@ -37,10 +43,17 @@ public final class Effects {
     public func burst(_ b: Burst, at p: CGPoint, power: CGFloat = 1, inFront: Bool = false) { scatter(b, at: p, power: power, front: inFront) }
 
     /// A word in a comic burst: pops, trembles, goes. It moves aside when it would leave the window or cover another word.
-    public func shout(_ text: String, at p: CGPoint, _ look: Shout = .good, hold: Double = 0.8) {
-        shouts.say(text, at: p, look, hold: hold, unit: unit, window: window, calm: isCalm)
-        if !isCalm, look == .great || look == .golden { burst(.stars, at: p, power: 1.2, inFront: true) }
+    /// `room` = the free part of the picture, in window points, that it has to fit into.
+    public func shout(_ text: String, at p: CGPoint, _ look: Shout = .good, hold: Double = 0.8, room: CGRect? = nil) {
+        let q = shouts.say(text, at: p, look, hold: hold, room: room, in: self)
+        if !isCalm, look == .great || look == .golden { burst(.stars, at: q, power: 1.2, inFront: true) }
     }
+    /// One drop that swells and falls: drool, sweat, water from a wet edge.
+    func drip(_ f: [Sprite], at p: CGPoint, size: CGFloat = 0.8, inFront: Bool = false) {
+        air.add(Bit(frames: [f[1]], at: p, gravity: 900 * unit, size: 0.2 * size * unit, end: 1.2 * size * unit, life: 0.55, fadeIn: 0.05), front: inFront)
+    }
+    /// The words of this look have done their work: they burst now instead of later.
+    public func hush(_ look: Shout) { shouts.hush(look) }
     /// A small note that rises and fades, "Not yet".
     public func note(_ text: String, at p: CGPoint, color: SKColor = Palette.foam) { shouts.note(text, at: p, color: color, window: window, calm: isCalm) }
 
@@ -56,10 +69,10 @@ public final class Effects {
         tint.color = c; tintAlpha = alpha; tintTime = duration; tintLeft = duration; tint.alpha = alpha; tint.isHidden = false
     }
 
-    public func layout(_ w: Window) { window = w; tint.size = w.size; shouts.layout(w) }
+    public func layout(_ w: Window) { window = w; tint.size = w.size; shouts.layout(self) }
 
     public func update(_ dt: Double) {
-        air.update(dt); shouts.update(dt); flights.update(dt)
+        air.update(dt); shouts.update(dt, in: self); flights.update(dt)
         if tintLeft > 0 { tintLeft -= dt; tint.alpha = tintAlpha * CGFloat(Ease.clamp(tintLeft / tintTime)); tint.isHidden = tintLeft <= 0 }
     }
     /// Takes everything away at once.
@@ -69,7 +82,10 @@ public final class Effects {
     func debug(_ w: [String]) {
         func number(_ i: Int, _ d: Double = 0) -> CGFloat { CGFloat(w.count > i ? Double(w[i]) ?? d : d) }
         func at(_ i: Int) -> CGPoint { window.point(number(i), number(i + 1)) }
-        let bursts: [String: Burst] = ["spark": .spark, "stars": .stars, "dust": .dust, "steam": .steam, "smoke": .smoke, "grease": .grease, "splash": .splash, "water": .water, "feathers": .feathers, "ink": .ink, "confetti": .confetti, "impact": .impact]
+        let bursts: [String: Burst] = [
+            "spark": .spark, "stars": .stars, "dust": .dust, "puff": .puff, "steam": .steam, "smoke": .smoke, "grease": .grease, "bun": .bun, "splash": .splash, "surf": .surf, "water": .water,
+            "feathers": .feathers, "ink": .ink, "confetti": .confetti, "flakes": .flakes, "glass": .glass, "gleam": .gleam, "impact": .impact,
+        ]
         let looks: [String: Shout] = ["good": .good, "great": .great, "bad": .bad, "prank": .prank, "golden": .golden, "tide": .tide]
         switch w.first {
         case "burst":

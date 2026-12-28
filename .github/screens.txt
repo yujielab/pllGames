@@ -1,4 +1,7 @@
-title|-debug title|7
-match|-debug match|12
-room|-debug room|5
-result|-debug result win|6
+title|-debug title|8
+titlezh|-AppleLanguages (zh-Hans) -debug title|7
+roster|-AppleLanguages (zh-Hans) -debug roster|7
+room|-AppleLanguages (zh-Hans) -debug room|7
+match|-AppleLanguages (zh-Hans) -debug practise normal|18
+result|-AppleLanguages (zh-Hans) -debug result win|9
+lose|-debug result lose|9

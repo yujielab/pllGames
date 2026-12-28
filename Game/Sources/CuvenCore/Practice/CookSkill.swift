@@ -21,6 +21,8 @@ struct CookSkill {
     var alert: Double, surprised: Double, watches: Chance, hits: Chance
     /// Rubbing until the glass is clean.
     var wipe: Double
+    /// His share of the usual time against pranks when he begins, see `Referee.ease`.
+    var ease = 100
     /// How long a prank may wait for a good moment.
     var patience: Double
     /// How much he slows down when the other one is far behind: 0 = not at all.

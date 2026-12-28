@@ -26,7 +26,7 @@ export const sprites = {
   // paper that talks: balloon (caps 60) with a loose tail, the note for newcomers, page dots
   balloon: one(() => T.balloon(), box(380, 260)), balloon_tail: one(T.tail, box(180, 180)), note: one(T.note, [-150, -60, 300, 230]), dot_on: one(() => T.dot(true), box(60), { k: 3 }), dot_off: one(() => T.dot(false), box(60), { k: 3 }),
   field: one(() => P.digitField(), box(150, 170)), field_on: one(() => P.digitField(true), box(150, 170)), key: one(() => P.roundKey(), box(160)), key_down: one(() => P.roundKey(true), box(160)),
-  plate_mine: one(() => P.namePlate(true), box(250, 140)), plate_his: one(() => P.namePlate(false), box(250, 140)), switch_on: one(() => P.slider(true), box(140, 90)), switch_off: one(() => P.slider(false), box(140, 90)),
+  plate_mine: one(() => P.namePlate(true), box(250, 140)), plate_his: one(() => P.namePlate(false), box(250, 140)), switch_on: one(() => P.slider(true), box(140, 90)), switch_off: one(() => P.slider(false), box(140, 90)), track_on: one(() => P.slider(true, 'track'), box(140, 90)), track_off: one(() => P.slider(false, 'track'), box(140, 90)), ball_on: one(() => P.slider(true, 'ball'), box(70)), ball_off: one(() => P.slider(false, 'ball'), box(70)),
   // icons
   ...Object.fromEntries(Object.entries(SET).map(([n, draw]) => [`icon_${n}`, one(draw, box(110), { k: 2.5 })])),
   // prizes and paper

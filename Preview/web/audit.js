@@ -37,3 +37,20 @@ export function audit(canvas, texts, safe = [0, 0, 0, 0]) {
   }
   return out
 }
+
+/** Buttons as reported by game.state(): big enough for a thumb, not on top of each other, not under the camera or the home bar, spoken in the right language. */
+export function auditButtons(state, W, H, safe = [0, 0, 0, 0], lang = 'zh') {
+  const out = [], all = state.buttons.map((b) => ({ label: b.label, on: b.on, x: b.box[0], y: b.box[1], w: b.box[2], h: b.box[3] }))
+  for (const [i, b] of all.entries()) {
+    const say = (problem) => out.push({ text: b.label || '(no label)', problem, box: [b.x, b.y, b.x + b.w, b.y + b.h].map(Math.round) }), mx = b.x + b.w / 2, my = b.y + b.h / 2
+    if (mx < 0 || my < 0 || mx > W || my > H) continue                                                     // on its way in or out
+    if (b.w < 43.5 || b.h < 43.5) say(`button only ${b.w.toFixed(0)} x ${b.h.toFixed(0)} pt`)
+    if (b.x < -2 || b.y < -2 || b.x + b.w > W + 2 || b.y + b.h > H + 2) say('button runs out of the window')
+    else if (mx < safe[1] || mx > W - safe[3]) say('button under the camera or the round corner')
+    if (safe[2] && b.y + b.h > H - 8 && mx > W * .3 && mx < W * .7) say('button on the home bar')
+    if (!b.label.trim()) say('button without a spoken label')
+    else if (lang === 'zh' ? /[a-z]{3}/i.test(b.label.replace(/cuven|hamburger|app|wi-fi/gi, '')) && !/[\u4e00-\u9fff]/.test(b.label) : /[\u4e00-\u9fff]/.test(b.label)) say('spoken label in the wrong language')
+    for (const c of all.slice(i + 1)) { const X = Math.min(b.x + b.w, c.x + c.w) - Math.max(b.x, c.x), Y = Math.min(b.y + b.h, c.y + c.h) - Math.max(b.y, c.y); if (X > 3 && Y > 3 && X * Y > .08 * Math.min(b.w * b.h, c.w * c.h)) say(`touch area overlaps „${c.label}“ (${X.toFixed(0)} x ${Y.toFixed(0)} pt)`) }
+  }
+  return out
+}

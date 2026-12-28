@@ -30,7 +30,7 @@ extension ComputerCook {
     /// Looks out for what arrives, does something about it if he is quick enough, bears it if he is not.
     mutating func defend(_ dt: Double, _ g: Wire.Game) {
         if defence == nil, let f = g.air.filter({ $0.from != seat && !answered.contains($0.p) }).min(by: { $0.hit < $1.hit }), time * 1000 >= Double(f.hit) {
-            answered.insert(f.p); defence = Defence(f, matchTime: time, rules: rules)
+            answered.insert(f.p); defence = Defence(f, matchTime: time, rules: rules, ease: ease)
             let isReady = f.leg > 0 || chance(skill.watches)                 // a fish that comes back surprises nobody
             reactsAt = time + about(isReady ? skill.alert : skill.surprised)
         }
@@ -41,6 +41,7 @@ extension ComputerCook {
         if acts, d.outcome == nil || d.kind == .ink { counter(&d, dt) }
         if wasOpen, let o = d.outcome {
             say { .parry(n: $0, match: $1, prank: d.flight.p, countered: o == .countered) }
+            ease = Referee.ease(ease, after: o, of: d.kind, rules)
             if o == .hit { suffer(d.kind) }
         }
         defence = d.isOver ? nil : d

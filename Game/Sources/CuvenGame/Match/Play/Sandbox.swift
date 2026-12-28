@@ -5,6 +5,7 @@ final class Sandbox: Course {
     weak var match: MatchScreen!
     private var orders: [Order] = [], count = 4
     var isRunning: Bool { table.clock > 0 }
+    var cooks: [Chef] { Chef.allCases }
 
     func build() { var dice = Dice(seed: 7); orders = Referee.orders(&dice); table.kitchen.warmUp() }
     func opened() { next() }

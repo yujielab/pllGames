@@ -73,8 +73,14 @@ public enum Wire {
     public enum Phase: String, Codable, Sendable { case lobby, play, result }
     /// `tide` = a shop went under, `time` = final bell, `away` = somebody stayed away too long and the match does not count, `left` = somebody gave up.
     public enum Why: String, Codable, Sendable { case tide, time, away, left }
-    /// `on` false = his phone does not answer or shows another app. `aid` 1 = he plays with the life ring. `ch` -1 = not known at the moment.
-    public struct Player: Codable, Sendable, Equatable { public var ch: Int, on, rdy: Bool, aid: Int; public init(ch: Int, on: Bool, rdy: Bool, aid: Int = 0) { self.ch = ch; self.on = on; self.rdy = rdy; self.aid = aid } }
+    /// `ch` -1 = the room remembers that somebody has this place, but not who. `aid` 1 = he plays with the life ring.
+    /// `on` false = his phone is not there: `off` 1 = he has gone to another app himself, else the line is dead; `end` = when the match is called off because of that.
+    public struct Player: Codable, Sendable, Equatable {
+        public var ch: Int, on, rdy: Bool, aid: Int, off, end: Int?
+        public init(ch: Int, on: Bool, rdy: Bool, aid: Int = 0, off: Int? = nil, end: Int? = nil) { self.ch = ch; self.on = on; self.rdy = rdy; self.aid = aid; self.off = off; self.end = end }
+        /// He looks at another app, so nothing is wrong with the network.
+        public var isElsewhere: Bool { !on && off == 1 }
+    }
     /// `at` = when it is called, `w` = seat that won it, -1 = nobody yet.
     public struct Gold: Codable, Sendable, Equatable { public var at: Int, o: String, w: Int; public init(at: Int, o: String, w: Int) { self.at = at; self.o = o; self.w = w } }
     /// `w` = seat of the winner, -1 = draw or no result. `gone` = seat that left or stayed away, nil = nobody or both.
@@ -93,10 +99,11 @@ public enum Wire {
         }
     }
     /// The complete state: after every connection and after every change that is not one of the small messages below.
-    /// `m` = number of the match, 0 before the first one, never used twice. `until` = when the room closes if nobody comes, 0 during a match. `n` = my last action that was counted.
+    /// `m` = number of the match, 0 before the first one, never used twice. `until` = when the room closes if nobody stays, 0 during a match. `n` = my last action that was counted.
+    /// `knock` = somebody wanted to come in whose app is older (-1) or newer (1) than mine: one of us has to update.
     public struct Room: Codable, Sendable, Equatable {
-        public var code: String, you: Int, ph: Phase, m, now, until, n: Int, seats: [Player?], g: Game?
-        public init(code: String, you: Int, ph: Phase, m: Int, now: Int, until: Int, n: Int, seats: [Player?], g: Game?) { self.code = code; self.you = you; self.ph = ph; self.m = m; self.now = now; self.until = until; self.n = n; self.seats = seats; self.g = g }
+        public var code: String, you: Int, ph: Phase, m, now, until, n: Int, seats: [Player?], g: Game?, knock: Int?
+        public init(code: String, you: Int, ph: Phase, m: Int, now: Int, until: Int, n: Int, seats: [Player?], g: Game?, knock: Int? = nil) { self.code = code; self.you = you; self.ph = ph; self.m = m; self.now = now; self.until = until; self.n = n; self.seats = seats; self.g = g; self.knock = knock }
     }
     /// A burger was counted. `gold` 1 = it won the golden order. All values are totals, never differences, so nothing can be counted twice.
     public struct Tide: Codable, Sendable, Equatable {
@@ -105,7 +112,8 @@ public enum Wire {
     }
     /// Prank `p` is over: `r` 1 = countered, 0 = it got him.
     public struct Out: Codable, Sendable, Equatable { public var p, r: Int, landed: [Int]; public init(p: Int, r: Int, landed: [Int]) { self.p = p; self.r = r; self.landed = landed } }
-    public struct Pose: Codable, Sendable, Equatable { public var a, b, g: Int; public init(a: Int, b: Int, g: Int) { self.a = a; self.b = b; self.g = g } }
+    /// `a` = what he does: in a match one of the acts of the match screen, outside of it 0, or `lesson` while he learns to cook.
+    public struct Pose: Codable, Sendable, Equatable { public var a, b, g: Int; public init(a: Int, b: Int, g: Int) { self.a = a; self.b = b; self.g = g }; public static let lesson = 31 }
 
     public enum Down: Sendable, Equatable {
         case room(Room), tide(Tide), prank(Flight, hand: [[Int]], fill: [[Int]]), out(Out), pose(Pose), pong(c: Int, s: Int), ack(n: Int, no: String?)

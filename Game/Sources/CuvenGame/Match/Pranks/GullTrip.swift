@@ -1,67 +1,77 @@
 import CuvenCore
 import SpriteKit
 
-/// I send Nabs over: he jumps out of my float, flies to the rival's shop and comes back with a patty, or with an old boot.
+/// I send Nabs over: he jumps out of my float, flies to the other shop and comes home past me, with a patty or with an old boot.
 final class GullTrip: Caper {
     let kind = Prank.gull, node = SKNode(), behind = SKNode()
     private(set) var isOver = false
     private let s: Scenery, start: CGPoint
-    private let bird = Sprite.gullHover[0].node(z: 3), hand = Sprite.swat[0].node(z: 5)
+    private let bird = Sprite.gullHover[0].node(z: 3), swatter = Swatter()
     private var air: Beat, tail: Beat?, ending = Ending.suffered, last = CGPoint.zero
+    /// Seconds in which he shows himself above the float before he leaves.
+    private static let pose = 0.42
 
     init(_ s: Scenery, from p: CGPoint) {
-        self.s = s; start = p; air = Beat(-s.flight)
-        node.addChild(bird); node.addChild(hand); hand.isHidden = true
+        self.s = s; start = p; air = Beat(-s.flight())
+        node.addChild(bird); node.addChild(swatter.node)
         s.fx.pop(.gull, at: p); s.play("throw", x: p.x)
     }
-    func strike() {}
     func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(min(0, air.now)); last = bird.position }
+
+    /// 1 = the shop is to the right of my float.
+    private var side: CGFloat { s.shop.x > start.x ? 1 : -1 }
+    /// Over the patty beside the cook, on the side he comes from: the cook's face stays free.
+    private var perch: CGPoint { s.shift(s.cook, -128 * side, 40) }
+    private var up: CGPoint { s.shift(start, 0, 110) }
 
     func update(_ dt: Double) {
         air.step(dt); tail?.step(dt)
         if let t = tail, t.now >= 0 { if t.hits(0) { last = bird.position }; ending == .suffered ? home(t) : beaten(t) } else { fly() }
-        if air.now > 8, tail == nil { isOver = true }
+        if air.now > 9, tail == nil { isOver = true }
     }
     private func fly() {
-        let u = s.unit, t = air.now + s.flight, goal = s.shift(s.shop, 0, 70), right = goal.x > start.x
-        if t < 0.42 {                                                                         // out of the glass, wings wide: here I am
+        let u = s.unit, t = air.now + s.flight(), far = Double(u) * Scenery.far
+        if t < Self.pose {                                                                    // out of the glass, wings wide: here I am
             let k = Ease.clamp(t / 0.3)
-            bird.play(Sprite.gullHover, t, fps: 10); bird.position = s.shift(start, 0, CGFloat(Ease.back(k, 2.2)) * 110); bird.squash(u * CGFloat(Ease.mix(0.2, 0.62, Ease.back(k, 3))), CGFloat(-0.2 * exp(-t * 9) * cos(t * 30)), flipped: right); return
+            bird.play(Sprite.gullHover, t, fps: s.isCalm ? 5 : 10); bird.position = s.shift(start, 0, s.isCalm ? 110 : CGFloat(Ease.back(k, 2.2)) * 110); bird.alpha = s.isCalm ? CGFloat(k) : 1
+            bird.squash(u * CGFloat(s.isCalm ? 0.62 : Ease.mix(0.2, 0.62, Ease.back(k, 3))), -0.2 * exp(-t * 9) * cos(t * 30) * s.swing, flipped: side > 0); return
         }
         if air.now < 0 {
-            let p = Ease.clamp((t - 0.42) / (s.flight - 0.42)), a = s.shift(start, 0, 110)
-            let way = Arc(a: a, b: s.shift(a, right ? -90 : 90, 120), c: s.shift(goal, right ? -260 : 260, 260), d: goal)
-            bird.position = way.at(Ease.inOut(p) * 0.5 + p * 0.5); bird.play(Sprite.gullFly, t, fps: 12); bird.squash(u * CGFloat(Ease.mix(0.62, Double(Scenery.far) * 1.05, p)), 0, flipped: right); bird.zRotation = CGFloat(sin(p * .pi)) * (right ? 0.25 : -0.25)
-            if air.hits(-s.flight + 0.5) { s.play("gull_call_0", x: start.x, volume: 0.8) }
+            let g = s.glide(Ease.clamp((t - Self.pose) / (s.flight() - Self.pose))), p = g.way, way = Arc(a: up, b: s.shift(up, -90 * side, 120), c: s.shift(perch, -260 * side, 260), d: perch)
+            bird.position = way.at(Ease.inOut(p) * 0.5 + p * 0.5); bird.play(Sprite.gullFly, t, fps: s.isCalm ? 5 : 12); bird.squash(CGFloat(Ease.mix(0.62 * Double(u), far, p)), 0, flipped: side > 0); bird.zRotation = CGFloat(sin(p * .pi)) * 0.25 * side; bird.alpha = g.veil
+            if air.hits(-s.flight() + 0.5) { s.play("gull_call_0", x: start.x, volume: 0.8) }
             return
         }
-        bird.play(Sprite.gullHover, t, fps: 10); bird.position = s.shift(goal, CGFloat(sin(t * 2.4)) * 22, CGFloat(sin(t * 6)) * 6); bird.squash(u * Scenery.far * 1.05, 0, flipped: cos(t * 2.4) > 0); bird.zRotation = 0
+        // he has arrived and looks down at the griddle over there, from side to side
+        bird.play(Sprite.gullHover, t, fps: s.isCalm ? 4 : 10); bird.position = s.shift(perch, CGFloat(sin(air.now * 2.4) * s.swing) * 16, CGFloat(sin(t * 6) * s.swing) * 6); bird.squash(CGFloat(far), 0, flipped: side > 0); bird.zRotation = 0; bird.alpha = 1
     }
-    /// He has got one: past me with a grin, and gone.
+    /// The way home past me and out of the window; calm: he fades away over there.
+    private func leave(_ t: Double, _ seconds: Double, from a: CGPoint, height: CGFloat, size: Double, _ frames: [Sprite], fps: Double) {
+        let u = s.unit, p = s.isCalm ? 0 : Ease.clamp(t / seconds), end = CGPoint(x: side > 0 ? -190 * u : s.table.window.width + 190 * u, y: s.edge + height * u)
+        let way = Arc(a: a, b: s.shift(a, -50 * side, 190), c: s.shift(end, 520 * side, 260), d: end)
+        bird.position = way.at(max(0, t) == 0 ? 0 : Ease.inOut(p) * 0.3 + p * 0.7); bird.position.y += CGFloat(sin(t * 7) * s.swing) * 9 * u; bird.play(frames, t, fps: s.isCalm ? 4 : fps)
+        bird.squash(CGFloat(Ease.mix(Double(u) * Scenery.far, Double(u) * size, pow(p, 1.4))), 0, flipped: side < 0); bird.zRotation = CGFloat(sin(t * 8) * s.swing) * 0.08
+        if s.isCalm { bird.alpha = CGFloat(1 - Ease.ramp(t, 0.5, 0.9)) }
+        isOver = t >= (s.isCalm ? 0.9 : seconds)
+    }
+    /// He has got one: home with a grin.
     private func home(_ t: Beat) {
-        let u = s.unit, down = s.shift(s.shop, 0, 30), left = start.x < s.table.window.width / 2, far = Double(Scenery.far)
-        if t.hits(0) { s.play("gull_steal", x: s.shop.x, volume: 0.6) }
-        if t.now < 0.14 { bird.position = CGPoint(x: Ease.mix(last.x, down.x, t.now / 0.14), y: Ease.mix(last.y, down.y, t.now / 0.14)); return }
-        if t.hits(0.14) { s.fx.burst(.crumbs(.patty), at: down, power: 0.5); s.fx.burst(.dust, at: down, power: 0.35) }
-        let p = Ease.clamp((t.now - 0.3) / 1.7), end = CGPoint(x: left ? -190 * u : s.table.window.width + 190 * u, y: s.edge + 170 * u)
-        let way = Arc(a: down, b: s.shift(down, left ? 200 : -200, 170), c: s.shift(end, left ? 520 : -520, 260), d: end)
-        bird.position = way.at(Ease.inOut(p) * 0.3 + p * 0.7); bird.play(Sprite.gullGrab, t.now, fps: 10)
-        bird.squash(u * CGFloat(Ease.mix(far, 1.05, pow(p, 1.4))), CGFloat(0.2 * exp(-(t.now - 0.14) * 8) * cos(t.now * 30)), flipped: !left); bird.zRotation = CGFloat(sin(t.now * 8)) * 0.08
-        if t.hits(0.9) { s.play("gull_call_1", x: bird.position.x, volume: 0.8) }
-        if p >= 1 { isOver = true }
+        let u = s.unit, far = u * Scenery.far, down = s.shift(perch, 18 * side, -52)
+        if t.now < 0.12 { let f = Ease.into(t.now / 0.12); bird.position = CGPoint(x: Ease.mix(last.x, down.x, f), y: Ease.mix(last.y, down.y, f)); bird.zRotation = -0.3 * side; return }
+        if t.hits(0.12) { s.play("gull_steal", x: s.shop.x, volume: 0.6); s.fx.burst(.crumbs(.patty), at: down, power: 0.5); s.fx.burst(.dust, at: down, power: 0.35) }
+        if t.now < 0.36 { bird.zRotation = 0; bird.position = down; bird.play(Sprite.gullGrab, t.now, fps: 10); bird.squash(far, 0.25 * exp(-(t.now - 0.12) * 9) * cos((t.now - 0.12) * 34) * s.swing, flipped: side > 0); return }
+        if t.hits(0.8) { s.play("gull_call_1", x: bird.position.x, volume: 0.8) }
+        leave(t.now - 0.36, 1.7, from: down, height: 170, size: 1.05, Sprite.gullGrab, fps: 10)
     }
     /// They have swatted him: he brings home an old boot.
     private func beaten(_ t: Beat) {
-        let u = s.unit, k = u * Scenery.far, left = start.x < s.table.window.width / 2, far = Double(Scenery.far)
-        hand.isHidden = t.now > 0.34; hand.position = last; hand.setScale(k); hand.show(Sprite.swat[t.now < 0.08 ? 0 : t.now < 0.22 ? 1 : 2])
-        if t.hits(0.08) { s.play("gull_swat", x: last.x, volume: 0.6); s.fx.burst(.feathers, at: last, power: 0.6); s.fx.burst(.stars, at: last, power: 0.5) }
-        if t.now < 0.08 { return }
-        if t.now < 0.6 { bird.show(.gullFlat); bird.position = CGPoint(x: last.x, y: Ease.mix(last.y, s.shop.y, Ease.into(Ease.clamp((t.now - 0.08) / 0.12)))); bird.squash(k, CGFloat(0.2 * exp(-t.now * 8))); return }
-        let p = Ease.clamp((t.now - 0.6) / 2), a = s.shop, end = CGPoint(x: left ? -190 * u : s.table.window.width + 190 * u, y: s.edge + 110 * u)
-        let way = Arc(a: a, b: s.shift(a, left ? 120 : -120, 120), c: s.shift(end, left ? 460 : -460, 210), d: end)
-        bird.position = way.at(p); bird.position.y += CGFloat(sin(t.now * 7)) * 9 * u; bird.play(Sprite.gullSulk, t.now, fps: 7); bird.squash(u * CGFloat(Ease.mix(far, 0.95, pow(p, 1.4))), 0, flipped: !left)
-        if t.hits(1.1) { s.play("gull_call_0", x: bird.position.x, volume: 0.6, rate: 0.8) }
-        if t.hits(1.3) || t.hits(1.9) { s.fx.burst(.water, at: s.shift(bird.position, 0, -90), power: 0.4) }
-        if p >= 1 { isOver = true }
+        let u = s.unit, far = u * Scenery.far, k = t.now - Swatter.hit, floor = s.shift(perch, 0, -84)
+        swatter.show(t.now, at: last, scale: far)
+        if k < 0 { return }
+        if t.hits(Swatter.hit) { s.play("gull_swat", x: last.x, volume: 0.6); s.fx.burst(.feathers, at: last, power: 0.6); s.fx.burst(.stars, at: last, power: 0.5) }
+        if k < 0.6 { bird.show(.gullFlat); bird.zRotation = 0; bird.position = CGPoint(x: last.x, y: Ease.mix(last.y, floor.y, Ease.into(Ease.clamp(k / 0.1)))); bird.squash(far, 0.25 * exp(-k * 9) * cos(k * 36) * s.swing, flipped: side > 0); return }
+        if t.hits(1.15) { s.play("gull_call_0", x: bird.position.x, volume: 0.6, rate: 0.8) }
+        if t.hits(1.3) || t.hits(1.6) || t.hits(1.9) { s.fx.drip(Sprite.dripWater, at: s.shift(bird.position, 0, -90 * bird.yScale / u), size: 0.7) }
+        leave(k - 0.6, 2, from: s.shift(floor, 0, 34), height: 110, size: 0.95, Sprite.gullSulk, fps: 7)
     }
 }

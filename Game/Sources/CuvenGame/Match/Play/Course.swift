@@ -20,10 +20,18 @@ protocol Course: AnyObject {
     func served(_ s: Kitchen.Served)
     /// The player sends the full float `i`. The answer says why not, nil = it flies.
     func send(_ i: Int) -> Kitchen.Refusal?
+    /// A prank has arrived at my kitchen.
+    func strikes()
     /// It is decided whether a prank has got me.
     func answered(_ d: Defence)
-    /// The lesson lets only one control work at a time.
+    /// The cooks who play besides me: their pictures are loaded before the curtain opens.
+    var cooks: [Chef] { get }
+    /// A finger has come down somewhere.
+    func touched()
+    /// Asked once for every touch of a control: the lesson lets only one of them work at a time.
     func allows(_ p: Place) -> Bool
+    /// The finger has left this crate or bottle. False = it was a mistake, the food goes back.
+    func letsGo(_ f: Food) -> Bool
     /// Something has happened in the room of this match.
     func room(_ e: RoomClient.Event)
     /// The menu button or the back key.
@@ -37,8 +45,11 @@ extension Course {
     func opened() {}
     func layout() {}
     func kitchen(_ e: Kitchen.Event) {}
+    func strikes() {}
     func answered(_ d: Defence) {}
+    func touched() {}
     func allows(_ p: Place) -> Bool { true }
+    func letsGo(_ f: Food) -> Bool { true }
     func room(_ e: RoomClient.Event) {}
     func openMenu() {}
     func active(_ on: Bool) {}
