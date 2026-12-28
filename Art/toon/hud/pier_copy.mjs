@@ -1,0 +1,33 @@
+// Quick painted pier for the cast line-up (not a game background): sky, bay, far shore with lighthouse, plank deck. W x 1080.
+import * as P from '../../lib/paint.mjs'; import { C, poly, rrect, ellipse, rng } from '../../lib/toon.mjs';
+export function pier(W = 2350, { horizon = 560, deck = 838 } = {}) {
+  let o = ''; const sky = P.grad([[0, '#62B9DE'], [.45, '#A5DDE8'], [.85, '#E6F3E2'], [1, '#FBEBC8']]);
+  o += `${sky.def}<rect width="${W}" height="${horizon + 10}" fill="${sky.fill}"/>` + P.strokes(`M0,0H${W}V${horizon}H0Z`, ['#7FCBE4', '#BCE6EA', '#93D3E5', '#E9F3E0'], { n: 110, len: 420, w: 70, op: [.08, .26], wob: 7, seed: 5 }) + P.glow(260, 40, 760, 460, '#FFF4CF', .85);
+  const puff = (cx, cy, s, seed, op = 1) => { const r = rng(seed); let a = '', b = '', c = ''; const L = [[-1.5, .1, .55], [-.85, -.35, .75], [-.1, -.7, 1], [.7, -.4, .8], [1.4, .02, .55], [.35, -.05, .8], [-.6, .05, .7]];
+    for (const [x, y, q] of L) { const X = cx + x * s, Y = cy + y * s * .8, R = q * s * (.9 + r() * .2); a += `<ellipse cx="${X}" cy="${Y}" rx="${R * 1.08}" ry="${R * .86}"/>`; b += `<ellipse cx="${X - R * .08}" cy="${Y - R * .1}" rx="${R * .98}" ry="${R * .76}"/>`; c += `<ellipse cx="${X - R * .24}" cy="${Y - R * .26}" rx="${R * .62}" ry="${R * .46}"/>`; }
+    const id = 'pf' + seed; return `<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="${id}" maskUnits="userSpaceOnUse" x="${cx - s * 3}" y="${cy - s * 2.2}" width="${s * 6}" height="${s * 3.1}"><rect x="${cx - s * 3}" y="${cy - s * 2.2}" width="${s * 6}" height="${s * 2.95}" fill="url(#${id}g)"/></mask><g mask="url(#${id})" opacity="${op}">` +
+      P.rough(`<g fill="#B4D6E3">${a}</g><g fill="#E9F3F2">${b}</g>`, 3) + P.blur(`<g fill="#FFFDF3">${c}</g>`, s * .1) + P.rough(`<g fill="#FFFEF8" opacity=".75">${c}</g>`, 2) + '</g>'; };
+  o += puff(560, 250, 120, 3) + puff(1180, 170, 90, 8, .95) + puff(1830, 270, 150, 5) + puff(2240, 130, 80, 9, .9) + puff(90, 400, 90, 12, .85) + puff(1500, 440, 70, 14, .7);
+  const hill = (pts, hi, mid, lo, seed) => P.painted(C(pts), { hi, mid, lo, n: 70, len: 80, w: 18, k: 2, seed, edge: .6 });
+  o += hill([[W * .42, horizon + 6, 'c'], [W * .5, horizon - 70], [W * .58, horizon - 46], [W * .68, horizon - 104], [W * .8, horizon - 60], [W * .92, horizon - 90], [W + 40, horizon - 40], [W + 40, horizon + 6, 'c']], '#BFDDB4', '#9BCBB4', '#7DB4B4', 4);
+  o += hill([[W * .66, horizon + 8, 'c'], [W * .73, horizon - 40], [W * .8, horizon - 26], [W * .88, horizon - 52], [W + 40, horizon - 16], [W + 40, horizon + 8, 'c']], '#C9DE9E', '#9CC58F', '#74A98F', 7);
+  const house = (x, y, w, h, c, r) => P.painted(poly([[x, y], [x + 1, y - h], [x + w, y - h - 1], [x + w, y]]), { hi: '#FFF9EA', mid: c, lo: P.mix(c, '#8A8FB0', .4), n: 8, len: 20, w: 8, seed: x | 0, edge: .4 }) + P.painted(poly([[x - 4, y - h + 1], [x + w * .5, y - h - w * .55], [x + w + 4, y - h]]), { hi: P.mix(r, '#FFFFFF', .3), mid: r, lo: P.mix(r, '#3B2D5A', .3), n: 6, len: 18, w: 6, seed: (x | 0) + 1, edge: .4 });
+  [[.70, 0, 34, 24, '#F6E3C8', '#E9785F'], [.722, 4, 28, 30, '#E3EEF0', '#5E9CC4'], [.745, 2, 36, 22, '#FBE9B8', '#D9695A'], [.90, -4, 34, 28, '#F3E4D4', '#5E9CC4'], [.925, -2, 30, 22, '#FBF3E2', '#E9785F']].forEach(([u, dy, w, h, c, r]) => { o += house(W * u, horizon + dy, w, h, c, r); });
+  const lx = W * .845, ly = horizon - 40; o += P.painted(poly([[lx - 17, ly], [lx - 11, ly - 104], [lx + 11, ly - 104], [lx + 17, ly]]), { hi: '#FFFFFF', mid: '#F5F1E4', lo: '#C5D3DC', n: 12, len: 40, w: 10, seed: 31, edge: .5 }) + `<g fill="#E9694F">${P.rough(`<path d="${poly([[lx - 14.6, ly - 40], [lx - 13.2, ly - 64], [lx + 13.2, ly - 64], [lx + 14.6, ly - 40]])}"/><path d="${poly([[lx - 11.6, ly - 88], [lx - 11, ly - 104], [lx + 11, ly - 104], [lx + 11.6, ly - 88]])}"/>`, 1)}</g>` +
+    P.rough(`<path d="M${lx - 15},${ly - 104}h30v-6h-30z" fill="#46688C"/><path d="M${lx - 8},${ly - 110}h16v-17h-16z" fill="#FFE59A"/><path d="M${lx - 12},${ly - 126}Q${lx},${ly - 146} ${lx + 12},${ly - 126}Z" fill="#E9694F"/>`, 1) + P.glow(lx, ly - 118, 46, 34, '#FFF1B0', .7);
+  o += P.water(0, horizon, W, deck - horizon + 30, { seed: 3, n: 420, far: '#BDE6E4', mid: '#63C6CF', near: '#2E9FB9' }) + P.glow(300, horizon + 40, 700, 90, '#FFF6D2', .6);
+  const boat = (x, y, s, c) => P.rough(`<path d="M${x - 30 * s},${y}Q${x},${y + 14 * s} ${x + 32 * s},${y - 1}L${x + 24 * s},${y + 13 * s}Q${x},${y + 20 * s} ${x - 22 * s},${y + 13 * s}Z" fill="${c}"/><path d="M${x - 2 * s},${y - 3}L${x},${y - 74 * s}Q${x + 34 * s},${y - 40 * s} ${x + 28 * s},${y - 7 * s}Z" fill="#FFFBEE"/><path d="M${x - 5 * s},${y - 4}L${x - 3 * s},${y - 62 * s}Q${x - 24 * s},${y - 34 * s} ${x - 24 * s},${y - 6 * s}Z" fill="#DDEBEC"/>`, 1) + P.blur(`<path d="M${x - 26 * s},${y + 20 * s}H${x + 28 * s}V${y + 40 * s}H${x - 20 * s}Z" fill="#F4FBF4" opacity=".35"/>`, 5);
+  o += boat(W * .12, horizon + 34, .9, '#E9785F') + boat(W * .56, horizon + 22, .6, '#5E8FB9');
+  // deck: planks run towards the viewer and fan out from a vanishing point above the horizon
+  const vx = W * .5, vy = horizon - 520, N = 34, r = rng(12); let planks = `<rect x="0" y="${deck - 4}" width="${W}" height="${1080 - deck + 4}" fill="#6B4636"/>`;
+  const X = (u, y) => vx + (u - .5) * W * 2.3 * (y - vy) / (1080 - vy);
+  for (let i = 0; i < N; i++) { const a = i / N + .0012, b = (i + 1) / N - .0012, j = (r() - .5) * 7, top = deck + (r() - .5) * 5, sh = r(); const hi = P.mix('#EBC797', '#D9B384', sh), mid = P.mix('#D3A06C', '#BE8A5B', sh), lo = P.mix('#A9734C', '#946040', sh);
+    if (X(b, deck) < -20 || X(a, deck) > W + 20) continue;
+    planks += P.painted(poly([[X(a, deck), top], [X(b, deck), top + j * .3], [X(b, 1086), 1086], [X(a, 1086), 1086]]), { hi, mid, lo, dir: 90 - ((a + b) / 2 - .5) * -88, n: 22, len: 130, w: 14, seed: 60 + i, edge: .7, angle: [0, 0, .25, 1] });
+    if (i % 2) planks += P.dry([[X((a + b) / 2, deck + 14), deck + 14], [X((a + b) / 2, 1070), 1070]], 34, '#7E5138', { op: .35, bristles: 5, seed: i });
+    planks += `<circle cx="${X(a + .006, deck + 26).toFixed(1)}" cy="${deck + 26}" r="3.4" fill="#5A3A30" opacity=".7"/><circle cx="${X(b - .006, deck + 26).toFixed(1)}" cy="${deck + 26}" r="3.4" fill="#5A3A30" opacity=".7"/>`; }
+  o += planks + P.dry([[0, deck + 1], [W, deck + 1]], 7, '#FFF0CE', { op: .75, bristles: 3, seed: 5 }) + `<rect x="0" y="${deck + 4}" width="${W}" height="16" fill="#5A3A44" opacity=".16"/>`;
+  return P.paintDefs() + o;
+}
+export default () => K_svg(2350, 1080, pier() + P.paper(0, 0, 2350, 1080));
+import { svg as K_svg } from '../../lib/toon.mjs';

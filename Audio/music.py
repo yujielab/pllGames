@@ -44,17 +44,17 @@ def slide(track, part, beat, beats, m0, m1, vel=.8, curve=1.0):
 
 def title():
     """F major.  intro 4, A 8 clarinet, A' 8 xylophone, B 4 trumpet, A'' 8 all."""
-    T = Track('music_title', 112, 32, swing=.64, key='F major', loose=.006)
+    T = Track('music_title', 112, 32, swing=.64, key='F major', loose=.006, dip=0, wet=1.4)
     whistle = T.part('whistle', I.WHISTLE, -21.5, .10, .40, legato=True, lag=.010)
     clar = T.part('clarinet', I.CLARINET, -20.5, -.25, .30, legato=True, lag=.012)
-    xylo = T.part('xylophone', XYLO, -21, .35, .22)
+    xylo = T.part('xylophone', XYLO, -20, .35, .22)
     trp = T.part('trumpet', I.TRUMPET, -22, .45, .30, lag=.008)
     tuba = T.part('tuba', I.TUBA, -25, -.10, .20)
     bass = T.part('bass', BASS, -22, 0, .08)
     gtr = T.part('guitar', GUITAR, -27, -.45, .15)
     pizz = T.part('pizz', PIZZ, -26, .55, .30)
-    reeds = T.part('concertina', REEDS, -29.5, -.55, .30)
-    bell = T.part('bell', BELL, -28, .60, .45)
+    reeds = T.part('concertina', REEDS, -27.5, -.55, .30)
+    bell = T.part('bell', BELL, -25, .60, .45)
     block = T.part('block', BLOCK, -29, .30, .25)
     clap = T.part('clap', CLAP, -28, -.30, .30)
     kick = T.part('kick', KICK, -27, 0, .08)
@@ -73,8 +73,8 @@ def title():
     clar.at(1, "r:4 | r:1 C5:.5 D5:.5 F5:1.5 D5:.5 | C5:1 Bb4:1 r:2 | r:4", .65)
     trp.at(1, "r:4 | r:4 | r:2 D5:1w Bb4:1w | r:.5 G4:.5 Bb4:1w r:2", .65)
     xylo.at(4, "r:2 Bb5:1/3 A5:1/3 G5:1/3 E5:1/3 D5:1/3 C5:1/3", .65)
-    reeds.comp(1, intro, 'x.......', dur=2.1, centre=58, vel=.7)
-    pizz.comp(3, 'Gm7 | C7', '..x...x.', centre=64, vel=.6)
+    reeds.comp(1, intro, 'x.......', dur=1.9, centre=58, vel=.7)
+    pizz.comp(1, intro, '..x...x.', centre=64, vel=.6)
     bass.bass(2, 'F6 D7 | Gm7 | C7', 'two')
 
     # A: the clarinet strolls, the xylophone answers in the gaps
@@ -124,7 +124,7 @@ def title():
     reeds.comp(25, a, 'x.......', dur=1.5, centre=58, vel=.6)
     slide(T, sw, 127, .9, 72, 84, .6)
 
-    for bar in range(3, 33):
+    for bar in range(1, 33):
         swish.hits(bar, 'x...x...', .6)
         tap.hits(bar, '..x...xo' if bar % 4 else '..x..xxx', .7)
         kick.hits(bar, 'x...o...' if bar < 32 else 'x..xx...', .7)
@@ -145,7 +145,7 @@ STABS = ("r:4 | r:2.5 F4:.5'> F4:1w | r:4 | r:2.5 A4:.5'> C5:1w | r:4 | r:1 G4:.
 
 def match():
     """Bb major, 153.6 bpm so that 48 bars last exactly 75 s."""
-    T = Track('music_match', 153.6, 48, swing=.585, key='B flat major', loose=.004, dip=-5.5, wet=.8)
+    T = Track('music_match', 153.6, 48, swing=.585, key='B flat major', loose=.004, dip=-4.5, wet=1.05)
     xylo = T.part('xylophone', XYLO_SOFT, -20, .30, .18)
     clar = T.part('clarinet', I.CLARINET, -21.5, -.35, .25, legato=True)
     trp = T.part('trumpet', I.TRUMPET, -22.5, .45, .25)
@@ -256,18 +256,18 @@ def match():
 
 def rush():
     """C major, 176 bpm: 22 bars are exactly 30 s, so it ends on the closing horn."""
-    T = Track('music_rush', 176, 22, swing=.555, key='C major', loose=.0035, dip=-4.0, wet=.7)
-    xylo = T.part('xylophone', XYLO_SOFT, -20, .30, .15, tr=2)
-    clar = T.part('clarinet', I.CLARINET, -22, -.35, .2, legato=True, tr=2)
-    trp = T.part('trumpet', I.TRUMPET, -20.5, .45, .22, tr=2)
+    T = Track('music_rush', 176, 22, swing=.555, key='C major', loose=.0035, dip=-2.5, wet=.9)
+    xylo = T.part('xylophone', XYLO_SOFT, -18, .30, .15, tr=2)
+    clar = T.part('clarinet', I.CLARINET, -21, -.35, .2, legato=True, tr=2)
+    trp = T.part('trumpet', I.TRUMPET, -19, .45, .22, tr=2)
     tbn = T.part('trombone', I.TROMBONE, -21.5, -.45, .22, tr=2)
     tuba = T.part('tuba', I.TUBA, -22.5, -.05, .12, tr=2)
     bass = T.part('bass', BASS, -22, 0, .05, tr=2)
-    gtr = T.part('guitar', GUITAR, -27, -.4, .1, tr=2)
+    gtr = T.part('guitar', GUITAR, -26, -.4, .1, tr=2)
     block = T.part('block', BLOCK, -27, .2, .2)
     kick = T.part('kick', KICK, -24.5, 0, .05)
-    snare = T.part('snare', SNARE, -25.5, .1, .16)
-    roll = T.part('roll', ROLL, -25.5, .1, .16)
+    snare = T.part('snare', SNARE, -24.5, .1, .16)
+    roll = T.part('roll', ROLL, -23.5, .1, .16)
     cym = T.part('cymbal', CYMBAL, -34, .25, .2)
     sw = T.part('slide', lambda *a: None, -25, .5, .3)
 
@@ -334,7 +334,7 @@ def rush():
 
 def room():
     """D minor, 96 bpm: two cooks circle each other."""
-    T = Track('music_room', 96, 16, swing=.65, key='D minor', loose=.007, dip=-3.5, wet=1.15)
+    T = Track('music_room', 96, 16, swing=.65, key='D minor', loose=.007, dip=-1, wet=1.7)
     clar = T.part('clarinet', I.CLARINET, -20, -.50, .35, legato=True, lag=.012)
     trp = T.part('trumpet', I.TRUMPET, -20.5, .50, .35, lag=.010)
     bass = T.part('bass', BASS, -19.5, 0, .12)
@@ -384,7 +384,7 @@ def room():
 
 def win():
     """F major, 144 bpm: the hook as a fanfare, slide up, two hits, bell."""
-    T = Track('music_win', 144, 5, swing=.58, loop=False, key='F major', tail=1.1, dip=-3.5)
+    T = Track('music_win', 144, 5, swing=.58, loop=False, key='F major', tail=1.1, dip=-1, wet=2.4)
     trp = T.part('trumpet', I.TRUMPET, -20, .40, .25)
     clar = T.part('clarinet', I.CLARINET, -22, -.35, .25, legato=True)
     tbn = T.part('trombone', I.TROMBONE, -22, -.45, .25)
@@ -397,7 +397,7 @@ def win():
     snare = T.part('snare', SNARE, -27, .1, .2)
     roll = T.part('roll', ROLL, -28, .1, .2)
     cym = T.part('cymbal', CYMBAL, -31, .3, .25)
-    bell = T.part('bell', BELL, -28, .6, .4)
+    bell = T.part('bell', BELL, -24, .6, .5)
     sw = T.part('slide', lambda *a: None, -25, .5, .35)
     prog = 'F6 | Bb6 Bdim7 | F6/C D7 | Gm7 C7'
     lead = ("A4:.5 C5:.5 D5:1> r:.5 C5:.5 D5:.5 F5:.5 | G5:1'> F5:.5 D5:.5 Ab5:1w F5:1' | A5:.5 F5:.5 C5:.5 F5:.5 F#5:.5 A5:.5 D5:1' | "
@@ -427,7 +427,7 @@ def win():
 
 def win_loop():
     """F major, 108 bpm, 12 bars: feet up on the pier."""
-    T = Track('music_win_loop', 108, 12, swing=.64, key='F major', loose=.006)
+    T = Track('music_win_loop', 108, 12, swing=.64, key='F major', loose=.006, dip=0, wet=1.4)
     wh = T.part('whistle', I.WHISTLE, -21.5, .15, .4, legato=True, lag=.012, tr=12)
     clar = T.part('clarinet', I.CLARINET, -21, -.30, .3, legato=True, lag=.012)
     mar = T.part('marimba', MARIMBA, -22, .35, .25)
@@ -465,9 +465,8 @@ def win_loop():
 
 def lose():
     """D minor by way of F, 104 bpm: the hook sets off, slips on a fish and sits down."""
-    T = Track('music_lose', 104, 3.5, swing=.62, loop=False, key='F major to D minor', tail=.75, dip=-3.0)
+    T = Track('music_lose', 104, 3.5, swing=.62, loop=False, key='F major to D minor', tail=.75, dip=-1, wet=2.4)
     tbn = T.part('trombone', I.TROMBONE, -18.5, -.10, .3)
-    clar = T.part('clarinet', I.CLARINET, -23, -.45, .3, legato=True)
     tuba = T.part('tuba', I.TUBA, -22, .10, .2)
     pizz = T.part('pizz', PIZZ, -24, .45, .35)
     block = T.part('block', BLOCK, -26, .35, .35)
@@ -475,8 +474,7 @@ def lose():
     tap = T.part('brush', TAP, -29, .1, .2)
     kick = T.part('kick', KICK, -25, 0, .1)
     # bar 1 strides out, the top note slips; bar 2 tumbles; bar 3 sits and sulks
-    tbn.at(1, "A3:.5 C4:.5 D4:1> r:.5 C4:.5 D4:.5 F4:.5> | Gb4:1 Ab3:1g r:2 | F3:1w E3:.5w r:.5 Eb3:1w D3:1w~ | r:4", .85)
-    clar.at(1, "r:4 | r:4 | r:4 | r:4", .6)
+    tbn.at(1, "A3:.5 C4:.5 D4:1> r:.5 C4:.5 D4:.5 F4:.5> | Gb4:1 Ab3:1g r:2 | F3:1w E3:.5w r:.5 Eb3:1w D3:1w~v | r:4", .85)
     tuba.at(1, "F2:1' r:1 C2:1' r:1 | D2:1'> r:3 | r:4 | r:.5 D2:.5'> r:3", .85)
     pizz.at(1, "r:1 A3+C4+F4:1 r:1 A3+C4+F4:1 | r:4 | r:1.5 G4:.5' r:1.5 F4:.5' | r:4", .7)
     block.at(1, "r:4 | r:2 A5:.25 G5:.25 E5:.25 D5:.25 C5:.25 A4:.25 G4:.5 | r:4 | r:4", .8)
@@ -488,7 +486,7 @@ def lose():
 
 def lose_loop():
     """D minor waltz with a limp, 120 bpm, 16 bars."""
-    T = Track('music_lose_loop', 120, 16, per_bar=3, swing=.60, key='D minor', loose=.008)
+    T = Track('music_lose_loop', 120, 16, per_bar=3, swing=.60, key='D minor', loose=.008, dip=0, wet=1.5)
     clar = T.part('clarinet', I.CLARINET, -20, -.30, .35, legato=True, lag=.015)
     tbn = T.part('trombone', I.TROMBONE, -20.5, .30, .3, lag=.015)
     tuba = T.part('tuba', I.TUBA, -23.5, 0, .2)
@@ -518,7 +516,7 @@ def lose_loop():
 
 def draw():
     """F major that cannot decide, 126 bpm: question, answer, both at once, a shrug."""
-    T = Track('music_draw', 126, 2.75, swing=.60, loop=False, key='F major, open ending', tail=.85, dip=-3.0)
+    T = Track('music_draw', 126, 2.75, swing=.60, loop=False, key='F major, open ending', tail=.85, dip=-1, wet=2.4)
     trp = T.part('trumpet', I.TRUMPET, -20, .50, .3)
     clar = T.part('clarinet', I.CLARINET, -20, -.50, .3, legato=True)
     bass = T.part('bass', BASS, -22, 0, .1)

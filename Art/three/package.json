@@ -1,0 +1,1 @@
+{"name":"cuven-three","private":true,"type":"module","description":"Development tool: toon renders of 3D models","dependencies":{"three":"^0.188.0"}}

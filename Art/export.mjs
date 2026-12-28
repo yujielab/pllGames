@@ -1,0 +1,99 @@
+// Turns the drawings into the pictures of the app.
+//   node export.mjs                 every group
+//   node export.mjs kitchen pranks  only these groups
+//   node export.mjs kitchen/bell    one sprite (or all sprites whose name starts so)
+//   ... --sheet                     also writes out/<group>.png, a contact sheet to look at
+//
+// A group is a file sprites/<group>.mjs with   export const sprites = { name: { draw, box, at, k, opaque }, ... }
+//   draw    () => SVG markup, back to front, in any coordinate system
+//   box     [x, y, w, h] of the part to export in that system; be generous, transparent borders are cut off
+//   at      [x, y] the point that sits on the node's position (default 0, 0)
+//   k       pixels per unit (default 2)
+//   opaque  true for full backgrounds: JPEG, no transparency, not in an atlas
+// Names that end in _0, _1, ... are the frames of one animation and become one array in Swift.
+import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import crypto from 'crypto'; import { fileURLToPath, pathToFileURL } from 'url'; import sharp from 'sharp';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const here = path.dirname(fileURLToPath(import.meta.url)), app = path.join(here, '../App/Art.xcassets'), out = path.join(here, 'out'), man = path.join(here, 'manifest');
+const args = process.argv.slice(2), sheet = args.includes('--sheet'), want = args.filter(a => !a.startsWith('--'));
+const groups = fs.readdirSync(path.join(here, 'sprites')).filter(f => /^[a-z0-9]+\.mjs$/.test(f)).map(f => f.slice(0, -4)).filter(g => !want.length || want.some(w => w.split('/')[0] === g));
+const face = (n, file) => `@font-face{font-family:${n};src:url("${pathToFileURL(path.join(here, 'fonts', file)).href}")}`;
+const css = [face('KuaiLe', 'ZCOOLKuaiLe.ttf'), face('HuangYou', 'ZCOOLQingKeHuangYou.ttf'), face('Lilita', 'LilitaOne.ttf')].join('');
+const TW = 768, TH = 540, PAGES = +(process.env.PAGES ?? 3);
+for (const d of [out, man, app]) fs.mkdirSync(d, { recursive: true });
+const json = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(o, null, 2) + '\n'); };
+const info = { author: 'xcode', version: 1 };
+json(path.join(app, 'Contents.json'), { info });
+
+let browser, pool = [];
+const page = async () => { browser ??= await chromium.launch(); if (pool.length < PAGES) { const c = await browser.newContext({ viewport: { width: TW, height: TH }, deviceScaleFactor: 1 }); pool.push({ c, busy: null, k: 0 }); } };
+async function tile(slot, markup, x, y, w, h, k) {              // one screenshot; small pieces, because Chromium drops parts of big filtered pages
+  if (slot.k !== k) { await slot.p?.close(); await slot.c.close(); slot.c = await browser.newContext({ viewport: { width: TW, height: TH }, deviceScaleFactor: k }); slot.p = await slot.c.newPage(); slot.k = k; }
+  const f = path.join(out, `.t${process.pid}_${pool.indexOf(slot)}.html`);
+  fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>${css}*{margin:0}svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${markup}</svg>`);
+  await slot.p.goto(pathToFileURL(f).href); await slot.p.evaluate(() => document.fonts.ready);
+  return slot.p.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: w, height: h } });
+}
+async function raster(s, markup) {
+  const [bx, by, bw, bh] = s.box.map((v, i) => i < 2 ? Math.floor(v) : Math.ceil(v)), k = s.k ?? 2, jobs = [], parts = [];
+  for (let y = 0; y < bh; y += TH) for (let x = 0; x < bw; x += TW) jobs.push([x, y, Math.min(TW, bw - x), Math.min(TH, bh - y)]);
+  await Promise.all(pool.map(async slot => { for (let j; (j = jobs.shift());) parts.push({ input: await tile(slot, markup, bx + j[0], by + j[1], j[2], j[3], k), left: j[0] * k, top: j[1] * k }); }));
+  const W = Math.round(bw * k), H = Math.round(bh * k);
+  const { data } = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(parts.map(p => ({ ...p, left: Math.round(p.left), top: Math.round(p.top) }))).raw().toBuffer({ resolveWithObject: true });
+  let x0 = W, y0 = H, x1 = -1, y1 = -1; if (s.opaque) { x0 = 0; y0 = 0; x1 = W - 1; y1 = H - 1; }
+  else for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3] > 2) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) throw new Error('empty picture');
+  const touches = !s.opaque && (x0 === 0 || y0 === 0 || x1 === W - 1 || y1 === H - 1);
+  const img = sharp(data, { raw: { width: W, height: H, channels: 4 } }).extract({ left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 });
+  const [ax, ay] = s.at ?? [0, 0], w = (x1 - x0 + 1) / k, h = (y1 - y0 + 1) / k, f = v => +v.toFixed(4);
+  return { img, touches, meta: { w: f(w), h: f(h), ax: f((ax - bx - x0 / k) / w), ay: f(1 - (ay - by - y0 / k) / h), k, ...(s.opaque ? { opaque: true } : {}) } };
+}
+let bad = 0;
+for (const g of groups) {
+  const { sprites } = await import(pathToFileURL(path.join(here, 'sprites', g + '.mjs')).href), file = path.join(man, g + '.json'), t0 = Date.now(); let n = 0;
+  const only = want.filter(w => w.startsWith(g + '/')).map(w => w.slice(g.length + 1)), old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {}, now = {};
+  for (const [name, s] of Object.entries(sprites)) {
+    if (!/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(name)) throw new Error(`bad sprite name ${name}`);
+    if (only.length && !only.some(o => name.startsWith(o))) { if (old[name]) now[name] = old[name]; continue; }
+    const markup = s.draw(); if (/NaN|undefined/.test(markup)) { console.error(`${g}/${name}: NaN or undefined near ${markup.match(/.{50}(NaN|undefined).{30}/s)?.[0]}`); bad++; }
+    const hash = crypto.createHash('sha1').update(JSON.stringify([markup.replace(/([a-zA-Z]+)(\d+)(?=["')\-_])/g, '$1'), s.box, s.at, s.k, s.opaque, 3])).digest('hex').slice(0, 12);
+    const dir = s.opaque ? path.join(app, 'backgrounds', name + '.imageset') : path.join(app, g + '.spriteatlas', name + '.imageset'), pic = name + (s.opaque ? '.jpg' : '.png');
+    if (old[name]?.hash === hash && fs.existsSync(path.join(dir, pic))) { now[name] = old[name]; continue; }
+    while (pool.length < PAGES) await page();
+    try {
+      const r = await raster(s, markup); fs.mkdirSync(dir, { recursive: true });
+      if (s.opaque) await r.img.flatten({ background: '#2F86D6' }).jpeg({ quality: 90, chromaSubsampling: '4:4:4', mozjpeg: true }).toFile(path.join(dir, pic));
+      else await r.img.png({ palette: true, quality: 92, effort: 8, dither: 1, compressionLevel: 9 }).toFile(path.join(dir, pic));
+      json(path.join(dir, 'Contents.json'), { images: [{ filename: pic, idiom: 'universal' }], info });
+      if (r.touches) console.error(`${g}/${name}: the drawing is cut off by its box`);
+      now[name] = { ...r.meta, hash }; n++;
+    } catch (e) { console.error(`${g}/${name}: ${e.message}`); bad++; }
+  }
+  if (Object.values(now).some(m => !m.opaque)) json(path.join(app, g + '.spriteatlas', 'Contents.json'), { info });
+  if (Object.values(now).some(m => m.opaque)) json(path.join(app, 'backgrounds', 'Contents.json'), { info });
+  for (const name of Object.keys(old)) if (!now[name] && !sprites[name]) for (const d of [path.join(app, g + '.spriteatlas'), path.join(app, 'backgrounds')]) fs.rmSync(path.join(d, name + '.imageset'), { recursive: true, force: true });
+  json(file, now); console.log(`${g}: ${Object.keys(now).length} sprites, ${n} drawn, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  if (sheet) await contact(g, now);
+}
+await browser?.close(); for (const f of fs.readdirSync(out)) if (f.startsWith(`.t${process.pid}_`)) fs.rmSync(path.join(out, f));
+table(); process.exitCode = bad ? 1 : 0;
+
+async function contact(g, now) {                                   // every sprite of a group on one picture, registration point in red
+  const list = Object.entries(now), cell = 240, cols = 8, rows = Math.ceil(list.length / cols), comp = [];
+  for (const [i, [name, m]] of list.entries()) {
+    const f = m.opaque ? path.join(app, 'backgrounds', name + '.imageset', name + '.jpg') : path.join(app, g + '.spriteatlas', name + '.imageset', name + '.png'), z = Math.min(1, 224 / (m.w * m.k), 196 / (m.h * m.k));
+    const w = Math.max(1, Math.round(m.w * m.k * z)), h = Math.max(1, Math.round(m.h * m.k * z)), x = (i % cols) * cell + 8, y = Math.floor(i / cols) * cell + 6;
+    comp.push({ input: await sharp(f).resize(w, h).png().toBuffer(), left: x, top: y });
+    comp.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${cell}" height="34"><text x="4" y="13" font-size="13" font-family="DejaVu Sans" fill="#123">${name}</text><text x="4" y="28" font-size="11" font-family="DejaVu Sans" fill="#345">${Math.round(m.w)} x ${Math.round(m.h)}</text></svg>`), left: x - 4, top: y + 198 });
+    const px = x + m.ax * w, py = y + (1 - m.ay) * h; if (px >= x - 6 && py >= y - 6 && px < x + cell - 14 && py < y + cell - 14) comp.push({ input: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><circle cx="4.5" cy="4.5" r="3.6" fill="red" stroke="white"/></svg>'), left: Math.max(0, Math.round(px - 4)), top: Math.max(0, Math.round(py - 4)) });
+  }
+  await sharp({ create: { width: cols * cell, height: rows * cell, channels: 3, background: '#9FD3DA' } }).composite(comp).png().toFile(path.join(out, g + '.png')); console.log(`  sheet: Art/out/${g}.png`);
+}
+function table() {                                                 // the Swift side: one constant per sprite, one array per animation
+  const camel = s => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()), one = new Map(), seq = new Map();
+  for (const f of fs.readdirSync(man).filter(f => f.endsWith('.json')).sort()) for (const [name, m] of Object.entries(JSON.parse(fs.readFileSync(path.join(man, f))))) {
+    const code = `Sprite("${name}", ${m.w}, ${m.h}, ${m.ax}, ${m.ay})`, q = name.match(/^(.*)_(\d+)$/); if (one.has(name)) throw new Error(`sprite name used twice: ${name}`); one.set(name, code);
+    if (q) (seq.get(q[1]) ?? seq.set(q[1], []).get(q[1])).push([+q[2], code]);
+  }
+  const lines = [...one].filter(([n]) => !/_\d+$/.test(n)).map(([n, c]) => `    static let ${camel(n)} = ${c}`), arr = [...seq].map(([n, l]) => `    static let ${camel(n)}: [Sprite] = [\n${l.sort((a, b) => a[0] - b[0]).map(x => `        ${x[1]},`).join('\n')}\n    ]`);
+  fs.writeFileSync(path.join(here, '../Game/Sources/CuvenGame/Sprites.generated.swift'), `// Written by Art/export.mjs. Do not edit.\n// name, width and height in art units, registration point as a SpriteKit anchor.\n\nextension Sprite {\n${[...lines, ...arr].join('\n')}\n}\n`);
+}

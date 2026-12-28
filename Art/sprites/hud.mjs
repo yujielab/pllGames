@@ -1,0 +1,33 @@
+// hud.mjs: measuring instruments, tickets, boards, buttons and icons. How they fit together: see barParts() in toon/duelhud/test_hud.mjs.
+import * as P from '../toon/duelhud/pieces.mjs';
+import * as U from '../toon/duelhud/duelhud.mjs';
+import { star } from '../toon/duelhud/parts.mjs';
+import { at } from '../lib/toon.mjs';
+import { SET } from '../toon/duelhud/iconset.mjs';
+const box = (w, h = w, x = 0, y = 0) => [x - w / 2, y - h / 2, w, h], one = (draw, b, o = {}) => ({ draw, box: b, ...o });
+const seq = (name, n, draw, b, o) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${name}_${i}`, one(() => draw(i), b, o)]));
+const BTN = box(480, 180);
+export const sprites = {
+  // the bar
+  bar_glass: one(P.barGlass, box(690, 120)), bar_left: one(() => P.water('left'), box(220, 80)), bar_right: one(() => P.water('right'), box(220, 80)),
+  ...seq('bar_wave', 4, i => P.barWave(i / 4), box(250, 130)), ...seq('bar_wave_his', 4, i => P.barWave(i / 4, { his: true }), box(250, 130)),
+  bar_collar: one(P.barCollar, box(50, 100)), bar_rope: one(P.barRope, box(50, 130)),
+  porthole: one(() => P.portholeRing(), box(150)), porthole_sea: one(() => P.portholeSea(), box(110)), porthole_glow: one(() => P.portholeGlow(), box(190)), star_lead: one(() => star(0, 0, 17, 3.6), box(60), { k: 3 }),
+  lifebuoy: one(() => P.lifebuoy(), box(170)), lifebuoy_red: one(() => P.lifebuoy({ urgent: true }), box(170)),
+  tag_mine: one(() => P.nameTag(true), box(140, 90)), tag_his: one(() => P.nameTag(false), box(140, 90)),
+  // tickets, at = middle of the upper edge
+  ticket: one(() => P.ticketCard(), [-150, -40, 300, 480]), ticket_gold: one(() => P.ticketCard({ golden: true }), [-170, -60, 340, 520]), ticket_small: one(() => P.ticketSmall(), [-90, -30, 180, 220]),
+  ticket_rope: one(P.ticketRope, [-30, -40, 500, 90]), peg: one(() => U.peg(0, 0), box(60, 90), { k: 2.5 }), tick: one(() => U.tick(0, 0), box(60), { k: 3 }), cross: one(P.cross, box(60), { k: 3 }), arrow: one(P.pointer, box(60), { k: 3 }),
+  cog: one(() => P.roundButton('cog'), box(120), { k: 3 }), pause: one(() => P.roundButton('pause'), box(120), { k: 3 }),
+  // boards
+  ...Object.fromEntries(['coral', 'sea', 'cream'].flatMap(c => [[`sign_${c}`, one(() => P.signBoard(c), BTN)], [`sign_${c}_down`, one(() => P.signBoard(c, true), BTN)]])),
+  paper: one(() => P.paperSheet(), box(780, 580)), card: one(() => P.plainCard(), box(480, 360)),
+  field: one(() => P.digitField(), box(150, 170)), field_on: one(() => P.digitField(true), box(150, 170)), key: one(() => P.roundKey(), box(160)), key_down: one(() => P.roundKey(true), box(160)),
+  plate_mine: one(() => P.namePlate(true), box(250, 140)), plate_his: one(() => P.namePlate(false), box(250, 140)), switch_on: one(() => P.slider(true), box(140, 90)), switch_off: one(() => P.slider(false), box(140, 90)),
+  // icons
+  ...Object.fromEntries(Object.entries(SET).map(([n, draw]) => [`icon_${n}`, one(draw, box(110), { k: 2.5 })])),
+  // prizes and paper
+  stamp_ready: one(() => at(0, 0, 0, .66, P.stampFrame()), box(240, 100), { k: 3 }), stamp_red: one(() => at(0, 0, 0, .66, P.stampFrame('#D93636')), box(240, 100), { k: 3 }),
+  ribbon: one(() => at(0, 0, 0, .66, P.ribbon()), box(680, 380), { k: 2.4 }), ribbon_grey: one(() => at(0, 0, 0, .66, P.ribbon(true)), box(680, 380), { k: 2.4 }),
+  medal: one(P.medal, box(160, 240)), ...seq('confetti', 6, P.confetti, box(80)), ray_burst: one(() => P.rayBurst(715), box(1240), { k: 1.25 }),
+};

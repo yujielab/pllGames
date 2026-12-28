@@ -1,0 +1,8 @@
+{
+  "name": "cuven-art",
+  "private": true,
+  "type": "module",
+  "description": "Vector sources of every picture in the game and the tool that exports them",
+  "scripts": { "export": "node export.mjs" },
+  "dependencies": { "sharp": "^0.34.0" }
+}

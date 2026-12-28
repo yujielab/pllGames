@@ -1,0 +1,1 @@
+import d from './nabs.mjs'; export default d().replace('fill="#CDEEF0"/>','fill="none"/><filter id="S" x="0" y="0" width="1700" height="1000" filterUnits="userSpaceOnUse"><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter><g filter="url(#S)">').replace('</svg>','</g></svg>');

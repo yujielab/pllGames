@@ -176,7 +176,7 @@ class Part:
             else:
                 line = [(0, .95, r), (1, .95, third), (2, .95, fifth), (3, .95, lead)][:int(d)]
                 if d == 2:
-                    line = [(0, .95, r), (1, .95, lead)]
+                    line = [(0, .95, r), (1, .95, fifth if nxt == r else lead)]
             for p, l, m in line:
                 self.notes.append(((bar - 1) * pb + pos + p, l, [m + self.tr], vel * (1.08 if p == 0 else 0.95), ''))
             last = line[-1][2]
@@ -254,7 +254,7 @@ class Track:
     def __init__(self, name, bpm, bars, per_bar=4, swing=.62, loop=True, key='', tail=0.0, loose=.0045,
                  dip=-3.0, wet=1.0, target=-18.0):
         self.__dict__.update(name=name, bpm=bpm, bars=bars, per_bar=per_bar, swing=swing, loop=loop, key=key,
-                             tail=tail, loose=loose, dip=dip, wet=wet, target=target, parts=[])
+                             tail=tail, loose=loose, dip=dip, wet=wet, target=target, parts=[], stems=None)
 
     def time(self, beat):
         b = np.floor(beat + 1e-9)
@@ -277,10 +277,10 @@ class Track:
             b = np.zeros(n)
             p.render(b)
             b *= 10 ** ((p.level - loudness(b)) / 20)
+            if self.stems is not None:
+                self.stems[p.name] = b.astype(np.float32)
             ang = (p.pan + 1) * np.pi / 4
             l, r = np.cos(ang) * b * 2 ** .5, np.sin(ang) * b * 2 ** .5
-            d = int(abs(p.pan) * .0005 * SR)                     # the far ear hears it a little later
-            l, r = (np.roll(l, d), r) if p.pan > 0 else (l, np.roll(r, d))
             dry += (l, r)
             wet += np.stack([l, r]) * p.send
         ir = I.room(1.0, np.random.default_rng(77))
@@ -291,10 +291,13 @@ class Track:
 
         size = n if self.loop else n + 4096
         f = np.maximum(np.fft.rfftfreq(size, 1 / SR), 1)
-        eq = 1 / np.sqrt(1 + (38 / f) ** 6) / np.sqrt(1 + (f / 12500) ** 12)
-        eq *= 10 ** ((self.dip * I.bell(f, 3300, .75) + 1.5 * I.bell(f, 900, .9) - 1.0 * I.bell(f, 240, .6)) / 20)
+        eq = 1 / np.sqrt(1 + (38 / f) ** 6) / np.sqrt(1 + (f / 9600) ** 36)
+        eq *= 10 ** ((self.dip * I.bell(f, 3300, .75) - 1.0 * I.bell(f, 700, .7)) / 20)
         eq[0] = 0
-        x = np.fft.irfft(np.fft.rfft(x, size, axis=1) * eq, size, axis=1)[:, :n]
+        X = np.fft.rfft(np.stack([x[0] + x[1], x[0] - x[1]]) / 2, size, axis=1) * eq
+        X[1] /= np.sqrt(1 + (f / 5000) ** 12)                    # the top octave sits in the middle: smaller files, same picture
+        mid, side = np.fft.irfft(X, size, axis=1)[:, :n]
+        x = np.stack([mid + side, mid - side])
         if not self.loop:
             a, r = int(.002 * SR), int(min(.35, self.tail * .5) * SR)
             x[:, :a] *= I.smooth(np.arange(a) / a)

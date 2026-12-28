@@ -181,7 +181,7 @@ def guitar(m, vel, rng, dur=0.16):
     f = float(hz(m))
     d = min(dur + 0.12, 1.2)
     y = karplus(f, 1.3, d, rng, 1500 + 900 * vel, 0.14, 0.45)
-    y = shape(y, lambda q: band(q, 110, 3000, 2) * (0.55 + 0.7 * bell(q, 230, .5) + 0.8 * bell(q, 800, .8)))
+    y = shape(y, lambda q: band(q, 110, 4500, 2) * (0.6 + 0.6 * bell(q, 230, .5) + 0.7 * bell(q, 800, .8)))
     t = np.arange(len(y)) / SR
     y *= np.where(t > dur, np.exp(-(t - dur) / 0.022), 1)
     return edges(y, 0.001, 0.02)
@@ -286,19 +286,20 @@ def _tuba(k, f, b, w):
 def _trombone(k, f, b, w):
     a = 0.62 + 0.30 * b
     fc = 480 + 700 * w
-    return a ** (k - 1) * (0.25 + 1.0 * bell(f, fc, 0.75)) / (1 + (f / 2400) ** 4)
+    return a ** (k - 1) * (0.25 + 1.0 * bell(f, fc, 0.75) + 0.3 * bell(f, 1700, 0.5)) / (1 + (f / 3000) ** 4)
 
 
 def _trumpet(k, f, b, w):
     a = 0.66 + 0.30 * b
     fc = 750 + 850 * w
-    return a ** (k - 1) * (0.22 + 1.0 * bell(f, fc, 0.6)) * (0.55 + 0.75 * w) / (1 + (f / 2900) ** 6)
+    mute = 0.24 + 1.0 * bell(f, fc, 0.65) + (0.25 + 0.55 * w) * bell(f, 2300, 0.45)
+    return a ** ((k - 1) * 0.8) * mute * (0.55 + 0.75 * w) / (1 + (f / 4200) ** 6)
 
 
 def _clarinet(k, f, b, w):
     odd = 1.0 if k % 2 else min(0.6, 0.05 + 0.05 * k)
     a = 0.74 + 0.2 * b
-    return odd * a ** (k - 1) / k ** 0.75 / (1 + (f / 2600) ** 4)
+    return odd * a ** ((k - 1) * 0.85) / k ** 0.65 / (1 + (f / 3600) ** 4)
 
 
 def _whistle(k, f, b, w):
@@ -437,7 +438,7 @@ def room(seconds, rng):
     n = int(seconds * SR)
     t = np.arange(n) / SR
     ir = np.zeros((2, n))
-    for lo, hi, t60 in ((120, 400, .75), (400, 1200, .68), (1200, 3000, .50), (3000, 8000, .30)):
+    for lo, hi, t60 in ((120, 400, .75), (400, 1200, .68), (1200, 3000, .50), (3000, 8000, .24)):
         for ch in range(2):
             ir[ch] += shape(rng.standard_normal(n), lambda f: band(f, lo, hi, 2)) * np.exp(-6.91 * t / t60)
     ir *= smooth((t - 0.008) / 0.02)

@@ -11,3 +11,4 @@ node_modules/
 /Art/out/
 /Preview/.build*/
 __pycache__/
+/Art/three/frames/

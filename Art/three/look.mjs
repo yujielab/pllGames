@@ -1,0 +1,6 @@
+// node look.mjs out.png [cols=4] [scale=1] name-prefix ...   contact sheet of rendered frames on a sea-blue ground, registration point as a small cross
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import sharp from 'sharp';
+const here = path.dirname(fileURLToPath(import.meta.url)), idx = JSON.parse(fs.readFileSync(path.join(here, 'frames/index.json'))), [, , out, cols = '4', scale = '1', ...pre] = process.argv, z = +scale / 2 * 1;
+const list = pre.flatMap(p => Object.entries(idx).filter(([k]) => k.startsWith(p)).sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }))), cw = Math.max(...list.map(l => l[1].box[2])) * +scale | 0, ch = Math.max(...list.map(l => l[1].box[3])) * +scale | 0, rows = Math.ceil(list.length / cols);
+const comp = await Promise.all(list.map(async ([k, m], i) => ({ input: await sharp(path.join(here, 'frames', k + '.png')).resize(Math.round(m.box[2] * scale)).png().toBuffer(), left: (i % cols) * cw + (cw - Math.round(m.box[2] * scale) >> 1), top: (i / cols | 0) * ch + (ch - Math.round(m.box[3] * scale) >> 1) })));
+await sharp({ create: { width: cw * cols, height: ch * rows, channels: 3, background: '#A9C6D2' } }).composite(comp).png().toFile(out);

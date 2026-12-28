@@ -1,16 +1,12 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-let package = Package(
-    name: "Game",
-    platforms: [.iOS(.v17), .macOS(.v14)],
-    products: [
-        .library(name: "CuvenCore", targets: ["CuvenCore"]),
-        .library(name: "CuvenGame", targets: ["CuvenGame"]),
-    ],
-    targets: [
-        .target(name: "CuvenCore"),
-        .target(name: "CuvenGame", dependencies: ["CuvenCore"], swiftSettings: [.defaultIsolation(MainActor.self)]),
-        .testTarget(name: "CuvenCoreTests", dependencies: ["CuvenCore"]),
-    ]
-)
+// CuvenCore = rules, protocol, texts: pure Swift, tested on any system. CuvenGame = the picture, needs SpriteKit.
+var products: [Product] = [.library(name: "CuvenCore", targets: ["CuvenCore"])]
+var targets: [Target] = [.target(name: "CuvenCore"), .testTarget(name: "CuvenCoreTests", dependencies: ["CuvenCore"])]
+#if !os(Linux)
+products.append(.library(name: "CuvenGame", targets: ["CuvenGame"]))
+targets.append(.target(name: "CuvenGame", dependencies: ["CuvenCore"], swiftSettings: [.defaultIsolation(MainActor.self)]))
+#endif
+
+let package = Package(name: "Game", platforms: [.iOS(.v17), .macOS(.v14)], products: products, targets: targets)

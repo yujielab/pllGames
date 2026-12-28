@@ -4,6 +4,8 @@ import SpriteKit
 /// The only SpriteKit scene of the game. It owns the current screen, the curtain between two screens, sheets on top, and all fingers.
 public final class Stage: SKScene {
     public let services: any Services
+    /// Who I am, which room I am in, which screen comes next.
+    public private(set) lazy var flow = Flow(self)
     public private(set) var window: Window
     public private(set) var screen: Screen?
     /// A smaller screen on top of the current one: settings, pause, a question.
@@ -44,7 +46,7 @@ public final class Stage: SKScene {
         guard curtain == nil else { waiting = make; return }
         cancelFingers()
         let c = Curtain(window: window, calm: services.reduceMotion); curtain = c; c.zPosition = 9000; addChild(c)
-        services.play("ui_wave", volume: 0.8, rate: 1, pan: 0)
+        services.play("ui_whoosh", volume: 0.8, rate: 1, pan: 0)
         c.run(covered: { [weak self] in
             guard let self else { return }
             let next = waiting ?? make; waiting = nil

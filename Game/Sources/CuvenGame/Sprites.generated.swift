@@ -4,11 +4,11 @@
 extension Sprite {
     static let bayFar = Sprite("bay_far", 2350, 1080, 0.1732, 1)
     static let boat = Sprite("boat", 86, 153.5, 0.4593, 0.4235)
-    static let buoy = Sprite("buoy", 122, 131, 0.4877, 0.1756)
+    static let buoy = Sprite("buoy", 122, 97, 0.4877, 0.2371)
     static let seaBack = Sprite("sea_back", 2647.3333, 155.3333, 0.2099, 3.7597)
     static let seaFront = Sprite("sea_front", 2647.3333, 138, 0.2099, 4.2319)
     static let counter = Sprite("counter", 2350, 680, 0.1732, 1.7059)
-    static let awning = Sprite("awning", 2350, 88.75, 0.1732, 0.7296)
+    static let awning = Sprite("awning", 2350, 88, 0.1732, 0.7273)
     static let cookOuch = Sprite("cook_ouch", 396, 338.5, 0.5076, 0)
     static let cookServe = Sprite("cook_serve", 349.5, 349, 0.382, 0)
     static let cookFaceCalm = Sprite("cook_face_calm", 103, 120.75, 0.5898, 0.3623)
@@ -17,10 +17,10 @@ extension Sprite {
     static let cookFaceWet = Sprite("cook_face_wet", 103.5, 120, 0.57, 0.3792)
     static let cuvenOuch = Sprite("cuven_ouch", 471, 349.5, 0.5435, 0)
     static let cuvenServe = Sprite("cuven_serve", 446, 319.5, 0.4697, 0)
-    static let cuvenFaceCalm = Sprite("cuven_face_calm", 87, 113.6667, 0.5249, 0.3754)
-    static let cuvenFaceHappy = Sprite("cuven_face_happy", 87, 114.6667, 0.5172, 0.3721)
+    static let cuvenFaceCalm = Sprite("cuven_face_calm", 90, 113.6667, 0.5407, 0.3754)
+    static let cuvenFaceHappy = Sprite("cuven_face_happy", 89.3333, 114.6667, 0.5299, 0.3721)
     static let cuvenFacePanic = Sprite("cuven_face_panic", 112.3333, 129, 0.546, 0.3307)
-    static let cuvenFaceWet = Sprite("cuven_face_wet", 87, 111.6667, 0.5172, 0.3821)
+    static let cuvenFaceWet = Sprite("cuven_face_wet", 90.6667, 111.6667, 0.5368, 0.3821)
     static let layerBunBottom = Sprite("layer_bun_bottom", 268, 99, 0.4757, 0.3889)
     static let layerBunTop = Sprite("layer_bun_top", 260.5, 146.5, 0.4952, 0.2287)
     static let layerPatty = Sprite("layer_patty", 264, 100.5, 0.4981, 0.3682)
@@ -33,8 +33,8 @@ extension Sprite {
     static let layerPickles = Sprite("layer_pickles", 254.5, 60.5, 0.4931, 0.5537)
     static let layerEgg = Sprite("layer_egg", 273, 71.5, 0.4982, 0.6294)
     static let layerKetchup = Sprite("layer_ketchup", 231.5, 71.5, 0.4946, 0.6853)
-    static let layerHouse = Sprite("layer_house", 241.5, 76.5, 0.4969, 0.6275)
-    static let layerMustard = Sprite("layer_mustard", 234.5, 72, 0.4904, 0.6597)
+    static let layerHouse = Sprite("layer_house", 241.5, 86, 0.4969, 0.6686)
+    static let layerMustard = Sprite("layer_mustard", 234.5, 83.5, 0.4904, 0.7066)
     static let loadPatty = Sprite("load_patty", 221.5, 85, 0.4989, 0.3706)
     static let loadPattyPale = Sprite("load_patty_pale", 221.5, 85, 0.4989, 0.3706)
     static let loadPattyDark = Sprite("load_patty_dark", 221.5, 85, 0.4989, 0.3706)
@@ -52,14 +52,14 @@ extension Sprite {
     static let meatSear = Sprite("meat_sear", 247, 153, 0.4939, 0.5327)
     static let meatTurned = Sprite("meat_turned", 235.5, 151.5, 0.4926, 0.5347)
     static let meatDone = Sprite("meat_done", 249, 165, 0.494, 0.5)
-    static let meatDark = Sprite("meat_dark", 219.5, 132.5, 0.4989, 0.5509)
-    static let meatBurnt = Sprite("meat_burnt", 219, 176, 0.4909, 0.4119)
+    static let meatDark = Sprite("meat_dark", 241, 144, 0.4917, 0.5)
+    static let meatBurnt = Sprite("meat_burnt", 241, 176.5, 0.4917, 0.4136)
     static let meatShadow = Sprite("meat_shadow", 209, 119, 0.5, 0.5)
     static let miniBunTop = Sprite("mini_bun_top", 104, 39.3333, 0.4936, 0.4831)
     static let miniBunBottom = Sprite("mini_bun_bottom", 101, 27.6667, 0.495, 0.5181)
     static let miniPatty = Sprite("mini_patty", 110, 35.3333, 0.4939, 0.5377)
     static let miniCheddar = Sprite("mini_cheddar", 106, 31.3333, 0.4937, 0.5745)
-    static let miniLettuce = Sprite("mini_lettuce", 119.6667, 30.6667, 0.493, 0.5652)
+    static let miniLettuce = Sprite("mini_lettuce", 120.3333, 30.3333, 0.4931, 0.5604)
     static let miniTomato = Sprite("mini_tomato", 111, 30.6667, 0.4955, 0.5326)
     static let miniOnion = Sprite("mini_onion", 106, 30.6667, 0.4937, 0.5326)
     static let miniPickles = Sprite("mini_pickles", 106.3333, 28.6667, 0.4953, 0.5233)
@@ -69,10 +69,10 @@ extension Sprite {
     static let miniMustard = Sprite("mini_mustard", 105.6667, 28.6667, 0.4921, 0.5349)
     static let grannyOuch = Sprite("granny_ouch", 471, 297.5, 0.5074, 0)
     static let grannyServe = Sprite("granny_serve", 471.5, 336, 0.4062, 0)
-    static let grannyFaceCalm = Sprite("granny_face_calm", 106.75, 111.75, 0.4871, 0.5078)
-    static let grannyFaceHappy = Sprite("granny_face_happy", 106.5, 114.5, 0.4812, 0.5218)
-    static let grannyFacePanic = Sprite("granny_face_panic", 111.5, 129.75, 0.4888, 0.5125)
-    static let grannyFaceWet = Sprite("granny_face_wet", 109.5, 111.75, 0.4954, 0.5078)
+    static let grannyFaceCalm = Sprite("granny_face_calm", 85, 106.75, 0.5, 0.3981)
+    static let grannyFaceHappy = Sprite("granny_face_happy", 85, 107.5, 0.5, 0.3953)
+    static let grannyFacePanic = Sprite("granny_face_panic", 90.25, 110.5, 0.5069, 0.3846)
+    static let grannyFaceWet = Sprite("granny_face_wet", 86.25, 106.75, 0.5072, 0.3981)
     static let barGlass = Sprite("bar_glass", 625, 88.5, 0.5, 0.5593)
     static let barLeft = Sprite("bar_left", 200, 62, 0.5, 0.5)
     static let barRight = Sprite("bar_right", 200, 62, 0.5, 0.5)
@@ -152,15 +152,15 @@ extension Sprite {
     static let crateLettuce = Sprite("crate_lettuce", 137.5, 160.5, 0.4873, 0.1153)
     static let crateLettuceOn = Sprite("crate_lettuce_on", 183, 181, 0.4891, 0.1022)
     static let crateTomato = Sprite("crate_tomato", 128, 160.5, 0.4492, 0.1153)
-    static let crateTomatoOn = Sprite("crate_tomato_on", 148, 177, 0.4932, 0.1045)
+    static let crateTomatoOn = Sprite("crate_tomato_on", 180, 177, 0.4944, 0.1045)
     static let crateOnion = Sprite("crate_onion", 125, 163.5, 0.436, 0.1131)
-    static let crateOnionOn = Sprite("crate_onion_on", 148, 173.5, 0.4932, 0.1066)
+    static let crateOnionOn = Sprite("crate_onion_on", 180, 173.5, 0.4944, 0.1066)
     static let cratePickles = Sprite("crate_pickles", 125, 161, 0.436, 0.1149)
-    static let cratePicklesOn = Sprite("crate_pickles_on", 166, 159.5, 0.4428, 0.116)
+    static let cratePicklesOn = Sprite("crate_pickles_on", 181.5, 159.5, 0.4904, 0.116)
     static let crateCheddar = Sprite("crate_cheddar", 125, 146.5, 0.436, 0.1263)
-    static let crateCheddarOn = Sprite("crate_cheddar_on", 148, 160.5, 0.4932, 0.1153)
+    static let crateCheddarOn = Sprite("crate_cheddar_on", 180, 160.5, 0.4944, 0.1153)
     static let crateEgg = Sprite("crate_egg", 125, 144.5, 0.436, 0.128)
-    static let crateEggOn = Sprite("crate_egg_on", 148, 159.5, 0.4932, 0.116)
+    static let crateEggOn = Sprite("crate_egg_on", 180, 159.5, 0.4944, 0.116)
     static let bottleKetchup = Sprite("bottle_ketchup", 92, 144, 0.4457, 0.1285)
     static let bottleKetchupOn = Sprite("bottle_ketchup_on", 111, 178.5, 0.5, 0.1036)
     static let bottleHouse = Sprite("bottle_house", 92, 144, 0.4457, 0.1285)
@@ -197,18 +197,18 @@ extension Sprite {
     static let duelBurger = Sprite("duel_burger", 318, 364.5, 0.4764, 0.0727)
     static let ferryTicket = Sprite("ferry_ticket", 432.5, 224, 0.496, 0.5357)
     static let resultBg = Sprite("result_bg", 2350, 1080, 0.5, 0.5)
-    static let pier = Sprite("pier", 1668.75, 960.625, 0.4452, 0.0604)
-    static let pierRival = Sprite("pier_rival", 1668.75, 960.625, 0.4452, 0.0604)
-    static let wreck = Sprite("wreck", 751.25, 698.125, 0.5666, 0.1769)
-    static let wreckHome = Sprite("wreck_home", 751.25, 698.125, 0.5666, 0.1769)
-    static let wreckFront = Sprite("wreck_front", 643.75, 71.875, 0.5214, 1.7183)
+    static let pier = Sprite("pier", 1668.6667, 960.6667, 0.4453, 0.0604)
+    static let pierRival = Sprite("pier_rival", 1668.6667, 960.6667, 0.4453, 0.0604)
+    static let wreck = Sprite("wreck", 750.6667, 698.6667, 0.5666, 0.177)
+    static let wreckHome = Sprite("wreck_home", 750.6667, 698.6667, 0.5666, 0.177)
+    static let wreckFront = Sprite("wreck_front", 644, 72.6667, 0.5217, 1.7018)
     static let scoreboat = Sprite("scoreboat", 465.5, 379, 0.4866, 0.9116)
     static let gullFlat = Sprite("gull_flat", 415, 148.5, 0.5024, 0.4108)
     static let gullBoot = Sprite("gull_boot", 309, 481, 0.5113, 0.4906)
     static let gullShadow = Sprite("gull_shadow", 236, 63, 0.5, 0.5)
     static let inkball = Sprite("inkball", 155.5, 69, 0.2797, 0.4855)
     static let holdRing = Sprite("hold_ring", 245, 245, 0.5, 0.5)
-    static let handsHold = Sprite("hands_hold", 565, 168, 0.5, 0.5923)
+    static let handsHold = Sprite("hands_hold", 636, 201.5, 0.5, 0.4913)
     static let fishPuffed = Sprite("fish_puffed", 298.5, 243, 0.4858, 0.0782)
     static let puddle = Sprite("puddle", 335, 81, 0.4955, 0.5062)
     static let float = Sprite("float", 154.5, 196.5, 0.4919, 0.402)
@@ -228,9 +228,9 @@ extension Sprite {
     static let iconFish = Sprite("icon_fish", 115, 76.5, 0.5, 0.451)
     static let iconFishOff = Sprite("icon_fish_off", 115, 76.5, 0.5, 0.451)
     static let cloud: [Sprite] = [
-        Sprite("cloud_0", 475, 223.75, 0.4711, 0.352),
-        Sprite("cloud_1", 285.625, 180, 0.407, 0.3125),
-        Sprite("cloud_2", 306.25, 98.75, 0.4306, 0.4114),
+        Sprite("cloud_0", 475.3333, 223.3333, 0.4698, 0.3522),
+        Sprite("cloud_1", 286, 180, 0.4056, 0.3111),
+        Sprite("cloud_2", 306.6667, 98.6667, 0.4304, 0.4122),
     ]
     static let farbird: [Sprite] = [
         Sprite("farbird_0", 64.3333, 33.3333, 0.4301, 0.22),
@@ -259,17 +259,17 @@ extension Sprite {
         Sprite("wave_5", 1194, 282, 0.4682, 0.2181),
     ]
     static let foam: [Sprite] = [
-        Sprite("foam_0", 224.5, 47.5, 0.5323, 0.6105),
-        Sprite("foam_1", 205, 42, 0.461, 0.6429),
-        Sprite("foam_2", 267.5, 51, 0.4579, 0.7451),
+        Sprite("foam_0", 251.5, 50, 0.5089, 0.82),
+        Sprite("foam_1", 219.5, 42.5, 0.4579, 0.7647),
+        Sprite("foam_2", 297, 46.5, 0.4848, 0.8925),
     ]
     static let splash: [Sprite] = [
-        Sprite("splash_0", 350.5, 99, 0.495, 0.3939),
-        Sprite("splash_1", 502.5, 192.5, 0.5025, 0.2026),
-        Sprite("splash_2", 673.5, 256, 0.5063, 0.2051),
+        Sprite("splash_0", 369, 142.5, 0.4959, 0.2316),
+        Sprite("splash_1", 543, 222, 0.5138, 0.1486),
+        Sprite("splash_2", 686.5, 291, 0.5113, 0.1804),
         Sprite("splash_3", 781.5, 296.5, 0.5067, 0.3879),
         Sprite("splash_4", 816, 246.5, 0.5196, 0.4665),
-        Sprite("splash_5", 694, 126, 0.4748, 0.9127),
+        Sprite("splash_5", 693, 119, 0.474, 1.0336),
     ]
     static let drop: [Sprite] = [
         Sprite("drop_0", 21.3333, 23, 0.5, 0.5072),
@@ -277,40 +277,44 @@ extension Sprite {
         Sprite("drop_2", 29.6667, 22.3333, 0.5506, 0.5522),
     ]
     static let cookCook: [Sprite] = [
-        Sprite("cook_cook_0", 347, 363.5, 0.4265, 0.1032),
-        Sprite("cook_cook_1", 352, 396, 0.4205, 0.0947),
-        Sprite("cook_cook_2", 354.5, 387.5, 0.4175, 0.0968),
-        Sprite("cook_cook_3", 342, 376, 0.4327, 0.0997),
+        Sprite("cook_cook_0", 334, 315.5, 0.4461, 0),
+        Sprite("cook_cook_1", 338, 367.5, 0.4408, 0),
+        Sprite("cook_cook_2", 329.5, 350, 0.4522, 0),
+        Sprite("cook_cook_3", 322.5, 338.5, 0.462, 0),
     ]
     static let cookGiggle: [Sprite] = [
         Sprite("cook_giggle_0", 245, 329.5, 0.5327, 0),
         Sprite("cook_giggle_1", 250.5, 341.5, 0.5369, 0),
     ]
     static let cookGloat: [Sprite] = [
-        Sprite("cook_gloat_0", 343, 418.5, 0.5262, 0.1219),
-        Sprite("cook_gloat_1", 352, 396.5, 0.5369, 0.1526),
+        Sprite("cook_gloat_0", 351, 367.5, 0.5256, 0),
+        Sprite("cook_gloat_1", 358.5, 336, 0.5272, 0),
     ]
     static let cookSoaked: [Sprite] = [
-        Sprite("cook_soaked_0", 365, 415, 0.511, 0.1398),
-        Sprite("cook_soaked_1", 395, 417, 0.5481, 0.1631),
+        Sprite("cook_soaked_0", 365, 357, 0.511, 0),
+        Sprite("cook_soaked_1", 395, 349, 0.5481, 0),
     ]
     static let cookCheer: [Sprite] = [
         Sprite("cook_cheer_0", 282, 317, 0.5106, 0),
         Sprite("cook_cheer_1", 345, 403, 0.487, 0),
     ]
+    static let cookSpill: [Sprite] = [
+        Sprite("cook_spill_0", 357.5, 67, 0.5007, 0.8657),
+        Sprite("cook_spill_1", 357.5, 77, 0.5007, 0.8831),
+    ]
     static let cookDuel: [Sprite] = [
-        Sprite("cook_duel_0", 736.5, 1040.5, 0.9912, 0.6631),
-        Sprite("cook_duel_1", 736.5, 1039.5, 0.9912, 0.6638),
+        Sprite("cook_duel_0", 736.5, 1020.5, 0.9912, 0.6761),
+        Sprite("cook_duel_1", 737, 1024.5, 0.9905, 0.6735),
     ]
     static let cookWin: [Sprite] = [
-        Sprite("cook_win_0", 654, 674.5, 0.4709, 0.0497),
-        Sprite("cook_win_1", 467, 919, 0.4058, 0.0305),
-        Sprite("cook_win_2", 653.5, 927, 0.5539, 0.0254),
-        Sprite("cook_win_3", 710, 738.5, 0.5451, 0.0406),
+        Sprite("cook_win_0", 588.5, 607, 0.4707, 0.0494),
+        Sprite("cook_win_1", 420.5, 827.5, 0.4055, 0.0308),
+        Sprite("cook_win_2", 588, 834.5, 0.5536, 0.0258),
+        Sprite("cook_win_3", 639.5, 665, 0.545, 0.0406),
     ]
     static let cookLose: [Sprite] = [
-        Sprite("cook_lose_0", 444, 523, 0.634, 0.0488),
-        Sprite("cook_lose_1", 444, 519.5, 0.634, 0.0491),
+        Sprite("cook_lose_0", 340, 400.5, 0.6338, 0.0487),
+        Sprite("cook_lose_1", 340, 397.5, 0.6338, 0.0491),
     ]
     static let cuvenCook: [Sprite] = [
         Sprite("cuven_cook_0", 353, 296.5, 0.4377, 0),
@@ -390,36 +394,40 @@ extension Sprite {
         Sprite("grease_1", 84, 26.5, 0.4702, 0.4528),
     ]
     static let grannyCook: [Sprite] = [
-        Sprite("granny_cook_0", 417.5, 373, 0.4982, 0),
-        Sprite("granny_cook_1", 420.5, 373.5, 0.4946, 0),
-        Sprite("granny_cook_2", 415, 379, 0.5012, 0),
-        Sprite("granny_cook_3", 417, 369, 0.512, 0),
+        Sprite("granny_cook_0", 417.5, 332.5, 0.4982, 0),
+        Sprite("granny_cook_1", 420.5, 335, 0.4946, 0),
+        Sprite("granny_cook_2", 415, 329, 0.5012, 0),
+        Sprite("granny_cook_3", 417, 329, 0.512, 0),
     ]
     static let grannyGloat: [Sprite] = [
-        Sprite("granny_gloat_0", 363, 392, 0.5041, 0.1365),
-        Sprite("granny_gloat_1", 366, 355.5, 0.4918, 0.1688),
+        Sprite("granny_gloat_0", 459, 340.5, 0.5512, 0),
+        Sprite("granny_gloat_1", 419, 290, 0.5358, 0),
     ]
     static let grannySoaked: [Sprite] = [
-        Sprite("granny_soaked_0", 367, 404, 0.5136, 0.1436),
-        Sprite("granny_soaked_1", 381, 411, 0.521, 0.1484),
+        Sprite("granny_soaked_0", 367, 346, 0.5136, 0),
+        Sprite("granny_soaked_1", 380.5, 350, 0.5217, 0),
     ]
     static let grannyCheer: [Sprite] = [
         Sprite("granny_cheer_0", 434, 310, 0.4724, 0),
         Sprite("granny_cheer_1", 366.5, 333, 0.4311, 0),
+    ]
+    static let grannySpill: [Sprite] = [
+        Sprite("granny_spill_0", 357.5, 67, 0.5007, 0.8657),
+        Sprite("granny_spill_1", 357.5, 67, 0.5007, 0.8657),
     ]
     static let grannyDuel: [Sprite] = [
         Sprite("granny_duel_0", 753.5, 1028, 0.9841, 0.6712),
         Sprite("granny_duel_1", 750.5, 1030, 0.988, 0.6699),
     ]
     static let grannyWin: [Sprite] = [
-        Sprite("granny_win_0", 991, 917.5, 0.4364, 0.0556),
-        Sprite("granny_win_1", 901.5, 970, 0.4798, 0.0469),
-        Sprite("granny_win_2", 1017, 860, 0.5079, 0.0529),
-        Sprite("granny_win_3", 890, 1014.5, 0.4899, 0.0448),
+        Sprite("granny_win_0", 867, 802.5, 0.4366, 0.0555),
+        Sprite("granny_win_1", 789, 849, 0.4797, 0.0471),
+        Sprite("granny_win_2", 890, 739.5, 0.5079, 0.0541),
+        Sprite("granny_win_3", 779, 888, 0.4897, 0.045),
     ]
     static let grannyLose: [Sprite] = [
-        Sprite("granny_lose_0", 658, 624.5, 0.5661, 0.0128),
-        Sprite("granny_lose_1", 704, 624, 0.527, 0.0248),
+        Sprite("granny_lose_0", 582, 552.5, 0.5662, 0.0127),
+        Sprite("granny_lose_1", 623, 552, 0.5265, 0.0245),
     ]
     static let barWave: [Sprite] = [
         Sprite("bar_wave_0", 232, 97.5, 0.5, 0.5179),
@@ -516,8 +524,8 @@ extension Sprite {
     static let titleCuven: [Sprite] = [
         Sprite("title_cuven_0", 663, 488, 0.4932, 0.0184),
         Sprite("title_cuven_1", 673, 558, 0.5446, 0.0224),
-        Sprite("title_cuven_2", 706, 505.5, 0.5064, 0.0178),
-        Sprite("title_cuven_3", 696, 510.5, 0.5395, 0.0245),
+        Sprite("title_cuven_2", 685.5, 505.5, 0.4916, 0.0178),
+        Sprite("title_cuven_3", 695, 510.5, 0.5388, 0.0245),
     ]
     static let titleGull: [Sprite] = [
         Sprite("title_gull_0", 529, 393.5, 0.5926, 0.0076),
@@ -526,10 +534,10 @@ extension Sprite {
         Sprite("title_gull_3", 578.5, 420, 0.6309, 0.025),
     ]
     static let duelSpark: [Sprite] = [
-        Sprite("duel_spark_0", 207, 105, 0.5483, 0.5),
-        Sprite("duel_spark_1", 207.5, 142.5, 0.547, 0.5018),
-        Sprite("duel_spark_2", 207.5, 180, 0.5494, 0.5222),
-        Sprite("duel_spark_3", 207.5, 150.5, 0.547, 0.412),
+        Sprite("duel_spark_0", 203, 105, 0.5468, 0.5),
+        Sprite("duel_spark_1", 213, 142.5, 0.5469, 0.5018),
+        Sprite("duel_spark_2", 214, 180, 0.5467, 0.5222),
+        Sprite("duel_spark_3", 213.5, 150.5, 0.5457, 0.412),
     ]
     static let scoreboatGull: [Sprite] = [
         Sprite("scoreboat_gull_0", 439.5, 254.5, 0.4881, 0.057),
@@ -547,7 +555,7 @@ extension Sprite {
         Sprite("gull_fly_0", 349.5, 392.5, 0.5293, 0.3758),
         Sprite("gull_fly_1", 433.5, 303.5, 0.5017, 0.4152),
         Sprite("gull_fly_2", 356.5, 340.5, 0.5554, 0.5095),
-        Sprite("gull_fly_3", 354, 293, 0.5071, 0.4454),
+        Sprite("gull_fly_3", 355.5, 293, 0.5049, 0.4454),
     ]
     static let gullHover: [Sprite] = [
         Sprite("gull_hover_0", 356, 417.5, 0.5042, 0.4108),
@@ -555,11 +563,11 @@ extension Sprite {
     ]
     static let gullGrab: [Sprite] = [
         Sprite("gull_grab_0", 342, 451.5, 0.519, 0.4574),
-        Sprite("gull_grab_1", 425, 377.5, 0.5118, 0.5205),
+        Sprite("gull_grab_1", 423, 377.5, 0.5142, 0.5205),
     ]
     static let gullDizzy: [Sprite] = [
-        Sprite("gull_dizzy_0", 247, 339, 0.5364, 0.4749),
-        Sprite("gull_dizzy_1", 232, 353, 0.4849, 0.4561),
+        Sprite("gull_dizzy_0", 257, 401, 0.5156, 0.4015),
+        Sprite("gull_dizzy_1", 231, 396.5, 0.487, 0.4061),
     ]
     static let gullSulk: [Sprite] = [
         Sprite("gull_sulk_0", 309, 481, 0.5113, 0.4906),
@@ -570,9 +578,9 @@ extension Sprite {
         Sprite("feather_1", 65.5, 54.5, 0.4809, 0.5872),
     ]
     static let swat: [Sprite] = [
-        Sprite("swat_0", 394.5, 421.5, 0.3587, 0.2942),
-        Sprite("swat_1", 507.5, 592.5, 0.4394, 0.4827),
-        Sprite("swat_2", 310, 455, 0.4323, 0.6154),
+        Sprite("swat_0", 417.5, 421.5, 0.3389, 0.2942),
+        Sprite("swat_1", 533, 598, 0.4184, 0.4783),
+        Sprite("swat_2", 333.5, 455, 0.4018, 0.6154),
     ]
     static let octopus: [Sprite] = [
         Sprite("octopus_0", 349, 257, 0.4971, 0.1362),
@@ -599,10 +607,10 @@ extension Sprite {
     ]
     static let roller: [Sprite] = [
         Sprite("roller_0", 1743.125, 441.875, 0.4987, 0.1429),
-        Sprite("roller_1", 1743.125, 540, 0.4987, 0.1169),
+        Sprite("roller_1", 1743.125, 561.875, 0.4987, 0.1513),
         Sprite("roller_2", 1724.375, 828.75, 0.4955, 0.5558),
-        Sprite("roller_3", 1738.75, 677.5, 0.5032, 0.8635),
-        Sprite("roller_4", 1646.875, 603.75, 0.504, 0.9917),
+        Sprite("roller_3", 1721.875, 613.75, 0.4984, 0.9532),
+        Sprite("roller_4", 1659.375, 548.125, 0.496, 0.9909),
     ]
     static let fishFly: [Sprite] = [
         Sprite("fish_fly_0", 383.5, 219.5, 0.3677, 0.5353),
@@ -615,13 +623,13 @@ extension Sprite {
         Sprite("fish_flop_3", 327, 213, 0.4786, 0.2277),
     ]
     static let fishSlap: [Sprite] = [
-        Sprite("fish_slap_0", 273.5, 195, 0.4662, 0.0282),
-        Sprite("fish_slap_1", 384.5, 247, 0.3914, 0.2227),
+        Sprite("fish_slap_0", 299.5, 188.5, 0.4374, 0.0292),
+        Sprite("fish_slap_1", 384.5, 262.5, 0.3914, 0.2095),
     ]
     static let burst: [Sprite] = [
         Sprite("burst_0", 299.5, 265, 0.4958, 0.5019),
         Sprite("burst_1", 421, 294, 0.5249, 0.4932),
-        Sprite("burst_2", 538.5, 333, 0.5051, 0.515),
+        Sprite("burst_2", 560.5, 346.5, 0.5049, 0.5152),
     ]
     static let stars: [Sprite] = [
         Sprite("stars_0", 243, 97.5, 0.463, 0.5385),

@@ -5,7 +5,7 @@ import SpriteKit
 public enum Game {
     private static var commands: [String] = []
 
-    public static func firstScreen(_ stage: Stage) -> Screen { ProbeScreen() }
+    public static func firstScreen(_ stage: Stage) -> Screen { TitleScreen() }
     /// A room link: cuvenhamburger://r/482913 or https://…/r/482913
     public static func open(_ link: String, _ stage: Stage) {}
     /// Launch arguments of the app: "-debug <command>" opens a screen in a chosen state, for pictures and tests.
@@ -13,17 +13,25 @@ public enum Game {
         if let i = arguments.firstIndex(of: "-debug") { commands = arguments[(i + 1)...].joined(separator: " ").split(separator: ";").map(String.init) }
     }
     /// Development only: opens a screen in a chosen state, for pictures and tests.
-    public static func debug(_ command: String, _ stage: Stage) {}
-}
-
-/// Placeholder until the real screens are here.
-final class ProbeScreen: Screen {
-    private let title = Lettering("Cuven Hamburger 码头对决", size: 44, color: Palette.yellow, outline: (Palette.ink, 5)), info = Lettering("", size: 20)
-    private let ball = SKSpriteNode(color: Palette.coral, size: CGSize(width: 60, height: 60))
-    override var music: String? { "music_title" }
-    override func build() { [title.node, info.node, ball].forEach(addChild); ball.run(.repeatForever(.sequence([SKAction.moveBy(x: 0, y: 80, duration: 0.5).eased(Ease.out), SKAction.moveBy(x: 0, y: -80, duration: 0.4).eased(Ease.into), .squash(), .on { _ in }]))) }
-    override func layout() {
-        title.node.position = CGPoint(x: window.width / 2, y: window.height * 0.7); ball.position = CGPoint(x: window.width / 2, y: window.height * 0.3)
-        let s = window.safe; info.set("\(Int(window.width)) x \(Int(window.height))  safe \(Int(s.top)) \(Int(s.left)) \(Int(s.bottom)) \(Int(s.right))"); info.node.position = CGPoint(x: window.width / 2, y: window.height * 0.55)
+    /// title · roster · room · join · practice · settings · help · result win|lose|draw · match · then for the match: tide, left, floats, moment (see `MatchScreen.debug`).
+    public static func debug(_ command: String, _ stage: Stage) {
+        let w = command.split(separator: " ").map(String.init)
+        switch w.first {
+        case "title": stage.put(TitleScreen())
+        case "roster": stage.put(RosterScreen())
+        case "room": stage.put(RoomScreen())
+        case "join": stage.present(JoinSheet())
+        case "practice": stage.present(PracticeSheet())
+        case "settings": stage.present(SettingsSheet())
+        case "help": stage.present(HelpSheet())
+        case "ask": stage.present(QuestionSheet(Say.Net.none, detail: Say.Net.perm, [.init(Say.Net.retry, isMain: true) {}, .init(Say.Net.offline) {}]))
+        case "result":
+            let who = w.count > 1 ? w[1] : "win"
+            stage.put(ResultScreen(Wire.Result(w: who == "win" ? 0 : who == "lose" ? 1 : -1, why: .time, tide: 420, serves: [14, 11], best: [97, 88], landed: [3, 1]), me: stage.flow.profile.chef, rival: .keel, seat: .host))
+        case "match": stage.put(MatchScreen()); stage.screen?.appeared()
+        case "chef": stage.flow.profile.chefNumber = w.count > 1 ? Int(w[1]) ?? 0 : 0
+        case "left-handed": stage.flow.profile.isLeftHanded = true; stage.screen?.layout()
+        default: (stage.screen as? MatchScreen)?.debug(w)
+        }
     }
 }

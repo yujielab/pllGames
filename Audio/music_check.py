@@ -5,8 +5,10 @@
 `python3 Audio/music_check.py --notes`           clashing held notes in the score
 """
 import re
+import struct
 import subprocess
 import sys
+import zlib
 
 import numpy as np
 
@@ -44,6 +46,44 @@ def seam(x):
     return d2[796:802].max() / ref, lev(x[:, -640:]), lev(x[:, :640])
 
 
+def png(path, img):
+    """8-bit RGB PNG from a height x width x 3 array."""
+    h, w, _ = img.shape
+    raw = b''.join(b'\0' + r.tobytes() for r in img.astype(np.uint8))
+    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    with open(path, 'wb') as f:
+        f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
+                + chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b''))
+
+
+def picture(x, path, bar=None, width=1500, lo=40, hi=15000, span=75):
+    """Log-frequency spectrogram (three FFT sizes) over a waveform.  Lines: 100, 200, 500, 1k, 2k, 5k, 10k Hz."""
+    rows, img = 460, np.zeros((460 + 130, width, 3))
+    f = np.geomspace(hi, lo, rows)
+    c = np.linspace(0, len(x) - 1, width).astype(int)
+    S = np.zeros((rows, width))
+    for n, a, b in ((8192, 0, 300), (4096, 300, 1200), (1024, 1200, 1e9)):
+        pad = np.pad(x, n // 2)
+        fr = np.stack([pad[i:i + n] for i in c]) * np.hanning(n)
+        P = np.abs(np.fft.rfft(fr, axis=1)).T / n * 4
+        sel = (f >= a) & (f < b)
+        S[sel] = P[np.clip(np.round(f[sel] * n / SR).astype(int), 0, n // 2)]
+    v = np.clip(1 + (20 * np.log10(S + 1e-9) - 20 * np.log10(S.max())) / span, 0, 1)
+    img[:rows] = 255 * np.stack([np.clip(v * 1.6 - .1, 0, 1), np.clip(v * 2.2 - 1.1, 0, 1), np.clip(np.where(v < .5, v * 1.4, 1.3 - v * 1.3) + np.clip(v * 5 - 4.2, 0, 1), 0, 1)], axis=2)
+    for g in (100, 200, 500, 1000, 2000, 5000, 10000):
+        img[np.argmin(abs(f - g)), ::6] = 170
+    e = np.linspace(0, len(x), width + 1).astype(int)
+    for i in range(width):
+        s = x[e[i]:e[i + 1]]
+        if len(s):
+            img[rows + 65 - int(64 * min(1, s.max())):rows + 66 - int(64 * max(-1, s.min())), i] = (120, 200, 255)
+    if bar:
+        for k in range(int(len(x) / SR / bar) + 1):
+            q = min(width - 1, int(k * bar * SR / len(x) * width))
+            img[rows:rows + (130 if k % 4 == 0 else 12), q] = 255
+    png(path, img)
+
+
 def report(pictures=None):
     print('file               seconds    LUFS   LRA  dBTP   DC      kB   ' + ' '.join(f'{b:>6}' for b in BANDS[:-1]) + '   edges / seam')
     size = 0
@@ -57,10 +97,7 @@ def report(pictures=None):
         end = ('seam %.2f of p99, %.0f > %.0f dB' % seam(x)) if T.loop else f'first {abs(x[:, 0]).max():.5f} last {abs(x[:, -1]).max():.5f}'
         print(f'music_{name:12s} {x.shape[1] / SR:8.4f}  {i:6.1f} {lra:5.1f} {pk:5.1f}  {x.mean():+.5f} {kb:6.0f} ' + ' '.join(f'{b:6.1f}' for b in spectrum(x)) + '   ' + end)
         if pictures:
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(path), '-filter_complex',
-                            '[0]asplit[a][b];[a]showspectrumpic=s=1500x520:legend=0:scale=log:fscale=log:start=60:stop=12000:drange=80[s];'
-                            '[b]aformat=channel_layouts=mono,showwavespic=s=1500x140[w];[s][w]vstack', '-frames:v', '1',
-                            f'{pictures}/music_{name}.png'], check=True)
+            picture(x.mean(axis=0), f'{pictures}/music_{name}.png', bar=T.per_bar * 60 / T.bpm)
     print(f'total {size / 1024:.2f} MB')
 
 

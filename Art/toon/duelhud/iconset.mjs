@@ -1,0 +1,60 @@
+// iconset.mjs: the picture signs of the menus, one family. 80 x 80 around 0, 0, outline 4.6 with a slightly heavier lower right, light from the upper left.
+import { INK, K, C, cel, Fig, line, dab, shine, ellipse, rrect, rpoly, tube, soft, poly, at, clip, S, WOOD, BRASS, CORAL, COL, miniBurger, starPath } from './parts.mjs';
+import { ICONS as OLD } from './icons.mjs';
+const W = 4.6, fig = () => new Fig({ contour: 2.8, dx: 1.4, dy: 2 }), D = Math.PI / 180;
+const p = (c, k = .8) => ({ ...S(c, k), w: W });
+const GOLD = { fill: '#FFC93C', shade: '#D07A12', glow: '#FFF6B4' }, WHITE = { fill: '#FFFDF6', shade: '#8FA9CC', glow: '#fff' }, CARD = { fill: '#FFF4D9', shade: '#DDB273', glow: '#fff' }, TURQ = { fill: '#35C6CF', shade: '#0E7FA0', glow: '#C8FBF4' }, SEA = { fill: '#2F86D6', shade: '#163B86', glow: '#A6DBFF' }, STEEL = { fill: '#DCE6F0', shade: '#6C86A8', glow: '#fff' }, NAVY = { fill: '#2A5493', shade: '#0F2450', glow: '#7FAEE8' };
+const hi = (pts, w = 5) => line(pts, w, { color: '#fff', taper: [.6, .5] });
+const arc = (cx, cy, r, a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const t = (a + (b - a) * i / n) * D; return [cx + Math.cos(t) * r, cy + Math.sin(t) * r]; });
+// fat stroke with ink rim, for arcs and marks
+const bar = (F, pts, r, c, k = .5) => F.part(tube(pts.map(q => [q[0], q[1], r])).d, p(c, k));
+const slash = F => bar(F, [[-31, -29], [0, 1], [31, 31]], 5.6, CORAL, .5);
+const speaker = F => { F.part(rrect(-37, -14, 21, 28, 5), p(STEEL, .7)).part(C([[-20, -12, 's'], [2, -31, 's'], [8, -27, 's'], [9, 0], [8, 27, 's'], [2, 31, 's'], [-20, 12, 's']]), p(CORAL, 1)); F.raw(hi([[-10, -13], [-3, -20], [1, -23]])); return F; };
+const phone = (F, r = 0) => { F.part(rrect(-19, -34, 38, 68, 8), { ...p(NAVY, .7) }); F.raw(cel(rrect(-12.500, -25, 25, 44, 3), { ...S(TURQ, .7), w: 3.2 }), `<circle cy="26.500" r="2.600" fill="#FFFDF6"/>`, hi([[-7, -8], [-4, -15], [2, -20]], 4)); return F; };
+const glass = 'M-22 -25C-22 -9 -5 -7 -5 0C-5 7 -22 9 -22 25H22C22 9 5 7 5 0C5 -7 22 -9 22 -25Z';
+function hourglass(i) {                                             // 0 full, 1 half way, 2 run through, 3 being turned over
+  const F = fig(), sand = [[-19, -1, 25], [-10, 12, 25], [-1, 9, 25]][i], gold = '#FFC93C';
+  const top = i === 0 ? 'M-30 -17Q0 -21 30 -17V2H-30Z' : i === 1 ? 'M-30 -9Q0 -3 30 -9V2H-30Z' : '', low = i === 0 ? 'M-9 30L0 19L9 30Z' : i === 1 ? 'M-22 30Q-7 12 0 11Q7 12 22 30Z' : i === 2 ? 'M-30 30V19Q-9 7 0 6Q9 7 30 19V30Z' : 'M-40 30V12L36 27V30ZM-30 -30H30V-24Z';
+  const body = { fill: '#D9F7F5', shade: '#4C9CCB', glow: '#fff', shadeOp: .6, glowOp: .8, sx: 4, sy: 4, lx: 3, ly: 3, blur: 3, w: W, detail: (i === 3 ? `<path d="M-23 25L-20 14Q0 9 24 26Z" fill="${gold}"/><path d="M-23 -25H20L6 -13Z" fill="${gold}"/>` : `<path d="${top}" fill="${gold}"/><path d="${low}" fill="${gold}"/>`) + (i < 2 ? `<path d="M0 -4V26" stroke="${gold}" stroke-width="4" stroke-linecap="round"/>` : '') };
+  F.part(glass, body).part(rrect(-29, -36, 58, 12, 5), p(WOOD, .6)).part(rrect(-29, 24, 58, 12, 5), p(WOOD, .6));
+  F.raw(hi([[-14, -18], [-11, -13], [-7, -9]], 3.6), hi([[-21, -31], [-12, -32]], 3), hi([[-21, 29], [-12, 28]], 3));
+  const o = F.toString(); if (i < 3) return o;
+  return at(0, 0, 52, .86, o) + line(arc(0, 0, 39, -74, -36), 4.6, { taper: [.2, .7], peak: .7 }) + line(arc(0, 0, 39, 106, 144), 4.6, { taper: [.2, .7], peak: .7 });
+}
+export const SET = {
+  // a tray with an arrow that leaves it
+  share() { const F = fig(); F.part(C([[-30, -6, 's'], [-30, 32, 's'], [-25, 37, 's'], [25, 37, 's'], [30, 32, 's'], [30, -6, 's'], [25, -11, 's'], [-25, -11, 's']]), p(CARD, .9)); F.raw(dab(rrect(-13, -13, 26, 16, 5), '#D9A866', .8)); F.part(rpoly([[-7.500, 19], [-7.500, -13], [-21, -13], [0, -38], [21, -13], [7.500, -13], [7.500, 19]], 3.5), p(CORAL, .8)); return F + hi([[-10, -19], [-1, -30]], 4); },
+  copy() { const c = F => (x, y, col, more) => F.part(rrect(x, y, 42, 52, 7), { ...p(col, .8), detail: more }), F = fig(); c(F)(-35, -36, SEA, ''); F.raw(hi([[-28, -16], [-28, -24], [-22, -29]], 4)); c(F)(-8, -17, CARD, `<path d="M-14 -22H42V-5H-14Z" fill="${COL.coral}"/>`); return F + [6, 16].map((y, i) => line([[1, y], [12, y - .5], [i ? 18 : 25, y]], 5, { color: '#A8743E', taper: [.8, .8] })).join(''); },
+  back() { const F = fig(); F.part(rpoly([[-37, 0], [-3, -33], [-3, -14], [35, -14], [35, 14], [-3, 14], [-3, 33]], 5), p(GOLD, 1)); return F + hi([[-23, -5], [-9, -19]], 5) + hi([[4, -7], [22, -7]], 4); },
+  // one fat arrow that runs almost once around
+  again() { const F = fig(), P = (t, r) => [Math.cos(t * D) * r, 2 + Math.sin(t * D) * r], o = [], i = []; for (let t = 0; t <= 255; t += 8.5) { const a = -20 + t; o.push(P(a, 32)); i.push(P(a, 18)); }
+    const tip = P(287, 28), d = poly([...o, P(235, 45), tip, P(235, 4), ...i.reverse()]); F.part(d, p(GOLD, .9)); return at(0, 1, 0, 1, F + hi(arc(0, 2, 28, 150, 205, 6), 4) + hi([[14, 24], [24, 14]], 3.4)); },
+  cap() { return at(-1, 3, 0, .92, OLD.cap()); },
+  sound() { const F = fig(); bar(F, arc(2, 0, 22, -40, 40), 3.4, WHITE, .3); bar(F, arc(2, 0, 36, -42, 42), 3.4, WHITE, .3); return at(-2, 0, 0, .96, F.toString() + speaker(fig())); },
+  mute() { const F = speaker(fig()), G = fig(); G.part(rpoly([[11, -11], [18, -18], [27, -8.500], [36, -18], [43, -11], [34, 0], [43, 11], [36, 18], [27, 8.500], [18, 18], [11, 11], [20, 0]], 2.5), p(GOLD, .5)); return at(-3, 0, 0, .97, F.toString() + G); },
+  music() { const F = fig(); F.part(poly([[-17, -30], [30, -38], [30, 20], [21, 20], [21, -16], [-8, -11], [-8, 27], [-17, 27]]), { ...p(SEA, .7) }).part(at0(-20, 25, 15, 11.500, -18), p(SEA, .8)).part(at0(18, 19, 15, 11.500, -18), p(SEA, .8)); return F + hi([[-11, -25], [6, -28], [22, -31]], 4) + hi([[-28, 23], [-23, 19]], 4) + hi([[10, 17], [15, 13]], 4); },
+  vibrate() { const Z = fig(); [-1, 1].forEach(k => bar(Z, [[k * 28, -17], [k * 35, -9], [k * 29, 0], [k * 35, 9], [k * 28, 17]], 2.8, WHITE, .3)); return Z + at(0, 0, 9, .9, phone(fig()).toString()); },
+  // open kitchen glove, thumb to the left: a right hand seen from the back; mirror it for the left one
+  hand() { const F = new Fig({ contour: 5.4, dx: 1.4, dy: 2 }), o = { ...S(WHITE, .8), w: 0, contour: 2.8 + W / 2 };
+    const t = [[[-12, 8, 8], [-24, 0, 8], [-33, -13, 7.500]], [[-7, -6, 7.500], [-10, -20, 8], [-9, -31, 7.500]], [[5, -6, 7.500], [7, -22, 8], [10, -32, 7.500]], [[15, -2, 7.500], [22, -14, 7.500], [30, -23, 7.200]]].map(q => tube(q).d), palm = C([[-15, 18], [-18, 4], [-12, -9], [5, -13], [20, -6], [20, 8], [14, 20]]);
+    [...t, palm].forEach(d => F.edge(d, W / 2 + 2.8)); const un = [...t, palm]; F.raw(un.map(d => `<path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="${W * 2 - 2}" stroke-linejoin="round"/>`).join(''), un.map(d => `<path d="${d}" fill="#FFFDF6"/>`).join(''), clip(un[4], soft(`<path d="M22 -14Q24 10 8 24H34V-14Z" fill="#8FA9CC" opacity=".75"/>`, 4)), un.slice(0, 4).map((d, i) => clip(d, soft(`<path d="${d}" fill="none" stroke="#8FA9CC" stroke-width="5" opacity=".5" transform="translate(3 3)"/>`, 1.6))).slice(0, 0).join(''));
+    F.raw(line([[-7, 8], [-6, 2], [-6, -3]], 4), line([[2, 8], [3, 1], [4, -4]], 4), line([[10, 9], [13, 3], [15, -1]], 4)); F.part(tube([[-15, 24, 7.500], [0, 27, 8.5], [16, 24, 7.500]]).d, p(WHITE, .6)); return at(0, 3, 0, 1, F.toString()); },
+  help() { const F = fig(); F.part(ellipse(0, 0, 35), { ...p(SEA, 1.4) }); const q = tube([[-13, -11, 5.5], [-9, -21, 5.5], [2, -24, 5.5], [13, -16, 5.5], [10, -5, 5.5], [1, 1, 5.5], [0, 8, 5.5]]); F.raw(`<path d="${q.d}" fill="#FFFDF6" stroke="${INK}" stroke-width="6.500" paint-order="stroke" stroke-linejoin="round"/><circle cy="21" r="5.800" fill="#FFFDF6" stroke="${INK}" stroke-width="6.500" paint-order="stroke"/>`); return F + hi([[-28, -5], [-24, -17], [-15, -26]], 5); },
+  close() { const F = fig(); F.part(rpoly([[-31, -20], [-20, -31], [0, -11.500], [20, -31], [31, -20], [11.500, 0], [31, 20], [20, 31], [0, 11.500], [-20, 31], [-31, 20], [-11.500, 0]], 4), p(CORAL, 1)); return F + hi([[-22, -21], [-12, -12]], 5) + hi([[15, -17], [21, -23]], 4); },
+  // the rubber key of a number pad
+  delete() { const F = fig(); F.part(rpoly([[-39, 0], [-14, -27], [37, -27], [37, 27], [-14, 27]], 7), p(CORAL, 1)); return F + `<path d="M0 -11L22 11M22 -11L0 11" stroke="${INK}" stroke-width="13" stroke-linecap="round"/><path d="M0 -11L22 11M22 -11L0 11" stroke="#FFFDF6" stroke-width="6.500" stroke-linecap="round"/>` + hi([[-23, -10], [-12, -20], [-2, -20]], 4); },
+  wifi() { return waves(TURQ); },
+  wifi_off() { const F = fig(); slash(F); return waves({ fill: '#B9C6D8', shade: '#5F7594', glow: '#fff' }) + F + hi([[-29, -31], [-14, -16]], 3.4); },
+  robot() { const F = fig(); // tin practice partner
+    F.part(rrect(-4, -35, 8, 14, 2), p(STEEL, .4)).part(ellipse(0, -35, 6.500), p(CORAL, .5)).part(rrect(-39, -8, 12, 20, 4), p(GOLD, .5)).part(rrect(27, -8, 12, 20, 4), p(GOLD, .5)).part(C([[-31, -18, 's'], [-24, -25, 's'], [0, -27], [24, -25, 's'], [31, -18, 's'], [33, 6], [29, 29, 's'], [22, 35, 's'], [0, 37], [-22, 35, 's'], [-29, 29, 's'], [-33, 6]]), p(STEEL, 1.2));
+    F.raw([-12, 12].map(x => cel(ellipse(x, -4, 10.500, 12), { ...S(TURQ, .5), w: 3.8, glow: undefined, fill: '#EAFDFB' }) + `<ellipse cx="${x + 2}" cy="-2" rx="4.800" ry="6.500" fill="${INK}"/><circle cx="${x}" cy="-5" r="2.200" fill="#fff"/>`).join(''), `<path d="${rrect(-15, 15, 30, 12, 5)}" fill="#FFFDF6" stroke="${INK}" stroke-width="3.6"/><path d="M-5 15V27M5 15V27" stroke="${INK}" stroke-width="3.2"/>`); return F + hi([[-25, -9], [-24, -17], [-18, -20]], 3.8); },
+  trophy() { const F = fig(); F.part(tube(arc(-22, -16, 13, 60, 320, 10).map(q => [...q, 4]), { cap0: 0, cap1: 0 }).d, p(GOLD, .4)).part(tube(arc(22, -16, 13, 120, -140, 10).map(q => [...q, 4]), { cap0: 0, cap1: 0 }).d, p(GOLD, .4)).part(rpoly([[-5, 6], [5, 6], [8, 24], [-8, 24]], 2), p(GOLD, .5)).part(C([[-24, -32, 's'], [0, -34], [24, -32, 's'], [22, -10], [12, 6], [0, 11], [-12, 6], [-22, -10]]), p(GOLD, 1)).part(rrect(-20, 22, 40, 14, 4), p(WOOD, .6)); F.raw(dab(starPath(0, -13, 11), '#FFFDF6')); return F + hi([[-17, -24], [-16, -13], [-11, -4]], 4.6); },
+  burger() { return at(0, 1, 0, .82, miniBurger(5.6)); },
+  clock() { const F = fig(); F.part(tube([[-18, 24, 4.5], [-27, 36, 4.5]]).d, p(BRASS, .4)).part(tube([[18, 24, 4.5], [27, 36, 4.5]]).d, p(BRASS, .4)).part(at0(-22, -27, 13, 9, -40), p(BRASS, .5)).part(at0(22, -27, 13, 9, 40), p(BRASS, .5)).part(ellipse(0, 3, 33), p(CORAL, 1.1)); F.raw(cel(ellipse(0, 3, 23.500), { ...S(WHITE, .6), sx: -3, sy: -4, glow: undefined, w: 3.6 }), `<path d="M0 -10V3L10 9" fill="none" stroke="${INK}" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/>`); return F + hi([[-27, -3], [-23, -14], [-15, -21]], 4.4); },
+  star() { const F = fig(); F.part(starPath(0, 3, 38), p(GOLD, 1.3)); return F + hi([[-11, -11], [-5, -21]], 6); },
+  globe() { const F = fig(), g = { fill: '#6DBE45', shade: '#2F8F3A', glow: '#C8F08A' }; const land = [C([[-34, -16], [-24, -30], [-8, -34], [-2, -26], [-9, -17], [-4, -8], [-14, 0], [-17, 10], [-26, 4], [-33, 4]]), C([[6, -34], [22, -32], [36, -14], [34, 2], [24, -4], [18, 3], [9, -6], [13, -16], [4, -22]]), C([[-4, 14], [8, 9], [18, 15], [14, 27], [4, 36], [-6, 28]])];
+    F.part(ellipse(0, 0, 35), { ...p(SEA, 1.4), detail: land.map(d => `<path d="${d}" fill="${g.fill}" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>`).join('') }); return F + hi([[-28, -5], [-24, -17], [-15, -26]], 5); },
+};
+for (let i = 0; i < 4; i++) SET['wait_' + i] = () => hourglass(i);
+function at0(cx, cy, rx, ry, rot) { const c = Math.cos(rot * D), s = Math.sin(rot * D); return poly(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * Math.PI * 2, x = Math.cos(a) * rx, y = Math.sin(a) * ry; return [cx + x * c - y * s, cy + x * s + y * c]; })); }
+function waves(c) { const F = fig(); [[45, 5.600], [28, 5.600]].forEach(([r, w]) => bar(F, arc(0, 26, r + (r > 40 ? 1 : 0), -138, -42, 12), w, c, .5)); F.part(ellipse(0, 24, 8), p(c, .5)); return at(0, 2, 0, .96, F + hi(arc(0, 26, 47, -132, -112, 4), 3.6)); }
