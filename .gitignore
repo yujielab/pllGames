@@ -1,0 +1,10 @@
+.DS_Store
+build/
+.build/
+DerivedData/
+xcuserdata/
+node_modules/
+.wrangler/
+.dev.vars
+*.xcuserstate
+/Preview/out/

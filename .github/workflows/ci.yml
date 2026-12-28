@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+      - run: xcodebuild -version && xcrun swift --version && xcrun simctl list devices available
+      - name: Build
+        run: xcodebuild build -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -40
+      - name: Screenshots
+        run: |
+          mkdir shots
+          i=0
+          for name in "iPhone Duo" "iPhone 17e" "iPad Air 11-inch (M4)"; do
+            i=$((i+1))
+            id=$(xcrun simctl list devices available | grep -F "    $name (" | tail -1 | grep -oE '[0-9A-F-]{36}' | head -1)
+            echo "$name -> $id"
+            xcrun simctl bootstatus "$id" -b
+            xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app
+            xcrun simctl launch "$id" com.cuven.hamburger
+            sleep 6
+            xcrun simctl io "$id" screenshot "shots/$i.png"
+            xcrun simctl shutdown "$id"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
