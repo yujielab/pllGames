@@ -1,0 +1,416 @@
+// One room = one Durable Object. It knows who is here, has the one clock and the one alarm; Match decides about the game.
+// The state lives in memory, with a copy attached to every open connection, so the room may sleep between two messages.
+// Nothing that a phone has sent is ever written to storage: there is only the row below. When nobody has been connected for a while,
+// the room forgets the players and remembers no more than that somebody has a place.
+// There is no clockwork: whatever is due is worked off when a message arrives or when the alarm rings.
+import { DurableObject } from "cloudflare:workers";
+import { PATIENCE, Match, deal, type Due, type MatchState, type Patience } from "./match.ts";
+import { CLOSE, MAX_BYTES, RATE, REFUSE, other, parseUp, type Action, type Down, type Phase, type Up } from "./protocol.ts";
+import { BOOKS, RULES, type Pair, type Rules, type Seat } from "./rules.ts";
+import type { Env } from "./worker.ts";
+
+declare const __TEST__: boolean; // false in production: the bundler removes every block behind it
+
+/** All in ms. */
+export const TIMES = {
+  idle: 900_000, // a room closes so long after the last phone has left
+  keep: 180_000, // outside a match somebody else may take the place of a phone that has been away for so long
+  blink: 10_000, // away for so long outside a match takes "ready" back
+  quiet: 12_000, // no word for so long outside a match = away; a phone says something every 4 s
+  silent: 5_000, // the same during a match, where a phone says something every second
+  grace: 20_000, // away for so long during a match = the match is called off
+};
+/** Test build only: other numbers for one room. */
+export interface Tune { rules?: object; times?: Partial<typeof TIMES>; patience?: Partial<Patience>; only?: number }
+
+interface Guest { tok: string; ch: number; aid: 0 | 1; rdy: boolean; n: number } // tok = "" after the room has forgotten who it was
+interface State {
+  code: string;
+  rules: number;
+  seats: [Guest | null, Guest | null];
+  gone: [number | null, number | null]; // since when a phone is away; null = it is here, or the place is free
+  left: number; // when the last phone has left
+  m: number; // the newest match
+  g: MatchState | null;
+}
+/** All that is ever stored, together with the time of the alarm. born = the room's 0 o'clock, kept = which places are taken. */
+export interface Row { code: string; rules: number; born: number; kept: Pair; tune?: Tune }
+/** What is attached to an open connection. Raise SHAPE when State changes: old copies are then ignored instead of misread. */
+interface Copy { v: number; seat: Seat; rev: number; s: State }
+const SHAPE = 1;
+const SEATS: Seat[] = [0, 1];
+/** Match numbers count the seconds since this day, so that they stay small and none is ever used twice. */
+const DAY_ONE = 1_790_000_000;
+
+const refuse = (e: keyof typeof REFUSE) => Response.json({ e }, { status: REFUSE[e] });
+const forgotten = (): Guest => ({ tok: "", ch: -1, aid: 0, rdy: false, n: 0 });
+
+export class Room extends DurableObject<Env> {
+  private s: State | null = null; // null = there is no such room
+  private row: Row | null = null;
+  private T = TIMES;
+  private P = PATIENCE;
+  private sock: [WebSocket | null, WebSocket | null] = [null, null];
+  private seen: Pair = [0, 0]; // last sign of life
+  private bucket: [Pair, Pair] = [[RATE.burst, 0], [RATE.burst, 0]];
+  private rev = 0; // counts the copies, so that the newest one can be found after a nap
+  private isChanged = false;
+  private armed: number | null = null; // the alarm that is set, ms since 1970
+  private awake: number | null = null;
+  private latest = 0;
+  private table: Match | null = null;
+  private stat = !__TEST__ ? null! : { in: {} as Record<string, number>, inBytes: {} as Record<string, number>, out: {} as Record<string, number>, outBytes: {} as Record<string, number>, puts: 0, saves: 0, alarms: 0, rings: 0, sockets: 0, rpc: 0, errors: [] as string[], log: [] as object[] };
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    const row = ctx.storage.kv.get<Row>("room");
+    if (!row) return;
+    this.know(row);
+    // After a nap the newest copy is the state.
+    const newest: Pair = [0, 0];
+    for (const ws of ctx.getWebSockets()) {
+      const c = ws.deserializeAttachment() as Copy | null;
+      if (c?.v !== SHAPE) { ws.close(CLOSE.away, "new version"); continue; }
+      if (c.rev > this.rev) { this.rev = c.rev; this.s = c.s; }
+      if (c.rev > newest[c.seat]) { newest[c.seat] = c.rev; this.sock[c.seat] = ws.readyState === WebSocket.OPEN ? ws : null; }
+    }
+    const now = this.clock(), nap = this.isPlaying ? this.T.silent : this.T.quiet; // a nap: nobody has said a word for 10 s
+    this.seen = [now - nap, now - nap];
+    void ctx.blockConcurrencyWhile(async () => {
+      this.armed = await ctx.storage.getAlarm();
+      // Without any connection only the row is left. While the alarm rings there is none: then the time is up.
+      const left = Math.min(now, (this.armed ?? 0) - row.born - this.T.idle);
+      this.s ??= { code: row.code, rules: row.rules, seats: [row.kept[0] ? forgotten() : null, row.kept[1] ? forgotten() : null], gone: [row.kept[0] ? left : null, row.kept[1] ? left : null], left, m: 0, g: null };
+    });
+  }
+  private know(row: Row): void {
+    this.row = row;
+    if (__TEST__) { this.T = { ...TIMES, ...row.tune?.times }; this.P = { ...PATIENCE, ...row.tune?.patience }; }
+  }
+  /** The room's clock. It never goes back. */
+  private clock(): number { return (this.latest = Math.max(this.latest, Date.now() - (this.row?.born ?? Date.now()))); }
+
+  private get rules(): Rules {
+    const r = BOOKS[this.s!.rules] ?? RULES;
+    return __TEST__ && this.row?.tune?.rules ? merge(r, this.row.tune.rules) : r;
+  }
+  private get match(): Match | null {
+    const g = this.s?.g;
+    if (!g) return null;
+    if (this.table?.s !== g) this.table = new Match(g, this.rules, this.P, (m) => this.both(m));
+    return this.table;
+  }
+  private get isPlaying(): boolean { return !!this.s?.g && !this.s.g.res; }
+  private isHere(seat: Seat): boolean { return !!this.s?.seats[seat] && this.s.gone[seat] === null; }
+
+  // ------------------------------------------------------------ open and enter
+
+  /** false = a living room already has this code. */
+  create(code: string, rules: number, tune?: Tune): boolean {
+    if (__TEST__) this.stat.rpc++;
+    if (this.s) { this.turn((now) => this.advance(now)); return false; } // also when it has ended just now: the Worker takes another code
+    this.found(code, rules, tune);
+    this.arm();
+    return true;
+  }
+  private found(code: string, rules: number, tune?: Tune): void {
+    this.latest = 0;
+    this.know({ code, rules, born: Date.now(), kept: [0, 0], ...(__TEST__ && tune ? { tune } : {}) });
+    this.s = { code, rules, seats: [null, null], gone: [null, null], left: 0, m: 0, g: null };
+    this.store();
+  }
+  private store(): void {
+    const s = this.s!;
+    this.row = { ...this.row!, rules: s.rules, kept: [s.seats[0] ? 1 : 0, s.seats[1] ? 1 : 0] };
+    if (__TEST__) this.stat.puts++;
+    this.ctx.storage.kv.put("room", this.row);
+  }
+
+  /** The WebSocket upgrade. The Worker has already checked the form of all values. */
+  override async fetch(req: Request): Promise<Response> {
+    let res = refuse("busy");
+    this.turn((now) => { this.advance(now); res = this.enter(req); });
+    return res;
+  }
+  private enter(req: Request): Response {
+    const url = new URL(req.url), q = url.searchParams, tok = req.headers.get("Authorization")!.slice(7), rules = Number(q.get("rules")), isBack = q.get("re") === "1";
+    // By link or as "last room" a room that is gone is opened again under the same digits.
+    if (!this.s && q.get("make") === "1" && !isBack) this.found(req.headers.get("x-code")!, rules, __TEST__ ? JSON.parse(req.headers.get("x-tune") ?? "null") ?? undefined : undefined);
+    const s = this.s, known = s ? s.seats.findIndex((p) => p?.tok === tok) : -1;
+    // re = 1 is hardly limited by the Worker, so for an unknown token it must not even tell whether the room exists.
+    if (!s || (isBack && known < 0)) return refuse("no_room");
+    if (rules !== s.rules) {
+      // The friend who had to update comes back with new rules: if nobody else is here, the room follows him.
+      if (this.isPlaying || SEATS.some((x) => x !== known && this.isHere(x))) return refuse(rules > s.rules ? "room_old" : "app_old");
+      s.rules = rules;
+      this.store();
+    }
+    const now = this.clock(), seat = (known >= 0 ? known : this.placeFor(Number(q.get("seat") ?? -1), now)) as Seat | -1;
+    if (seat === -1) return refuse("full");
+    const me = { ch: Number(q.get("ch")), aid: Number(q.get("aid")) as 0 | 1 };
+    if (known < 0) {
+      const isNew = !s.seats[seat];
+      s.seats[seat] = { tok, ...me, rdy: false, n: 0 };
+      s.g = null; // the last result means nothing to somebody new
+      if (isNew) this.store();
+    } else if (!this.isPlaying) Object.assign(s.seats[seat]!, me);
+
+    this.hangUp(seat, CLOSE.replaced, "replaced"); // the same token again = the same player on a new connection: the old one goes
+    const { 0: client, 1: ws } = new WebSocketPair();
+    this.ctx.acceptWebSocket(ws);
+    this.sock[seat] = ws;
+    this.seen[seat] = now;
+    this.bucket[seat] = [RATE.burst, now];
+    if (__TEST__) { this.stat.sockets++; this.note("connect", { seat }); }
+    this.back(seat, Number(q.get("seen") ?? 0), now);
+    const headers = new Headers();
+    if (__TEST__ && req.headers.has("x-browser")) headers.set("Sec-WebSocket-Protocol", "cuven");
+    return new Response(null, { status: 101, webSocket: client, headers });
+  }
+  /** A place for somebody whom the room does not know. `had` = the place he says he had: it helps when the room has forgotten the players. */
+  private placeFor(had: number, now: number): Seat | -1 {
+    const s = this.s!;
+    if (this.isPlaying) return -1;
+    const free = (x: Seat) => !s.seats[x], lost = (x: Seat) => s.seats[x]?.tok === "" && s.gone[x] !== null;
+    if ((had === 0 || had === 1) && (free(had) || lost(had))) return had;
+    return SEATS.find(free) ?? SEATS.find((x) => s.gone[x] !== null && now - s.gone[x]! >= this.T.keep) ?? -1;
+  }
+
+  // ------------------------------------------------------------ messages
+
+  /** Everything that happens to the room happens in here. An error of ours must never take a room down. */
+  private turn(run: (now: number) => void, ws?: WebSocket): void {
+    try { run(this.clock()); } catch (e) {
+      if (__TEST__) this.stat.errors.push(String((e as Error).stack ?? e));
+      try { ws?.close(1011, "error"); } catch { /* it was closed already */ }
+    }
+    if (this.isChanged) this.save();
+    this.arm();
+  }
+  override webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): void { this.turn((now) => this.hear(ws, data, now), ws); }
+  override webSocketClose(ws: WebSocket): void { this.turn((now) => this.lost(ws, now)); }
+  override webSocketError(ws: WebSocket): void { this.turn((now) => this.lost(ws, now)); }
+
+  private hear(ws: WebSocket, data: string | ArrayBuffer, now: number): void {
+    const seat = this.sock.indexOf(ws) as Seat | -1, s = this.s;
+    if (seat === -1 || !s) return; // a connection that was replaced or closed
+    const b = this.bucket[seat];
+    b[0] = Math.min(RATE.burst, b[0] + ((now - b[1]) * RATE.perSecond) / 1000) - 1;
+    b[1] = now;
+    if (b[0] < 0) return this.drop(seat, CLOSE.fast, "too fast", now);
+    const u = typeof data === "string" && data.length <= MAX_BYTES ? parseUp(data) : null;
+    if (__TEST__) this.count("in", u?.t ?? "bad", typeof data === "string" ? data.length : data.byteLength);
+    if (!u) return this.drop(seat, CLOSE.bad, "bad message", now);
+
+    // Silent for a moment and not missed by anybody: nothing has happened. Longer than the patience of a match: it ends first.
+    if (now - this.seen[seat] < (this.isPlaying ? this.T.silent + this.T.grace : Infinity)) this.seen[seat] = now;
+    this.advance(now);
+    this.seen[seat] = now;
+    if (this.sock[seat] !== ws) return;
+    if (s.gone[seat] !== null) this.back(seat, Infinity, now); // it was only silent: the old connection still delivers everything
+    this.handle(seat, u, now);
+  }
+  private lost(ws: WebSocket, now: number): void {
+    const seat = this.sock.indexOf(ws) as Seat | -1;
+    if (seat !== -1) this.sock[seat] = null;
+    this.advance(now); // sees the empty place
+  }
+  private drop(seat: Seat, code: number, why: string, now: number): void {
+    this.hangUp(seat, code, why);
+    this.advance(now); // sees the empty place
+  }
+  private hangUp(seat: Seat, code: number, why: string): void {
+    const ws = this.sock[seat];
+    this.sock[seat] = null; // what still arrives on it is ignored
+    try { ws?.close(code, why); } catch { /* it was closed already */ }
+  }
+
+  private handle(seat: Seat, u: Up, now: number): void {
+    const s = this.s!, me = s.seats[seat]!, friend = s.seats[other(seat)];
+    switch (u.t) {
+      case "ping": return this.send(seat, { t: "pong", c: u.c, s: now });
+      case "pose":
+        this.send(seat, { t: "pong", c: u.c, s: now });
+        return this.send(other(seat), { t: "pose", a: u.a, b: u.b, g: u.g });
+      case "pick":
+        if (this.isPlaying) return;
+        if (me.aid !== u.aid && friend) friend.rdy = false; // he agreed to something else
+        Object.assign(me, { ch: u.ch, aid: u.aid, rdy: false });
+        return this.tellRoom();
+      case "ready":
+        if (this.isPlaying || u.m !== s.m) return; // from a time before the last match
+        me.rdy = u.on;
+        this.startIfReady(now);
+        return this.tellRoom();
+      case "bye":
+        this.hangUp(seat, 1000, "bye");
+        if (this.isPlaying) { this.match!.end(now < s.g!.at ? -1 : other(seat), now < s.g!.at ? "away" : "left", seat); this.armed = null; } // nobody wins before the bell
+        s.seats[seat] = null;
+        s.gone[seat] = null;
+        if (friend) friend.rdy = false;
+        if (!this.isHere(other(seat))) s.left = now;
+        this.store();
+        return this.tellRoom();
+      default: return this.act(seat, me, u, now);
+    }
+  }
+  /** Each action counts exactly once. A phone that leaves out a number has lost its way: it starts anew with the full state. */
+  private act(seat: Seat, me: Guest, u: Action, now: number): void {
+    if (u.n <= me.n) return this.send(seat, { t: "ack", n: me.n }); // a repetition
+    if (u.n > me.n + 1) return this.drop(seat, CLOSE.bad, "number left out", now);
+    const g = this.match, was = this.isPlaying, no = g ? g.act(seat, u, now - g.s.at, this.isHere(other(seat))) : "old";
+    me.n = u.n;
+    this.isChanged = true;
+    if (__TEST__ && no) this.note("no", { seat, what: u.t, n: u.n, no });
+    this.send(seat, no ? { t: "ack", n: u.n, no } : { t: "ack", n: u.n });
+    if (was && !this.isPlaying) this.over();
+  }
+
+  // ------------------------------------------------------------ course of time
+
+  private startIfReady(now: number): void {
+    const s = this.s!;
+    if (!SEATS.every((x) => this.isHere(x) && s.seats[x]!.rdy)) return;
+    for (const x of SEATS) s.seats[x]!.rdy = false;
+    const r = this.rules, bell = now + r.match.curtain + r.match.countdown;
+    s.m = Math.max(Math.floor(Date.now() / 1000) - DAY_ONE, s.m + 1);
+    s.g = deal(s.m, bell, crypto.getRandomValues(new Uint32Array(1))[0]!, r);
+    if (__TEST__ && this.row?.tune?.only) { const k = this.row.tune.only; s.g.deck.fill(k); s.g.hand = [[k, k], [k, k]]; }
+    this.seen = [now, now];
+    this.armed = null; // the alarm of the lobby moves to the end of the match
+    if (__TEST__) this.note("start", { m: s.m });
+  }
+  private over(): void {
+    this.armed = null;
+    if (__TEST__) this.note("end", { ...this.s!.g!.res });
+    this.tellRoom();
+  }
+  /** The phone in this seat is not there any more. Its place is kept. */
+  private away(seat: Seat, since: number): void {
+    const s = this.s!;
+    s.gone[seat] = since;
+    if (!this.isHere(other(seat))) s.left = Math.max(s.left, since);
+    if (__TEST__) this.note("away", { seat });
+    this.tellRoom();
+  }
+  private back(seat: Seat, seen: number, now: number): void {
+    const s = this.s!, since = s.gone[seat];
+    s.gone[seat] = null;
+    if (this.isPlaying) this.match!.welcomeBack(seat, seen, now - s.g!.at);
+    else if (since != null) this.startIfReady(now); // both had said "ready" before the line broke
+    this.tellRoom();
+  }
+
+  /** What becomes due, and when. */
+  private dues(): Due[] {
+    const s = this.s, T = this.T, d: Due[] = [];
+    if (!s) return d;
+    const isPlaying = this.isPlaying;
+    for (const x of SEATS) if (this.isHere(x)) { const at = this.seen[x] + (isPlaying ? T.silent : T.quiet); d.push({ at, hard: false, run: () => this.away(x, at) }); }
+    if (isPlaying) {
+      const g = this.match!;
+      for (const due of g.dues([this.isHere(0), this.isHere(1)])) d.push({ at: g.s.at + due.at, hard: due.hard, run: () => { due.run(); this.isChanged = true; if (g.s.res) this.over(); } });
+      for (const x of SEATS) if (s.gone[x] !== null) d.push({ at: s.gone[x] + T.grace, hard: true, run: () => { g.end(-1, "away", this.isHere(other(x)) ? x : undefined); this.over(); } });
+      return d;
+    }
+    if (!this.isHere(0) && !this.isHere(1)) d.push({ at: s.left + T.idle, hard: true, run: () => this.close() });
+    else for (const x of SEATS) if (s.gone[x] !== null && s.seats.some((p) => p?.rdy)) d.push({ at: s.gone[x] + T.blink, hard: false, run: () => { for (const p of s.seats) if (p) p.rdy = false; this.tellRoom(); } });
+    return d;
+  }
+  /** Works off everything that is due, the oldest first. */
+  private advance(now: number): void {
+    for (const x of SEATS) if (this.isHere(x) && !this.sock[x]) this.away(x, now);
+    for (let i = 0; i < 100; i++) {
+      const due = this.dues().filter((d) => d.at <= now).sort((a, b) => a.at - b.at)[0];
+      if (!due) return;
+      due.run();
+    }
+  }
+  /** One alarm for all deadlines. It is set anew when a match starts or ends (armed = null) and when something is due earlier.
+   *  Otherwise it stays: an alarm that rings too early costs less than moving it with every message.
+   *  But when nobody is connected, only the alarm remembers when the room ends, so then it must be exact. */
+  private arm(): void {
+    if (!this.s) return;
+    const now = this.clock(), born = this.row!.born, isAlone = !this.sock[0] && !this.sock[1];
+    const next = born + Math.min(now + this.T.idle, ...this.dues().filter((d) => d.hard).map((d) => d.at));
+    if (this.armed === null || next < this.armed || (isAlone && next !== this.armed)) {
+      this.armed = next;
+      if (__TEST__) this.stat.alarms++;
+      void this.ctx.storage.setAlarm(next);
+    }
+    // A match with nobody connected exists only in memory: stay awake until somebody is back or the time is up.
+    const hold = isAlone && this.isPlaying;
+    if (hold && this.awake === null) this.awake = setTimeout(() => {}, this.T.grace + 1_000);
+    if (!hold && this.awake !== null) { clearTimeout(this.awake); this.awake = null; }
+  }
+  override alarm(): void {
+    this.armed = null;
+    if (__TEST__) this.stat.rings++;
+    this.turn((now) => this.advance(now));
+  }
+  /** The end of the room: storage empty, code free again. */
+  private close(): void {
+    for (const x of SEATS) this.hangUp(x, CLOSE.expired, "expired");
+    this.s = this.row = this.table = null;
+    this.armed = null;
+    this.isChanged = false;
+    void this.ctx.storage.deleteAll(); // takes the alarm with it
+  }
+
+  // ------------------------------------------------------------ out
+
+  /** After every change a copy for every open connection. It survives a nap and disappears with the connection. */
+  private save(): void {
+    this.isChanged = false;
+    if (!this.s) return;
+    this.rev++;
+    if (__TEST__) this.stat.saves++;
+    for (const seat of SEATS) this.sock[seat]?.serializeAttachment({ v: SHAPE, seat, rev: this.rev, s: this.s } satisfies Copy);
+  }
+  private raw(seat: Seat, type: string, text: string): void {
+    const ws = this.sock[seat];
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (__TEST__) this.count("out", type, text.length);
+    ws.send(text);
+  }
+  private send(seat: Seat, m: Down): void { this.raw(seat, m.t, JSON.stringify(m)); }
+  private both(m: Down): void {
+    const text = JSON.stringify(m);
+    this.isChanged = true;
+    if (__TEST__ && (m.t === "prank" || m.t === "out" || (m.t === "tide" && m.gold))) this.note(m.t, JSON.parse(text));
+    for (const seat of SEATS) this.raw(seat, m.t, text);
+  }
+  private tellRoom(): void {
+    const s = this.s;
+    if (!s) return;
+    this.isChanged = true;
+    const now = this.clock(), ph: Phase = !s.g ? "lobby" : s.g.res ? "result" : "play", g = this.match?.view();
+    const show = (x: Seat) => { const p = s.seats[x]; return p && { ch: p.ch, on: s.gone[x] === null, rdy: p.rdy, aid: p.aid }; };
+    for (const you of SEATS) {
+      const p = s.seats[you];
+      if (p) this.send(you, { t: "room", code: s.code, you, ph, m: s.m, now, until: ph === "play" ? 0 : now + this.T.idle, n: p.n, seats: [show(0), show(1)], ...(g ? { g } : {}) });
+    }
+  }
+
+  // ------------------------------------------------------------ test build only
+
+  private count(way: "in" | "out", type: string, bytes: number): void {
+    const n = this.stat[way], b = way === "in" ? this.stat.inBytes : this.stat.outBytes;
+    n[type] = (n[type] ?? 0) + 1;
+    b[type] = (b[type] ?? 0) + bytes;
+  }
+  private note(ev: string, more: object): void { this.stat.log.push({ ev, at: Date.now(), ...more }); }
+  async peek(): Promise<object | null> {
+    if (!__TEST__) return null;
+    return { stored: Object.fromEntries(this.ctx.storage.kv.list()), alarm: await this.ctx.storage.getAlarm(), state: this.s, stat: this.stat };
+  }
+  crash(): void { if (__TEST__) this.ctx.abort("test: the machine is gone"); }
+}
+
+/** A copy of `a` with the values of `b` put in, branch by branch. */
+function merge<T>(a: T, b: any): T {
+  if (typeof a !== "object" || a === null || Array.isArray(a) || typeof b !== "object") return b;
+  const out: any = { ...a };
+  for (const k in b) out[k] = merge(out[k], b[k]);
+  return out;
+}

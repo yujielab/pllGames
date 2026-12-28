@@ -1,39 +1,43 @@
-/// Everything that makes a cook quick or slow, careful or careless. Seconds, or chances from 0 to 1.
+/// Everything that makes a cook quick or slow, careful or careless. Times are seconds, `Chance`s go from 0 to 1.
 struct CookSkill {
-    /// To choose the next layer and to find its crate; to read a new order.
-    var think: Double, reach: Double, read: Double
-    /// Which pass of the swinging hook he waits for (1 = the first), and how far off he lets go.
+    typealias Chance = Double
+    /// To read a new order, to make up his mind about the next layer, to move the thumb to its crate.
+    var read: Double, think: Double, reach: Double
+    /// Which pass of the hook over the middle he waits for, and how far off that moment he lets go.
     var pass: Int, aim: Double
-    /// How late he flips and lifts, and how much that varies.
-    var late: Double, spread: Double
-    /// How often he forgets a patty for a while.
-    var forgets: Double
-    /// How many patties he keeps going, on the griddle and on the tray.
+    /// How far off the star he flips.
+    var flip: Double
+    /// He looks elsewhere and a patty stays on the fire for seconds.
+    var forgets: Chance
+    /// How many patties he keeps going, griddle and tray together.
     var ahead: Int
-    /// How often he takes the wrong crate, and how often he notices it.
-    var slips: Double, notices: Double
-    /// Only one thumb at a time.
+    /// He takes the wrong crate, and he sees it.
+    var slips: Chance, notices: Chance
+    /// One thumb does everything.
     var isOneHanded: Bool
-    /// He takes the next layer to the hook before the beef is there.
+    /// He hangs the next layer on the hook while the beef is still on the fire.
     var plansAhead: Bool
-    /// Reaction to a prank that he has seen coming, and to one that surprises him; how often he sees it coming; how often a tap hits.
-    var alert: Double, surprised: Double, watches: Double, hits: Double
+    /// Answer to a prank that he saw coming, and to one that surprises him. How often he sees it coming, how often he hits gull and fish.
+    var alert: Double, surprised: Double, watches: Chance, hits: Chance
     /// Rubbing until the glass is clean.
     var wipe: Double
-    /// How long a full prank float may wait for a good moment.
+    /// How long a prank may wait for a good moment.
     var patience: Double
-    /// 0 = never holds back; 1 = slows down a lot when the other one is far behind.
-    var kindness: Double
+    /// How much he slows down when the other one is far behind: 0 = not at all.
+    var kindness: Chance
 
     /// The three strengths of the practice.
     static func practice(_ s: PracticeNetwork.Skill) -> CookSkill {
         switch s {
-        case .easy: CookSkill(think: 1.6, reach: 0.6, read: 1.9, pass: 3, aim: 0.12, late: 0.35, spread: 0.6, forgets: 0.14, ahead: 2, slips: 0.08, notices: 0.45, isOneHanded: true, plansAhead: false,
-                              alert: 1.1, surprised: 1.7, watches: 0.4, hits: 0.7, wipe: 3.4, patience: 9, kindness: 1)
-        case .normal: CookSkill(think: 0.7, reach: 0.42, read: 1.0, pass: 2, aim: 0.075, late: 0.15, spread: 0.4, forgets: 0.05, ahead: 3, slips: 0.03, notices: 0.6, isOneHanded: false, plansAhead: false,
-                                alert: 0.72, surprised: 1.1, watches: 0.6, hits: 0.9, wipe: 2.3, patience: 6, kindness: 0.6)
-        case .hard: CookSkill(think: 0.36, reach: 0.32, read: 0.5, pass: 2, aim: 0.04, late: 0.05, spread: 0.25, forgets: 0.01, ahead: 4, slips: 0.008, notices: 0.8, isOneHanded: false, plansAhead: true,
-                              alert: 0.55, surprised: 0.85, watches: 0.75, hits: 0.97, wipe: 1.7, patience: 4, kindness: 0.3)
+        case .easy:
+            CookSkill(read: 1.9, think: 1.25, reach: 0.6, pass: 3, aim: 0.13, flip: 0.9, forgets: 0.1, ahead: 2, slips: 0.07, notices: 0.5, isOneHanded: true, plansAhead: false,
+                      alert: 1.0, surprised: 1.6, watches: 0.4, hits: 0.7, wipe: 3.4, patience: 9, kindness: 1)
+        case .normal:
+            CookSkill(read: 0.9, think: 0.6, reach: 0.4, pass: 2, aim: 0.07, flip: 0.5, forgets: 0.04, ahead: 3, slips: 0.025, notices: 0.6, isOneHanded: false, plansAhead: false,
+                      alert: 0.7, surprised: 1.05, watches: 0.6, hits: 0.88, wipe: 2.4, patience: 6, kindness: 0.6)
+        case .hard:
+            CookSkill(read: 0.5, think: 0.32, reach: 0.31, pass: 2, aim: 0.045, flip: 0.3, forgets: 0.01, ahead: 3, slips: 0.01, notices: 0.8, isOneHanded: false, plansAhead: true,
+                      alert: 0.55, surprised: 0.85, watches: 0.75, hits: 0.96, wipe: 1.8, patience: 4, kindness: 0.3)
         }
     }
 }

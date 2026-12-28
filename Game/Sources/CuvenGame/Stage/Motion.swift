@@ -55,3 +55,20 @@ public nonisolated struct Spring: Sendable {
     public mutating func jump(to v: Double) { value = v; goal = v; velocity = 0 }
     public var settled: Bool { abs(value - goal) < 0.001 && abs(velocity) < 0.001 }
 }
+
+/// Something that falls onto a floor, bounces and lies still. Heights in any unit, speeds in units per second.
+public nonisolated struct Faller: Sendable {
+    public var height: Double, speed = 0.0
+    /// `bounce` = the part of the speed that is left after a hit.
+    public var gravity: Double, bounce: Double
+    public init(_ height: Double = 0, gravity: Double = 2400, bounce: Double = 0.35) { self.height = height; self.gravity = gravity; self.bounce = bounce }
+    public var isDown: Bool { height <= 0 && speed == 0 }
+    /// True in the frame in which it hits the floor.
+    @discardableResult public mutating func step(_ dt: Double) -> Bool {
+        guard !isDown else { return false }
+        speed -= gravity * dt; height += speed * dt
+        guard height <= 0 else { return false }
+        height = 0; speed = -speed * bounce; if speed < gravity * 0.03 { speed = 0 }
+        return true
+    }
+}

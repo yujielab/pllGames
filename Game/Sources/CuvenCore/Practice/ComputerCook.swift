@@ -1,30 +1,40 @@
-/// A cook who is not a person: two hands, one head, and the same kitchen and the same rules as everybody else.
-/// He knows only what a person could see, needs time to think and to react, and is never exact. The practice match has three of him.
+/// A cook who is not a person: two thumbs, one head, and the same kitchen under the same rules as everybody else.
+/// He knows only what a person could see, needs time to read, to think and to react, and is never exact.
 struct ComputerCook {
+    /// What the right thumb is about to do. The left one flips, lifts and lays patties and throws pranks.
+    enum Task { case grab(Food), letGo(Food), takeOff, ring }
+
     let skill: CookSkill, seat: Int, rules: Rules
     private(set) var kitchen: Kitchen
     /// What the other one sees of him.
     private(set) var act = Act.looks
     private var actUntil = 0.0
-    var dice: Dice
     /// Seconds since the opening bell.
     private(set) var time = 0.0
-    /// Messages for the referee, collected during one step.
+    private var length = 180.0
+    var dice: Dice
+    /// What he tells the referee in this step, and the number of the last action.
     private var says: [Wire.Up] = [], match = 0, number = 0
-    /// Slower (more than 1) or faster than usual: his form today, and how he feels about the water.
+    /// More than 1 = slower than usual: his form today, and what the water does to him.
     private var form = 1.0, mood = 1.0
+    var pace: Double { form * mood }
 
-    // The order on his board
-    private var place = 0, hasTriedGold = false, isGold = false, nextOrderAt: Double?
-    // His hands: what each is about to do and when, or since when it is free
-    private enum Task { case grab(Food), letGo(Food), undo, ring, rest }
-    private struct Hand { var task: Task?, at = 0.0 }
-    private var right = Hand(), left = Hand()
-    /// The age at which he means to flip or lift the patty on each place.
+    /// Place of the order on his board, and of the next one from the list.
+    private var place = 0, following = 0
+    private var gold = Gold.silent
+    private enum Gold { case silent, called, over }
+
+    /// When each thumb is free again, and what the right one has in mind.
+    private var task: Task?, rightAt = 0.0, leftAt = 0.0
+    /// Since when he has been thinking about the next layer.
+    private var thinksSince = 0.0
+    private var hasSeenMistake = false, isDone = false
+    /// The age at which he means to touch the patty on each place.
     private var plan: [Double]
-    private var hasDone = false
-    // Pranks
-    private var defence: Defence?, reactsAt = 0.0, isBusyDefending = false, fullSince: [Double?] = [nil, nil], known = 0
+    /// A prank that has arrived, when he will do something about it, and the ones that are over.
+    var defence: Defence?, reactsAt = 0.0, answered: Set<Int> = []
+    /// Since when each float has been full.
+    var fullSince: [Double?] = [nil, nil]
 
     init(_ skill: CookSkill, seat: Int, seed: UInt32, rules: Rules = .standard) {
         self.skill = skill; self.seat = seat; self.rules = rules; kitchen = Kitchen(rules: rules); dice = Dice(seed: seed)
@@ -33,134 +43,131 @@ struct ComputerCook {
 
     // MARK: Chance
 
-    /// Around 0, mostly between -1 and 1, never beyond 3.
-    private mutating func noise() -> Double { var s = -6.0; for _ in 0 ..< 12 { s += dice.unit() }; return max(-3, min(3, s)) }
-    private mutating func chance(_ p: Double) -> Bool { dice.unit() < p }
+    /// Bell curve around 0: mostly between -1 and 1, never beyond 3.
+    mutating func noise() -> Double {
+        var sum = -6.0
+        for _ in 0 ..< 12 { sum += dice.unit() }
+        return max(-3, min(3, sum))
+    }
+    mutating func chance(_ p: CookSkill.Chance) -> Bool { dice.unit() < p }
     /// A time that is a little different every time, and longer on a bad day.
-    private mutating func vary(_ t: Double) -> Double { t * form * mood * max(0.5, 1 + 0.25 * noise()) }
+    mutating func about(_ seconds: Double) -> Double { seconds * pace * max(0.5, 1 + 0.25 * noise()) }
 
     // MARK: Course of a match
 
     /// The countdown runs: a clean kitchen, the first order on the board.
     mutating func prepare(match m: Int, _ g: Wire.Game) {
-        kitchen = Kitchen(rules: rules); match = m; time = 0; place = 0; hasTriedGold = false; isGold = false; nextOrderAt = nil; hasDone = false
-        right = Hand(task: nil, at: vary(skill.read) * 0.5); left = Hand(); defence = nil; known = 0; fullSince = [nil, nil]; form = max(0.7, 1 + 0.08 * noise()); mood = 1
-        kitchen.warmUp(); for i in plan.indices { plan[i] = when() }
-        takeOrder(g)
+        kitchen = Kitchen(rules: rules); kitchen.warmUp()
+        match = m; time = 0; length = Double(g.dur) / 1000; form = 1 + 0.08 * noise(); mood = 1
+        act = .looks; gold = .silent; following = 0; isDone = false; hasSeenMistake = false
+        leftAt = 0; defence = nil; answered = []; fullSince = [nil, nil]
+        for i in plan.indices { plan[i] = touchAge() }
+        takeOrder(g); rightAt = about(skill.read) * 0.3                      // he has read it during the countdown
     }
+
     /// Lives on until `t` seconds after the bell. `g` and `other` = what everybody can see. Returns what he tells the referee.
     mutating func live(until t: Double, _ g: Wire.Game, other: Wire.Pose) -> [Wire.Up] {
-        let dt = t - time; time = t; says = []
-        kitchen.step(dt); kitchen.events = []
-        let lead = Double(seat == 0 ? g.tide : -g.tide) / 1000
-        mood = lead > 0.2 ? 1 + skill.kindness * 0.6 * (lead - 0.2) : 1 + 0.1 * max(-1, lead)
-        defend(dt, g)
-        if time * 1000 >= Double(g.dur) { if !hasDone { hasDone = true; say { .done(n: $0, match: $1) } }; return says }
-        guard !kitchen.isStunned else { return says }
-        if let n = nextOrderAt, time >= n { nextOrderAt = nil; takeOrder(g); right.at = max(right.at, time + vary(skill.read)) }
-        useLeft(g, other); useRight()
+        let dt = t - time
+        time = t; says = []; kitchen.events = []
+        kitchen.step(dt); feel(g); defend(dt, g)
+        for case .wrong in kitchen.events where chance(skill.notices) { hasSeenMistake = true }
+        guard time < length else {
+            if !isDone { isDone = true; say { .done(n: $0, match: $1) } }
+            return says
+        }
+        guard !kitchen.isStunned else { task = nil; rightAt = kitchen.stunnedUntil + about(0.3); leftAt = rightAt; return says }
+        hearGold(g)
+        if time >= leftAt, !(skill.isOneHanded && isHolding) { useLeft(); if time >= leftAt { throwPrank(g, other) } }
+        if time >= rightAt, !isDefending, !(skill.isOneHanded && time < leftAt) { useRight(g) }
         if time > actUntil { act = .looks }
         return says
     }
-    private mutating func say(_ make: (Int, Int) -> Wire.Up) { number += 1; says.append(make(number, match)) }
-    private mutating func show(_ a: Act, _ seconds: Double = 0.45) { act = a; actUntil = time + seconds }
-    private mutating func takeOrder(_ g: Wire.Game) {
-        isGold = !hasTriedGold && g.gold.w == -1 && time * 1000 >= Double(g.gold.at)
-        if let o = Order(isGold ? g.gold.o : g.orders[place % g.orders.count]) { kitchen.begin(o) }
+    mutating func say(_ make: (_ n: Int, _ match: Int) -> Wire.Up) { number += 1; says.append(make(number, match)) }
+    mutating func show(_ a: Act, _ seconds: Double = 0.45) { act = a; actUntil = time + seconds }
+    /// Far in front he takes his time, far behind he hurries a little.
+    private mutating func feel(_ g: Wire.Game) {
+        let lead = Double(seat == 0 ? g.tide : -g.tide) / Double(Referee.full)
+        mood = lead > 0.15 ? 1 + skill.kindness * 0.7 * (lead - 0.15) : 1 + 0.06 * max(-1, lead)
     }
 
-    // MARK: The left hand: griddle and pranks
+    // MARK: Orders
 
-    /// The age at which he will touch a patty: near the star, or much later if he forgets it.
-    private mutating func when() -> Double { Double(rules.griddle.side) / 1000 + skill.late + skill.spread * noise() + (chance(skill.forgets) ? 1.5 + 3 * dice.unit() : 0) }
+    private mutating func takeOrder(_ g: Wire.Game) {
+        let isGold = gold == .called
+        if isGold { place = Referee.golden; gold = .over } else { place = following; following += 1 }
+        guard let o = Order(isGold ? g.gold.o : g.orders[place % g.orders.count]) else { return }
+        kitchen.begin(o); task = nil; hasSeenMistake = false; rightAt = time + about(skill.read); thinksSince = rightAt
+    }
+    /// The golden order lies at once on an empty board, else it is his next one, unless the other one was faster.
+    private mutating func hearGold(_ g: Wire.Game) {
+        if gold == .called, g.gold.w >= 0 { gold = .over }
+        guard gold == .silent, time * 1000 >= Double(g.gold.at) else { return }
+        gold = g.gold.w < 0 ? .called : .over
+        if gold == .called, kitchen.layers.isEmpty, kitchen.load == nil { following = place; takeOrder(g) }
+    }
 
-    private mutating func useLeft(_ g: Wire.Game, _ other: Wire.Pose) {
-        guard time >= left.at, !(skill.isOneHanded && right.task != nil) else { return }
+    // MARK: Left thumb: the griddle
+
+    /// The age at which he touches a patty: near the star, or much later when he forgets it.
+    private mutating func touchAge() -> Double {
+        Double(rules.griddle.side) / 1000 + skill.flip * noise() + (chance(skill.forgets) ? 1.5 + 3 * dice.unit() : 0)
+    }
+    private mutating func useLeft() {
         for (i, p) in kitchen.spots.enumerated() {
-            guard let p, p.stage == .first || p.stage == .second, p.age >= plan[i] else { continue }
-            let isFirst = p.stage == .first
-            guard kitchen.tap(spot: i) == nil else { continue }
-            plan[i] = when(); show(.flips); return used(isFirst ? 0.3 : 0.35)
+            guard let p, p.stage == .first || p.stage == .second, p.age >= plan[i], kitchen.tap(spot: i) == nil else { continue }
+            plan[i] = touchAge(); show(.flips); return usedLeft(0.35)
         }
         let going = kitchen.spots.count { $0 != nil && $0?.stage != .charcoal } + kitchen.tray.count
-        if going < skill.ahead, time < Double(g.dur) / 1000 - 13, let i = kitchen.spots.firstIndex(where: { $0 == nil }), kitchen.tap(spot: i) == nil {
-            plan[i] = when(); show(.smashes, 0.6); return used(0.45)
-        }
-        throwPrank(g, other)
+        guard going < skill.ahead, time < length - 13, let i = kitchen.spots.firstIndex(where: { $0 == nil }), kitchen.tap(spot: i) == nil else { return }
+        plan[i] = touchAge(); show(.smashes, 0.6); usedLeft(0.4)
     }
-    /// The hand is busy for a moment, and the head too.
-    private mutating func used(_ seconds: Double) { left.at = time + vary(seconds); right.at += skill.isOneHanded ? seconds : 0.12 }
-
-    // MARK: The right hand: crates, bottles, bell
-
-    private mutating func useRight() {
-        guard time >= right.at, !isBusyDefending else { return }
-        if let t = right.task { right.task = nil; perform(t); return }
-        guard kitchen.order != nil, !(skill.isOneHanded && time < left.at) else { return }
-        if kitchen.isComplete { right = Hand(task: .ring, at: time + vary(0.25 + skill.think * 0.4)); return }
-        guard kitchen.load == nil, kitchen.waiting == nil else { return }
-        guard let food = kitchen.wanted == .patty && skill.plansAhead ? garnishAfterBeef : kitchen.wanted, food != .patty else { return }
-        let isSlip = chance(skill.slips), taken = isSlip ? Food.crates[dice.pick(9)] : food
-        right = Hand(task: .grab(taken), at: time + vary(skill.think) + vary(skill.reach))
+    /// The thumb was busy for a moment; the other one waits for it, or at least the head was elsewhere.
+    mutating func usedLeft(_ seconds: Double) {
+        let t = about(seconds); leftAt = time + t; rightAt += skill.isOneHanded ? t : 0.1
     }
-    private var garnishAfterBeef: Food? { kitchen.order?.layers.dropFirst(kitchen.done).first { $0 != .patty } }
 
-    private mutating func perform(_ t: Task) {
+    // MARK: Right thumb: crates, bottles, bell
+
+    private var isHolding: Bool { if case .letGo = task { true } else { false } }
+    private mutating func useRight(_ g: Wire.Game) {
+        guard let t = task else { return decide() }
+        task = nil
         switch t {
-        case .grab(let f):
-            guard kitchen.hold(f) == nil else { right.at = time + 0.3; return }
-            let c = rules.crane, arrives = Double(c.carry) / 1000
-            if f.isSauce { right = Hand(task: .letGo(f), at: time + arrives + Double(c.sauce) / 1000 * (chance(0.15) ? 0.7 : 1) + abs(skill.aim * noise())); show(.squeezes, 1) }
-            else { right = Hand(task: .letGo(f), at: time + max(0.1, arrives + Double(c.period) / 1000 * (Double(skill.pass) / 2 - 0.25) + skill.aim * noise())); show(.stacks, 1) }
-        case .letGo(let f):
-            let isWrong = f != (kitchen.wanted == .patty ? garnishAfterBeef : kitchen.wanted)
-            kitchen.release(f, ago: time - right.at); right.at = time
-            if isWrong, chance(skill.notices) { right = Hand(task: .undo, at: time + vary(0.6)) }
-        case .undo: if kitchen.undo() == .busy { right = Hand(task: .undo, at: time + 0.1) } else { right.at = time + vary(0.3) }
+        case .grab(let f): grab(f)
+        case .letGo(let f): kitchen.release(f, ago: time - rightAt); thinksSince = time
+        case .takeOff: if kitchen.undo() == .busy { task = .takeOff; rightAt = time + 0.1 } else { hasSeenMistake = false; rightAt = time + about(0.3) }
         case .ring:
-            guard case .served(let s) = kitchen.ring() else { right.at = time + 0.2; return }
-            show(.rings, 0.6)
-            let order = isGold ? Referee.golden : place, at = Int(time * 1000)
+            guard case .served(let s) = kitchen.ring() else { rightAt = time + 0.2; return }
+            let order = place, at = Int(time * 1000)
             say { .serve(n: $0, match: $1, order: order, quality: s.quality, at: at) }
-            if isGold { hasTriedGold = true } else { place += 1 }
-            nextOrderAt = time + 0.4; right.at = time + 0.4
-        case .rest: break
+            show(.rings, 0.6); takeOrder(g)
         }
     }
+    /// What comes next: take off a mistake, ring, or the next layer.
+    private mutating func decide() {
+        guard kitchen.load == nil, kitchen.waiting == nil else { return }
+        if hasSeenMistake, kitchen.layers.last?.isRight == false { return prepare(.takeOff, 0.5) }
+        hasSeenMistake = false
+        if kitchen.isComplete { return prepare(.ring, 0.3 + skill.think * 0.5) }
+        let next = kitchen.wanted == .patty && skill.plansAhead ? kitchen.order?.layers.dropFirst(kitchen.done).first { $0 != .patty } : kitchen.wanted
+        guard let next, next != .patty else { return }
+        let taken = chance(skill.slips) ? Food.crates[dice.pick(Food.crates.count)] : next
+        prepare(.grab(taken), skill.think + skill.reach)
+    }
+    /// He has been thinking since he let go of the last thing, so part of the time is over already.
+    private mutating func prepare(_ t: Task, _ seconds: Double) { task = t; rightAt = max(time + 0.1, thinksSince + about(seconds)) }
 
-    // MARK: Pranks
-
-    private mutating func throwPrank(_ g: Wire.Game, _ other: Wire.Pose) {
-        for i in 0 ... 1 {
-            guard g.fill[seat][i] >= 100 else { fullSince[i] = nil; continue }
-            guard let since = fullSince[i] else { fullSince[i] = time + dice.unit(); continue }
-            guard let k = Prank(rawValue: g.hand[seat][i] - 1), time - since > 0.8, isGoodMoment(k, other) || time - since > skill.patience else { continue }
-            fullSince[i] = nil; used(0.4); say { .prank(n: $0, match: $1, token: i) }; return
+    private mutating func grab(_ f: Food) {
+        guard kitchen.hold(f) == nil else { rightAt = time + 0.3; return }
+        let c = rules.crane, arrives = Double(c.carry) / 1000
+        if f.isSauce {                                                       // a whole line; now and then he lets go too early
+            let part = chance(skill.slips * 3) ? 0.5 + 0.5 * dice.unit() : 1.1
+            rightAt = time + arrives + Double(c.sauce) / 1000 * part; show(.squeezes, 1)
+        } else {                                                             // the hook is over the middle a quarter of a swing after it has arrived, then every half swing
+            let middle = Double(c.period) / 1000 * (Double(skill.pass) / 2 - 0.25)
+            rightAt = time + max(0.08, arrives + middle + skill.aim * noise()); show(.stacks, 1)
         }
+        task = .letGo(f)
     }
-    /// Is there anything over there that this prank would spoil?
-    private func isGoodMoment(_ k: Prank, _ other: Wire.Pose) -> Bool {
-        switch k { case .gull: other.g >= 2; case .wave: other.b >= 2; case .ink, .fish: other.b >= 1 }
-    }
-    /// Looks out for what the other one throws, does something about it if he is quick enough, bears it if he is not.
-    private mutating func defend(_ dt: Double, _ g: Wire.Game) {
-        if defence == nil, let f = g.air.first(where: { $0.from != seat && $0.p > known }) {
-            known = f.p; let d = Defence(f, matchTime: time, rules: rules); defence = d
-            reactsAt = max(time, Double(f.hit) / 1000) + vary(chance(skill.watches) ? skill.alert : skill.surprised) - (f.leg > 0 ? 0.15 : 0)
-        }
-        guard var d = defence else { return }
-        let acts = time >= reactsAt && !kitchen.isStunned, isHolding = kitchen.load.map { !$0.isReleased } ?? false
-        d.step(dt, fingersDown: isHolding || acts && d.kind == .wave ? 1 : 0)
-        if acts, d.outcome == nil || d.kind == .ink {
-            if d.kind == .ink { d.rub(dt / (skill.wipe * form) * Double(rules.pranks.ink.wipe) / 1000) }
-            else if d.kind != .wave { if chance(skill.hits) { d.swat(); d.flick() } else { reactsAt = time + 0.45 } }
-            show(.defends)
-        }
-        isBusyDefending = acts && !d.isOver && d.kind != .gull
-        if let o = d.outcome, defence?.outcome == nil {
-            say { .parry(n: $0, match: $1, prank: d.flight.p, countered: o == .countered) }
-            if o == .hit { kitchen.suffer(d.kind) }
-        }
-        defence = d.isOver ? nil : d
-    }
+    mutating func suffer(_ p: Prank) { kitchen.suffer(p) }
 }

@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "cuven-hamburger",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-17",
+
+  // Reachable only under our own domain: workers.dev is blocked in mainland China and meant for hobby projects.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Before the first deployment: the domain that is built into the app (Flow.home).
+  // "routes": [{ "pattern": "play.example.com", "custom_domain": true }],
+
+  "vars": {
+    "TEAM_ID": "TEAMID0000", // developer.apple.com, Membership details
+    "BUNDLE_ID": "com.cuven.hamburger",
+    "STORE_URL": "", // https://apps.apple.com/app/id..., empty = no button yet
+    "SELLER": "",
+    "CONTACT": "",
+    "PRIVACY_DATE": ""
+  },
+  "define": { "__TEST__": "false" },
+
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }],
+    // New code waits until a room sleeps, at most 30 min, so an update does not interrupt a match.
+    "code_update_strategy": { "mode": "deferred", "max_delay": 1800 }
+  },
+  "exports": { "Room": { "type": "durable-object", "storage": "sqlite" } },
+
+  // Counted per address: 60 points a minute to enter (a wrong code costs 10), 10 new rooms a minute.
+  "ratelimits": [
+    { "name": "JOIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
+    { "name": "CREATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+  ],
+
+  // Logs are on by default and would contain addresses and room codes.
+  "observability": { "enabled": false, "logs": { "enabled": false }, "traces": { "enabled": false } }
+}

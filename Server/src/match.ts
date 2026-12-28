@@ -1,0 +1,206 @@
+// One match: what the two shops do to the water and to each other. Plain data and plain code without anything of Cloudflare,
+// so the tests can play a match in a millisecond. All times are ms since the opening bell.
+import type { Action, Down, Flight, Game, No, Result, Why } from "./protocol.ts";
+import { other } from "./protocol.ts";
+import { Dice, FISH, FULL, GOLDEN, deck, earn, fill, flight, impact, order, orders, push, tide, type Pair, type Rules, type Seat } from "./rules.ts";
+
+/** What the rules leave open. The room trusts the phones with the quality of a burger: whoever plays here knows his friend. */
+export const PATIENCE = {
+  gap: 500, // nobody rings twice in such a short time, nor so soon after the opening bell
+  back: 400, // a golden burger is dated back at most so far before it arrives
+  answer: 8_000, // no answer so long after the impact = it got him
+  warn: 1_000, // a prank with less time left starts its flight again when its victim comes back
+  settle: 5_000, // the result comes when both phones have said "done", at the latest so long after the final bell
+};
+export type Patience = typeof PATIENCE;
+
+interface Air extends Flight { due: number } // when "no answer" becomes "it got him"
+interface Claim { seat: Seat; at: number; q: number }
+/** Everything about one match. Plain data, so that a copy can be attached to a connection. */
+export interface MatchState extends Omit<Game, "air" | "res"> {
+  m: number;
+  deck: number[];
+  dealt: Pair; // how many pranks each seat has taken from the deck
+  air: Air[];
+  ids: number; // the newest prank
+  last: [number | null, number | null]; // the latest impact that is planned for each seat
+  rang: Pair;
+  tried: [boolean, boolean]; // has served the golden order
+  claims: Claim[]; // golden burgers between which the room has not decided yet
+  goldDue: number | null;
+  fullDue: number | null; // the water is at a shop: over, unless something from before still arrives
+  done: [boolean, boolean];
+  res: Result | null;
+}
+/** Something that happens at a certain time. hard = worth an alarm; soft = the next message is early enough. */
+export interface Due { at: number; hard: boolean; run: () => void }
+
+/** A new match: one seed deals orders, golden order and pranks, the same for both. */
+export function deal(m: number, bell: number, seed: number, r: Rules): MatchState {
+  const dice = new Dice(seed), list = orders(dice, r), gold = order(r.golden.size, dice, r), at = r.golden.from + dice.pick(r.golden.to - r.golden.from + 1), kinds = deck(dice);
+  return {
+    m, at: bell, dur: r.match.length, high: r.match.highTide, orders: list, gold: { at, o: gold, w: -1 }, deck: kinds, dealt: [2, 2],
+    tide: 0, serves: [0, 0], best: [0, 0], landed: [0, 0], next: [0, 0], hand: [[kinds[0]!, kinds[1]!], [kinds[0]!, kinds[1]!]], fill: [[r.pranks.start, 0], [r.pranks.start, 0]],
+    air: [], ids: 0, last: [null, null], rang: [0, 0], tried: [false, false], claims: [], goldDue: null, fullDue: null, done: [false, false], res: null,
+  };
+}
+
+export class Match {
+  readonly s: MatchState;
+  private r: Rules;
+  private wait: Patience;
+  private say: (m: Down) => void; // to both phones
+  constructor(s: MatchState, r: Rules, wait: Patience, say: (m: Down) => void) { this.s = s; this.r = r; this.wait = wait; this.say = say; }
+
+  /** An action that has not been seen before. Returns why it does not count, or nothing. */
+  act(seat: Seat, u: Action, now: number, friendIsHere: boolean): No | undefined {
+    if (u.m !== this.s.m) return "old";
+    if (this.s.res) return "late";
+    switch (u.t) {
+      case "serve": return this.serve(seat, u.o, u.q, u.at, now);
+      case "prank": return this.throwPrank(seat, u.i, now, friendIsHere);
+      case "parry": return this.parry(seat, u.p, u.r, now);
+      case "done": return this.finished(seat, now);
+    }
+  }
+
+  // ------------------------------------------------------------ burgers
+
+  private serve(seat: Seat, o: number, q: number, rung: number, now: number): No | undefined {
+    const s = this.s, r = this.r, golden = o === GOLDEN;
+    if (rung > s.dur) return "late";
+    const at = Math.min(rung, now); // never from the future
+    if (at < s.rang[seat] + this.wait.gap) return "fast";
+    if (golden ? s.tried[seat] || at < s.gold.at : o !== s.next[seat]) return "order";
+    s.rang[seat] = at;
+    if (!golden) s.next[seat] = Math.min(GOLDEN - 1, o + 1);
+    else {
+      s.tried[seat] = true;
+      if (q >= r.golden.minimum && s.gold.w === -1) {
+        // Not whoever is heard first gets it, but whoever rang first: wait a moment for the one with the longer way.
+        s.claims.push({ seat, at: Math.max(at, now - this.wait.back), q });
+        s.goldDue ??= now + r.golden.hold;
+        if (s.claims.length === 2) this.decideGold(now);
+        return;
+      }
+    }
+    this.count(seat, o, q, at, false, now);
+    return;
+  }
+  private decideGold(now: number): void {
+    const s = this.s, [first, second] = s.claims.sort((a, b) => a.at - b.at || b.q - a.q || (s.m % 2 ? a.seat - b.seat : b.seat - a.seat));
+    s.claims = [];
+    s.goldDue = null;
+    s.gold.w = first!.seat;
+    this.count(first!.seat, GOLDEN, first!.q, first!.at, true, now);
+    if (second) this.count(second.seat, GOLDEN, second.q, second.at, false, now);
+  }
+  private count(seat: Seat, o: number, q: number, at: number, won: boolean, now: number): void {
+    const s = this.s, r = this.r, size = (o === GOLDEN ? s.gold.o : s.orders[o % s.orders.length]!).length;
+    const by = push(size, q, seat === 0 ? s.tide : -s.tide, at >= s.high, won, r);
+    s.serves[seat]++;
+    s.best[seat] = Math.max(s.best[seat], q);
+    s.fill[seat] = earn(s.fill[seat], fill(q, r));
+    s.tide = tide(s.tide, seat, by, at, r);
+    if (Math.abs(s.tide) < FULL) s.fullDue = null;
+    else s.fullDue ??= now + r.golden.hold;
+    this.say({ t: "tide", seat, o, q, push: by, gold: won ? 1 : 0, tide: cut(s.tide), serves: s.serves, best: s.best, next: s.next, hand: s.hand, fill: s.fill });
+  }
+
+  // ------------------------------------------------------------ pranks
+
+  private throwPrank(seat: Seat, i: 0 | 1, now: number, friendIsHere: boolean): No | undefined {
+    const s = this.s, k = s.hand[seat][i];
+    if (now < 0 || s.fill[seat][i] < 100) return "none";
+    if (!friendIsHere) return "away";
+    const a = this.launch(seat, k, 0, now);
+    if (!a) return "late";
+    s.hand[seat][i] = s.deck[s.dealt[seat]++ % s.deck.length]!;
+    s.fill[seat][i] = 0;
+    this.tell(a);
+    return;
+  }
+  private launch(from: Seat, k: number, leg: number, now: number): Air | null {
+    const s = this.s, victim = other(from), hit = impact(now, s.last[victim], leg, this.r);
+    if (hit === null) return null;
+    s.last[victim] = Math.max(s.last[victim] ?? hit, hit);
+    const a: Air = { p: ++s.ids, k, from, hit, leg, due: hit + this.wait.answer };
+    s.air.push(a);
+    return a;
+  }
+  private tell(a: Air): void { this.say({ t: "prank", ...show(a), hand: this.s.hand, fill: this.s.fill }); }
+  private parry(seat: Seat, p: number, r: 0 | 1, now: number): No | undefined {
+    const a = this.s.air.find((x) => x.p === p && x.from !== seat);
+    if (!a) return "none";
+    this.land(a, r);
+    if (a.k === FISH && r === 1 && a.leg + 1 < this.r.pranks.fish.legs) { const b = this.launch(seat, FISH, a.leg + 1, now); if (b) this.tell(b); }
+    return;
+  }
+  private land(a: Air, r: 0 | 1): void {
+    const s = this.s;
+    s.air.splice(s.air.indexOf(a), 1);
+    if (r === 0) s.landed[a.from]++;
+    this.say({ t: "out", p: a.p, r, landed: s.landed });
+  }
+  /** The player in this seat was away and is here again. Pranks he has never heard of (newer than `seen`) start their flight again,
+   *  so that nobody is hit by something unseen; what no longer fits before the final bell gives up. He gets the full time to answer. */
+  welcomeBack(seat: Seat, seen: number, now: number): void {
+    const s = this.s, r = this.r;
+    if (s.res) return;
+    let next = now + flight(0, r);
+    for (const a of [...s.air]) {
+      if (a.from === seat) continue;
+      if (a.p > seen && a.hit < now + this.wait.warn) {
+        if (next > s.dur - r.pranks.last) { this.land(a, 1); continue; }
+        a.hit = s.last[seat] = next;
+        next += r.pranks.gap;
+      }
+      a.due = Math.max(a.hit, now) + this.wait.answer;
+    }
+  }
+
+  // ------------------------------------------------------------ the end
+
+  /** Messages of one phone keep their order, so when both have said "done" nothing can be missing any more. */
+  private finished(seat: Seat, now: number): No | undefined {
+    if (now < this.s.dur - this.wait.gap) return "fast";
+    this.s.done[seat] = true;
+    if (this.s.done[0] && this.s.done[1]) this.settle(now);
+    return;
+  }
+  private settle(now: number): void {
+    const s = this.s;
+    if (s.goldDue !== null) this.decideGold(now);
+    this.end(s.tide > 0 ? 0 : s.tide < 0 ? 1 : -1, Math.abs(s.tide) >= FULL ? "tide" : "time");
+  }
+  end(w: Seat | -1, why: Why, gone?: Seat): void {
+    const s = this.s;
+    if (s.res) return;
+    s.res = { w, why, tide: cut(s.tide), serves: [...s.serves], best: [...s.best], landed: [...s.landed], ...(gone === undefined ? {} : { gone }) };
+    s.air = [];
+  }
+  /** What becomes due. `isHere`: nobody is hit by a prank while his phone is away. */
+  dues(isHere: [boolean, boolean]): Due[] {
+    const s = this.s, d: Due[] = [];
+    if (s.res) return d;
+    if (s.goldDue !== null) { const at = s.goldDue; d.push({ at, hard: true, run: () => this.decideGold(at) }); }
+    if (s.fullDue !== null) {
+      const at = s.fullDue;
+      d.push({ at, hard: true, run: () => {
+        if (s.goldDue !== null) this.decideGold(at); // may still turn the tide
+        if (s.fullDue !== null) this.end(s.tide > 0 ? 0 : 1, "tide");
+      } });
+    }
+    for (const a of s.air) if (isHere[other(a.from)]) d.push({ at: a.due, hard: false, run: () => this.land(a, 0) });
+    d.push({ at: s.dur + this.wait.settle, hard: true, run: () => this.settle(s.dur + this.wait.settle) });
+    return d;
+  }
+  /** What the phones may know of it. */
+  view(): Game {
+    const { at, dur, high, orders, gold, tide, serves, best, landed, next, hand, fill, air, res } = this.s;
+    return { at, dur, high, orders, gold, tide: cut(tide), serves, best, landed, next, hand, fill, air: air.map(show), ...(res ? { res } : {}) };
+  }
+}
+
+const cut = (tide: number) => Math.max(-FULL, Math.min(FULL, tide));
+const show = ({ p, k, from, hit, leg }: Air): Flight => ({ p, k, from, hit, leg });

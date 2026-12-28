@@ -2,48 +2,58 @@ import CuvenCore
 import SpriteKit
 
 /// Six crates and three bottles. A crate gives way under the finger and its food jumps; it stays pressed until the finger lets go.
+/// A bottle that hangs on the crane is missing here until it comes back.
 final class Larder {
     let node = SKNode()
-    private struct Item { let node: SKSpriteNode, calm: Sprite, hit: Sprite; var press = Spring(0, frequency: 5, damping: 0.35), isDown = false, age = 9.0, unit: CGFloat = 1 }
-    private var items: [Food: Item] = [:]
-    private let shelf = Sprite.shelf.node(z: 9), back = Sprite.shelfBack.node(z: 7)
+    private struct Item { let node: SKSpriteNode, seed: Double; var give = Spring(0, frequency: 5.2, damping: 0.24), lean = Spring(0, frequency: 5.5, damping: 0.16), isDown = false, age = 9.0, unit: CGFloat = 1, home = CGPoint.zero, isAway = false }
+    private var items: [Food: Item] = [:], time = 0.0
+    private let shelf = Sprite.shelf.node(z: 9), back = Sprite.shelfBack.node(z: 7), glow = Sprite.floatGlow.node(z: 0)
+    private var shine = Spring(0, frequency: 2, damping: 0.8), dull = Spring(0, frequency: 3, damping: 1)
+    /// The crate or bottle that the lesson or the life ring wants the player to see.
+    var hint: Food? { didSet { if let h = hint, h != oldValue { place(glow, at: h) } } }
 
     init() {
-        for (i, f) in Food.crates.enumerated() {
-            let (a, b) = f.crate, n = a.node(z: CGFloat(i / 3) * 3 + (i > 5 ? 2 : 0)); node.addChild(n); items[f] = Item(node: n, calm: a, hit: b)
-        }
-        node.addChild(back); node.addChild(shelf)
+        for (i, f) in Food.crates.enumerated() { let n = f.crate.calm.node(z: CGFloat(i / 3) * 3 + (i > 5 ? 2 : 1)); node.addChild(n); items[f] = Item(node: n, seed: Double(i) * 1.7) }
+        glow.isHidden = true; for n in [back, shelf, glow] { node.addChild(n) }
     }
     func layout(_ p: KitchenPlan) {
-        for (i, f) in Food.crates.enumerated() { items[f]?.node.position = p.crates[i].at; items[f]?.unit = p.crates[i].unit }
+        for (i, f) in Food.crates.enumerated() { items[f]?.home = p.crates[i].at; items[f]?.unit = p.crates[i].unit }
         shelf.position = p.shelf.at; shelf.setScale(p.shelf.unit); back.position = CGPoint(x: p.shelf.at.x, y: p.shelf.at.y + 2); back.setScale(p.shelf.unit)
+        if let h = hint { place(glow, at: h) }
     }
-    /// Where the food leaves the crate, window points.
-    func mouth(_ f: Food) -> CGPoint { items[f].map { CGPoint(x: $0.node.position.x, y: $0.node.position.y + 80 * $0.unit) } ?? .zero }
-    func press(_ f: Food, _ on: Bool) { items[f]?.isDown = on; if on { items[f]?.age = 0; items[f]?.press.velocity = 30 } }
-    func shake(_ f: Food) { items[f]?.press.velocity = 14 }
-    func update(_ dt: Double) {
+    private func place(_ g: SKSpriteNode, at f: Food) { if let i = items[f] { g.position = CGPoint(x: i.home.x, y: i.home.y + 62 * i.unit); g.zPosition = i.node.zPosition - 0.5 } }
+
+    /// Where the food leaves the crate; for a bottle its middle. Window points.
+    func mouth(_ f: Food) -> CGPoint { items[f].map { CGPoint(x: $0.home.x, y: $0.home.y + (f.isSauce ? 58 : 84) * $0.unit) } ?? .zero }
+    func press(_ f: Food, _ on: Bool) {
+        guard items[f]?.isDown != on else { return }
+        items[f]?.isDown = on; if on { items[f]?.age = 0; items[f]?.give.velocity = 34; nudge(f, 1.2) } else { items[f]?.give.velocity = -16 }
+    }
+    /// The neighbours feel it.
+    private func nudge(_ f: Food, _ power: Double) {
+        guard let me = Food.crates.firstIndex(of: f) else { return }
+        for (i, g) in Food.crates.enumerated() where i != me && i / 3 == me / 3 && abs(i - me) == 1 { items[g]?.lean.velocity += (i > me ? -1 : 1) * power }
+    }
+    /// It does not work right now.
+    func shake(_ f: Food) { let isRight = (items[f]?.lean.value ?? 0) > 0; items[f]?.lean.velocity = isRight ? -8 : 8 }
+    /// The bottle has gone to the crane, or is back on its shelf.
+    func take(_ f: Food) { if f.isSauce { items[f]?.isAway = true } }
+    func putBack(_ f: Food) { items[f]?.isAway = false; items[f]?.give.velocity = 22; items[f]?.lean.velocity = 3; nudge(f, 1) }
+    func isAway(_ f: Food) -> Bool { items[f]?.isAway ?? false }
+
+    func update(_ dt: Double, isStunned: Bool, calm: Bool, rock: (Double) -> Double) {
+        time += dt; dull.goal = isStunned ? 1 : 0; dull.step(dt)
         for f in Food.crates {
             guard var i = items[f] else { continue }
-            i.age += dt; i.press.goal = i.isDown ? 1 : 0; i.press.step(dt); i.node.show(i.age < 0.14 ? i.hit : i.calm)
-            i.node.yScale = i.unit * (1 - 0.1 * i.press.value); i.node.xScale = i.unit * (1 + 0.06 * i.press.value); items[f] = i
+            i.age += dt; i.give.goal = i.isDown ? 0.75 : 0; i.give.step(dt); i.lean.step(dt)
+            i.node.show(i.age < 0.13 ? f.crate.hit : f.crate.calm); i.node.isHidden = i.isAway
+            let beat = f == hint && !calm ? 0.5 + 0.5 * sin(time * 7) : 0, g = calm ? i.give.goal : i.give.value
+            i.node.yScale = i.unit * (1 - 0.1 * g + 0.05 * beat); i.node.xScale = i.unit * (1 + 0.065 * g + 0.02 * beat)
+            i.node.position = i.home; i.node.zRotation = calm ? 0 : i.lean.value * 0.035 + rock(i.seed) * 0.8
+            if dull.value > 0.004 || i.node.colorBlendFactor > 0 { i.node.color = SKColor(red: 0.62, green: 0.68, blue: 0.86, alpha: 1); i.node.colorBlendFactor = dull.value < 0.004 ? 0 : min(1, dull.value) }
+            items[f] = i
         }
-    }
-}
-
-extension Food {
-    /// Crate or bottle: at rest, and in the moment it is hit.
-    fileprivate var crate: (Sprite, Sprite) {
-        switch self {
-        case .lettuce: (.crateLettuce, .crateLettuceOn)
-        case .tomato: (.crateTomato, .crateTomatoOn)
-        case .onion: (.crateOnion, .crateOnionOn)
-        case .pickles: (.cratePickles, .cratePicklesOn)
-        case .cheddar: (.crateCheddar, .crateCheddarOn)
-        case .egg, .patty: (.crateEgg, .crateEggOn)
-        case .ketchup: (.bottleKetchup, .bottleKetchupOn)
-        case .house: (.bottleHouse, .bottleHouseOn)
-        case .mustard: (.bottleMustard, .bottleMustardOn)
-        }
+        shine.goal = hint == nil ? 0 : 1; shine.step(dt)
+        glow.isHidden = shine.value < 0.02; glow.alpha = shine.value * (0.75 + 0.25 * sin(time * 7)); glow.setScale((items[hint ?? .lettuce]?.unit ?? 1) * (0.86 + 0.06 * sin(time * 7)))
     }
 }

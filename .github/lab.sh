@@ -32,5 +32,13 @@ for f in glob.glob('App/Art.xcassets/*.spriteatlas/Contents.json') + glob.glob('
 PY
 build astc
 wait
-run plain; run astc
+# What SpriteKit really does (Game/Sources/CuvenGame/Facts.swift), as numbers and as a picture
+facts() {
+  limit 120 xcrun simctl install "$id" "lab-$1.app" || return
+  (limit 25 xcrun simctl launch --console-pty --terminate-running-process "$id" $bundle -debug facts > "lab/facts-$1.txt" 2>&1) & sleep 14
+  limit 60 xcrun simctl io "$id" screenshot "lab/facts-$1.png" >/dev/null 2>&1; wait $!
+  grep FACT "lab/facts-$1.txt" | tr -d '\r'
+}
+facts plain
+run plain; run astc; facts astc > /dev/null
 exit 0

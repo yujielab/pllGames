@@ -2,7 +2,7 @@ import CuvenCore
 
 /// Commands for pictures and tests.
 extension MatchScreen {
-    /// tide 0.5 · left 25 · chefs 1 2 · floats gull 0.4 ink 1 · parcels 2 · fx … · moment <name> [values]
+    /// tide 0.5 · left 25 · chefs 1 2 · floats gull 0.4 ink 1 · parcels 2 · moment <name> [values] · state (what a robot player has to know, as JSON) · boxes (its controls)
     func debug(_ w: [String]) {
         func number(_ i: Int) -> Double { w.count > i ? Double(w[i]) ?? 0 : 0 }
         func prank(_ i: Int) -> Prank { Prank.allCases.first { w.count > i && "\($0)" == w[i] } ?? Prank(rawValue: Int(number(i))) ?? .gull }
@@ -13,6 +13,8 @@ extension MatchScreen {
         case "floats": table.floats = [1, 3].map { Float2(prank($0), fill: min(1, number($0 + 1)), isFull: number($0 + 1) >= 1) }
         case "parcels": table.parcels = Int(number(1))
         case "moment": moment(Array(w.dropFirst()))
+        case "state": services.announce(state)
+        case "boxes": services.announce(boxes)
         default: break
         }
     }
@@ -48,5 +50,21 @@ extension MatchScreen {
         case "time": say(.timeUp(winner: side))
         default: break
         }
+    }
+
+    // MARK: For robots
+
+    private var state: String {
+        let k = table.kitchen, target = pranks.point(.intruder)
+        let spots = k.spots.indices.map { i in k.spots[i].map { #"["\#($0.stage)",\#(k.flag(i))]"# } ?? "null" }.joined(separator: ",")
+        let load = k.load.map { #"{"food":"\#($0.food.code)","stage":"\#($0.stage)","offset":\#($0.offset),"age":\#($0.age),"released":\#($0.isReleased)}"# } ?? "null"
+        let floats = table.floats.map { #"["\#($0.kind)",\#($0.isFull ? 1 : $0.fill)]"# }.joined(separator: ",")
+        let defence = table.defence.map { #"{"kind":"\#($0.kind)","age":\#($0.age),"outcome":"\#($0.outcome.map { "\($0)" } ?? "")","ink":\#($0.ink),"x":\#(Double(target?.x ?? -1)),"y":\#(Double(target.map { window.height - $0.y } ?? -1))}"# } ?? "null"
+        return #"{"clock":\#(table.clock),"left":\#(table.left),"tide":\#(table.tide),"running":\#(course.isRunning),"order":"\#(k.order?.text ?? "")","done":\#(k.done),"wrong":\#(k.layers.count { !$0.isRight }),"complete":\#(k.isComplete),"stunned":\#(k.isStunned),"golden":\#(table.golden != nil),"tray":\#(k.tray.count),"spots":[\#(spots)],"load":\#(load),"waiting":\#(k.waiting != nil),"floats":[\#(floats)],"defence":\#(defence),"serves":[\#(table.serves.me),\#(table.serves.rival)],"parcels":\#(table.parcels)}"#
+    }
+    private var boxes: String {
+        func text(_ b: Box) -> String { "[\(b.x),\(b.y),\(b.w),\(b.h)]" }
+        let l = table.layout, crates = zip(Food.crates, l.crates).map { #""\#($0.code)":\#(text($1))"# }.joined(separator: ",")
+        return #"{"spots":[\#(l.spots.map(text).joined(separator: ","))],"floats":[\#(l.tokens.map(text).joined(separator: ","))],"crates":{\#(crates)},"bell":\#(text(l.bell)),"burger":\#(text(l.burger)),"menu":\#(text(l.menu))}"#
     }
 }

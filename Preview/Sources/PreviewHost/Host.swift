@@ -66,6 +66,12 @@ private func taken(_ n: Int32) -> String { String(decoding: UnsafeBufferPointer(
 @_cdecl("pointer") func pointer(_ phase: Int32, _ id: Int32, _ x: Double, _ y: Double, _ time: Double) {
     view.touch([UITouchPhase.began, .moved, .ended, .cancelled][Int(phase)], id: Int(id), x: x, y: y, time: time)
 }
+/// Writes the state of the game into the buffer and returns its length.
+@_cdecl("probe") func probe() -> Int32 {
+    guard let stage else { return 0 }
+    let u = Array(Probe.state(stage).utf8.prefix(1 << 16)); for (i, b) in u.enumerated() { buffer[i] = b }
+    return Int32(u.count)
+}
 @_cdecl("receive") func receive(_ n: Int32) { services.answer(taken(n)) }
 /// "set key=value" before boot, "lang en", "calm 1", "active 0", or anything that `Game.debug` understands.
 @_cdecl("command") func command(_ n: Int32) {
@@ -75,6 +81,8 @@ private func taken(_ n: Int32) -> String { String(decoding: UnsafeBufferPointer(
     case "lang": services.language = Language(rawValue: p[1]) ?? .zh
     case "calm": services.reduceMotion = p[1] == "1"
     case "active": stage?.active(p[1] == "1")
+    case "asleep": stage?.asleep(p[1] == "1")
+    case "facts": if let stage { stage.put(FactsScreen()); stage.screen?.appeared() }
     default: if let stage { Game.debug(c, stage) }
     }
 }

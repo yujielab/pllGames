@@ -1,91 +1,142 @@
 import CuvenCore
 import SpriteKit
 
-/// One of the four places on the iron: patty, fat, steam, flagpole and the gloved hand that smashes and flips.
-/// It draws whatever the kitchen says about this place; only bouncing and swinging is its own.
+/// One of the four places on the iron: patty, fat, steam and smoke, its flag, and the hands that smash, flip and take off.
+/// What lies here and how far it is comes from the kitchen in every frame; only bouncing, trembling and fading belong to this class.
 final class GriddleSpot {
-    let node = SKNode()
-    /// The hand lies over all four places.
-    let hand = Sprite.spatulaFlip[0].node(z: 14)
-    private let shadow = Sprite.meatShadow.node(z: 1), meat = Sprite.meatRaw.node(z: 2), crust = Sprite.meatSear.node(z: 2.1)
-    private let fat = Sprite.sizzle[0].node(z: 2.2), steam = Sprite.steam[0].node(at: CGPoint(x: 0, y: 36), z: 8)
-    private let pole = Sprite.pole.node(at: CGPoint(x: 116, y: -34), z: 5), pennant = Sprite.pennant[0].node(z: 5.2), star = Sprite.starHit.node(z: 5.1)
-    private var time: Double, squash = Spring(1, frequency: 4.2, damping: 0.32), slap = Spring(0, frequency: 5, damping: 0.25), glow = Spring(0, frequency: 3, damping: 0.7), lean = Spring(0, frequency: 6, damping: 0.2)
-    private var before: Kitchen.Patty.Stage?, leaving = 0.0
+    /// What can be heard and felt here, said in the frame of contact.
+    enum Cue { case drop, press, smash, scrape, slap, toss, ash }
+    let node = SKNode(), flag: Flagpole
+    /// The hands lie over all four places.
+    let hands = [CookHand(), CookHand()]
+    var cue: (Cue) -> Void = { _ in }
+    private let shadow = Sprite.meatShadow.node(z: 1), meat = Sprite.meatRaw.node(z: 2), crust = Sprite.meatSear.node(z: 2.1), fat = Sprite.sizzle[0].node(z: 2.2)
+    private let steam = Sprite.steam[0].node(at: CGPoint(x: 0, y: 36), z: 8), fume = Sprite.smoke[0].node(at: CGPoint(x: 0, y: 30), z: 8.1)
+    private var time: Double, squash = Spring(1, frequency: 4.4, damping: 0.26), lean = Spring(0, frequency: 6, damping: 0.18), hop = Faller(gravity: 2600, bounce: 0.3), nextHop = 0.0
+    private var hot = Spring(0, frequency: 1.2, damping: 1), sooty = Spring(0, frequency: 1.2, damping: 1)
+    private var stage: Kitchen.Patty.Stage?, last = -1.0, age = 0.0, ghost: (picture: Sprite, left: Double)?
 
     init(seed: Double) {
-        time = seed
-        for n in [shadow, meat, crust, fat, steam, pole, star, pennant] { node.addChild(n) }
-        star.position = CGPoint(x: 91, y: 43)
+        time = seed; flag = Flagpole(seed: seed)
+        flag.node.position = CGPoint(x: 116, y: -34); flag.node.zPosition = 5
+        for n in [shadow, meat, crust, fat, steam, fume, flag.node] { node.addChild(n) }
     }
 
     // MARK: Answers to events
 
-    /// The flag has reached the star.
-    func call() { glow.goal = 1; glow.velocity = 14; slap.velocity = 26 }
-    /// The finger came too early or too late.
-    func refuse() { lean.velocity = 5; squash.velocity = 1.6 }
+    /// The flag has reached the star: the patty hops, the cloth cracks.
+    func call() { flag.strike(); hop.speed = 330; nextHop = 0.9 }
+    /// The finger came at the wrong time.
+    func refuse() { lean.velocity = lean.value > 0 ? -9 : 9; squash.velocity -= 2.4 }
+    /// Something heavy has hit the iron elsewhere.
+    func jolt(_ power: Double) { flag.jolt(power); if hop.isDown { hop.speed = 190 * power } }
+    /// The hand throws the finished patty off the iron. It is seen here until it flies.
+    func toss(_ beef: Kitchen.Beef) { ghost = (beef.look == .dark ? .meatDark : .meatDone, CookHand.Toss.up); work(.toss); cue(.scrape) }
+    /// Somebody else has taken the patty. It stays for the blink until he has it in his claws.
+    func rob(after: Double) { ghost = (meat.isHidden ? .meatDone : picture, after); hands.forEach { $0.leave() } }
+    private var picture = Sprite.meatRaw
+
+    private func work(_ a: CookHand.Act, slow: Double = 1) { (hands.first(where: \.isFree) ?? hands[0]).start(a, slow: slow) }
+    /// The age of the patty has just passed this mark.
+    private func hits(_ t: Double) -> Bool { last < t && age >= t }
 
     // MARK: Every frame
 
-    func update(_ dt: Double, _ patty: Kitchen.Patty?, _ g: Rules.Griddle) {
-        time += dt
-        for s in [\GriddleSpot.squash, \.slap, \.glow, \.lean] { self[keyPath: s].step(dt) }
-        if patty?.stage != before { changed(to: patty?.stage) }
-        flag(patty, g)
-        leaving = max(0, leaving - dt)
-        hand.isHidden = true; meat.isHidden = patty == nil; shadow.isHidden = patty == nil; crust.isHidden = true; fat.isHidden = true; steam.isHidden = true
-        guard let p = patty else { return }
-        meat.position = .zero; meat.zRotation = lean.value * 0.16; shadow.setScale(1); shadow.alpha = 1
-        switch p.stage {
-        case .pressing: press(p.age / (Double(g.press) / 1000))
-        case .flipping: flip(p.age)
-        case .first, .second: cook(p, g)
-        case .charcoal: meat.show(.meatBurnt); smoke(1)
+    func update(_ dt: Double, _ patty: Kitchen.Patty?, _ g: Rules.Griddle, calm: Bool) {
+        time += dt; squash.step(dt); lean.step(dt); if hop.step(dt), !calm { squash.velocity -= 1.6 }
+        if patty?.stage != stage { stage = patty?.stage; last = -1; if stage == .pressing { work(.press, slow: Double(g.press) / 450); hop = Faller(gravity: 2600, bounce: 0.3) }; if stage == .flipping { work(.flip, slow: Double(g.flip) / 450); cue(.scrape) } }
+        age = patty?.age ?? 0
+        for n in [shadow, meat, crust, fat] { n.isHidden = true }
+        meat.position = .zero; meat.zRotation = 0; meat.alpha = 1; hot.goal = 0; sooty.goal = 0
+        if let p = patty {
+            shadow.isHidden = false; shadow.setScale(1); shadow.alpha = 1; meat.isHidden = false
+            switch p.stage {
+            case .pressing: press(age * 450 / Double(g.press), calm)
+            case .flipping: flip(age * 450 / Double(g.flip), p, calm)
+            case .first, .second: cook(p, g, dt, calm)
+            case .charcoal: burn(calm)
+            }
+        } else if let h = ghost {
+            shadow.isHidden = false; meat.isHidden = false; meat.show(h.picture); squash.goal = 0.9
+            if h.left <= dt { ghost = nil; meat.isHidden = true; shadow.isHidden = true; squash.goal = 1; if hands.contains(where: { $0.act == .toss }) { cue(.toss) } } else { ghost?.left -= dt }
         }
-        meat.xScale = 2 - squash.value; meat.yScale = squash.value
+        if patty != nil { ghost = nil; squash.goal = 1 }
+        meat.xScale *= 1 + (1 - squash.value) * 0.75; meat.yScale *= squash.value; meat.zRotation += lean.value * 0.05
         crust.position = meat.position; crust.zRotation = meat.zRotation; crust.xScale = meat.xScale; crust.yScale = meat.yScale
-        if leaving > 0 { let t = 1 - leaving / 0.16; hand.isHidden = false; hand.show(Sprite.spatulaFlip[4]); hand.position = CGPoint(x: node.position.x - 150 * t, y: node.position.y - 110 * t); hand.alpha = 1 - t * t }
+        raise(flagOf(patty, g), dt, calm); vapour(dt)
+        for h in hands { h.update(dt, at: node.position, calm: calm) }
+        last = age
     }
-    private func changed(to s: Kitchen.Patty.Stage?) {
-        if before == .pressing, s == .first { squash.value = 0.78; squash.velocity = 2; leaving = 0.16 }
-        if before == .flipping, s == .second { squash.value = 0.7; squash.velocity = 3; leaving = 0.16 }
-        if s != .first, s != .second { glow.goal = 0 }
-        before = s
-    }
-    /// A ball drops, the turner comes down on it. `t` 0...1.
-    private func press(_ t: Double) {
-        if t < 0.26 { let f = t / 0.26; meat.show(.meatBall); meat.position.y = 210 * (1 - f * f); shadow.setScale(0.5 + 0.5 * f); shadow.alpha = f; return }
-        meat.isHidden = true; shadow.isHidden = true
-        hand.isHidden = false; hand.alpha = 1; hand.position = node.position
-        hand.show(Sprite.spatulaPress[t < 0.4 ? 0 : t < 0.52 ? 1 : t < 0.88 ? 2 : 3])
-    }
-    /// The hand throws the patty up; it turns over and slaps down 0.42 s after the tap.
-    private func flip(_ age: Double) {
-        let t = Ease.clamp((age - 0.08) / 0.34), up = 4 * t * (1 - t)
-        meat.show(Sprite.meatFlip[min(4, Int(t * 5))]); meat.position.y = 170 * up
-        shadow.setScale(1 - 0.35 * up); shadow.alpha = 1 - 0.5 * up
-        hand.isHidden = age > 0.42; hand.alpha = 1; hand.position = node.position; hand.show(Sprite.spatulaFlip[min(4, Int(age * 12))])
-    }
-    private func cook(_ p: Kitchen.Patty, _ g: Rules.Griddle) {
-        let side = Double(g.side) / 1000, f = p.age / side, isFirst = p.stage == .first
-        let late = isFirst ? Ease.ramp(p.age, side + 0.6, side + Double(g.dark) / 1000) : Ease.ramp(p.age, side + Double(g.rest) / 1000, side + Double(g.burnt) / 1000)
-        meat.show(late > 0 ? (isFirst ? .meatSear : .meatDone) : isFirst ? .meatRaw : .meatTurned)
-        crust.isHidden = false; crust.show(late > 0 ? .meatDark : isFirst ? .meatSear : .meatDone); crust.alpha = late > 0 ? min(1, late * 1.6) : Ease.ramp(f, 0.35, 0.86)
-        fat.isHidden = false; fat.show(Sprite.sizzle[Int(time * 12) % 4]); fat.alpha = 0.55 + 0.45 * Ease.ramp(f, 0.1, 0.7)
-        if late > 0.5 { smoke(late) } else if f > 0.45 { steam.isHidden = false; steam.show(Sprite.steam[Int(time * 6) % 4]); steam.setScale(1); steam.alpha = 0.85 * Ease.ramp(f, 0.45, 0.8) }
-    }
-    private func smoke(_ strength: Double) { steam.isHidden = false; steam.show(Sprite.smoke[Int(time * 8) % 4]); steam.alpha = Ease.ramp(strength, 0.45, 0.8); steam.setScale(0.8 + 0.2 * strength) }
-    /// The pennant climbs to the star, waits there as long as nothing is lost, then goes on to the top of the pole.
-    private func flag(_ p: Kitchen.Patty?, _ g: Rules.Griddle) {
-        var level = 0.0
-        if let p, p.stage == .first || p.stage == .second {
-            let side = Double(g.side) / 1000, hold = Double(p.stage == .first ? g.perfect : g.rest) / 1000, end = Double(p.stage == .first ? g.dark : g.burnt) / 1000
-            level = 0.66 * min(1, p.age / side) + 0.34 * Ease.ramp(p.age, side + hold, side + end)
-            if p.age > side + hold { glow.goal = 0 }
+
+    /// A ball of meat drops onto the iron and is smashed flat. While the hand presses, the meat is part of its picture.
+    private func press(_ t: Double, _ calm: Bool) {
+        typealias P = CookHand.Press
+        if hits(P.drop) { cue(.drop) }; if hits(P.touch) { cue(.press) }; if hits(P.smash) { cue(.smash) }
+        if t < P.drop {
+            let f = t / P.drop, near = calm ? 1 : f * f
+            meat.show(.meatBall); meat.position.y = calm ? 0 : 230 * (1 - near) + 8; meat.alpha = calm ? f : min(1, f * 5)
+            meat.xScale = 1 - (calm ? 0 : 0.16 * f); meat.yScale = 1 + (calm ? 0 : 0.24 * f); shadow.setScale(0.35 + 0.65 * near); shadow.alpha = near; squash.jump(to: 1)
+        } else if t < P.touch {
+            let k = calm ? 1 : 0.66 + 0.24 * (t - P.drop) / (P.touch - P.drop); meat.show(.meatBall); meat.yScale = k; meat.xScale = 1 + (1 - k) * 0.8
+        } else {
+            meat.isHidden = true; shadow.isHidden = true; meat.setScale(1); squash.jump(to: calm ? 1 : 0.8); squash.velocity = calm ? 0 : 1.5
         }
-        pennant.position = CGPoint(x: 116, y: -34 + 24 + 80 * level)
-        pennant.show(Sprite.pennant[Int(time * (level > 0 ? 9 : 4)) % 4]); pennant.zRotation = slap.value * 0.09 - (level > 0 ? 0 : 0.5); pennant.xScale = 1 + abs(slap.value) * 0.05
-        let g = max(0, glow.value); star.isHidden = g < 0.02; star.alpha = min(1, g); star.setScale((0.4 + 0.6 * g) * (1 + 0.06 * sin(time * 16) * g))
+    }
+    /// The hand slides under the patty and throws it up; it turns over and slaps down on its raw side.
+    private func flip(_ t: Double, _ p: Kitchen.Patty, _ calm: Bool) {
+        typealias F = CookHand.Flip
+        meat.setScale(1)
+        if hits(F.slap) { squash.jump(to: calm ? 1 : 0.6); cue(.slap) }
+        if t < F.up {
+            let k = t / F.up; meat.show(p.firstLook == .pale ? .meatRaw : .meatSear); squash.jump(to: 1 - 0.1 * k)
+            meat.position = CGPoint(x: 5 * k, y: -7 * k); meat.zRotation = -0.05 * k
+        } else if t < F.slap {
+            let k = (t - F.up) / (F.slap - F.up), up = 4 * k * (1 - k); squash.jump(to: 1)
+            meat.show(Sprite.pattyTurn[min(11, Int(k * 12))]); meat.position = CGPoint(x: 8 + 14 * sin(k * .pi), y: (calm ? 40 : 188) * up)
+            let long = calm ? 0 : 0.16 * abs(1 - 2 * k); meat.xScale = 1 - long * 0.5; meat.yScale = 1 + long
+            shadow.setScale(1 - 0.42 * up); shadow.alpha = 1 - 0.55 * up
+        } else { meat.show(.meatTurned) }
+        tint(p)
+    }
+    /// It sizzles. Brown creeps over it until the star, then it gets darker the longer it is forgotten.
+    private func cook(_ p: Kitchen.Patty, _ g: Rules.Griddle, _ dt: Double, _ calm: Bool) {
+        let side = Double(g.side) / 1000, f = age / side, isFirst = p.stage == .first
+        let free = side + Double(g.perfect + (isFirst ? 0 : g.rest)) / 1000, late = Ease.ramp(age, free, side + Double(isFirst ? g.dark : g.burnt) / 1000)
+        let base: Sprite = late > 0 ? (isFirst ? .meatSear : .meatDone) : isFirst ? .meatRaw : .meatTurned, over: Sprite = late > 0 ? .meatDark : isFirst ? .meatSear : .meatDone
+        picture = late > 0.5 ? .meatDark : f > 0.6 ? (isFirst ? .meatSear : .meatDone) : base
+        let shake = calm ? 0 : 0.7 + 1.9 * late, brown = Ease.ramp(f, 0.3, 0.84)
+        meat.show(base); meat.position = CGPoint(x: shake * sin(time * 41), y: hop.height + shake * 0.6 * sin(time * 53))
+        meat.xScale = 1.03 - 0.05 * min(1, f); meat.yScale = 0.97 + 0.06 * min(1, f); shadow.setScale(1 - hop.height / 200)
+        crust.isHidden = false; crust.show(over); crust.alpha = late > 0 ? min(1, late * 1.5) : brown * brown * (3 - 2 * brown)
+        fat.isHidden = hop.height > 3; fat.show(Sprite.sizzle[Int(time * 12) % 4]); fat.alpha = 0.5 + 0.5 * Ease.ramp(f, 0.05, 0.6)
+        hot.goal = late > 0.3 ? 0 : Ease.ramp(f, 0.42, 0.75) * 0.9; sooty.goal = late > 0 ? 0.45 + 0.55 * late : 0
+        // on time: an invitation every now and then
+        if f >= 1, late == 0 { nextHop -= dt; if nextHop <= 0, !calm { hop.speed = 240; nextHop = 0.95 } }
+        if isFirst || late > 0 { meat.colorBlendFactor = 0 } else { tint(p) }
+    }
+    /// A first side that stayed on too long stays black after the flip.
+    private func tint(_ p: Kitchen.Patty) {
+        let isDark = p.firstLook == .dark; meat.color = SKColor(red: 0.5, green: 0.44, blue: 0.46, alpha: 1); meat.colorBlendFactor = isDark ? 1 : 0
+    }
+    /// Charcoal glows for a moment, then it crumbles.
+    private func burn(_ calm: Bool) {
+        meat.show(.meatBurnt); meat.colorBlendFactor = 0; meat.setScale(1); sooty.goal = 1
+        if last < 0 { squash.jump(to: calm ? 1 : 1.3) }
+        let end = Ease.ramp(age, 0.98, 1.2); if hits(0.98) { cue(.ash) }
+        meat.yScale = 1 - 0.75 * end; meat.xScale = 1 + 0.12 * end; meat.alpha = 1 - Ease.ramp(end, 0.5, 1); shadow.alpha = 1 - end
+        meat.position.x = calm ? 0 : sin(time * 60) * 2.2 * (1 - end)
+    }
+    /// How far the flag has to be: to the star exactly with the kitchen; it waits there as long as nothing is lost, then goes on to the top.
+    private func flagOf(_ p: Kitchen.Patty?, _ g: Rules.Griddle) -> (level: Double, mood: Flagpole.Mood) {
+        guard let p, p.stage == .first || p.stage == .second else { return (0, .rests) }
+        let side = Double(g.side) / 1000, isFirst = p.stage == .first, free = side + Double(g.perfect + (isFirst ? 0 : g.rest)) / 1000, end = side + Double(isFirst ? g.dark : g.burnt) / 1000
+        let late = Ease.ramp(p.age, free, end)
+        return (Flagpole.star * min(1, p.age / side) + (1 - Flagpole.star) * late, late > 0 ? .warns : p.age >= side ? .calls : .climbs)
+    }
+    private func raise(_ f: (level: Double, mood: Flagpole.Mood), _ dt: Double, _ calm: Bool) { flag.update(dt, level: f.level, mood: f.mood, calm: calm) }
+    private func vapour(_ dt: Double) {
+        hot.step(dt); sooty.step(dt)
+        steam.isHidden = hot.value < 0.02; steam.alpha = hot.value; steam.show(Sprite.steam[Int(time * 6) % 4]); steam.position.y = 36 + hop.height
+        fume.isHidden = sooty.value < 0.02; fume.alpha = min(1, sooty.value); fume.show(Sprite.smoke[Int(time * 8) % 4]); fume.setScale(0.62 + 0.38 * sooty.value)
     }
 }

@@ -9,7 +9,7 @@ final class LastRoom: Button {
     init(_ code: String, services: any Services, action: @escaping @MainActor () -> Void) {
         let digits = code.prefix(3) + " " + code.suffix(3)
         hint = Lettering(services.say(Say.Title.meet), size: 25, color: Palette.foam, outline: (Palette.ink, 4), wrap: 430)
-        let paper = Sprite.ferryTicket.node(at: CGPoint(x: 0, y: -104)), head = Lettering(services.say(Say.Title.last), size: 38, color: Palette.navy, maxWidth: 200), number = Lettering(String(digits), size: 70, color: Palette.ink, face: .digit, maxWidth: 290)
+        let paper = Sprite.ferryTicket.node(at: CGPoint(x: 0, y: -104)), head = Lettering(services.say(Say.Title.last), size: 38, color: Palette.navy, face: .hand, maxWidth: 200), number = Lettering(String(digits), size: 70, color: Palette.ink, face: .digit, maxWidth: 290)
         head.node.position = CGPoint(x: -44, y: -48); number.node.position = CGPoint(x: -44, y: -122); hint.node.position = CGPoint(x: 0, y: -222)
         for n in [paper, head.node, number.node, hint.node] { hang.addChild(n) }; [head.node, number.node, hint.node].forEach { $0.zPosition = 1 }
         let face = SKNode(); face.addChild(hang)

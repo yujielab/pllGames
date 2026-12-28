@@ -10,7 +10,7 @@ final class ArrowSign: Button {
     init(_ text: String, _ look: Look, seed: Double, calm: Bool, action: @escaping @MainActor () -> Void) {
         self.look = look; self.seed = seed; self.calm = calm; angle = Spring(look.tilt, frequency: 1.5, damping: 0.13)
         let board = look.board.node(at: CGPoint(x: -look.nail.x, y: -look.nail.y))
-        let word = Lettering(text, size: look.size, color: look.text, outline: (look.rim, look.size * 0.085), shadow: (look.rim, CGVector(dx: look.size * 0.05, dy: -look.size * 0.07)), maxWidth: look.room)
+        let word = Lettering(text, size: look.size, color: look.text, face: .hand, outline: (look.rim, look.size * 0.05), shadow: (look.rim, CGVector(dx: look.size * 0.05, dy: -look.size * 0.07)), maxWidth: look.room)
         word.node.position = CGPoint(x: look.shift - look.nail.x, y: -look.nail.y - 2); word.node.zPosition = 1
         hinge.position = look.nail; hinge.addChild(board); hinge.addChild(word.node)
         let face = SKNode(); face.addChild(hinge)

@@ -98,6 +98,10 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
   ex.boot(size[0], size[1], ...safe)
   S.resize = (w, h, s) => { fit(w, h); ex.resize(w, h, ...s) }
   S.pointer = (phase, id, x, y) => ex.pointer(phase, id, x, y, S.time)
+  /** Screen, buttons and the whole match as an object, see Game/Sources/CuvenGame/Probe.swift. */
+  S.state = () => JSON.parse(text(ex.alloc(), ex.probe()))
+  /** Like step, but calls `think` before every frame and paints only every n-th one: for test players. */
+  S.play = async (seconds, think, paint = 0) => { let worst = 0; for (let left = Math.max(1, Math.round(seconds * 60)), n = 0; left-- > 0; n++) { S.time += 1 / 60; for (const f of S.queue.splice(0)) f(); if (think() === false) return worst; const t = performance.now(); ex.tick(S.time, paint && n % paint === 0 ? 1 : 0); worst = Math.max(worst, performance.now() - t); if (n % 240 === 239) await new Promise((r) => setTimeout(r)) } return worst }
   /** Moves time on in frames of 1/60 s; paints only the last one. */
   S.step = async (seconds) => { let left = Math.max(1, Math.round(seconds * 60)); while (left-- > 0) { S.time += 1 / 60; for (const f of S.queue.splice(0)) f(); ex.tick(S.time, 0) } ex.tick(S.time, 1); const wait = images.filter((i) => i && !i.complete); if (wait.length) { await Promise.all(wait.map((i) => i.ready)); ex.tick(S.time, 1) } }
   S.run = () => { S.running = true; const f = (t) => { if (!S.running) return; S.time = t / 1000; ex.tick(S.time, 1); requestAnimationFrame(f) }; requestAnimationFrame(f) }

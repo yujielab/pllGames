@@ -6,7 +6,7 @@ import { crest, FRAMES } from '../toon/bay/crest.mjs';
 import { shopStage, ledgeStage, SILL } from '../toon/bay/flood.mjs';
 import * as M from '../toon/bay/pieces.mjs';
 import { surge, SURGES, shutter, signRope, glint } from '../toon/bay/surge.mjs';
-import { clip, paper } from '../toon/bay/paint.mjs';
+import { paper } from '../toon/bay/paint.mjs';
 const one = body => () => B.defs() + body(), frame = body => one(() => `<g transform="translate(-315 0)">${body()}</g>`), seq = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => f(i)));
 export const sprites = {
   bay_far: { draw: frame(() => far({ drift: false, boats: false, left: -92 }) + paper(-92, 0, 2350, 1080)), box: [-407, 0, 2350, 1080], k: 1.5, opaque: true },
@@ -25,6 +25,7 @@ export const sprites = {
   ...seq(3, i => [`foam_${i}`, { draw: one(() => M.foamPatch(i)), box: [-230, -40, 460, 110] }]),
   ...seq(6, i => [`splash_${i}`, { draw: one(() => M.splashFrame(i)), box: [-520, -260, 1040, 400] }]),
   ...seq(3, i => [`drop_${i}`, { draw: one(() => M.drop(i)), box: [-24, -28, 48, 52], k: 3 }]),
-  counter: { draw: frame(() => clip('M-92,480H2258V1160H-92Z', counter({ foot: true }))), box: [-407, 480, 2350, 680], k: 1.5 },
+  // only planks and rope: the haze that the brushes leave above the rope fades out, or its end would show as a line over the water
+  counter: { draw: frame(() => `<linearGradient id="ce" gradientUnits="userSpaceOnUse" x1="0" y1="486" x2="0" y2="498"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="cm" maskUnits="userSpaceOnUse" x="-92" y="480" width="2350" height="680"><rect x="-92" y="480" width="2350" height="680" fill="url(#ce)"/></mask><g mask="url(#cm)">${counter({ foot: true })}</g>`), box: [-407, 480, 2350, 680], k: 1.5 },
   awning: { draw: frame(awningTop), box: [-407, -24, 2350, 100], k: 1.5 },
 };

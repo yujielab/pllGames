@@ -1,21 +1,49 @@
 import CuvenCore
 import SpriteKit
 
-/// The small tray where finished patties wait, one on top of the other.
+/// The small steel tray where finished patties wait. The first one in is the first one out: the lowest slips away and the others drop.
 final class WarmTray {
     let node = SKNode()
-    private let tray = Sprite.tray.node(), patties: [SKSpriteNode]
-    private var bounce = Spring(0, frequency: 4, damping: 0.3), shown = 0
+    /// Size of a patty here, compared with one in the burger, and height of one in the pile, art units.
+    static let size = 0.5, floor = 21.0
+    private let body = SKNode(), tray = Sprite.tray.node(), steam = Sprite.steam[0].node(z: 1), patties: [SKSpriteNode]
+    private var tilt = Spring(0, frequency: 4.4, damping: 0.2), dip = Spring(0, frequency: 5, damping: 0.25), warm = Spring(0, frequency: 1.4, damping: 1)
+    private var falls: [Faller], give: [Spring], time = 0.4, coming = 0, shown = 0
 
     init(room: Int) {
-        patties = (0 ..< room).map { Sprite.layerPatty.node(at: CGPoint(x: 0, y: 2 + CGFloat($0) * 21), scale: 0.5, z: CGFloat($0) * 0.1 + 0.1) }
-        node.addChild(tray); patties.forEach { node.addChild($0) }
+        patties = (0 ..< room).map { Sprite.layerPatty.node(z: CGFloat($0) * 0.1 + 0.1) }
+        falls = patties.map { _ in Faller(gravity: 1500, bounce: 0.25) }; give = patties.map { _ in Spring(1, frequency: 5, damping: 0.25) }
+        node.addChild(body); body.addChild(tray); patties.forEach { body.addChild($0) }; body.addChild(steam)
     }
     func layout(_ p: KitchenPlan) { node.position = p.tray.at; node.setScale(p.tray.unit) }
-    func shake() { bounce.velocity = 24 }
-    func update(_ dt: Double, _ beef: [Kitchen.Beef]) {
-        bounce.step(dt); node.zRotation = bounce.value * 0.05
-        if beef.count != shown { shown = beef.count; bounce.velocity = 8 }
-        for (i, n) in patties.enumerated() { n.isHidden = i >= beef.count; if i < beef.count { n.show(Food.patty.layer(beef[i].look)) } }
+
+    /// Height at which the next patty comes to lie, art units.
+    var top: Double { 2 + Self.floor * Double(shown) }
+    /// Patties that lie here or are on their way.
+    var count: Int { shown + coming }
+    /// A patty is on its way; it is seen here when `land` is called.
+    func expect() { coming += 1 }
+    func land() {
+        coming = max(0, coming - 1); dip.velocity -= 130; tilt.velocity += 1.5
+        for i in give.indices where i <= shown { give[i].velocity -= i == shown ? 9 : 4 }
+    }
+    /// The lowest one has left.
+    func pull() { for i in falls.indices { falls[i].height += Self.floor }; tilt.velocity -= 2 }
+    /// No room: it shakes its head.
+    func shake() { tilt.velocity = tilt.value > 0 ? -7 : 7 }
+    /// The top one is gone.
+    func rob() { dip.velocity += 90 }
+
+    func update(_ dt: Double, _ beef: [Kitchen.Beef], calm: Bool, rock: Double) {
+        time += dt; tilt.step(dt); dip.step(dt); warm.goal = beef.count > coming ? 0.75 : 0; warm.step(dt)
+        body.zRotation = calm ? 0 : tilt.value * 0.045 + rock; body.position.y = calm ? 0 : dip.value
+        shown = max(0, beef.count - coming)
+        for (i, n) in patties.enumerated() {
+            if falls[i].step(dt) { give[i].velocity -= 5 }; give[i].step(dt)
+            n.isHidden = i >= shown; guard i < shown else { falls[i].height = 0; falls[i].speed = 0; continue }
+            let q = calm ? 1 : give[i].value; n.show(Food.patty.layer(beef[i].look)); n.position = CGPoint(x: i == 1 ? 3 : 0, y: 2 + Self.floor * Double(i) + (calm ? 0 : falls[i].height))
+            n.yScale = Self.size * q; n.xScale = Self.size * (1 + (1 - q) * 0.6)
+        }
+        steam.isHidden = warm.value < 0.02; steam.alpha = warm.value; steam.setScale(0.62); steam.position = CGPoint(x: 0, y: 12 + Self.floor * Double(max(1, shown))); steam.show(Sprite.steam[Int(time * 6) % 4])
     }
 }

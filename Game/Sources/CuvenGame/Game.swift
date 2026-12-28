@@ -37,7 +37,7 @@ public enum Game {
         case "ready": stage.flow.ready(true)
         case "leave": stage.flow.leave()
         case "back": _ = stage.goBack()
-        case "nodes": stage.services.announce("nodes \(stage.nodeCount)")
+        case "nodes": stage.services.announce("nodes \(stage.nodeCount) \(stage.screen.map { "\(type(of: $0))" } ?? "-") \(stage.sheets.count)")
         case "server": stage.flow.server = w.count > 1 ? w[1] : Flow.home
         case "link": open(w.count > 1 ? w[1] : "", stage)
         case "chef": stage.flow.profile.chefNumber = w.count > 1 ? Int(w[1]) ?? 0 : 0

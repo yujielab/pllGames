@@ -4,6 +4,7 @@ import * as U from '../toon/duelhud/duelhud.mjs';
 import { star } from '../toon/duelhud/parts.mjs';
 import { at } from '../lib/toon.mjs';
 import { SET } from '../toon/duelhud/iconset.mjs';
+import * as T from '../toon/duelhud/speech.mjs';
 const box = (w, h = w, x = 0, y = 0) => [x - w / 2, y - h / 2, w, h], one = (draw, b, o = {}) => ({ draw, box: b, ...o });
 const seq = (name, n, draw, b, o) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${name}_${i}`, one(() => draw(i), b, o)]));
 const BTN = box(480, 180);
@@ -22,12 +23,14 @@ export const sprites = {
   // boards
   ...Object.fromEntries(['coral', 'sea', 'cream'].flatMap(c => [[`sign_${c}`, one(() => P.signBoard(c), BTN)], [`sign_${c}_down`, one(() => P.signBoard(c, true), BTN)]])),
   paper: one(() => P.paperSheet(), box(780, 580)), card: one(() => P.plainCard(), box(480, 360)),
+  // paper that talks: balloon (caps 60) with a loose tail, the note for newcomers, page dots
+  balloon: one(() => T.balloon(), box(380, 260)), balloon_tail: one(T.tail, box(180, 180)), note: one(T.note, [-150, -60, 300, 230]), dot_on: one(() => T.dot(true), box(60), { k: 3 }), dot_off: one(() => T.dot(false), box(60), { k: 3 }),
   field: one(() => P.digitField(), box(150, 170)), field_on: one(() => P.digitField(true), box(150, 170)), key: one(() => P.roundKey(), box(160)), key_down: one(() => P.roundKey(true), box(160)),
   plate_mine: one(() => P.namePlate(true), box(250, 140)), plate_his: one(() => P.namePlate(false), box(250, 140)), switch_on: one(() => P.slider(true), box(140, 90)), switch_off: one(() => P.slider(false), box(140, 90)),
   // icons
   ...Object.fromEntries(Object.entries(SET).map(([n, draw]) => [`icon_${n}`, one(draw, box(110), { k: 2.5 })])),
   // prizes and paper
-  stamp_ready: one(() => at(0, 0, 0, .66, P.stampFrame()), box(240, 100), { k: 3 }), stamp_red: one(() => at(0, 0, 0, .66, P.stampFrame('#D93636')), box(240, 100), { k: 3 }),
+  stamp_ready: one(() => at(0, 0, 0, .66, P.stampFrame()), box(240, 100), { k: 3 }), stamp_red: one(() => at(0, 0, 0, .66, P.stampFrame('#D93636')), box(240, 100), { k: 3 }), stamp_blue: one(() => at(0, 0, 0, .66, P.stampFrame('#1F5FA8')), box(240, 100), { k: 3 }),
   ribbon: one(() => at(0, 0, 0, .66, P.ribbon()), box(680, 380), { k: 2.4 }), ribbon_grey: one(() => at(0, 0, 0, .66, P.ribbon(true)), box(680, 380), { k: 2.4 }),
   medal: one(P.medal, box(160, 240)), ...seq('confetti', 6, P.confetti, box(80)), ray_burst: one(() => P.rayBurst(715), box(1240), { k: 1.25 }),
 };

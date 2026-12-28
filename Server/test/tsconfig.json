@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "es2024", "lib": ["es2024"], "module": "nodenext", "moduleResolution": "nodenext", "resolveJsonModule": true,
+    "types": ["node"], "strict": true, "erasableSyntaxOnly": true, "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true
+  },
+  "include": ["*.ts", "../src/protocol.ts", "../src/rules.ts", "../src/match.ts"]
+}

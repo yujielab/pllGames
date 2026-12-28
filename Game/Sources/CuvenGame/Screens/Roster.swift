@@ -14,7 +14,7 @@ public final class RosterScreen: Screen {
     public override func build() {
         isCalm = services.reduceMotion || flow.profile.isCalm; chosen = flow.profile.chef
         backdrop = Backdrop(.roster, services: services); addChild(backdrop.node); backdrop.stage.addChild(wall)
-        head = SKNode(); let word = Lettering(services.say(Self.title), size: 74, color: Palette.navy, maxWidth: 440); word.node.position = CGPoint(x: -8, y: 4); word.node.zPosition = 1; head.addChild(Sprite.headlineCream.node()); head.addChild(word.node); wall.addChild(head)
+        head = SKNode(); let word = Lettering(services.say(Self.title), size: 74, color: Palette.navy, face: .hand, maxWidth: 440); word.node.position = CGPoint(x: -8, y: 4); word.node.zPosition = 1; head.addChild(Sprite.headlineCream.node()); head.addChild(word.node); wall.addChild(head)
         for (i, (c, tilt)) in Self.order.enumerated() {
             let p = Poster(c, tilt: tilt, services: services, calm: isCalm) { [weak self] in self?.pick(c) }
             add(p, to: wall); posters.append(p); p.enter(after: 0.15 + 0.08 * Double(i)); p.isChosen = c == chosen

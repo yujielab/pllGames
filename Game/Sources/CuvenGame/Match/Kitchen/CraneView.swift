@@ -1,65 +1,119 @@
 import CuvenCore
 import SpriteKit
 
-/// Trolley on its rail, rope, hook and what hangs in it. The load is always exactly where the rules say; the rope follows.
+/// Trolley on its rail, rope, hook and what hangs in it. A load is always exactly where the rules say; rope, trolley and hook follow it.
+/// Units: art units of the crane, y up, origin = the rail above the middle of the burger.
 final class CraneView {
-    /// The rail lies behind the bell, the rest in front of the burger.
+    /// The rail lies behind the bell, the rest in front of it.
     let rail = Slices(.rail, base: CGSize(width: 700, height: 40), caps: 70), node = SKNode()
-    private let trolley = Sprite.trolley.node(z: 3), rope = Sprite.rope.node(z: 1), hook = Sprite.hook.node(z: 2), load = Sprite.loadLettuce.node(z: 2.1), front = Sprite.hookFront.node(z: 2.2)
-    private var tilt = Spring(0, frequency: 2.4, damping: 0.18), height = Spring(-120, frequency: 3.2, damping: 0.55), x = Spring(0, frequency: 3, damping: 0.4)
-    private var plan: KitchenPlan?, food: Food?, fallen = 0.0, from = CGPoint.zero
-    /// Position of the load in window points.
-    private(set) var point = CGPoint.zero
+    private let rope = RopeLine(), trolley = Sprite.trolley.node(z: 3), hook = Sprite.hook.node(z: 2), load = Sprite.loadLettuce.node(z: 2.1), front = Sprite.hookFront.node(z: 2.2), stream = Sprite.drop[0].node(z: 2.05)
+    /// Trolley, height of the platform, the free hook, tilt of the hook against its rope, tilt of the trolley.
+    private var car = Spring(0, frequency: 5.5, damping: 0.62), low = Spring(-300, frequency: 3.4, damping: 0.62), free = Spring(0, frequency: 1.2, damping: 0.1), lag = Spring(0, frequency: 3.2, damping: 0.28), nod = Spring(0, frequency: 5, damping: 0.3)
+    private var at = CGPoint(x: 0, y: -300), speed = CGVector.zero, time = 0.0, plan: KitchenPlan?
+    /// Where the food was taken from, where the hook was then, and whether the food has reached it.
+    private var from = CGPoint.zero, start = CGPoint.zero, isCaught = false, held: Food?
+    var cue: (Cue) -> Void = { _ in }
+    enum Cue { case caught(Food) }
 
-    init() { for n in [rope, trolley, hook, load, front] { node.addChild(n) } }
+    /// Below the ring of the hook lies the platform; the rope leaves the trolley here; the ring never comes nearer to the rail than this.
+    private static let platform = 152.0, exit = -60.0, shortest = -80.0
+    /// Share of the way over which the hook runs to meet the food, and part of the carrying time after which it has it.
+    private static let reach = 0.42, meets = 0.46
+
+    init() { for n in [rope.node, trolley, hook, load, front, stream] { node.addChild(n) }; rope.node.zPosition = 1; load.isHidden = true; stream.isHidden = true }
     func layout(_ p: KitchenPlan) {
         plan = p; node.position = p.crane.at; node.setScale(p.crane.unit)
         rail.position = CGPoint(x: (p.rail.lowerBound + p.rail.upperBound) / 2, y: p.crane.at.y); rail.setScale(p.crane.unit)
         rail.resize(width: (p.rail.upperBound - p.rail.lowerBound) / p.crane.unit)
     }
-    /// A crate was pressed: the food jumps from there onto the hook.
-    func pick(_ f: Food, from p: CGPoint) { food = f; from = p }
 
-    func update(_ dt: Double, _ k: Kitchen, top: Double) {
-        guard let plan else { return }
-        let u = plan.crane.unit, burger = plan.board.unit
-        let limit = Double(plan.board.at.y + CGFloat(top + 34) * burger - plan.crane.at.y) / Double(u) + 180      // the platform stays above the stack
-        height.goal = min(-78, max(limit, -210)); height.step(dt)
-        let w = BurgerView.width * Double(burger / u); var want = 0.0, trolleyX = 0.0
-        if let l = k.load, l.stage != .falling {
-            let t = Ease.clamp(l.age / (Double(k.rules.crane.carry) / 1000))
-            want = l.offset / 100 * w
-            if l.stage == .carrying { let away = Double(from.x - plan.crane.at.x) / Double(u) * 0.35 * (1 - Ease.out(t)); want = want * t + away; trolleyX = away }
-            x.value = want; x.velocity = 0
-        } else { x.goal = 0; x.step(dt); want = x.value }
-        let ring = height.value, reach = -ring - 60 + 152
-        tilt.goal = asin(max(-0.8, min(0.8, (want - trolleyX) / reach))); tilt.step(dt)
-        let a = tilt.goal * 0.8 + tilt.value * 0.2, rx = want - 152 * sin(a), ry = ring + 152 * (1 - cos(a)) * 0.5
-        hook.position = CGPoint(x: rx, y: ry); hook.zRotation = a; front.position = hook.position; front.zRotation = a
-        trolley.position.x = trolleyX
-        let dx = rx - trolleyX, dy = ry + 60, len = hypot(dx, dy)
-        rope.position = CGPoint(x: trolleyX, y: -60); rope.yScale = max(0.02, len / 200); rope.zRotation = atan2(dx, -dy)
-        place(k, a, w)
-        point = CGPoint(x: node.position.x + load.position.x * u, y: node.position.y + load.position.y * u)
+    // MARK: What others need to know
+
+    /// The food on the hook as it is seen now, for the fall.
+    var grip: BurgerView.Grip { BurgerView.Grip(at: point, scale: node.xScale, angle: load.zRotation) }
+    /// The platform, in window points.
+    var point: CGPoint { CGPoint(x: node.position.x + at.x * node.xScale, y: node.position.y + at.y * node.yScale) }
+
+    // MARK: Things that happen
+
+    /// A crate was pressed: the food jumps from there, the hook runs to meet it.
+    func pick(_ f: Food, from p: CGPoint) { held = f; from = local(p); start = at; isCaught = false; if car.velocity == 0 { nod.velocity = from.x > 0 ? -3 : 3 } }
+    /// The load is taken off without falling. Its picture and place are handed over.
+    func drop() -> (node: SKSpriteNode, at: CGPoint)? {
+        guard let f = held else { return nil }
+        let n = f.load.node(scale: node.xScale); n.zRotation = load.zRotation; let p = CGPoint(x: node.position.x + load.position.x * node.xScale, y: node.position.y + load.position.y * node.yScale)
+        letGo(); return (n, p)
     }
-    private func place(_ k: Kitchen, _ a: Double, _ w: Double) {
-        guard let l = k.load else { load.isHidden = true; return }
-        load.isHidden = false; load.show(l.food.load())
-        let hang = CGPoint(x: hook.position.x + 152 * sin(a), y: hook.position.y - 152 * cos(a))
+    /// The hook is lighter now and springs up.
+    private func letGo() { held = nil; free.value = Double(at.x); free.velocity = max(-900, min(900, Double(speed.dx))); low.velocity += 620; lag.velocity += speed.dx >= 0 ? 6 : -6; nod.velocity += 2 }
+    private func local(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - node.position.x) / node.xScale, y: (p.y - node.position.y) / node.yScale) }
+
+    // MARK: Every frame
+
+    /// `top` = middle of the stack's upper side and `width` = its drawn width, window points.
+    func update(_ dt: Double, _ k: Kitchen, top: CGPoint, width: CGFloat, calm: Bool, rock: Double) {
         guard let plan else { return }
-        let u = Double(plan.crane.unit)
-        if l.stage == .falling {
-            let goal = Double(plan.board.at.y - plan.crane.at.y) / u + stack * Double(plan.board.unit) / u, f = l.fall * l.fall
-            load.zPosition = 6; load.position = CGPoint(x: l.offset / 100 * w, y: Ease.mix(start, goal, f)); load.zRotation = 0
-            load.setScale(Ease.mix(1, 1.19 * Double(plan.board.unit) / u, f)); return
+        time += dt
+        let bun = Double(width / node.xScale), stack = Double(local(top).y), l = k.load.flatMap { $0.stage == .falling ? nil : $0 }
+        low.goal = min(Self.shortest - Self.platform, max(stack + (l?.food.isSauce == true ? 104 : 92), -430)) - (k.isStunned ? 14 : 0)
+        low.step(dt); if low.value > Self.shortest - Self.platform + 12 { low.value = Self.shortest - Self.platform + 12; low.velocity = min(0, low.velocity) }
+        if l == nil, held != nil { letGo() }
+        let old = at
+        if let l { carry(l, k, bun, plan, dt) } else {
+            free.goal = calm ? 0 : 5 * sin(time * 0.83) + 3 * sin(time * 1.9) + rock * 700; free.step(dt); car.goal = 0; at = hang(free.value)
         }
-        load.zPosition = 2.1; load.position = hang; load.zRotation = a; load.setScale(1); start = Double(hang.y)
-        if l.stage == .carrying {
-            let t = Ease.clamp(l.age / 0.16), p = CGPoint(x: Double(from.x - plan.crane.at.x) / u, y: Double(from.y - plan.crane.at.y) / u)
-            load.position = CGPoint(x: Ease.mix(Double(p.x), Double(hang.x), t), y: Ease.mix(Double(p.y), Double(hang.y), t) + 120 * 4 * t * (1 - t) * 0.5); load.setScale(0.5 + 0.5 * t)
+        car.step(dt); nod.goal = max(-0.12, min(0.12, -car.velocity * 0.00016)); nod.step(dt)
+        if dt > 0 { speed = CGVector(dx: Double(at.x - old.x) / dt, dy: Double(at.y - old.y) / dt) }
+        lag.goal = calm ? 0 : max(-0.3, min(0.3, -Double(speed.dx) * 0.00042)) + (k.isStunned ? 0.3 : 0); lag.step(dt)
+        draw(l, k, calm)
+    }
+    /// The point below the trolley that a pendulum reaches when it is this far out.
+    private func hang(_ x: Double) -> CGPoint {
+        let long = Self.exit - low.value, s = max(-0.85, min(0.85, (x - car.value) / long)); return CGPoint(x: x, y: Self.exit - long * (1 - s * s).squareRoot())
+    }
+    private func carry(_ l: Kitchen.Load, _ k: Kitchen, _ bun: Double, _ plan: KitchenPlan, _ dt: Double) {
+        let isBottle = l.food.isSauce, goal = isBottle ? SauceLine.x(l.amount, side: plan.side) * bun : l.offset / 100 * bun
+        let long = Double(k.rules.crane.carry) / 1000, t = l.age / long
+        if l.stage == .carrying, t < 1 {
+            let meet = CGPoint(x: Double(from.x) * Self.reach, y: low.value + 16)
+            if t < Self.meets { let e = Ease.inOut(t / Self.meets); at = CGPoint(x: Ease.mix(start.x, meet.x, e), y: Ease.mix(start.y, meet.y, e)); car.goal = meet.x * 0.9 }
+            else {
+                if !isCaught { isCaught = true; lag.velocity += from.x > 0 ? 5 : -5; low.velocity -= 170; cue(.caught(l.food)) }
+                car.goal = isBottle ? goal : 0
+                let u = (t - Self.meets) / (1 - Self.meets), e = u * u * (3 - 2 * u), end = hang(goal); at = CGPoint(x: Ease.mix(meet.x, end.x, e), y: Ease.mix(meet.y, end.y, e))
+            }
+        } else {
+            // a bottle takes the trolley along; so does a load that waits for the beef where it was let go
+            if !isCaught { isCaught = true; cue(.caught(l.food)) }
+            car.goal = isBottle || l.isReleased ? goal : 0; at = hang(goal)
+            if l.waitsForBeef { at.y += 7 * sin(time * 11) }
         }
     }
-    private var start = 0.0
-    /// Height of the stack under the load, art units of the burger.
-    var stack = 0.0
+
+    private func draw(_ l: Kitchen.Load?, _ k: Kitchen, _ calm: Bool) {
+        let long = max(60, Self.exit - Double(at.y)), straight = asin(max(-0.7, min(0.7, (Double(at.x) - car.value) / hypot(long, Double(at.x) - car.value))))
+        let a = straight + lag.value * 0.5 + lag.goal * 0.5, ring = CGPoint(x: Double(at.x) - Self.platform * sin(a), y: min(Double(at.y) + Self.platform * cos(a), Self.shortest + 14))
+        trolley.position.x = car.value; trolley.zRotation = calm ? 0 : nod.value
+        hook.position = ring; hook.zRotation = a; front.position = ring; front.zRotation = a
+        rope.hang(from: CGPoint(x: car.value + 60 * sin(trolley.zRotation), y: Self.exit), to: ring, bow: calm ? 0 : max(-14, min(14, Double(speed.dx) * 0.014)))
+        guard let l else { load.isHidden = true; stream.isHidden = true; return }
+        load.isHidden = false; load.show(l.food.load); load.zRotation = a; load.setScale(1); load.position = CGPoint(x: ring.x + Self.platform * sin(a), y: ring.y - Self.platform * cos(a)); load.zPosition = 2.1
+        let t = l.age / (Double(k.rules.crane.carry) / 1000) / Self.meets
+        if l.stage == .carrying, t < 1 { fly(l.food, t, calm) }
+        if l.stage == .squeezing, !calm { let s = 0.09 * sin(l.amount * 34); load.xScale = 1 - 0.09 + s; load.yScale = 1.05 - s * 0.6 }
+    }
+    /// From the crate into the hook: up in an arc, bottles turn over on their way.
+    private func fly(_ f: Food, _ t: Double, _ calm: Bool) {
+        let meet = CGPoint(x: Double(from.x) * Self.reach, y: low.value + 16), up = 90 + 0.12 * abs(Double(from.x))
+        load.zPosition = 6
+        load.position = CGPoint(x: Ease.mix(from.x, meet.x, t), y: Ease.mix(from.y, meet.y, t) + (calm ? 0 : 4 * up * t * (1 - t)))
+        let s = Ease.mix(f.isSauce ? 0.9 : 0.55, 1, Ease.out(t)), long = calm ? 0 : 0.2 * (1 - t); load.xScale = s * (1 - long * 0.5); load.yScale = s * (1 + long)
+        load.zRotation = f.isSauce ? .pi * (1 - Ease.inOut(t)) : calm ? 0 : (from.x > 0 ? -0.5 : 0.5) * sin(.pi * t)
+    }
+}
+
+/// The path of a nozzle over the burger while the bottle is squeezed: it begins at the end that is nearer to the shelf.
+enum SauceLine {
+    /// In widths of a bun from the middle.
+    static func x(_ amount: Double, side: CGFloat) -> Double { Double(side) * (0.42 - 0.84 * amount) }
 }

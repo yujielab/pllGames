@@ -39,7 +39,7 @@ final class GameController: UIViewController {
         #if DEBUG
         // Launch arguments "-debug <command>;<command>" open a screen in a chosen state, for pictures and tests.
         let words = ProcessInfo.processInfo.arguments
-        if let i = words.firstIndex(of: "-debug") { for c in words[(i + 1)...].joined(separator: " ").split(separator: ";") { Game.debug(String(c), s) } }
+        if let i = words.firstIndex(of: "-debug") { for c in words[(i + 1)...].joined(separator: " ").split(separator: ";") { if c == "facts" { s.put(FactsScreen()); s.screen?.appeared() } else { Game.debug(String(c), s) } } }
         #endif
         if let link { self.link = nil; open(link) }
     }
@@ -48,6 +48,8 @@ final class GameController: UIViewController {
         Game.open(url.absoluteString, stage)
     }
     func active(_ on: Bool) { services.active(on); stage?.active(on); game.isPaused = !on }
+    /// The app has really gone to the background or comes back from there. A banner, a call or the control centre only calls `active`.
+    func asleep(_ on: Bool) { stage?.asleep(on) }
     override func didReceiveMemoryWarning() { super.didReceiveMemoryWarning(); Textures.shared.forget() }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }

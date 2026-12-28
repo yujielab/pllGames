@@ -1,0 +1,22 @@
+{
+  "name": "cuven-hamburger-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "check": "tsc -p src && tsc -p test",
+    "dev": "wrangler dev --local --port 8787 --define __TEST__:true",
+    "test": "node test/run.ts",
+    "measure": "node test/measure.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@types/node": "22.20.8",
+    "@types/ws": "8.18.2",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0",
+    "ws": "8.23.4"
+  }
+}

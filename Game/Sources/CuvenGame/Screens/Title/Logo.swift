@@ -11,7 +11,7 @@ final class Logo {
 
     init(_ s: any Services, calm: Bool) {
         services = s; self.calm = calm
-        let board = Sprite.logoTag.node(at: CGPoint(x: 0, y: -84)), text = Lettering(s.say(Say.Title.name), size: 45, color: Palette.foam, outline: (Palette.hex(0x5A2F16), 4), shadow: (Palette.hex(0x5A2F16), CGVector(dx: 2, dy: -4)), maxWidth: 214)
+        let board = Sprite.logoTag.node(at: CGPoint(x: 0, y: -84)), text = Lettering(s.say(Say.Title.name), size: 45, color: Palette.foam, face: .hand, outline: (Palette.hex(0x5A2F16), 4), shadow: (Palette.hex(0x5A2F16), CGVector(dx: 2, dy: -4)), maxWidth: 214)
         text.node.position = CGPoint(x: 1, y: -85); text.node.zRotation = -0.018; text.node.zPosition = 1
         tag.addChild(board); tag.addChild(text.node); tag.position = CGPoint(x: 20, y: -196)
         word.addChild(Sprite.logo.node(z: 2)); word.addChild(tag); node.addChild(word); node.isHidden = true
