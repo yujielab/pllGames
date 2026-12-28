@@ -1,6 +1,8 @@
 name: Lab
+# Runs when the experiment itself changes.
 on:
-  workflow_dispatch:
+  push:
+    paths: ['.github/lab.sh', '.github/workflows/lab.yml']
 permissions:
   contents: read
 env:
