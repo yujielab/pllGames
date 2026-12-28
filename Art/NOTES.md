@@ -231,7 +231,7 @@ All positions are x, y in the 1536 x 1080 frame, y down. Rotation is clockwise d
 - ferry_ticket 768,944 (-2). From its centre: free paper x -200 to 114, text middle x -44, label middle y -58, digits y -18 to 51.
 
 **Result, back to front**
-- result_bg, wreck 1290,779, X_lose at the same point, wreck_front at the same point, pier 336,1022, X_win 336,1022, scoreboat 800,652, scoreboat_gull 800,652 at 3 to 4 frames a second.
+- result_bg, wreck 1290,779 (the shop, stands still), raft at the same point (its sign, bobs together with the figure on it), X_lose at the same point, wreck_front at the same point, pier 336,1022, X_win 336,1022, score_post 800,652, three times score_board at 800,698 / 781 / 864 (turned -1, .6, -.6 degrees; label middle 104 left, numbers middle 118 right of the point), scoreboat_gull 800,652 at 3 to 4 frames a second.
 - I checked this with the exported keel, cuven and cook losers and the cuven, granny and keel winners; all fit.
 - Player wins: pier and wreck. Player loses: pier_rival and wreck_home.
 - The three boards have their middles at y 698, 781 and 864, turned -1, .6 and -.6, from x 580 to 1020. The blue label part ends at x 816.
@@ -408,3 +408,16 @@ WEAK SPOTS
 - fish_puffed, puddle and hold_ring are single drawings; pulse them in code.
 - The hands have a rolled cuff but no arm.
 - inkball has a thin light rim to show on dark backgrounds.
+
+## Turning things: frames from 3D models (atlas `spin`, models in `Art/three`)
+All frames of one thing share size and anchor. The turn is in the pictures, so do not rotate the node as well. The light comes from the same side as in the flat art.
+
+| pictures | frames | rate | use |
+|---|---|---|---|
+| `patty_turn` | 12 | 20 to 24 a second, once | the flip on the griddle. 0 to 7 show the raw side going up, 8 to 11 the crust coming round |
+| `bun_turn` | 12 | 12 to 16 | the lid that is thrown on or loops through the air |
+| `fall_lettuce` `fall_tomato` `fall_onion` `fall_pickles` `fall_cheddar` `fall_egg` `fall_patty` | 6 each | 10 to 12, once | while a layer falls. Swap to `layer_*` at the same place in the moment it lands, the squash hides the change |
+| `burger_spin` | 24 | 12 | the finished burger turning, for the result and the golden order |
+| `bell_swing` | 9 | forwards and backwards, slowest at both ends | the bell after it was rung; let the swing get smaller |
+| `fish_turn` `buoy_turn` `boot_turn` `spatula_turn` | 8 each | 12 to 16 | things flying through the air |
+| `star_turn` `coin_burger_turn` | 8 each | 12 to 14 | stars and coins, looped |

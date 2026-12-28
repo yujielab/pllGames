@@ -1,0 +1,7 @@
+{
+  "join": [["do", "title"], ["do", "join"], ["wait", "1.2"]],
+  "room": [["do", "room"], ["wait", "2"]],
+  "result_win": [["do", "result win"], ["wait", "5"]],
+  "result_lose": [["do", "result lose"], ["wait", "5"]],
+  "result_draw": [["do", "result draw"], ["wait", "5"]]
+}

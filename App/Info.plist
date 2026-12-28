@@ -48,6 +48,7 @@
 	<true/>
 	<key>UIAppFonts</key>
 	<array>
+		<string>Grandstander-Bold.ttf</string>
 		<string>LilitaOne.ttf</string>
 		<string>ZCOOLKuaiLe.ttf</string>
 		<string>ZCOOLQingKeHuangYou.ttf</string>

@@ -9,15 +9,15 @@ import { cone } from '../../toon/gull/props.mjs';
 export const floatingSign = (home = false) => { const S = new Fig({ contour: 4.5 }), G = new Fig({ contour: 4.5 });
   if (home) { burgerSign(S); G.sub(S, { y: -52, rot: 2, sx: 1, sy: 1.12 }); } else { fishSign(S); G.sub(S, { x: 6, y: 10, rot: -2 }); } return sunk(8, G); };
 export const signWater = (home = false) => at(0, 4, 0, 1, floatLine(home ? 900 : 880, { seed: home ? 5 : 3, color: '#4FAFB0' }));
-// three empty boards nailed to the post. Frame coordinates of lead/result: post top 800, 652
+// The score boards on the mooring post, as two pictures: the game nails three boards to the post and turns them over one by one.
+// Frame coordinates of lead/result: post top 800, 652; ROWS = middle and turn of the three boards.
 export const ROWS = [[698, -1], [781, .6], [864, -.6]];
-export function scoreboard() {
+export function scoreBoard() {
   const w = 440, h = 88, lw = 236, d = K.rpoly([[-w / 2, -h / 2 + 3], [w / 2 - 2, -h / 2 - 2], [w / 2 + 3, h / 2 - 3], [-w / 2 + 3, h / 2 + 1]], 17);
-  const row = ([y, rot]) => { const F = new Fig({ contour: 4, dx: 2, dy: 3 }).part(d, { ...S(CARD, 1.6), shadeOp: .5, w: 4.8, detail: `<path d="M${-w / 2 - 9} -60H${-w / 2 + lw}L${-w / 2 + lw - 16} 0L${-w / 2 + lw} 60H${-w / 2 - 9}Z" fill="${COL.sea}"/><path d="M${-w / 2 + lw} -60L${-w / 2 + lw - 16} 0L${-w / 2 + lw} 60" fill="none" stroke="${INK}" stroke-width="4"/>` });
-    return at(800, y, rot, 1, soft(`<path d="${d}" transform="translate(5 10)" fill="#17355E" opacity=".28"/>`, 7) + F); };
-  const floor = soft(`<path d="M668 934L934 938L1010 968L960 984L690 964Z" fill="#5B4A78" opacity=".34"/>`, 8);
-  return floor + at(800, 652, 0, .71, mooring(420)) + ROWS.map(row).join('');
+  const F = new Fig({ contour: 4, dx: 2, dy: 3 }).part(d, { ...S(CARD, 1.6), shadeOp: .5, w: 4.8, detail: `<path d="M${-w / 2 - 9} -60H${-w / 2 + lw}L${-w / 2 + lw - 16} 0L${-w / 2 + lw} 60H${-w / 2 - 9}Z" fill="${COL.sea}"/><path d="M${-w / 2 + lw} -60L${-w / 2 + lw - 16} 0L${-w / 2 + lw} 60" fill="none" stroke="${INK}" stroke-width="4"/>` });
+  return soft(`<path d="${d}" transform="translate(5 10)" fill="#17355E" opacity=".28"/>`, 7) + F;
 }
+export const scorePost = () => soft(`<path d="M668 934L934 938L1010 968L960 984L690 964Z" fill="#5B4A78" opacity=".34"/>`, 8) + at(800, 652, 0, .71, mooring(420));
 // Nabs on his back, two drawings: 0 = a chip in the beak, eyes on the next one; 1 = chewing with a full cheek, eyes shut, foot up
 export function feast(i = 0) {
   const m = i === 1, F = new Fig({ contour: 3.4, dx: 1.5, dy: 2.2 }), H = frame(-128, -196 + (m ? 5 : 0), m ? -13 : -16, 1);

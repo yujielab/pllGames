@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Cuts the three fonts down to the characters the game uses and writes them to App/Fonts.
+"""Cuts the two Chinese fonts down to the characters the game uses and writes them to App/Fonts. The two Latin fonts are small and stay as they are
+(the licence of Lilita One forbids changed versions under the same name).
 
     python3 Art/fonts.py          needs "pip install fonttools"
     python3 Art/fonts.py --check  only checks that App/Fonts covers every character (no write)
@@ -7,7 +8,7 @@
 Characters come from every string in Game/Sources and App (all non-ASCII characters of the Swift files) plus ASCII and a few signs.
 Text that is not covered would fall back to the system font on the phone, which is ugly but never empty.
 """
-import pathlib, sys
+import pathlib, shutil, sys
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
@@ -26,6 +27,10 @@ for src in sorted((root / "Art/fonts").glob("*.ttf")):
         lost = want - set(TTFont(out, lazy=True).getBestCmap())
         print(src.name, "ok" if not lost else "missing " + "".join(map(chr, sorted(lost))))
         missing += len(lost)
+        continue
+    if not src.name.startswith("ZCOOL"):
+        shutil.copyfile(src, out)
+        print(src.name, "copied")
         continue
     o = subset.Options(layout_features=["*"], name_IDs=["*"], notdef_outline=True, hinting=False)
     font = subset.load_font(str(src), o)

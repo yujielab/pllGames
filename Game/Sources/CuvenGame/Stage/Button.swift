@@ -9,7 +9,8 @@ open class Button: SKNode {
     public var area: CGRect
     public var sound: String? = "ui_tap"
     public var haptic = Haptic.tap
-    public var action: @MainActor () -> Void
+    /// final: the compiler of Xcode 27.2 gives overridable properties of this type two different names, and the app does not link.
+    public final var action: @MainActor () -> Void
     /// What VoiceOver says.
     public var label: String { didSet { accessibilityLabel = label } }
     public internal(set) weak var screen: Screen?

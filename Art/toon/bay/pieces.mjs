@@ -18,10 +18,10 @@ export function seaBack() {                                                     
 }
 export function seaFront() {                                                    // the near swell: a row of short, plump waves, top at y 462, nothing to see below 500 (our counter)
   const L = 189.3, y0 = 484, top = [], r = rng(57); for (let x = A0; x <= A1; x += 8) { const v = (x - A0) / L, n = Math.floor(v), t = v - n, k = .55 + .6 * hash(n), s = t < .62 ? Math.pow(Math.sin(t / .62 * Math.PI / 2), 1.7) : Math.pow(Math.cos((t - .62) / .38 * Math.PI / 2), 1.2); top.push([x, y0 - 21 * s * k]); }
-  const d = poly([...top, [A1, 590], [A0, 590]]), g = grad([[0, '#4CBFCB'], [.16, '#2B9DB6'], [.45, '#1D82A3'], [1, '#1A779A']]); let o = `<g transform="translate(0 -5)" opacity=".5">${blur(P(d, '#1C6D92'), 5, [A0, 420, A1 - A0, 190])}</g>` + g.def + fx('e1', P(d, g.fill)), a = '', f = '', c = [];
+  const d = poly([...top, [A1, 590], [A0, 590]]), g = grad([[0, '#4CBFCB'], [.16, '#2B9DB6'], [.45, '#1D82A3'], [1, '#1A779A']]); let o = `<g transform="translate(0 -5)" opacity=".5">${blur(P(d, '#1C6D92'), 5, [A0, 400, A1 - A0, 210])}</g>` + g.def + fx('e1', P(d, g.fill)), a = '', f = '', c = [];
   for (let i = 0; i < 170; i++) { const u = r(), x = R(r, A0, A1); a += P(flat(x, y0 - 12 + u * 60, R(r, 70, 190), 4 + u * 9, R(r, -3, 3), r, { rag: 1.4, taper: .6, bend: R(r, -5, 2) }), tone(['#8FE4DE', '#46B7C6', '#2391AF', '#156C93'], u * .55 + R(r, 0, .5)), R(r, .4, .7)); }
   for (let n = 0; n < 15; n++) { const k = .55 + .6 * hash(n), x = A0 + n * L + L * .62; c.push([[x - 70, y0 - 9 * k + 1], [x - 36, y0 - 18 * k], [x + 2, y0 - 21 * k], [x + 34, y0 - 15 * k], [x + 58, y0 - 4 * k + 2]]); for (let j = 0; j < 3; j++) f += P(dab(x - 40 + j * 30, y0 + 8 + j * 6, 90 - j * 14, 3.4, r, -2), '#E9FBF5', .75); }
-  return fade(436, 154, o + clip(d, fx('silkH', a) + fx('e1', f)) + c.map((l, n) => foamLine(l, 6 + 5 * hash(n + 9), n + 3)).join(''), [[0, '#fff'], [1, '#fff']]);
+  return fade(410, 180, o + clip(d, fx('silkH', a) + fx('e1', f)) + c.map((l, n) => foamLine(l, 6 + 5 * hash(n + 9), n + 3)).join(''), [[0, '#fff'], [1, '#fff']]);
 }
 
 // ---------- a wave slaps over the back edge of our counter: 0, 0 = middle of the rope, planks below ----------

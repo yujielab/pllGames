@@ -29,9 +29,11 @@ extension Caper {
 /// The clock of one part of a scene. `hits` is true in exactly one frame, for sounds and puffs.
 struct Beat {
     private(set) var now: Double, last: Double
-    init(_ t: Double) { now = t; last = t - 0.0001 }
+    /// Begins a hair before `t`, so that the first step already hits it.
+    init(_ t: Double) { now = t - 0.0001; last = now }
     mutating func step(_ dt: Double) { last = now; now += dt }
-    mutating func jump(to t: Double) { last = min(now, t - 0.0001); now = t }
+    /// Catches up when the clock is behind; the next step passes `t`.
+    mutating func jump(to t: Double) { if now < t { now = t - 0.0001; last = now } }
     func hits(_ t: Double) -> Bool { last < t && now >= t }
 }
 

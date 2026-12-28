@@ -151,7 +151,7 @@ public enum Say {
     }
     public enum Lesson {
         /// step 1
-        public static let smash = Phrase("按住铁板，压一块肉", "Hold the griddle to smash a patty")
+        public static let smash = Phrase("点一下铁板，压一块肉", "Tap the griddle to smash a patty")
         /// step 2
         public static let flip = Phrase("旗子爬到星星，点一下翻面", "Flag at the star? Tap to flip")
         /// step 3
@@ -210,6 +210,8 @@ public enum Say {
         public static let retry = Phrase("再试一次", "Try again")
         /// cream button
         public static let offline = Phrase("先练一局", "Practise offline")
+        /// card: the same room was entered with another device
+        public static let elsewhere = Phrase("你在另一台设备上进了这个房间。", "You have joined this room on another device.")
         /// card
         public static let server = Phrase("码头停电了，我们正在修。过一会儿再来。", "The pier has a power cut. We are fixing our server, please try again later.")
     }

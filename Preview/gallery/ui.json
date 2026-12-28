@@ -1,0 +1,8 @@
+{
+  "title": [["do", "title"], ["wait", "3"]],
+  "settings": [["do", "title"], ["do", "settings"], ["wait", "1.2"]],
+  "help": [["do", "title"], ["do", "help"], ["wait", "1.2"]],
+  "practice": [["do", "title"], ["do", "practice"], ["wait", "1.2"]],
+  "question": [["do", "title"], ["do", "ask"], ["wait", "1.2"]],
+  "roster": [["do", "roster"], ["wait", "2"]]
+}

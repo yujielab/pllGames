@@ -5,6 +5,7 @@ import { counter, awningTop } from '../toon/bay/counter.mjs';
 import { crest, FRAMES } from '../toon/bay/crest.mjs';
 import { shopStage, ledgeStage, SILL } from '../toon/bay/flood.mjs';
 import * as M from '../toon/bay/pieces.mjs';
+import { surge, SURGES, shutter, signRope, glint } from '../toon/bay/surge.mjs';
 import { clip, paper } from '../toon/bay/paint.mjs';
 const one = body => () => B.defs() + body(), frame = body => one(() => `<g transform="translate(-315 0)">${body()}</g>`), seq = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => f(i)));
 export const sprites = {
@@ -17,7 +18,10 @@ export const sprites = {
   ...seq(5, i => [`shop_ledge_${i}`, { draw: one(() => ledgeStage(i)), box: [980, 280, 400, 190], at: SILL }]),
   sea_back: { draw: frame(M.seaBack), box: [-557, 424, 2650, 160], k: 1.5 },
   ...seq(FRAMES, i => [`wave_${i}`, { draw: one(() => crest(i)), box: [-600, -290, 1280, 370] }]),
-  sea_front: { draw: frame(M.seaFront), box: [-557, 440, 2650, 144], k: 1.5 },
+  ...seq(SURGES, i => [`surge_${i}`, { draw: one(() => surge(i)), box: [-380, -170, 760, 220] }]),
+  sign_rope: { draw: one(signRope), box: [-16, -92, 32, 104], k: 3 }, ...seq(2, i => [`glint_${i}`, { draw: () => glint(i), box: [-32, -24, 64, 48], k: 2 }]),
+  shutter: { draw: one(shutter), box: [-160, -192, 320, 210] },
+  sea_front: { draw: frame(M.seaFront), box: [-557, 416, 2650, 168], k: 1.5 },
   ...seq(3, i => [`foam_${i}`, { draw: one(() => M.foamPatch(i)), box: [-230, -40, 460, 110] }]),
   ...seq(6, i => [`splash_${i}`, { draw: one(() => M.splashFrame(i)), box: [-520, -260, 1040, 400] }]),
   ...seq(3, i => [`drop_${i}`, { draw: one(() => M.drop(i)), box: [-24, -28, 48, 52], k: 3 }]),

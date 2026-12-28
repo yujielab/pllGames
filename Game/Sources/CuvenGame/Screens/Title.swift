@@ -11,14 +11,14 @@ public final class TitleScreen: Screen {
 
     public override func build() {
         let calm = services.reduceMotion || flow.profile.isCalm
-        backdrop = Backdrop(.title, services: services); addChild(backdrop.node); addChild(front); front.zPosition = 20
+        backdrop = Backdrop(.title, services: services); addChild(backdrop.node); addChild(front); front.zPosition = 10
         chase = Chase(services, calm: calm); chase.node.zPosition = 2; backdrop.stage.addChild(chase.node)
         post = Signpost(services, calm: calm, screen: self, host: { [weak self] in self?.chase.depart(); self?.flow.openRoom() }, join: { [weak self] in self?.flow.askCode() }, practise: { [weak self] in self?.practise() })
         post.node.zPosition = 30; backdrop.stage.addChild(post.node); post.landed = { [weak self] in self?.thump() }
         logo = Logo(services, calm: calm); front.addChild(logo.node)
-        gear = IconButton(.cog, size: 50, label: services.say(Say.Settings.title)) { [weak self] in self?.flow.settings() }; gear.zPosition = 40; add(gear); gear.setScale(0.001)
-        if let code = flow.profile.lastRoom { let t = LastRoom(code, services: services) { [weak self] in self?.chase.depart(); self?.flow.visit(code) }; t.zPosition = 21; add(t); ticket = t }
-        if !flow.profile.hasPlayed { let b = Bubble(services.say(Say.Title.new), size: 15 * min(1.3, window.grow), width: 200 * window.grow, up: false); b.node.zPosition = 45; addChild(b.node); bubble = b }
+        gear = IconButton(.cog, size: 50, label: services.say(Say.Settings.title)) { [weak self] in self?.flow.settings() }; gear.zPosition = 110; add(gear); gear.setScale(0.001)
+        if let code = flow.profile.lastRoom { let t = LastRoom(code, services: services) { [weak self] in self?.chase.depart(); self?.flow.visit(code) }; t.zPosition = 12; add(t); ticket = t }
+        if !flow.profile.hasPlayed { let b = Bubble(services.say(Say.Title.new), size: 15 * min(1.3, window.grow), width: 200 * window.grow, up: false); b.node.zPosition = 120; addChild(b.node); bubble = b }
         logo.enter(after: 0.12); chase.enter(after: 0.45); post.enter(after: 0.75)
         gear.run(.sequence([.wait(forDuration: 1.15), .pop()]))
     }
@@ -40,6 +40,15 @@ public final class TitleScreen: Screen {
         gear.resize(max(48, 54 * window.grow)); gear.position = window.point(f.maxX - 34 * window.grow, max(f.minY + 34 * window.grow, 40))
         ticket?.place(u, x: (left + logoX - 387) / 2, y: 190, middle: middle)
         let tip = post.below(2); bubble?.node.position = CGPoint(x: middle.x + (x + 14 * k + tip.x * k) * u, y: middle.y + (-452 + tip.y * k) * u)
+    }
+    /// Development only: gag <n> · ticket <code> · played · poke <x> <y> in stage units.
+    func debug(_ w: [String]) {
+        switch w.first {
+        case "gag": chase.begin(gag: Chase.gags[(w.count > 1 ? Int(w[1]) ?? 0 : 0) % Chase.gags.count])
+        case "ticket": flow.profile.lastRoom = w.count > 1 ? w[1] : "482913"; stage.put(TitleScreen())
+        case "played": flow.profile.hasPlayed = true; stage.put(TitleScreen())
+        default: break
+        }
     }
     private func thump() { backdrop.punch(0.5); services.play("press_1", volume: 0.6, rate: 0.8, pan: 0.4); chase.bits.puff(CGPoint(x: Double(post.node.position.x) / chase.node.xScale - 90, y: -470), 1.2, drift: -300); chase.bits.puff(CGPoint(x: Double(post.node.position.x) / chase.node.xScale + 90, y: -470), 1.2, drift: 300) }
 

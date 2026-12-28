@@ -17,13 +17,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: cd Game && swift test
+      - run: apt-get -qq update && apt-get -qq install -y python3-fonttools >/dev/null && python3 Art/fonts.py --check
   build:
     name: Build
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - run: set -o pipefail; xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
+      - run: set -o pipefail; xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO
       - run: du -sh build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app; tar -C build/Build/Products/Debug-iphonesimulator -cf app.tar CuvenHamburger.app
       - uses: actions/upload-artifact@v4
         with: { name: app, path: app.tar, compression-level: 1, retention-days: 3 }

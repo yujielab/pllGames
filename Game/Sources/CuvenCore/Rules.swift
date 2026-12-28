@@ -6,7 +6,9 @@ import Foundation
 
 /// The numbers of `rules/rules.json`. The file is copied into `Rules.generated.swift` by `rules/embed.mjs`; a test compares the two.
 public struct Rules: Codable, Sendable, Equatable {
-    public struct Match: Codable, Sendable, Equatable { public var length, countdown, highTide, knockoutFrom, door: Int }
+    /// `curtain` = from "both ready" until the countdown begins. Before `knockoutFrom` the water stops at `door`. `firstServe`, `serveGap` = faster than
+    /// any hands can be. `settle` = how long the result waits after the final bell for a phone with a slow line.
+    public struct Match: Codable, Sendable, Equatable { public var length, curtain, countdown, highTide, knockoutFrom, door, firstServe, serveGap, settle: Int }
     public struct Orders: Codable, Sendable, Equatable { public var count: Int, sizes: [Int], repeatFrom: Int, toppings, sauces: String, saucePercent, twoPattiesFrom: Int }
     public struct Griddle: Codable, Sendable, Equatable { public var spots, press, side, perfect, good, rest, dark, burnt, flip, tray: Int }
     public struct Crane: Codable, Sendable, Equatable { public var carry, reach, decay, period, fall, neat, fine, wobbly, sauce, undo: Int }
@@ -18,7 +20,8 @@ public struct Rules: Codable, Sendable, Equatable {
         public struct Ink: Codable, Sendable, Equatable { public var window, stays, wipe: Int }
         public struct Wave: Codable, Sendable, Equatable { public var window, hold, rocks: Int }
         public struct Fish: Codable, Sendable, Equatable { public var window, faster, shortest, legs, stun: Int }
-        public var kinds: [String], start, flight, gap, last: Int, gull: Gull, ink: Ink, wave: Wave, fish: Fish
+        /// `last` = no impact in the last ms of the match. `answer` = whoever says nothing for so long after the impact was hit.
+        public var kinds: [String], start, flight, gap, last, answer: Int, gull: Gull, ink: Ink, wave: Wave, fish: Fish
     }
     /// Percent of the usual numbers.
     public struct LifeRing: Codable, Sendable, Equatable { public var perfect, good, reach, window: Int }

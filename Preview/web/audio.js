@@ -1,6 +1,6 @@
 // Sound for the browser version: the same calls as `App/SoundBox.swift`, made with Web Audio. Browsers allow sound only after the first touch.
-const LEVEL = { music_title: .8, music_match: .55, music_rush: .65, music_room: .7, music_win: .9, music_lose: .9, music_draw: .9, music_win_loop: .6, music_lose_loop: .6 }
-const DUCK = new Set(['horn', 'golden_won', 'sink', 'whistle_end'])
+export const LEVEL = { music_title: .8, music_match: .55, music_rush: .65, music_room: .7, music_win: .9, music_lose: .9, music_draw: .9, music_win_loop: .6, music_lose_loop: .6 }
+export const DUCK = new Set(['horn', 'golden_won', 'sink', 'whistle_end'])
 
 export default function sound(state, { url = (name) => `/sounds/${name}.${name.startsWith('music_') ? 'flac' : 'wav'}` } = {}) {
   const ctx = new AudioContext(), effects = ctx.createGain(), music = ctx.createGain(), duck = ctx.createGain(), buffers = new Map(), loops = new Map()

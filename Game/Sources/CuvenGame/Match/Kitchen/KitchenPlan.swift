@@ -7,7 +7,7 @@ struct KitchenPlan {
     struct Stand { var at = CGPoint.zero, unit: CGFloat = 1 }
     /// 1, or -1 for left-handers: griddle, bell and rail are turned over.
     let side: CGFloat
-    let counter: Stand, griddle: Stand, board: Stand, crane: Stand, tray: Stand, bell: Stand, shelf: Stand
+    let griddle: Stand, board: Stand, crane: Stand, tray: Stand, bell: Stand, shelf: Stand
     /// In the order of `Food.crates`.
     let crates: [Stand]
     /// Left and right end of the brass rail.
@@ -15,9 +15,6 @@ struct KitchenPlan {
 
     init(_ l: MatchLayout, _ w: Window) {
         side = l.isMirrored ? -1 : 1
-        let k = w.cover
-        counter = Stand(at: w.point(w.width / 2 - 768 * k, l.counterTop - 505 * k), unit: k)
-
         // The two rows of patties lie 78 above and 94 below the middle of the iron: the border between the touch boxes runs right between them.
         let gx = l.spots.map(\.x).min() ?? 0, gw = 2 * l.spots[0].w, gy = l.spots[0].y, gh = 2 * l.spots[0].h
         let gu = (gw + (l.isRegular ? 12 : 5)) / 550

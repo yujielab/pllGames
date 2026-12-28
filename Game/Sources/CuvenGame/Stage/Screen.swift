@@ -12,6 +12,8 @@ open class Screen: SKNode {
     public private(set) var buttons: [Button] = []
     /// Piece of music of this screen, nil = leave the current one alone.
     open var music: String? { nil }
+    /// Groups of pictures this screen needs (`Sprite.groups`). The curtain stays closed until they are loaded, so that nothing pops in or stutters.
+    open var pictures: [String] { [] }
 
     public override init() { super.init() }
     public required init?(coder aDecoder: NSCoder) { nil }
@@ -24,12 +26,17 @@ open class Screen: SKNode {
     /// The curtain is open and the screen can be used.
     open func appeared() {}
     open func disappeared() {}
+    /// A sheet whose question is over, because the match has ended behind it.
+    open func retire() { stage?.dismiss(self) }
     /// The app went to the background or came back.
     open func active(_ on: Bool) {}
-    /// Something happened in the room (`flow.client`), told once. Changes of the screen that follow from it are made by `Flow`.
+    /// Something happened in the room (`flow.arena`), told once. Changes of the screen that follow from it are made by `Flow`.
     open func room(_ e: RoomClient.Event) {}
     /// Hardware keyboard, VoiceOver's two-finger scrub: one step back. False = nothing to go back to.
     open func back() -> Bool { false }
+
+    /// Commands for pictures and tests that `Game.debug` does not know itself.
+    open func command(_ words: [String]) {}
 
     public func add(_ b: Button, to parent: SKNode? = nil) { b.screen = self; buttons.append(b); (parent ?? self).addChild(b) }
     public func remove(_ b: Button) { buttons.removeAll { $0 === b }; b.removeFromParent() }

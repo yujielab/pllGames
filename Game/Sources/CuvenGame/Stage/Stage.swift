@@ -3,7 +3,9 @@ import SpriteKit
 
 /// The only SpriteKit scene of the game. It owns the current screen, the curtain between two screens, sheets on top, and all fingers.
 public final class Stage: SKScene {
-    public let services: any Services
+    /// The device with the player's switches applied.
+    public var services: any Services { comfort }
+    let comfort: Comfort
     /// Who I am, which room I am in, which screen comes next.
     public private(set) lazy var flow = Flow(self)
     public private(set) var window: Window
@@ -22,7 +24,7 @@ public final class Stage: SKScene {
     private let first: (Stage) -> Screen
 
     public init(size: CGSize, services: any Services, first: @escaping (Stage) -> Screen) {
-        self.services = services; self.first = first; window = Window(size: size, safe: .zero)
+        comfort = Comfort(services); self.first = first; window = Window(size: size, safe: .zero)
         super.init(size: size)
         scaleMode = .resizeFill; backgroundColor = Palette.sea
     }
@@ -30,7 +32,7 @@ public final class Stage: SKScene {
 
     public override func didMove(to view: SKView) {
         window = Window(size: size, safe: view.safeAreaInsets)
-        if screen == nil { put(first(self)); screen?.appeared() }
+        if screen == nil { put(first(self)); screen?.appeared(); flow.comeBack() }
     }
     public override func didChangeSize(_ oldSize: CGSize) { refreshWindow() }
     /// The app calls this too when only the safe area has changed.
@@ -56,13 +58,14 @@ public final class Stage: SKScene {
             put(next())
         }, done: { [weak self] in
             guard let self else { return }
-            c.removeFromParent(); curtain = nil; screen?.appeared()
+            c.removeFromParent(); curtain = nil; Textures.shared.forget(); screen?.appeared()
             if let next = waiting { waiting = nil; go(next) }
         })
     }
     /// Without the wave, for tests and for the first screen.
     public func put(_ s: Screen) {
         if let old = screen { old.disappeared(); old.removeFromParent() }
+        Textures.shared.turn()
         screen = s; s.stage = self; addChild(s); s.build(); s.layout()
         if let m = s.music { services.music(m, fade: 0.6, then: nil) }
     }
@@ -74,10 +77,14 @@ public final class Stage: SKScene {
         guard let i = sheets.firstIndex(where: { $0 === s }) else { return }
         cancelFingers(); sheets.remove(at: i); s.disappeared(); s.removeFromParent()
     }
+    /// Pulls up all open sheets: what they ask about is over.
+    public func retireSheets() { sheets.forEach { $0.retire() } }
     public func active(_ on: Bool) {
         if !on { cancelFingers() }
         last = nil; screen?.active(on); sheets.forEach { $0.active(on) }
     }
+    /// The app has really gone to the background, or comes back. (A banner or the control centre only calls `active`.)
+    public func asleep(_ on: Bool) { flow.client?.active(!on) }
     public func goBack() -> Bool { (sheets.last ?? screen)?.back() ?? false }
 
     // MARK: Time
@@ -118,4 +125,9 @@ public final class Stage: SKScene {
         let all = fingers; fingers = [:]
         for var e in all.values { e.button?.press(false); if e.button == nil { e.finger.phase = .cancel; e.owner?.touch(e.finger) } }
     }
+}
+
+extension SKNode {
+    /// This node and everything below it. For tests: the number must not grow from match to match.
+    var nodeCount: Int { children.reduce(1) { $0 + $1.nodeCount } }
 }

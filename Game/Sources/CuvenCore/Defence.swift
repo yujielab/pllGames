@@ -67,25 +67,3 @@ extension Prank {
         }
     }
 }
-
-extension Kitchen {
-    /// What a prank did to the kitchen.
-    public enum Harm: Sendable, Equatable {
-        /// Nothing to grab, nothing to lose; ink only covers the glass.
-        case none
-        case stolen(Loot)
-        /// The counter rocks; what slid off the hook or the burger, if there was something.
-        case rocked(Food?)
-        case stunned
-    }
-    /// A prank that was not countered hits the kitchen. `guarded` = places on the griddle with a finger on them.
-    @discardableResult public mutating func suffer(_ prank: Prank, guarded: Set<Int> = []) -> Harm {
-        let r = rules.pranks
-        switch prank {
-        case .gull: guard let l = loot(except: guarded) else { return .none }; steal(l); return .stolen(l)
-        case .ink: return .none
-        case .wave: return .rocked(rock(for: Double(r.wave.rocks) / 1000))
-        case .fish: stun(for: Double(r.fish.stun) / 1000); return .stunned
-        }
-    }
-}

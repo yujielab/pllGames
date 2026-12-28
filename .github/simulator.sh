@@ -16,8 +16,11 @@ while IFS='|' read -r shot args wait; do
   limit 90 xcrun simctl launch "$id" $bundle $args || { echo "launch failed: $shot"; continue; }
   sleep "${wait:-5}"
   for d in "${displays[@]}"; do limit 60 xcrun simctl io "$id" screenshot $d "shots/$short${d#--display=}_$shot.png" 2>&1 | tail -1; done
-  echo "$shot after $SECONDS s"
+  pid=$(pgrep -f 'CuvenHamburger.app/CuvenHamburger' | head -1)
+  echo "$shot after $SECONDS s, memory $(footprint "$pid" 2>/dev/null | grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B'), processor $(ps -o %cpu= -p "$pid") %"
 done < .github/screens.txt
+xcrun simctl terminate "$id" $bundle >/dev/null 2>&1; sleep 2                                  # the icon and the name below it on the home screen
+for d in "${displays[@]}"; do limit 60 xcrun simctl io "$id" screenshot $d "shots/$short${d#--display=}_home.png" >/dev/null 2>&1; done
 crash=$(find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer .github/screens.txt 2>/dev/null | head -1)
 [ -n "$crash" ] && { cp "$crash" shots/; echo "CRASHED: $crash"; head -c 3000 "$crash"; }
 ls -la shots; [ "$(ls shots/*.png | wc -l)" -ge 1 ] && [ -z "$crash" ]

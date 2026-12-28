@@ -1,11 +1,11 @@
 // Runs the game in a web page: loads the WebAssembly build, paints on a canvas, passes fingers and time in.
 const dec = new TextDecoder(), enc = new TextEncoder()
-const FONTS = { 'ZCOOLQingKeHuangYou-Regular': 'ZCOOLQingKeHuangYou.ttf', LilitaOne: 'LilitaOne.ttf', 'ZCOOLKuaiLe-Regular': 'ZCOOLKuaiLe.ttf' }
+const FONTS = { 'ZCOOLQingKeHuangYou-Regular': 'ZCOOLQingKeHuangYou.ttf', LilitaOne: 'LilitaOne.ttf', 'Grandstander-Bold': 'Grandstander-Bold.ttf', 'ZCOOLKuaiLe-Regular': 'ZCOOLKuaiLe.ttf' }
 
 export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', size, safe = [0, 0, 0, 0], scale = devicePixelRatio, before = [], sound = false } = {}) {
   const [index] = await Promise.all([fetch(art).then((r) => r.json()), ...Object.entries(FONTS).map(async ([n, f]) => { const face = new FontFace(n, `url(/fonts/${f})`); await face.load(); document.fonts.add(face) })])
   let mem, ctx = canvas.getContext('2d'), ex
-  const S = { log: [], sounds: [], loops: {}, music: null, missing: new Set(), lines: new Map(), time: 0, running: false, draws: 0 }
+  const S = { log: [], sounds: [], loops: {}, music: null, missing: new Set(), lines: new Map(), time: 0, running: false, draws: 0, events: [], texts: null }
   const text = (p, n) => dec.decode(new Uint8Array(mem.buffer, p, n))
   const names = [], images = []
   const load = (name) => {
@@ -26,7 +26,7 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
   const set = (g, a, b, c, d, x, y) => g.setTransform(a * scale, b * scale, c * scale, d * scale, x * scale, y * scale)
   const layers = []
   const env = {
-    js_begin(w, h, r, g, b) { S.draws = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = css(r, g, b); ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.imageSmoothingQuality = 'high' },
+    js_begin(w, h, r, g, b) { S.draws = 0; if (S.texts) S.texts = []; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = css(r, g, b); ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.imageSmoothingQuality = 'high' },
     js_texture: (p, n) => load(text(p, n)),
     js_texture_width: (i) => images[i]?.w ?? 40, js_texture_height: (i) => images[i]?.h ?? 40,
     js_image(id, a, b, c, d, tx, ty, x, y, w, h, px, py, pw, ph, alpha, tint, blend) {
@@ -43,12 +43,14 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
     },
     js_box(a, b, c, d, tx, ty, x, y, w, h, radius, fr, fg, fb, fa, sr, sg, sb, sa, line, alpha, blend) {
       S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = BLEND[blend]
+      if (S.texts && fa * alpha > .25 && w * Math.abs(a) >= canvas.width / scale * .98 && h * Math.abs(d) >= canvas.height / scale * .98) S.texts = []      // a veil: what lies below it is not meant to be read
       ctx.beginPath(); radius > 0 ? ctx.roundRect(x, y, w, h, Math.min(radius, w / 2, h / 2)) : ctx.rect(x, y, w, h)
       if (fa > 0) { ctx.fillStyle = css(fr, fg, fb, fa); ctx.fill() } if (line > 0 && sa > 0) { ctx.strokeStyle = css(sr, sg, sb, sa); ctx.lineWidth = line; ctx.stroke() }
     },
     js_text(p, n, f, fn, size, a, b, c, d, tx, ty, x, y, r, g, bl, or, og, ob, ow, alpha) {
       S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.scale(1, -1); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = 'source-over'; ctx.font = `${size}px "${text(f, fn)}"`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
-      const s = text(p, n); if (ow > 0) { ctx.lineJoin = 'round'; ctx.lineWidth = ow * 2; ctx.strokeStyle = css(or, og, ob); ctx.strokeText(s, x, -y) } ctx.fillStyle = css(r, g, bl); ctx.fillText(s, x, -y)
+      const s = text(p, n); if (S.texts) { const z = Math.hypot(a, b), w = ctx.measureText(s).width, m = ctx.measureText(s), x0 = a * x + c * y + tx, y0 = b * x + d * y + ty; S.texts.push({ s, font: text(f, fn), size: size * z, x: x0, y: y0, w: w * z, up: m.actualBoundingBoxAscent * z, down: m.actualBoundingBoxDescent * z, turn: Math.atan2(b, a), alpha, color: [r, g, bl], outline: ow > 0 ? [or, og, ob, ow * z] : null, layer: layers.length }) }
+      if (ow > 0) { ctx.lineJoin = 'round'; ctx.lineWidth = ow * 2; ctx.strokeStyle = css(or, og, ob); ctx.strokeText(s, x, -y) } ctx.fillStyle = css(r, g, bl); ctx.fillText(s, x, -y)
     },
     js_text_width(p, n, f, fn, size) { ctx.save(); ctx.font = `${size}px "${text(f, fn)}"`; const w = ctx.measureText(text(p, n)).width; ctx.restore(); return w },
     js_crop(step) {
@@ -63,7 +65,7 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
   const later = (f) => S.manual ? S.queue.push(f) : f()
   S.queue = []; S.manual = false
   function service(kind, t) {
-    const f = t.split('|')
+    const f = t.split('|'); if (kind < 5) S.events.push([S.time, kind, t])
     if (kind === 1) { S.sounds.push(f[0]); audio?.play(f[0], +f[1], +f[2], +f[3]) } else if (kind === 2) { S.loops[f[0]] = +f[1]; audio?.loop(f[0], +f[1], +f[2]) } else if (kind === 3) { S.music = f[0]; audio?.music(f[0], +f[1], f[2]) } else if (kind === 4) audio?.volumes(+f[0], +f[1])
     else if (kind === 6 && !S.manual) { const i = t.indexOf('='); i < 0 ? localStorage.removeItem('cuven.' + t) : localStorage.setItem('cuven.' + t.slice(0, i), t.slice(i + 1)) }
     else if (kind === 11) { const [id, url, token] = f; fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).then(async (r) => [r.status, await r.text()], () => [0, '']).then(([s, b]) => later(() => send('receive', `post|${id}|${s}|${b}`))) }

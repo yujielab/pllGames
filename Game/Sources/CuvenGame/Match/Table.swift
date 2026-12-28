@@ -66,10 +66,6 @@ public enum Place: Equatable, Sendable {
     case middle                                                                // middle of the free window
 }
 
-/// What a cook is doing right now, as his friend sees it across the water: the number `a` of `Wire.Pose`.
-/// Serving, winning, losing and pranks have moments of their own.
-public enum Act: Int, Sendable { case looks, smashes, flips, stacks, squeezes, rings, defends }
-
 /// One of the two prank floats.
 public struct Float2: Equatable, Sendable {
     public var kind: Prank, fill: Double, isFull: Bool

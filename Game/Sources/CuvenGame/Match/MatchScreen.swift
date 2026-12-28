@@ -1,102 +1,115 @@
 import CuvenCore
 import SpriteKit
 
-/// The match. (Sandbox version: my kitchen works, everything else is driven by debug commands. The interaction designer builds the real one.)
+/// The match. Fingers become kitchen actions here, and whatever happens is told to all parts, once and in the right order.
+/// Orders, water and pranks come from the `Course`.
 public final class MatchScreen: Screen {
-    var table: Table!
-    private var world: World!, kitchen: KitchenView!, hud: Hud!, pranks: PrankView!, director: Director!
+    private(set) var table: Table!
+    let course: any Course
+    private(set) var kitchen: KitchenView!, pranks: PrankView!
+    private(set) lazy var hands = Hands(self)
+    private var world: World!, hud: Hud!, director: Director!
     private let rig = CameraRig()
-    private var orders: [Order] = [], held: [Int: Food] = [:], count = 4
-    public override var music: String? { "music_match" }
+    /// The prank on my side has been answered; ink may still be on the glass.
+    private var isAnswered = false
+
+    init(_ c: any Course) { course = c; super.init(); c.match = self }
+    public required init?(coder aDecoder: NSCoder) { nil }
+
+    // MARK: Building
 
     public override func build() {
-        let me = flow.profile.chef, rival = Chef.allCases.first { $0 != me }!
-        table = Table(services: services, window: window, layout: Self.measure(window, mirrored: flow.profile.isLeftHanded), me: me, rival: rival)
+        let me = flow.profile.chef
+        table = Table(services: services, window: window, layout: Self.measure(window, mirrored: flow.profile.isLeftHanded), me: me, rival: Chef.allCases.first { $0 != me } ?? .keel)
+        course.build()
         world = World(table); kitchen = KitchenView(table); hud = Hud(table); pranks = PrankView(table); director = Director(table, rig: rig, counter: kitchen.node)
         table.parts = [world, kitchen, pranks, hud, director]
-        rig.add(world.node, depth: 0.5)
-        for (i, n) in [rig.node, kitchen.node, table.fx.back, pranks.node, hud.node, table.fx.front, director.node].enumerated() { n.zPosition = CGFloat(i) * 100; addChild(n) }
-        var dice = Dice(seed: 7); orders = Referee.orders(&dice)
+        world.mount(on: rig)
+        for (i, n) in [rig.node, pranks.behind, kitchen.node, table.fx.back, pranks.node, hud.node, table.fx.front, director.node].enumerated() { n.zPosition = CGFloat(i) * 100; addChild(n) }
     }
     static func measure(_ w: Window, mirrored: Bool) -> MatchLayout { MatchLayout(width: w.width, height: w.height, top: w.safe.top, left: w.safe.left, bottom: w.safe.bottom, right: w.safe.right, mirrored: mirrored) }
     public override func layout() {
         table.window = window; table.layout = Self.measure(window, mirrored: flow.profile.isLeftHanded)
-        table.fx.unit = CGFloat(table.layout.burger.w / 268); table.fx.layout(window); table.parts.forEach { $0.layout() }
+        table.fx.unit = CGFloat(table.layout.burger.w / 268); table.fx.layout(window)
+        table.parts.forEach { $0.layout() }; hands.layout(); course.layout()
     }
-    public override func appeared() { say(.opening); begin() }
-    private func begin() { table.kitchen.warmUp(); next() }
-    private func next() { let o = orders[(table.number - 1) % orders.count]; table.next = orders[table.number % orders.count]; table.kitchen.begin(o); say(.order(o, golden: false)) }
-    private func say(_ m: Moment) { table.parts.forEach { $0.moment(m) } }
+    public override func appeared() { say(.opening); course.opened() }
+    /// The parts know the table and the table knows the parts: without this cut none of them would ever be freed.
+    public override func disappeared() { table.fx.clear(); table.parts = []; for l in ["sizzle_loop", "crane_loop"] { services.loop(l, volume: 0, rate: 1) } }
+    public override func active(_ on: Bool) { course.active(on) }
+    public override func back() -> Bool { course.openMenu(); return true }
+    public override func room(_ e: RoomClient.Event) { course.room(e) }
 
-    public override func update(_ dt: Double) {
-        table.clock += dt; if table.clock > 0 { table.left = max(0, table.left - dt) }
-        let c = Int((-table.clock).rounded(.up)); if c < count, c >= 0, c <= 3 { count = c; say(.count(c)) }
-        table.kitchen.step(dt); for e in table.kitchen.events { say(.kitchen(e)) }; table.kitchen.events = []
-        table.defence?.step(dt, fingersDown: held.count)
+    // MARK: Time
+
+    public override func update(_ real: Double) {
+        let dt = table.isPaused ? 0 : real
+        course.update(dt)
+        hands.isOpen = course.isRunning
+        if course.isRunning { table.kitchen.step(min(dt, table.clock)) }
+        hands.update(dt); defend(dt); flush()
         table.parts.forEach { $0.update(dt) }; rig.update(dt); table.fx.update(dt)
     }
-    public override func touch(_ f: Finger) {
-        let l = table.layout, x = Double(f.point.x), y = Double(window.height - f.point.y)
-        if f.phase == .down {
-            if let i = l.spots.firstIndex(where: { $0.contains(x, y) }) { if let r = table.kitchen.tap(spot: i) { say(.refused(r, .spot(i))) } }
-            else if let i = l.crates.firstIndex(where: { $0.contains(x, y) }) { let c = Food.crates[i]; if let r = table.kitchen.hold(c) { say(.refused(r, .crate(c))) } else { held[f.id] = c; kitchen.press(c, true) } }
-            else if l.bell.contains(x, y) {
-                switch table.kitchen.ring() {
-                case .served(let s): table.serves.me += 1; table.tide = min(1, table.tide + 0.08); say(.served(s)); say(.pushed(by: .me, quality: s.quality, amount: 0.08, golden: false)); table.number += 1; next()
-                case .missing(let r): say(.missing(row: r))
-                case .refused(let r): say(.refused(r, .bell))
-                case .empty: break
-                }
-            } else if l.burger.contains(x, y) { table.kitchen.undo() }
-        } else if f.isOver, let c = held.removeValue(forKey: f.id) { table.kitchen.release(c); kitchen.press(c, false) }
+
+    // MARK: What happens
+
+    func say(_ m: Moment) { table.parts.forEach { $0.moment(m) } }
+    /// Tells what the kitchen has done since the last call. Runs right after every touch, so that the answer is in the next picture.
+    func flush() {
+        while !table.kitchen.events.isEmpty { let list = table.kitchen.events; table.kitchen.events = []; for e in list { say(.kitchen(e)); course.kitchen(e) } }
     }
-    private func arrive(_ k: Prank, in seconds: Double) {
-        table.defence = Defence(Wire.Flight(p: 1, k: k.rawValue + 1, from: 1, hit: Int((table.clock + seconds) * 1000), leg: 0), matchTime: table.clock)
-    }
-    /// What a prank does to my kitchen when I have not stopped it.
-    private func harm(_ k: Prank) {
-        let r = table.kitchen.rules.pranks
-        switch k {
-        case .gull: table.loot = table.kitchen.loot(); if let l = table.loot { table.kitchen.steal(l) }
-        case .ink: break
-        case .wave: table.kitchen.rock(for: Double(r.wave.rocks) / 1000)
-        case .fish: table.kitchen.stun(for: Double(r.fish.stun) / 1000)
+    func ring() {
+        let r = table.kitchen.ring(); flush()
+        switch r {
+        case .served(let s): say(.served(s)); course.served(s)
+        case .missing(let row): say(.missing(row: row))
+        case .empty: say(.refused(.nothing, .bell))
+        case .refused(let why): say(.refused(why, .bell))
         }
     }
-    /// tide 0.5 · left 25 · chefs 1 2 · moment <name> [values], for pictures and tests.
-    func debug(_ w: [String]) {
-        func number(_ i: Int) -> Double { w.count > i ? Double(w[i]) ?? 0 : 0 }
-        func side(_ i: Int) -> Side { w.count > i && w[i] == "rival" ? .rival : .me }
-        switch w.first {
-        case "tide": table.tide = number(1)
-        case "left": table.left = number(1); table.clock = 180 - number(1)
-        case "chefs": table.me = Chef(wire: Int(number(1))); table.rival = Chef(wire: Int(number(2)))
-        case "floats": table.floats = [Float2(Prank(rawValue: Int(number(1))) ?? .gull, fill: number(2), isFull: number(2) >= 1), Float2(Prank(rawValue: Int(number(3))) ?? .ink, fill: number(4), isFull: number(4) >= 1)]
-        case "parcels": table.parcels = Int(number(1))
-        case "moment":
-            let kind = w.count > 2 ? Prank.allCases.first { "\($0)" == w[2] } ?? .gull : .gull
-            switch w.count > 1 ? w[1] : "" {
-            case "opening": say(.opening)
-            case "count": say(.count(Int(number(2))))
-            case "push": table.tide = max(-1, min(1, table.tide + (side(2) == .me ? 0.12 : -0.12))); say(.pushed(by: side(2), quality: 92, amount: 0.12, golden: false))
-            case "lead": say(.lead(side(2)))
-            case "golden": let o = Order("BCLTh")!; table.golden = (o, true); say(.goldenCalls(o))
-            case "goldenwon": table.golden = nil; say(.goldenWon(side(2)))
-            case "hightide": table.left = 30; say(.highTide)
-            case "seconds": say(.seconds(Int(number(2))))
-            case "full": say(.floatFull(slot: 0, kind))
-            case "send": say(.thrown(kind, by: .me, slot: 0, leg: 0))
-            case "incoming": arrive(kind, in: 1.8); say(.thrown(kind, by: .rival, slot: nil, leg: Int(number(3))))
-            case "strikes": arrive(kind, in: 0); say(.strikes(kind))
-            case "countered": table.defence = nil; say(.countered(kind, by: side(3)))
-            case "suffered": table.defence = nil; if side(3) == .me { harm(kind) }; say(.suffered(kind, by: side(3)))
-            case "away": table.isRivalAway = true; say(.away(side(2), true))
-            case "back": table.isRivalAway = false; say(.away(side(2), false))
-            case "ko": table.tide = side(2) == .me ? 1 : -1; say(.knockOut(winner: side(2)))
-            case "time": say(.timeUp(winner: w.count > 2 ? side(2) : nil))
-            default: break
+    func throwFloat(_ i: Int) {
+        guard table.floats[i].isFull else { return }                                  // has rattled already when the finger came down
+        if let why = course.send(i) { say(.refused(why, .float(i))) }
+    }
+    /// A touch on bare wood: a little dust, so that nobody thinks the glass is dead.
+    func nothing(at p: CGPoint) { table.fx.burst(.dust, at: p, power: 0.35, inFront: true); services.play("press_0", volume: 0.25, rate: 1.4, pan: 0) }
+
+    // MARK: Pranks on my side
+
+    /// A prank is on its way to me.
+    func face(_ d: Defence) { table.defence = d; isAnswered = false; say(.thrown(d.kind, by: .rival, slot: nil, leg: d.flight.leg)); if d.age >= 0 { say(.strikes(d.kind)) } }
+    private func defend(_ dt: Double) {
+        guard let before = table.defence?.age else { return }
+        table.defence?.step(dt, fingersDown: hands.holding)
+        if before < 0, let d = table.defence, d.age >= 0 { say(.strikes(d.kind)) }
+        judge()
+    }
+    /// A finger has touched the gull or the fish.
+    func hit() { table.defence?.swat(); table.defence?.flick(); judge() }
+    func rub(from a: CGPoint, to b: CGPoint) { let d = pranks.rub(from: a, to: b); table.defence?.rub(d); judge() }
+    /// As soon as it is clear whether a prank has got me: the damage first, then everybody hears of it.
+    private func judge() {
+        guard let d = table.defence else { return }
+        if let o = d.outcome, !isAnswered {
+            isAnswered = true
+            if o == .countered { say(.countered(d.kind, by: .me)) } else {
+                if case .stolen(let l) = table.kitchen.suffer(d.kind, guarded: table.guarded) { table.loot = l } else { table.loot = nil }
+                say(.suffered(d.kind, by: .me)); flush()
             }
-        default: break
+            course.answered(d)
         }
+        if table.defence?.flight == d.flight, d.isOver { table.defence = nil }
     }
+
+    // MARK: Fingers
+
+    public override func touch(_ f: Finger) { hands.touch(f) }
+    func openMenu() { course.openMenu() }
+
+    // MARK: Other things
+
+    /// The friend has come while I play the computer: a moment later both are in the room.
+    func friendCame() { table.fx.shout(services.say(Say.Room.here), at: table.point(.middle), .golden, hold: 1.3); services.play("ui_join", volume: 1, rate: 1, pan: 0) }
+    public override func command(_ words: [String]) { debug(words) }
+    public override var pictures: [String] { ["bay", "food", "hud", "kitchen", "pranks", "spin"] }
 }

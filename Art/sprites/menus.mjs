@@ -4,11 +4,11 @@ import * as T from '../lead/title/title.mjs'; import { signpost, board, tag } fr
 import { logo } from '../toon/logo/cuven_logo.mjs';
 import { poster, posterGlow, wall } from '../lead/roster/posters.mjs';
 import { bgRoom, duelBurger } from '../toon/faceoff/faceoff.mjs'; import { duelSpark, ferryTicket } from '../lead/room/pieces.mjs';
-import { backdrop, dryPier, drownedShop } from '../lead/result/stage.mjs'; import { floatingSign, signWater, scoreboard, feast } from '../lead/result/pieces.mjs';
+import { backdrop, dryPier, drownedShop } from '../lead/result/stage.mjs'; import { floatingSign, signWater, scorePost, scoreBoard, feast } from '../lead/result/pieces.mjs';
 import { help } from '../lead/comic/help.mjs';
 const PLATE = { box: [-407, 0, 2350, 1080], at: [768, 540], k: 1.5, opaque: true }, seq = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => f(i)));
 const wash = `<rect x="-407" y="800" width="2350" height="262" fill="#FFE9C7" opacity=".16"/>`;
-const wreck = home => () => drownedShop(home) + at(1276, 848, 0, .731, floatingSign(home) + signWater(home));
+const raft = home => ({ draw: () => at(1276, 848, 0, .731, floatingSign(home)), box: [780, 560, 1000, 420], at: [1290, 779] });
 const arrow = (o, w, h) => ({ draw: () => board({ x: 0, y: 0, rot: 0, label: '', size: 10, ...o, w, h }), box: [-w / 2 - 40, -h / 2 - 30, w + 90, h + 90] });
 export const sprites = {
   title_bg: { draw: () => T.scene() + wash, ...PLATE },
@@ -29,9 +29,10 @@ export const sprites = {
   ferry_ticket: { draw: () => at(0, 0, 0, .6, ferryTicket()), box: [-240, -130, 490, 280] },
   result_bg: { draw: backdrop, ...PLATE },
   pier: { draw: () => dryPier(true), box: [-407, 0, 1700, 1080], at: [336, 1022], k: 1.5 }, pier_rival: { draw: () => dryPier(false), box: [-407, 0, 1700, 1080], at: [336, 1022], k: 1.5 },
-  wreck: { draw: wreck(false), box: [780, 120, 1160, 900], at: [1290, 779], k: 1.5 }, wreck_home: { draw: wreck(true), box: [780, 120, 1160, 900], at: [1290, 779], k: 1.5 },
+  wreck: { draw: () => drownedShop(false), box: [780, 120, 1160, 900], at: [1290, 779], k: 1.5 }, wreck_home: { draw: () => drownedShop(true), box: [780, 120, 1160, 900], at: [1290, 779], k: 1.5 },
+  raft: raft(false), raft_home: raft(true),
   wreck_front: { draw: () => at(1276, 848, 0, .731, signWater(false)), box: [780, 780, 1000, 200], at: [1290, 779], k: 1.5 },
-  scoreboat: { draw: scoreboard, box: [540, 610, 520, 400], at: [800, 652] },
+  score_post: { draw: scorePost, box: [540, 610, 520, 400], at: [800, 652] }, score_board: { draw: scoreBoard, box: [-270, -90, 540, 190] },
   ...seq(2, i => ['scoreboat_gull_' + i, { draw: () => at(0, 0, 0, .71, feast(i)), box: [-240, -300, 540, 340] }]),
   ...seq(6, i => ['help_' + i, { draw: () => help(i), box: [0, 0, 480, 384], at: [240, 192], k: 2, opaque: true }]),
 };

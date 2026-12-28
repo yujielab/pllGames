@@ -1,20 +1,19 @@
 import CuvenCore
 import SpriteKit
 
-/// My counter: griddle with flags, warm tray, board with the burger, crane, crates, bottles, bell.
+/// Everything that stands on my counter: griddle with flags, warm tray, board with the burger, crane, crates, bottles, bell.
 public final class KitchenView: MatchPart {
     public let node = SKNode()
     private let table: Table
-    private let counter = Sprite.counter.node(), griddle = GriddleView(), burger = BurgerView(), crane = CraneView(), larder = Larder(), bell = BellView(), tray: WarmTray
+    private let griddle = GriddleView(), burger = BurgerView(), crane = CraneView(), larder = Larder(), bell = BellView(), tray: WarmTray
     private var plan: KitchenPlan, streak = 0, sizzle = 0.0, humming = false
 
     public init(_ t: Table) {
         table = t; plan = KitchenPlan(t.layout, t.window); tray = WarmTray(room: t.kitchen.rules.griddle.tray)
-        for (n, z) in [(counter as SKNode, 0.0), (crane.rail, 4), (griddle.node, 8), (tray.node, 30), (larder.node, 36), (bell.node, 50), (burger.node, 56), (crane.node, 64)] { n.zPosition = CGFloat(z); node.addChild(n) }
+        for (n, z) in [(crane.rail as SKNode, 4.0), (griddle.node, 8), (tray.node, 30), (larder.node, 36), (bell.node, 50), (burger.node, 56), (crane.node, 64)] { n.zPosition = CGFloat(z); node.addChild(n) }
     }
     public func layout() {
         plan = KitchenPlan(table.layout, table.window)
-        counter.position = plan.counter.at; counter.setScale(plan.counter.unit)
         griddle.layout(plan); tray.layout(plan); larder.layout(plan); bell.layout(plan); burger.layout(plan, table.layout.burger); crane.layout(plan)
     }
     public func update(_ dt: Double) {
@@ -61,6 +60,7 @@ public final class KitchenView: MatchPart {
         case .waitsForBeef: table.fx.note(table.say(Say.Match.beef), at: crane.point)
         case .complete: burger.close(); play("land_4", 0.8, at: .board); feel(.success)
         case .undone: play("undo", at: .board)
+        default: break
         }
     }
     private func landed(_ f: Food, _ how: Kitchen.Landing) {

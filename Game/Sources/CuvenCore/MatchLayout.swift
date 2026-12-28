@@ -8,6 +8,10 @@ public struct Box: Sendable, Equatable {
     public var maxY: Double { y + h }
     public func contains(_ px: Double, _ py: Double) -> Bool { px >= x && px < x + w && py >= y && py < y + h }
     public func inset(_ d: Double) -> Box { Box(x + d, y + d, w - 2 * d, h - 2 * d) }
+    /// Points from the nearest edge, 0 = inside.
+    public func distance(_ px: Double, _ py: Double) -> Double {
+        let dx = max(x - px, 0, px - maxX), dy = max(y - py, 0, py - maxY); return (dx * dx + dy * dy).squareRoot()
+    }
 }
 
 /// Where everything of the match screen stands, for any landscape window. Two sizes of controls only, compact and regular.

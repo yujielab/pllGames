@@ -1,0 +1,4 @@
+{
+  "match_start": [["do", "match"], ["wait", "3"]],
+  "match_play": [["do", "match"], ["do", "left 120"], ["wait", "1"]]
+}
