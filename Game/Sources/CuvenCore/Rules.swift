@@ -20,9 +20,20 @@ public struct Rules: Codable, Sendable, Equatable {
         public struct Fish: Codable, Sendable, Equatable { public var window, faster, shortest, legs, stun: Int }
         public var kinds: [String], start, flight, gap, last: Int, gull: Gull, ink: Ink, wave: Wave, fish: Fish
     }
-    public var version: Int, match: Match, orders: Orders, griddle: Griddle, crane: Crane, quality: Quality, push: Push, golden: Golden, pranks: Pranks
+    /// Percent of the usual numbers.
+    public struct LifeRing: Codable, Sendable, Equatable { public var perfect, good, reach, window: Int }
+    public var version: Int, match: Match, orders: Orders, griddle: Griddle, crane: Crane, quality: Quality, push: Push, golden: Golden, pranks: Pranks, lifeRing: LifeRing
 
     public static let standard: Rules = {
         do { return try JSONDecoder().decode(Rules.self, from: Data(rulesText.utf8)) } catch { fatalError("rules.json does not fit Rules: \(error)") }
     }()
+    /// The rules for the kitchen of a player who wears the life ring: the hook hangs still, the star is wider, pranks give more time.
+    public var withLifeRing: Rules {
+        var r = self; let l = lifeRing
+        r.griddle.perfect = griddle.perfect * l.perfect / 100; r.griddle.good = griddle.good * l.good / 100; r.crane.reach = crane.reach * l.reach / 100
+        r.pranks.gull.window = pranks.gull.window * l.window / 100; r.pranks.ink.window = pranks.ink.window * l.window / 100
+        r.pranks.wave.window = pranks.wave.window * l.window / 100
+        r.pranks.fish.window = pranks.fish.window * l.window / 100; r.pranks.fish.shortest = pranks.fish.shortest * l.window / 100
+        return r
+    }
 }

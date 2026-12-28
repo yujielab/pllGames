@@ -12,5 +12,6 @@
     "kinds": ["gull", "ink", "wave", "fish"], "start": 50, "flight": 1800, "gap": 6000, "last": 5000,
     "gull": { "window": 1500 }, "ink": { "window": 2600, "stays": 7000, "wipe": 900 }, "wave": { "window": 1300, "hold": 500, "rocks": 3000 },
     "fish": { "window": 1500, "faster": 150, "shortest": 750, "legs": 6, "stun": 1600 }
-  }
+  },
+  "lifeRing": { "perfect": 160, "good": 130, "reach": 0, "window": 150 }
 }

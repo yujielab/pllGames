@@ -9,6 +9,8 @@
 		<string>en</string>
 		<string>zh-Hans</string>
 	</array>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleDisplayName</key>
 	<string>Cuven Hamburger</string>
 	<key>CFBundleExecutable</key>

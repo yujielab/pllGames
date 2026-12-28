@@ -13,36 +13,39 @@ final class GameController: UIViewController {
     private let services: DeviceServices
     private var stage: Stage?
     private var link: URL?
+    private var hasWaited = false
 
     init(services: DeviceServices) { self.services = services; super.init(nibName: nil, bundle: nil); services.host = self }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
 
     private var game: SKView { view as! SKView }
     override func loadView() {
-        let v = GameSKView(frame: UIScreen.main.bounds)
+        let v = GameSKView(frame: CGRect(x: 0, y: 0, width: 800, height: 400))
         v.isMultipleTouchEnabled = true; v.ignoresSiblingOrder = false; v.shouldCullNonVisibleNodes = true
-        v.preferredFramesPerSecond = 60; v.backgroundColor = UIColor(named: "LaunchSea")
+        v.backgroundColor = UIColor(named: "LaunchSea")                                    // the same colour as the launch screen: no flash in between
         v.changed = { [weak self] in self?.fit() }
         view = v
     }
     private func fit() {
-        guard game.bounds.width > game.bounds.height, game.bounds.height > 0 else { return }    // the first layout can still be portrait
-        if let stage { stage.refreshWindow() } else {
-            Game.launch(ProcessInfo.processInfo.arguments)
-            let s = Stage(size: game.bounds.size, services: services) { Game.firstScreen($0) }
-            stage = s; game.presentScene(s)
-            if let link { self.link = nil; open(link) }
+        let size = game.bounds.size
+        guard size.width > 0, size.height > 0 else { return }
+        if let stage { stage.refreshWindow(); return }
+        if size.width < size.height, !hasWaited {                                          // a phone held upright: the turn to landscape follows at once
+            Task { try? await Task.sleep(for: .seconds(0.6)); if self.stage == nil { self.hasWaited = true; self.fit() } }
+            return
         }
+        Game.launch(ProcessInfo.processInfo.arguments)
+        let s = Stage(size: size, services: services) { Game.firstScreen($0) }
+        stage = s; game.presentScene(s)
+        if let link { self.link = nil; open(link) }
     }
     func open(_ url: URL) {
         guard let stage else { link = url; return }
         Game.open(url.absoluteString, stage)
     }
     func active(_ on: Bool) { services.active(on); stage?.active(on); game.isPaused = !on }
+    override func didReceiveMemoryWarning() { super.didReceiveMemoryWarning(); Textures.shared.forget() }
 
-    // A swipe from the bottom edge must not throw the player out of a match.
-    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
-    override var prefersStatusBarHidden: Bool { true }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
 
     // Escape on a hardware keyboard and VoiceOver's two-finger scrub go one step back.
@@ -52,9 +55,13 @@ final class GameController: UIViewController {
     @objc private func escape() { _ = stage?.goBack() }
 }
 
-/// Reports every change of size or safe area: rotation, folding the phone, window resizing.
+/// Reports every change of size or safe area: rotation, folding the phone, window resizing. Runs as fast as the display can.
 private final class GameSKView: SKView {
     var changed: (() -> Void)?
     override func layoutSubviews() { super.layoutSubviews(); changed?() }
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); changed?() }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if let screen = window?.windowScene?.screen { preferredFramesPerSecond = screen.maximumFramesPerSecond }
+    }
 }

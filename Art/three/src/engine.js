@@ -69,7 +69,8 @@ export const ball = (rx, ry, rz, n = 48, o) => surf(n, n >> 1, (u, v) => { const
 export function slab(pts, depth, bevel = 2, holes = []) {
   const V = l => l.map(p => new THREE.Vector2(p[0], p[1])), s = new THREE.Shape(V(pts)); for (const h of holes) s.holes.push(new THREE.Path(V(h)));
   let g = new THREE.ExtrudeGeometry(s, { depth: Math.max(.1, depth - 2 * bevel), bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 4, steps: 1, curveSegments: 1 });
-  g.deleteAttribute('uv'); g.deleteAttribute('normal'); g.translate(0, 0, -Math.max(.1, depth - 2 * bevel) / 2); g = mergeVertices(g, .01); g.computeVertexNormals(); return g;
+  g.deleteAttribute('uv'); g.deleteAttribute('normal'); g.translate(0, 0, -Math.max(.1, depth - 2 * bevel) / 2); g = mergeVertices(g, .01); g.computeVertexNormals(); g.computeBoundingBox(); // flat faces stay flat, only the rounded edge catches light
+  const P = g.attributes.position, Q = g.attributes.normal, m = g.boundingBox.max.z - .01; for (let i = 0; i < P.count; i++) if (Math.abs(P.getZ(i)) > m) Q.setXYZ(i, 0, 0, Math.sign(P.getZ(i))); return g;
 }
 export const torus = (R, r, { sx = 1, sy = 1, nu = 120, nv = 32, ...o } = {}) => surf(nu, nv, (u, v) => { const a = u * Math.PI * 2, b = v * Math.PI * 2, q = R + r * Math.cos(b); return [Math.cos(a) * q * sx, Math.sin(a) * q * sy, r * Math.sin(b)]; }, o); // in the xy plane
 // naive surface nets over a signed distance function (negative inside)
@@ -158,7 +159,7 @@ function paint(A, B, W, H, S, k, G, lw, lh, L, { contour, dx, dy, silw, shadow }
       t = .72 * p.contact * bil(oc, X, Y); if (t) { r *= 1 + (CC[0] - 1) * t; g *= 1 + (CC[1] - 1) * t; b *= 1 + (CC[2] - 1) * t; }
       for (const h of p.shines) { let c = 0;
         if (h.t === 'dome') { const rr = Math.hypot(nx, ny), an = Math.atan2(ny, nx) * 57.29578, m = (h.a0 + h.a1) / 2, e = (an < -90 ? an + 360 : an) - m, l = (h.a1 - h.a0) / 2, u = Math.abs(e) / l; if (u < 1) { const tw = h.th * Math.sqrt(1 - Math.pow(u, 2.2)) * (e > 0 ? 1 : h.thin ?? .75); c = st(0, .022, tw - Math.abs(rr - h.r)); } }
-        else if (h.t === 'n') { const e = Math.hypot((nx - h.x) / h.rx, (ny - h.y) / h.ry); c = st(1, .86, e); }
+        else if (h.t === 'n') { let e = Math.hypot((nx - h.x) / h.rx, (ny - h.y) / h.ry); if (h.a0 !== undefined && f && e < 1) { let v = Math.atan2(-(Y - f.cy), X - f.cx) * 57.29578 - (h.a0 + h.a1) / 2; if (v < -180) v += 360; if (v > 180) v -= 360; e = Math.hypot(e, v / ((h.a1 - h.a0) / 2)); } c = st(1, .86, e); }
         else if (f?.in) { const v = [(X - f.cx) / f.ex, -(Y - f.cy) / f.ey], an = Math.atan2(v[1], v[0]) * 57.29578, m = (h.a0 + h.a1) / 2; let e = an - m; if (e > 180) e -= 360; if (e < -180) e += 360; const u = Math.abs(e) / ((h.a1 - h.a0) / 2), z = Math.min(1, Math.min(f.ex, f.ey) / L / (h.full ?? 14)); if (u < 1) { const th = h.th * z * Math.sqrt(1 - Math.pow(u, 2.2)); c = z > .3 ? st(-.2, .25, th - Math.abs(bil(f.in, X, Y) / L - h.d * (.5 + .5 * z))) : 0; } }
         if (c) { c *= h.op ?? .95; const w = h.cc ??= hex(h.c ?? '#FFFFFF'); r += (w[0] - r) * c; g += (w[1] - g) * c; b += (w[2] - b) * c; } }
     }

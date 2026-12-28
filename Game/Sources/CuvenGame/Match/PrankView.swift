@@ -1,17 +1,69 @@
 import CuvenCore
 import SpriteKit
 
-/// Pranks in both directions: how they fly over, what they do to my kitchen, how they fail. (First version, the effects designer builds it.)
+/// Pranks in both directions: how they fly over, what they do to my kitchen, how they fail. Each one is a `Caper` in the folder `Pranks`.
 public final class PrankView: MatchPart {
     public let node = SKNode()
-    private let table: Table
-    public init(_ t: Table) { table = t }
-    public func layout() {}
-    public func update(_ dt: Double) {}
-    public func moment(_ m: Moment) {}
-    public func point(_ p: Place) -> CGPoint? { nil }
+    /// Belongs between the bay and my counter: the octopus and the wave rise behind the counter.
+    public let behind = SKNode()
+    private let table: Table, scene: Scenery
+    private var coming: [any Caper] = [], going: [any Caper] = []
+
+    public init(_ t: Table) { table = t; scene = Scenery(table: t) }
+    public func layout() { for case let a as InkRaid in coming { a.layout() } }
+
+    public func update(_ dt: Double) {
+        for a in coming + going { a.update(dt) }
+        let gone = (coming + going).filter(\.isOver); guard !gone.isEmpty else { return }
+        gone.forEach { $0.node.removeFromParent(); $0.behind.removeFromParent() }
+        coming.removeAll(where: \.isOver); going.removeAll(where: \.isOver)
+    }
+
+    public func moment(_ m: Moment) {
+        switch m {
+        case .thrown(let p, by: .rival, _, let leg): start(raid(p, leg, age: table.defence.map(\.age) ?? -scene.flight), coming: true)
+        case .thrown(let p, by: .me, let slot, let leg): start(trip(p, slot, leg), coming: false)
+        case .strikes(let p):
+            if !coming.contains(where: { $0.kind == p }) { start(raid(p, table.defence?.flight.leg ?? 0, age: 0), coming: true) }
+            coming.last { $0.kind == p }?.strike()
+        case .countered(let p, by: let side): (side == .me ? coming : going).last { $0.kind == p }?.end(.countered)
+        case .suffered(let p, by: let side): (side == .me ? coming : going).last { $0.kind == p }?.end(.suffered)
+        case .opening: clear()
+        default: break
+        }
+    }
+    private func start(_ a: any Caper, coming isComing: Bool) {
+        node.addChild(a.node); behind.addChild(a.behind)
+        if isComing { coming.append(a) } else { going.append(a) }
+        a.update(0)
+    }
+    private func clear() { (coming + going).forEach { $0.node.removeFromParent(); $0.behind.removeFromParent() }; coming = []; going = [] }
+
+    private func raid(_ p: Prank, _ leg: Int, age: Double) -> any Caper {
+        switch p {
+        case .gull: GullRaid(scene, age: age)
+        case .ink: InkRaid(scene, age: age)
+        case .wave: WaveRaid(scene, age: age)
+        case .fish: FishRaid(scene, leg: leg, age: age)
+        }
+    }
+    private func trip(_ p: Prank, _ slot: Int?, _ leg: Int) -> any Caper {
+        let from = slot.map { table.point(.float($0)) }
+        switch p {
+        case .gull: return GullTrip(scene, from: from ?? table.point(.board))
+        case .ink: return InkTrip(scene, from: from ?? table.point(.board))
+        case .wave: return WaveTrip(scene, from: from ?? table.point(.board))
+        case .fish:
+            let old = coming.last { $0.kind == .fish }?.target
+            return FishTrip(scene, from: from ?? old ?? table.point(.board), isFloat: slot != nil, leg: leg)
+        }
+    }
+
+    public func point(_ p: Place) -> CGPoint? { p == .intruder ? coming.lazy.compactMap(\.target).first : nil }
     /// How far a finger may be from the intruder and still hit it, in points.
-    public var reach: CGFloat { 90 }
-    /// A finger rubs over the glass: from, to in window points.
-    public func rub(from a: CGPoint, to b: CGPoint) {}
+    public var reach: CGFloat { max(64, 170 * scene.unit) }
+    /// A finger rubs over the glass: from, to in window points. Returns the distance in window heights that has wiped off ink, for `Defence.rub`.
+    @discardableResult public func rub(from a: CGPoint, to b: CGPoint) -> Double {
+        Double(coming.reduce(0) { $0 + $1.rub(from: a, to: b) } / max(1, table.window.height))
+    }
 }

@@ -45,6 +45,6 @@ public enum Referee {
     public static func push(size: Int, quality: Int, lead: Int, highTide: Bool, golden: Bool, _ r: Rules = .standard) -> Int {
         let g = r.push.grades[grade(quality, r).rawValue][1], m = max(highTide ? r.push.highTide : 100, golden ? r.push.golden : 100)
         let l = max(-full, min(full, lead))
-        return (r.push.perLayer * size * g * m * (100 * full - r.push.leaderLoses * l) + 500_000_000) / 1_000_000_000
+        return Int((Int64(r.push.perLayer * size * g) * Int64(m * (100 * full - r.push.leaderLoses * l)) + 500_000_000) / 1_000_000_000)   // 64 bits: the browser preview counts with 32
     }
 }

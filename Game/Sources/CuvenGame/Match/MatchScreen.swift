@@ -50,6 +50,19 @@ public final class MatchScreen: Screen {
             } else if l.burger.contains(x, y) { table.kitchen.undo() }
         } else if f.isOver, let c = held.removeValue(forKey: f.id) { table.kitchen.release(c); kitchen.press(c, false) }
     }
+    private func arrive(_ k: Prank, in seconds: Double) {
+        table.defence = Defence(Wire.Flight(p: 1, k: k.rawValue + 1, from: 1, hit: Int((table.clock + seconds) * 1000), leg: 0), matchTime: table.clock)
+    }
+    /// What a prank does to my kitchen when I have not stopped it.
+    private func harm(_ k: Prank) {
+        let r = table.kitchen.rules.pranks
+        switch k {
+        case .gull: table.loot = table.kitchen.loot(); if let l = table.loot { table.kitchen.steal(l) }
+        case .ink: break
+        case .wave: table.kitchen.rock(for: Double(r.wave.rocks) / 1000)
+        case .fish: table.kitchen.stun(for: Double(r.fish.stun) / 1000)
+        }
+    }
     /// tide 0.5 · left 25 · chefs 1 2 · moment <name> [values], for pictures and tests.
     func debug(_ w: [String]) {
         func number(_ i: Int) -> Double { w.count > i ? Double(w[i]) ?? 0 : 0 }
@@ -59,6 +72,7 @@ public final class MatchScreen: Screen {
         case "left": table.left = number(1); table.clock = 180 - number(1)
         case "chefs": table.me = Chef(wire: Int(number(1))); table.rival = Chef(wire: Int(number(2)))
         case "floats": table.floats = [Float2(Prank(rawValue: Int(number(1))) ?? .gull, fill: number(2), isFull: number(2) >= 1), Float2(Prank(rawValue: Int(number(3))) ?? .ink, fill: number(4), isFull: number(4) >= 1)]
+        case "parcels": table.parcels = Int(number(1))
         case "moment":
             let kind = w.count > 2 ? Prank.allCases.first { "\($0)" == w[2] } ?? .gull : .gull
             switch w.count > 1 ? w[1] : "" {
@@ -72,10 +86,10 @@ public final class MatchScreen: Screen {
             case "seconds": say(.seconds(Int(number(2))))
             case "full": say(.floatFull(slot: 0, kind))
             case "send": say(.thrown(kind, by: .me, slot: 0, leg: 0))
-            case "incoming": say(.thrown(kind, by: .rival, slot: nil, leg: 0))
-            case "strikes": table.defence = Defence(Wire.Flight(p: 1, k: kind.rawValue + 1, from: 1, hit: Int(table.clock * 1000), leg: 0), matchTime: table.clock); say(.strikes(kind))
+            case "incoming": arrive(kind, in: 1.8); say(.thrown(kind, by: .rival, slot: nil, leg: Int(number(3))))
+            case "strikes": arrive(kind, in: 0); say(.strikes(kind))
             case "countered": table.defence = nil; say(.countered(kind, by: side(3)))
-            case "suffered": table.defence = nil; say(.suffered(kind, by: side(3)))
+            case "suffered": table.defence = nil; if side(3) == .me { harm(kind) }; say(.suffered(kind, by: side(3)))
             case "away": table.isRivalAway = true; say(.away(side(2), true))
             case "back": table.isRivalAway = false; say(.away(side(2), false))
             case "ko": table.tide = side(2) == .me ? 1 : -1; say(.knockOut(winner: side(2)))

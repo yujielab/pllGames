@@ -1,9 +1,15 @@
 import CuvenGame
+import LinkPresentation
+import SwiftUI
 import UIKit
+
+/// What the frame around the game has to know: see `Attention`.
+@Observable final class ScreenState { var attention = Attention.relaxed }
 
 /// The device side of the game: sound, haptics, storage, sharing, network.
 final class DeviceServices: NSObject, Services {
     weak var host: GameController?
+    let screen = ScreenState()
     private let box = SoundBox()
     private lazy var session = URLSession(configuration: configuration, delegate: nil, delegateQueue: .main)
     private var configuration: URLSessionConfiguration {
@@ -34,15 +40,19 @@ final class DeviceServices: NSObject, Services {
         }
     }
 
+    func attention(_ a: Attention) {
+        guard a != screen.attention else { return }
+        screen.attention = a; UIApplication.shared.isIdleTimerDisabled = a != .relaxed
+    }
+
     func load(_ key: String) -> String? { UserDefaults.standard.string(forKey: key) }
     func save(_ key: String, _ value: String?) { UserDefaults.standard.set(value, forKey: key) }
 
-    func share(_ text: String, link: String) {
+    func share(_ text: String, link: String, from button: CGRect) {
         guard let host, host.presentedViewController == nil else { return }
-        var items: [Any] = [text]; if let url = URL(string: link) { items.append(url) }
-        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        sheet.popoverPresentationController?.sourceView = host.view
-        sheet.popoverPresentationController?.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+        let sheet = UIActivityViewController(activityItems: [Invitation(text, link), Invitation.Link(link)], applicationActivities: nil), all = host.view.bounds
+        sheet.popoverPresentationController?.sourceView = host.view                         // on wide screens the sheet is a bubble that points at the button
+        sheet.popoverPresentationController?.sourceRect = button.isNull ? CGRect(x: all.midX, y: all.midY, width: 1, height: 1) : CGRect(x: button.minX, y: all.height - button.maxY, width: button.width, height: button.height)
         host.present(sheet, animated: true)
     }
     func copy(_ text: String) { UIPasteboard.general.string = text }
@@ -63,6 +73,31 @@ final class DeviceServices: NSObject, Services {
         guard let url = URL(string: url) else { event(.closed(status: 0, code: 0, body: "")); return DeadLine() }
         var r = URLRequest(url: url); r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         return Socket(r, configuration, event)
+    }
+}
+
+/// The invitation: a text that contains the link. In the head of the share sheet it shows the name of the room and the icon.
+private final class Invitation: NSObject, UIActivityItemSource {
+    /// WeChat, QQ, DingTalk and Lark take a link but no text; AirDrop opens a link at once. Everybody else gets the text, and not the link a second time.
+    static func wantsLink(_ type: UIActivity.ActivityType?) -> Bool {
+        guard let type else { return false }
+        return type == .airDrop || ["tencent", "laiwang", "dingtalk", "lark", "feishu"].contains { type.rawValue.lowercased().contains($0) }
+    }
+    final class Link: NSObject, UIActivityItemSource {
+        private let link: URL
+        init(_ link: String) { self.link = URL(string: link) ?? URL(filePath: "/") }
+        func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { link }
+        func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? { wantsLink(type) ? link : nil }
+    }
+    private let text: String, link: String
+    init(_ text: String, _ link: String) { self.text = text; self.link = link }
+    func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { text }
+    func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? { Self.wantsLink(type) ? nil : text }
+    func activityViewController(_ controller: UIActivityViewController, subjectForActivityType type: UIActivity.ActivityType?) -> String { "Cuven Hamburger" }
+    func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? {
+        let m = LPLinkMetadata(); m.title = text.split(separator: "\n").first.map(String.init); m.originalURL = URL(string: link)
+        if let icon = UIImage(named: "ShareIcon") { m.iconProvider = NSItemProvider(object: icon) }
+        return m
     }
 }
 

@@ -13,11 +13,14 @@ public protocol Services: AnyObject {
     func music(_ track: String?, fade: Double, then next: String?)
     func setVolumes(sound: Double, music: Double)
     func feel(_ h: Haptic)
+    /// How much the player needs the screen now: whether it may go dark, and whether a swipe from its edge may leave the game at once.
+    func attention(_ a: Attention)
 
     func load(_ key: String) -> String?
     func save(_ key: String, _ value: String?)
 
-    func share(_ text: String, link: String)
+    /// Opens the share sheet. `from` is the button it belongs to, in the coordinates of the scene (y up).
+    func share(_ text: String, link: String, from: CGRect)
     func copy(_ text: String)
     func openLink(_ link: String)
     /// Reads a sentence aloud when VoiceOver is on.
@@ -38,5 +41,17 @@ public protocol SocketLine: AnyObject {
     func send(_ text: String)
     func close()
 }
+public enum Attention: Sendable {
+    /// Menus: the device goes to sleep as always.
+    case relaxed
+    /// Waiting for a friend: the screen stays on.
+    case waiting
+    /// A match: the screen stays on, and the system's swipes from the edges need a second try.
+    case playing
+}
 public enum Haptic: Int, Sendable { case tap, soft, thud, heavy, success, warning, error }
 public enum Language: String, Sendable, CaseIterable { case zh, en }
+
+public extension Services {
+    func share(_ text: String, link: String) { share(text, link: link, from: .null) }
+}

@@ -26,6 +26,8 @@ open class Screen: SKNode {
     open func disappeared() {}
     /// The app went to the background or came back.
     open func active(_ on: Bool) {}
+    /// Something happened in the room (`flow.client`), told once. Changes of the screen that follow from it are made by `Flow`.
+    open func room(_ e: RoomClient.Event) {}
     /// Hardware keyboard, VoiceOver's two-finger scrub: one step back. False = nothing to go back to.
     open func back() -> Bool { false }
 

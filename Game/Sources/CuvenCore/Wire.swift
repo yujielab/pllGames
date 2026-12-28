@@ -5,24 +5,33 @@ import Foundation
 #endif
 
 /// Messages between a phone and the room. `Server/src/protocol.ts` describes the same messages; `rules/messages.json` holds examples for both.
-/// Times are whole milliseconds. The tide runs from -1000 (the host's shop is under water) to 1000 (the guest's shop is).
+/// Times are whole milliseconds on the room's clock, which starts at 0 when the room opens.
+/// The tide runs from -1000 (the host's shop is under water) to 1000 (the guest's shop is).
 public enum Wire {
     public static let version = 1
-    /// Close codes of the room.
-    public enum Close { public static let expired = 4000, left = 4001, bad = 4007, fast = 4008, replaced = 4009 }
+    /// Close codes of the room. After `expired` and `replaced` the phone stays away, after all others it comes back.
+    /// 4400 ... 4599 = the room refused the visit, code minus 4000 is the HTTP status (only for browsers, which cannot see a status).
+    public enum Close { public static let expired = 4000, bad = 4007, fast = 4008, replaced = 4009 }
 
     // MARK: Phone -> room
 
+    /// Everything with an `n` counts exactly once: n is 1, 2, 3 ... and the phone repeats the message until the room has confirmed it.
+    /// `match` is the number of the match it belongs to.
     public enum Up: Sendable, Equatable {
         case ping(c: Int)
         /// What the friend sees of my shop, and the heartbeat: action 0...31, layers on the bun 0...15, patties on the griddle 0...4.
         case pose(c: Int, act: Int, layers: Int, patties: Int)
-        case pick(chef: Int)
+        /// Cook and life ring. Takes "ready" back.
+        case pick(chef: Int, aid: Bool)
+        /// `match` = the last match this phone knows. After a match "ready" means "again".
         case ready(match: Int, on: Bool)
+        /// `order` = place in the list of orders, 100 = the golden one. `at` = ms since the opening bell.
         case serve(n: Int, match: Int, order: Int, quality: Int, at: Int)
+        /// `token` = 0 or 1, the float.
         case prank(n: Int, match: Int, token: Int)
         /// `countered` false = it got me.
         case parry(n: Int, match: Int, prank: Int, countered: Bool)
+        /// The final bell rang here and everything before it has been sent.
         case done(n: Int, match: Int)
         case bye
 
@@ -30,7 +39,7 @@ public enum Wire {
             switch self {
             case .ping(let c): #"{"t":"ping","c":\#(c)}"#
             case .pose(let c, let a, let b, let g): #"{"t":"pose","c":\#(c),"a":\#(a),"b":\#(b),"g":\#(g)}"#
-            case .pick(let ch): #"{"t":"pick","ch":\#(ch)}"#
+            case .pick(let ch, let aid): #"{"t":"pick","ch":\#(ch),"aid":\#(aid ? 1 : 0)}"#
             case .ready(let m, let on): #"{"t":"ready","m":\#(m),"on":\#(on)}"#
             case .serve(let n, let m, let o, let q, let at): #"{"t":"serve","n":\#(n),"m":\#(m),"o":\#(o),"q":\#(q),"at":\#(at)}"#
             case .prank(let n, let m, let i): #"{"t":"prank","n":\#(n),"m":\#(m),"i":\#(i)}"#
@@ -39,52 +48,86 @@ public enum Wire {
             case .bye: #"{"t":"bye"}"#
             }
         }
+        /// Reads what a phone has sent: the practice referee needs it. nil = not one of these messages.
+        public init?(_ text: String) {
+            struct Raw: Decodable { var t: String, c, a, b, g, ch, aid, n, m, o, q, at, i, p, r: Int?, on: Bool? }
+            guard let v = try? JSONDecoder().decode(Raw.self, from: Data(text.utf8)) else { return nil }
+            switch v.t {
+            case "ping": guard let c = v.c else { return nil }; self = .ping(c: c)
+            case "pose": guard let c = v.c, let a = v.a, let b = v.b, let g = v.g else { return nil }; self = .pose(c: c, act: a, layers: b, patties: g)
+            case "pick": guard let ch = v.ch, let aid = v.aid else { return nil }; self = .pick(chef: ch, aid: aid == 1)
+            case "ready": guard let m = v.m, let on = v.on else { return nil }; self = .ready(match: m, on: on)
+            case "serve": guard let n = v.n, let m = v.m, let o = v.o, let q = v.q, let at = v.at else { return nil }; self = .serve(n: n, match: m, order: o, quality: q, at: at)
+            case "prank": guard let n = v.n, let m = v.m, let i = v.i else { return nil }; self = .prank(n: n, match: m, token: i)
+            case "parry": guard let n = v.n, let m = v.m, let p = v.p, let r = v.r else { return nil }; self = .parry(n: n, match: m, prank: p, countered: r == 1)
+            case "done": guard let n = v.n, let m = v.m else { return nil }; self = .done(n: n, match: m)
+            case "bye": self = .bye
+            default: return nil
+            }
+        }
     }
 
     // MARK: Room -> phone
 
+    /// Nobody plays; a match with its countdown; the match is over and both may ask for another one.
     public enum Phase: String, Codable, Sendable { case lobby, play, result }
+    /// `tide` = a shop went under, `time` = final bell, `away` = somebody stayed away too long and the match does not count, `left` = somebody gave up.
     public enum Why: String, Codable, Sendable { case tide, time, away, left }
-    public struct Player: Codable, Sendable, Equatable { public var ch: Int, on, rdy: Bool; public init(ch: Int, on: Bool, rdy: Bool) { self.ch = ch; self.on = on; self.rdy = rdy } }
+    /// `on` false = his phone does not answer or shows another app. `aid` 1 = he plays with the life ring. `ch` -1 = not known at the moment.
+    public struct Player: Codable, Sendable, Equatable { public var ch: Int, on, rdy: Bool, aid: Int; public init(ch: Int, on: Bool, rdy: Bool, aid: Int = 0) { self.ch = ch; self.on = on; self.rdy = rdy; self.aid = aid } }
+    /// `at` = when it is called, `w` = seat that won it, -1 = nobody yet.
     public struct Gold: Codable, Sendable, Equatable { public var at: Int, o: String, w: Int; public init(at: Int, o: String, w: Int) { self.at = at; self.o = o; self.w = w } }
-    /// `w` = seat of the winner, -1 = draw.
-    public struct Result: Codable, Sendable, Equatable { public var w: Int, why: Why, tide: Int, serves, best, landed: [Int]; public init(w: Int, why: Why, tide: Int, serves: [Int], best: [Int], landed: [Int]) { self.w = w; self.why = why; self.tide = tide; self.serves = serves; self.best = best; self.landed = landed } }
+    /// `w` = seat of the winner, -1 = draw or no result. `gone` = seat that left or stayed away, nil = nobody or both.
+    public struct Result: Codable, Sendable, Equatable {
+        public var w: Int, why: Why, tide: Int, serves, best, landed: [Int], gone: Int?
+        public init(w: Int, why: Why, tide: Int, serves: [Int], best: [Int], landed: [Int], gone: Int? = nil) { self.w = w; self.why = why; self.tide = tide; self.serves = serves; self.best = best; self.landed = landed; self.gone = gone }
+    }
     /// A prank on its way. `k` = kind 1...4, `from` = seat, `hit` = impact in ms since the start, `leg` = how often a fish has been thrown back.
     public struct Flight: Codable, Sendable, Equatable { public var p, k, from, hit, leg: Int; public init(p: Int, k: Int, from: Int, hit: Int, leg: Int) { self.p = p; self.k = k; self.from = from; self.hit = hit; self.leg = leg } }
-    /// Arrays with two entries belong to seat 0 and seat 1.
+    /// Arrays with two entries belong to seat 0 and seat 1. `at` = opening bell on the room's clock, `high` = high tide in ms since the bell,
+    /// `next` = place of the order everybody is at. Every seat has two prank floats: `hand` = their kinds 1...4, `fill` = how full they are in percent; 100 = ready to be thrown.
     public struct Game: Codable, Sendable, Equatable {
-        public var at, dur, high: Int, orders: [String], gold: Gold, tide: Int, serves, best, landed, next: [Int], hand: [[Int]], soon, fill: [Int], air: [Flight], res: Result?
-        public init(at: Int, dur: Int, high: Int, orders: [String], gold: Gold, tide: Int, serves: [Int], best: [Int], landed: [Int], next: [Int], hand: [[Int]], soon: [Int], fill: [Int], air: [Flight], res: Result?) {
-            self.at = at; self.dur = dur; self.high = high; self.orders = orders; self.gold = gold; self.tide = tide; self.serves = serves; self.best = best; self.landed = landed; self.next = next; self.hand = hand; self.soon = soon; self.fill = fill; self.air = air; self.res = res
+        public var at, dur, high: Int, orders: [String], gold: Gold, tide: Int, serves, best, landed, next: [Int], hand, fill: [[Int]], air: [Flight], res: Result?
+        public init(at: Int, dur: Int, high: Int, orders: [String], gold: Gold, tide: Int, serves: [Int], best: [Int], landed: [Int], next: [Int], hand: [[Int]], fill: [[Int]], air: [Flight], res: Result?) {
+            self.at = at; self.dur = dur; self.high = high; self.orders = orders; self.gold = gold; self.tide = tide; self.serves = serves; self.best = best; self.landed = landed; self.next = next; self.hand = hand; self.fill = fill; self.air = air; self.res = res
         }
     }
+    /// The complete state: after every connection and after every change that is not one of the small messages below.
+    /// `m` = number of the match, 0 before the first one, never used twice. `until` = when the room closes if nobody comes, 0 during a match. `n` = my last action that was counted.
     public struct Room: Codable, Sendable, Equatable {
         public var code: String, you: Int, ph: Phase, m, now, until, n: Int, seats: [Player?], g: Game?
         public init(code: String, you: Int, ph: Phase, m: Int, now: Int, until: Int, n: Int, seats: [Player?], g: Game?) { self.code = code; self.you = you; self.ph = ph; self.m = m; self.now = now; self.until = until; self.n = n; self.seats = seats; self.g = g }
     }
+    /// A burger was counted. `gold` 1 = it won the golden order. All values are totals, never differences, so nothing can be counted twice.
     public struct Tide: Codable, Sendable, Equatable {
-        public var seat, o, q, push, gold, tide: Int, serves, best, next: [Int], hand: [[Int]], soon, fill: [Int]
-        public init(seat: Int, o: Int, q: Int, push: Int, gold: Int, tide: Int, serves: [Int], best: [Int], next: [Int], hand: [[Int]], soon: [Int], fill: [Int]) { self.seat = seat; self.o = o; self.q = q; self.push = push; self.gold = gold; self.tide = tide; self.serves = serves; self.best = best; self.next = next; self.hand = hand; self.soon = soon; self.fill = fill }
+        public var seat, o, q, push, gold, tide: Int, serves, best, next: [Int], hand, fill: [[Int]]
+        public init(seat: Int, o: Int, q: Int, push: Int, gold: Int, tide: Int, serves: [Int], best: [Int], next: [Int], hand: [[Int]], fill: [[Int]]) { self.seat = seat; self.o = o; self.q = q; self.push = push; self.gold = gold; self.tide = tide; self.serves = serves; self.best = best; self.next = next; self.hand = hand; self.fill = fill }
     }
+    /// Prank `p` is over: `r` 1 = countered, 0 = it got him.
     public struct Out: Codable, Sendable, Equatable { public var p, r: Int, landed: [Int]; public init(p: Int, r: Int, landed: [Int]) { self.p = p; self.r = r; self.landed = landed } }
     public struct Pose: Codable, Sendable, Equatable { public var a, b, g: Int; public init(a: Int, b: Int, g: Int) { self.a = a; self.b = b; self.g = g } }
 
     public enum Down: Sendable, Equatable {
-        case room(Room), tide(Tide), prank(Flight, hand: [[Int]]), out(Out), pose(Pose), pong(c: Int, s: Int), ack(n: Int, no: String?)
+        case room(Room), tide(Tide), prank(Flight, hand: [[Int]], fill: [[Int]]), out(Out), pose(Pose), pong(c: Int, s: Int), ack(n: Int, no: String?)
 
         /// nil for anything that is not exactly one of the messages above. An unknown message is ignored, so the room can learn new ones.
         public init?(_ text: String) {
             struct Head: Decodable { var t: String }
-            struct Throw: Decodable { var p, k, from, hit, leg: Int, hand: [[Int]] }
+            struct Throw: Decodable { var p, k, from, hit, leg: Int, hand, fill: [[Int]] }
             struct Pong: Decodable { var c, s: Int }
             struct Ack: Decodable { var n: Int, no: String? }
             let d = Data(text.utf8), j = JSONDecoder()
             func read<T: Decodable>(_ t: T.Type) -> T? { try? j.decode(t, from: d) }
+            func pair(_ a: [Int]...) -> Bool { a.allSatisfy { $0.count == 2 } }
+            func floats(_ h: [[Int]]) -> Bool { h.count == 2 && h.allSatisfy { $0.count == 2 } }
             switch read(Head.self)?.t {
-            case "room": guard let v = read(Room.self), v.seats.count == 2, 0 ... 1 ~= v.you else { return nil }; self = .room(v)
-            case "tide": guard let v = read(Tide.self), 0 ... 1 ~= v.seat else { return nil }; self = .tide(v)
-            case "prank": guard let v = read(Throw.self) else { return nil }; self = .prank(Flight(p: v.p, k: v.k, from: v.from, hit: v.hit, leg: v.leg), hand: v.hand)
-            case "out": guard let v = read(Out.self) else { return nil }; self = .out(v)
+            case "room":
+                guard let v = read(Room.self), v.seats.count == 2, 0 ... 1 ~= v.you, v.g != nil || v.ph == .lobby else { return nil }
+                if let g = v.g { guard pair(g.serves, g.best, g.landed, g.next), floats(g.hand), floats(g.fill) else { return nil } }
+                self = .room(v)
+            case "tide": guard let v = read(Tide.self), 0 ... 1 ~= v.seat, pair(v.serves, v.best, v.next), floats(v.hand), floats(v.fill) else { return nil }; self = .tide(v)
+            case "prank": guard let v = read(Throw.self), 0 ... 1 ~= v.from, floats(v.hand), floats(v.fill) else { return nil }; self = .prank(Flight(p: v.p, k: v.k, from: v.from, hit: v.hit, leg: v.leg), hand: v.hand, fill: v.fill)
+            case "out": guard let v = read(Out.self), pair(v.landed) else { return nil }; self = .out(v)
             case "pose": guard let v = read(Pose.self) else { return nil }; self = .pose(v)
             case "pong": guard let v = read(Pong.self) else { return nil }; self = .pong(c: v.c, s: v.s)
             case "ack": guard let v = read(Ack.self) else { return nil }; self = .ack(n: v.n, no: v.no)
@@ -93,11 +136,11 @@ public enum Wire {
         }
         public var text: String {
             func pack<T: Encodable>(_ t: String, _ v: T) -> String { let e = JSONEncoder(); e.outputFormatting = .sortedKeys; let s = String(decoding: (try? e.encode(v)) ?? Data(), as: UTF8.self); return #"{"t":"\#(t)","# + s.dropFirst() }
-            struct Throw: Encodable { var p, k, from, hit, leg: Int, hand: [[Int]] }
+            struct Throw: Encodable { var p, k, from, hit, leg: Int, hand, fill: [[Int]] }
             switch self {
             case .room(let v): return pack("room", v)
             case .tide(let v): return pack("tide", v)
-            case .prank(let f, let hand): return pack("prank", Throw(p: f.p, k: f.k, from: f.from, hit: f.hit, leg: f.leg, hand: hand))
+            case .prank(let f, let hand, let fill): return pack("prank", Throw(p: f.p, k: f.k, from: f.from, hit: f.hit, leg: f.leg, hand: hand, fill: fill))
             case .out(let v): return pack("out", v)
             case .pose(let v): return pack("pose", v)
             case .pong(let c, let s): return #"{"t":"pong","c":\#(c),"s":\#(s)}"#

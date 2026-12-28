@@ -1,11 +1,16 @@
 // icon.mjs: the app icon, 1024 x 1024, full bleed. A cheeseburger that thinks it is a ship: paper-boat hat, big grin, turquoise wave, coral sunburst.
+// icon(true) is the same picture by night, for the dark home screen: beams of the lighthouse, a dark sea, stars.
 import { INK, C, cel, Fig, line, dab, soft, shine, eye, poly, ellipse, rng, uid, svg } from '../../lib/toon.mjs';
 import { hat } from './hat.mjs';
 const W = 12, FOAM = '#FFFDF6';
+const DAY = { sky: ['#FFD98A', '#FF9A6A', '#FF6B57', '#EE4A48'], ray: ['#FFF6CF', '#FFC98A', '#FFB47C'], rayOp: [.62, .5], back: ['#1FA9BE', '#0C6C8E', '#8FF0EA'], light: '#8CEBE6', swell: ['#35C6CF', '#0F7C9E', '#B8F6EE'], swellLight: '#A6F1EB', foam: FOAM, foamShade: '#8AD7EA', stars: '' };
+const NIGHT = { sky: ['#5B7BD0', '#2F4A9A', '#1C2C66', '#101A40'], ray: ['#DDF3FF', '#8FB4F2', '#5F7FD0'], rayOp: [.42, .22], back: ['#17718F', '#083A58', '#5FC6D6'], light: '#4FA9BF', swell: ['#1C7F98', '#07344F', '#5FC0CC'], swellLight: '#4FAFC0', foam: '#E4F4F8', foamShade: '#5A9CC0',
+  stars: [[92, 96, 9], [186, 214, 6], [58, 300, 7], [640, 70, 8], [812, 126, 11], [930, 74, 7], [962, 250, 8], [890, 400, 6], [712, 178, 5], [382, 66, 6]].map(([x, y, r]) => `<path d="M${x} ${y - r * 2}L${x + r * .5} ${y - r * .5}L${x + r * 2} ${y}L${x + r * .5} ${y + r * .5}L${x} ${y + r * 2}L${x - r * .5} ${y + r * .5}L${x - r * 2} ${y}L${x - r * .5} ${y - r * .5}Z" fill="#FFF3C4"/>`).join('') };
+let T = DAY;
 function sky() {
-  const c = [500, 470], q = uid('sk'), n = 13; let o = `<defs><radialGradient id="${q}" gradientUnits="userSpaceOnUse" cx="${c[0]}" cy="${c[1]}" r="720"><stop offset="0" stop-color="#FFD98A"/><stop offset=".34" stop-color="#FF9A6A"/><stop offset=".62" stop-color="#FF6B57"/><stop offset="1" stop-color="#EE4A48"/></radialGradient></defs><path d="M0 0H1024V1024H0Z" fill="url(#${q})"/>`;
+  const c = [500, 470], q = uid('sk'), n = 13; let o = `<defs><radialGradient id="${q}" gradientUnits="userSpaceOnUse" cx="${c[0]}" cy="${c[1]}" r="720"><stop offset="0" stop-color="${T.sky[0]}"/><stop offset=".34" stop-color="${T.sky[1]}"/><stop offset=".62" stop-color="${T.sky[2]}"/><stop offset="1" stop-color="${T.sky[3]}"/></radialGradient></defs><path d="M0 0H1024V1024H0Z" fill="url(#${q})"/>`;
   let r = ''; for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + 0.12, h = 0.118; r += `M${c[0]} ${c[1]}L${c[0] + Math.cos(a - h) * 1100} ${c[1] + Math.sin(a - h) * 1100}L${c[0] + Math.cos(a + h) * 1100} ${c[1] + Math.sin(a + h) * 1100}Z`; }
-  const g = uid('rg'); o += `<defs><radialGradient id="${g}" gradientUnits="userSpaceOnUse" cx="${c[0]}" cy="${c[1]}" r="760"><stop offset=".2" stop-color="#FFF6CF" stop-opacity="0"/><stop offset=".5" stop-color="#FFC98A" stop-opacity=".62"/><stop offset="1" stop-color="#FFB47C" stop-opacity=".5"/></radialGradient></defs><path d="${r}" fill="url(#${g})"/>`;
+  const g = uid('rg'); o += `<defs><radialGradient id="${g}" gradientUnits="userSpaceOnUse" cx="${c[0]}" cy="${c[1]}" r="760"><stop offset=".2" stop-color="${T.ray[0]}" stop-opacity="0"/><stop offset=".5" stop-color="${T.ray[1]}" stop-opacity="${T.rayOp[0]}"/><stop offset="1" stop-color="${T.ray[2]}" stop-opacity="${T.rayOp[1]}"/></radialGradient></defs><path d="${r}" fill="url(#${g})"/>` + T.stars;
   return o;
 }
 function burger() {  // origin = middle of the heel; about 640 wide
@@ -40,17 +45,18 @@ function burger() {  // origin = middle of the heel; about 640 wide
 function sea() {
   // the big curling wave behind and the swell in front
   const back = C([[-60, 1100, 'c'], [-60, 600], [-30, 480], [44, 406], [130, 410], [192, 478], [204, 586, 'c'], [168, 538], [114, 534], [82, 600], [112, 716], [240, 800], [500, 830], [800, 820], [1100, 740], [1100, 1100, 'c']]);
-  const o = cel(back, { fill: '#1FA9BE', shade: '#0C6C8E', glow: '#8FF0EA', sx: 20, sy: 20, blur: 14, w: W + 2, over: line([[-60, 600], [-20, 506], [48, 438], [122, 438], [170, 490], [194, 560]], 36, { color: FOAM, taper: [0.2, 0.3] }) + line([[14, 770], [2, 650], [36, 556]], 15, { color: '#8CEBE6', taper: [0.1, 0.1] }) + line([[70, 810], [48, 720], [52, 640]], 13, { color: '#8CEBE6', taper: [0.1, 0.1] }) });
+  const o = cel(back, { fill: T.back[0], shade: T.back[1], glow: T.back[2], sx: 20, sy: 20, blur: 14, w: W + 2, over: line([[-60, 600], [-20, 506], [48, 438], [122, 438], [170, 490], [194, 560]], 36, { color: T.foam, taper: [0.2, 0.3] }) + line([[14, 770], [2, 650], [36, 556]], 15, { color: T.light, taper: [0.1, 0.1] }) + line([[70, 810], [48, 720], [52, 640]], 13, { color: T.light, taper: [0.1, 0.1] }) });
   return o;
 }
 function swell() {
   const top = [[-60, 800, 'c'], [40, 806], [130, 850], [230, 870], [330, 846], [430, 838], [540, 856], [660, 850], [780, 806], [890, 744], [980, 716], [1090, 720, 'c']];
   const body = C([...top, [1090, 1100, 'c'], [-60, 1100, 'c']]);
   const foam = C([[-60, 780, 'c'], [30, 778], [84, 806], [132, 800], [176, 838], [232, 832], [284, 846], [334, 812], [390, 822], [440, 806], [498, 832], [560, 824], [610, 834], [666, 806], [718, 808], [760, 774], [812, 770], [846, 726], [904, 720], [946, 684], [1090, 688, 'c'], [1090, 752, 'c'], [1010, 748], [960, 770], [930, 758], [880, 806], [846, 800], [800, 850], [752, 842], [700, 886], [650, 872], [596, 900], [540, 884], [480, 896], [430, 872], [370, 886], [326, 880], [280, 910], [226, 896], [170, 904], [120, 868], [70, 868], [20, 836], [-60, 840, 'c']]);
-  return cel(body, { fill: '#35C6CF', shade: '#0F7C9E', glow: '#B8F6EE', sx: 10, sy: 60, blur: 40, w: 0, over: line([[60, 940], [190, 976], [330, 950], [470, 946]], 16, { color: '#A6F1EB', taper: [0.1, 0.1] }) + line([[640, 960], [780, 930], [900, 850], [980, 822]], 17, { color: '#A6F1EB', taper: [0.1, 0.1] }) }) +
-    `<path d="${foam}" transform="translate(4 14)" fill="#0F7C9E" opacity=".5"/>` + cel(foam, { fill: FOAM, shade: '#8AD7EA', shadeOp: 0.85, sx: 4, sy: 17, blur: 8, w: W + 1 });
+  return cel(body, { fill: T.swell[0], shade: T.swell[1], glow: T.swell[2], sx: 10, sy: 60, blur: 40, w: 0, over: line([[60, 940], [190, 976], [330, 950], [470, 946]], 16, { color: T.swellLight, taper: [0.1, 0.1] }) + line([[640, 960], [780, 930], [900, 850], [980, 822]], 17, { color: T.swellLight, taper: [0.1, 0.1] }) }) +
+    `<path d="${foam}" transform="translate(4 14)" fill="${T.swell[1]}" opacity=".5"/>` + cel(foam, { fill: T.foam, shade: T.foamShade, shadeOp: 0.85, sx: 4, sy: 17, blur: 8, w: W + 1 });
 }
-const drops = () => [[318, 742, 0, 0], [952, 634, 21, 0.75], [978, 566, 14, 0.6], [286, 636, 0, 0]].filter(d => d[2]).map(([x, y, r, a]) => { const c = Math.cos(a), s = Math.sin(a); return cel(C([[0, -r * 2, 's'], [r, 0], [0, r * 1.1], [-r, 0]].map(([u, v, t]) => [x + u * c - v * s, y + u * s + v * c, t])), { fill: FOAM, shade: '#8AD7EA', sx: 3, sy: 5, blur: 3, w: W - 1 }); }).join('');
-export function icon() {
+const drops = () => [[318, 742, 0, 0], [952, 634, 21, 0.75], [978, 566, 14, 0.6], [286, 636, 0, 0]].filter(d => d[2]).map(([x, y, r, a]) => { const c = Math.cos(a), s = Math.sin(a); return cel(C([[0, -r * 2, 's'], [r, 0], [0, r * 1.1], [-r, 0]].map(([u, v, t]) => [x + u * c - v * s, y + u * s + v * c, t])), { fill: T.foam, shade: T.foamShade, sx: 3, sy: 5, blur: 3, w: W - 1 }); }).join('');
+export function icon(night = false) {
+  T = night ? NIGHT : DAY;
   return `<g>${sky()}${sea()}<g transform="translate(580 890) rotate(-6) scale(1.02)">${burger()}</g>${drops()}<g transform="translate(0 34)">${swell()}</g></g>`;
 }

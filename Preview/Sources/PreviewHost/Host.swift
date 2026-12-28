@@ -14,10 +14,11 @@ final class WebServices: Services {
     func music(_ track: String?, fade: Double, then next: String?) { call(3, "\(track ?? "")|\(fade)|\(next ?? "")") }
     func setVolumes(sound: Double, music: Double) { call(4, "\(sound)|\(music)") }
     func feel(_ h: Haptic) { call(5, "\(h)") }
+    func attention(_ a: Attention) { call(15, "\(a)") }
     func load(_ key: String) -> String? { store[key] }
     func save(_ key: String, _ value: String?) { store[key] = value; call(6, value == nil ? key : "\(key)=\(value!)") }
     func preload(_ key: String, _ value: String) { store[key] = value }
-    func share(_ text: String, link: String) { call(7, "\(text) \(link)") }
+    func share(_ text: String, link: String, from: CGRect) { call(7, "\(text) \(link)") }
     func copy(_ text: String) { call(8, text) }
     func openLink(_ link: String) { call(9, link) }
     func announce(_ text: String) { call(10, text) }

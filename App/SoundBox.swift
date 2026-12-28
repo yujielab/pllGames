@@ -19,11 +19,9 @@ final class SoundBox: NSObject, AVAudioPlayerDelegate {
 
     override init() {
         super.init()
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
-        for url in Bundle.main.urls(forResourcesWithExtension: "wav", subdirectory: nil) ?? [] {
-            guard let f = try? AVAudioFile(forReading: url), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { continue }
-            buffers[url.deletingPathExtension().lastPathComponent] = b
-        }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.ambient, mode: .default); try? session.setPreferredIOBufferDuration(0.005)     // a sound must fall together with the finger
+        Task { buffers = await Self.read().buffers; if isActive { start() } }
         engine.attach(effects); engine.connect(effects, to: engine.mainMixerNode, format: nil)
         voices = (0 ..< 14).map { _ in voice() }
         let center = NotificationCenter.default
@@ -32,7 +30,17 @@ final class SoundBox: NSObject, AVAudioPlayerDelegate {
         center.addObserver(self, selector: #selector(othersChanged), name: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil)
         start()
     }
-    private var format: AVAudioFormat { buffers.values.first?.format ?? AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)! }
+    /// All effects are mono files with 44.1 kHz.
+    private let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
+    private nonisolated struct Loaded: @unchecked Sendable { var buffers: [String: AVAudioPCMBuffer] = [:] }           // written once before anybody else sees it
+    @concurrent private static func read() async -> Loaded {
+        var l = Loaded()
+        for url in Bundle.main.urls(forResourcesWithExtension: "wav", subdirectory: nil) ?? [] {
+            guard let f = try? AVAudioFile(forReading: url), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { continue }
+            l.buffers[url.deletingPathExtension().lastPathComponent] = b
+        }
+        return l
+    }
     private func voice() -> Voice {
         let v = Voice(player: AVAudioPlayerNode(), speed: AVAudioUnitVarispeed())
         engine.attach(v.player); engine.attach(v.speed); engine.connect(v.player, to: v.speed, format: format); engine.connect(v.speed, to: effects, format: format)
@@ -43,13 +51,14 @@ final class SoundBox: NSObject, AVAudioPlayerDelegate {
         try? AVAudioSession.sharedInstance().setActive(true); if !engine.isRunning { try? engine.start() }
         for (name, l) in loops where l.volume > 0 && !l.voice.player.isPlaying { run(name, l.voice) }
     }
-    @objc private func restart() { start() }
-    @objc private func interrupted(_ n: Notification) {
+    // The system calls these three from threads of its own.
+    @objc private nonisolated func restart() { Task { @MainActor in self.start() } }
+    @objc private nonisolated func interrupted(_ n: Notification) {
         guard n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue else { return }
-        start(); track?.player.play()
+        Task { @MainActor in self.start(); self.refreshMusic() }
     }
     /// The player starts or stops music of another app: ours gives way.
-    @objc private func othersChanged() { refreshMusic() }
+    @objc private nonisolated func othersChanged() { Task { @MainActor in self.refreshMusic() } }
 
     func active(_ on: Bool) {
         isActive = on
@@ -77,7 +86,7 @@ final class SoundBox: NSObject, AVAudioPlayerDelegate {
     /// Volume of the piece that is playing.
     private var level: Float { musicVolume * (track.flatMap { Self.levels[$0.name] } ?? 0.9) }
     func loop(_ name: String, volume: Float, rate: Float) {
-        if loops[name] == nil { guard volume > 0, buffers[name] != nil else { return }; loops[name] = (voice(), 0) }
+        if loops[name] == nil { guard volume > 0 else { return }; loops[name] = (voice(), 0) }
         guard var l = loops[name] else { return }
         l.voice.player.volume = volume; l.voice.speed.rate = rate; l.volume = volume; loops[name] = l
         if volume <= 0 { l.voice.player.stop() } else if !l.voice.player.isPlaying, engine.isRunning { run(name, l.voice) }

@@ -7,7 +7,13 @@ public enum Game {
 
     public static func firstScreen(_ stage: Stage) -> Screen { TitleScreen() }
     /// A room link: cuvenhamburger://r/482913 or https://…/r/482913
-    public static func open(_ link: String, _ stage: Stage) {}
+    public static func open(_ link: String, _ stage: Stage) { if let code = code(in: link) { stage.flow.visit(code) } }
+    /// The six digits behind "/r/", or nil when the link is none of ours.
+    static func code(in link: String) -> String? {
+        guard link.hasPrefix("cuvenhamburger:") || link.hasPrefix("http"), let r = link.firstRange(of: "/r/") else { return nil }
+        let digits = link[r.upperBound...].prefix(6)
+        return digits.count == 6 && digits.allSatisfy(("0" ... "9").contains) && digits.first != "0" ? String(digits) : nil
+    }
     /// Launch arguments of the app: "-debug <command>" opens a screen in a chosen state, for pictures and tests.
     public static func launch(_ arguments: [String]) {
         if let i = arguments.firstIndex(of: "-debug") { commands = arguments[(i + 1)...].joined(separator: " ").split(separator: ";").map(String.init) }
@@ -29,6 +35,8 @@ public enum Game {
             let who = w.count > 1 ? w[1] : "win"
             stage.put(ResultScreen(Wire.Result(w: who == "win" ? 0 : who == "lose" ? 1 : -1, why: .time, tide: 420, serves: [14, 11], best: [97, 88], landed: [3, 1]), me: stage.flow.profile.chef, rival: .keel, seat: .host))
         case "match": stage.put(MatchScreen()); stage.screen?.appeared()
+        case "server": stage.flow.server = w.count > 1 ? w[1] : Flow.home
+        case "link": open(w.count > 1 ? w[1] : "", stage)
         case "chef": stage.flow.profile.chefNumber = w.count > 1 ? Int(w[1]) ?? 0 : 0
         case "left-handed": stage.flow.profile.isLeftHanded = true; stage.screen?.layout()
         default: (stage.screen as? MatchScreen)?.debug(w)

@@ -6,20 +6,32 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 jobs:
   rules:
     name: Rules and texts
-    runs-on: xcode-27
+    runs-on: ubuntu-latest
+    container: swift:6.2
     timeout-minutes: 15
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
-      - run: cd Game && RULES_ONLY=1 swift test
-  app:
-    name: App on ${{ matrix.device }}
+      - run: cd Game && swift test
+  build:
+    name: Build
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: set -o pipefail; xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
+      - run: du -sh build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app; tar -C build/Build/Products/Debug-iphonesimulator -cf app.tar CuvenHamburger.app
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: app.tar, compression-level: 1, retention-days: 3 }
+  look:
+    name: Pictures on ${{ matrix.device }}
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -27,18 +39,13 @@ jobs:
           - { device: iPhone Duo, short: duo }
           - { device: iPhone 17e, short: iphone }
           - { device: iPad Air 11-inch (M4), short: ipad }
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
-      - name: Start the simulator
-        run: .github/simulator.sh boot "${{ matrix.device }}"
-      - name: Build
-        run: set -o pipefail; xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
-      - name: Pictures
-        run: .github/simulator.sh shoot "${{ matrix.device }}" ${{ matrix.short }} build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app
+        with: { sparse-checkout: .github }
+      - run: .github/simulator.sh boot "${{ matrix.device }}"
+      - uses: actions/download-artifact@v5
+        with: { name: app }
+      - run: tar xf app.tar; .github/simulator.sh shoot "${{ matrix.device }}" ${{ matrix.short }} CuvenHamburger.app
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: shots-${{ matrix.short }}
-          path: shots
+        with: { name: 'shots-${{ matrix.short }}', path: shots }

@@ -8,18 +8,19 @@ const BRASS = { fill: '#FFC63A', shade: '#C4660F', glow: '#FFF3B0', shadeOp: .8,
 export async function bell({ clap = 0 } = {}) { // hinge at 0,0; scale of toon/counter/gear.mjs x 1.18
   const s = 1.18, P = [[0, -3], [9, -4], [15, -8], [21, -18], [24.500, -42], [30, -56], [40, -66], [40.500, -70], [36, -74]].map(p => p.map(v => v * s)), I = [[36, -74], [31, -66], [25, -54], [20, -40], [14, -20], [0, -14]].map(p => p.map(v => v * s));
   const bands = await art('bell', 200, 100, () => [[62, 3], [30, 2.6]].map(([y, w]) => `<rect x="-100" y="${y - 50 - w / 2}" width="200" height="${w}" fill="#7A3E0C" opacity=".8"/>`).join(''));
-  const lip = part(lathe(P, { nv: 60 }), { ...BRASS, tex: bands, proj: 'uv', sx: 10, sy: 8, lx: 7, ly: 6, blur: 6, mat: .7, w: 4.8, g: 'bell', shines: [{ t: 'n', x: -.52, y: .16, rx: .13, ry: .22 }, { t: 'n', x: -.6, y: .56, rx: .1, ry: .09 }] });
+  const lip = part(lathe(P, { nv: 60 }), { ...BRASS, tex: bands, proj: 'uv', sx: 10, sy: 8, lx: 7, ly: 6, blur: 6, mat: .7, w: 4.8, g: 'bell', shines: [{ t: 'n', x: -.52, y: .16, rx: .13, ry: .22 }] });
   const ins = part(lathe(I, { nv: 40 }), { fill: '#8E4A14', shade: '#3A1420', shadeOp: .85, glow: '#C9771F', glowOp: .5, sx: 6, sy: 6, lx: 5, ly: 5, blur: 5, mat: .3, w: 4 });
   const rod = part(pipe([[0, -16 * s, 0], [0, -40 * s, 0], [0, -72 * s, 0]], 3), { fill: INKC, flat: true, mat: 0, w: 1 }), b = part(put(new THREE.Mesh(), {}) && ball(10.5, 10.5, 10.5, 40), { ...BRASS, fill: '#E9A92C', sx: 3, sy: 3, lx: 2, ly: 2, blur: 2.4, mat: .7, w: 4.2, shines: [{ t: 'n', x: -.45, y: .48, rx: .2, ry: .16 }] }); b.position.y = -78 * s;
   const c = group(rod, b), h = put(new THREE.Group(), { y: -14 * s, rz: clap }); c.position.y = 14 * s; h.add(c);
   const eye = part(torus(6.5, 3.4), { ...BRASS, sx: 2, sy: 2, lx: 1.5, ly: 1.5, blur: 1.6, mat: .6, w: 4 }); return group(lip, ins, h, put(eye, { ry: 35 * D }));
 }
 export function star(R = 45) {
-  const pl = sample(Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? R * .56 : R * 1.04; return [Math.cos(a) * q, Math.sin(a) * q, ...(i % 2 ? [] : ['s'])]; }), true, 1, .3), tb = new Float32Array(721);
-  for (let i = 0; i <= 720; i++) { const a = i / 720 * TAU, c = Math.cos(a), s = Math.sin(a); for (let j = 0; j < pl.length; j++) { const A = pl[j], B = pl[(j + 1) % pl.length], x = -A[0] * s + A[1] * c, y = -B[0] * s + B[1] * c; if (x * y > 0 || x === y) continue; const t = x / (x - y), r = (A[0] + (B[0] - A[0]) * t) * c + (A[1] + (B[1] - A[1]) * t) * s; if (r > tb[i]) tb[i] = r; } }
-  const o = a => { const k = ((a / TAU % 1) + 1) % 1 * 720, i = k | 0; return tb[i] + (tb[Math.min(720, i + 1)] - tb[i]) * (k - i); };
-  const g = surf(300, 60, (u, v) => { const a = u * TAU, b = v * Math.PI, s = Math.pow(Math.sin(b), .9), m = s * s, r = (R * .62 * (1 - m) + o(a) * m) * s; return [Math.cos(a) * r, Math.sin(a) * r, Math.cos(b) * 17]; });
-  return part(g, { ...BRASS, fill: '#FFC93C', sx: 8, sy: 8, lx: 5, ly: 5, blur: 5, mat: .75, w: 4.8, crease: 0, shines: [{ t: 'n', x: -.4, y: .42, rx: .2, ry: .16 }, { t: 'n', x: -.68, y: .1, rx: .07, ry: .1 }] });
+  const g = slab(sample(Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? R * .58 : R * 1.03; return [Math.cos(a) * q, Math.sin(a) * q, ...(i % 2 ? [] : ['s'])]; }), true, 1.5, .3), 20, 3.5);
+  const P = g.attributes.position, ix = g.index.array, cap = [[], []], rim = []; let m = 0; for (let i = 0; i < P.count; i++) m = Math.max(m, P.getZ(i)); // faces and edge get an ink line between them
+  for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]], z = t.map(q => P.getZ(q)); (z.every(q => q > m - .01) ? cap[0] : z.every(q => q < .01 - m) ? cap[1] : rim).push(...t); }
+  const sub = l => { const q = new THREE.BufferGeometry(); q.setAttribute('position', P); q.setAttribute('normal', g.attributes.normal); q.setIndex(l); return q; };
+  const edge = part(sub(rim), { ...BRASS, fill: '#EE9F22', sx: 4, sy: 5, lx: 3, ly: 3, blur: 3, mat: .7, w: 3.6, crease: 3.4 });
+  return group(edge, ...cap.map(l => part(sub(l), { ...BRASS, fill: '#FFC93C', sx: 8, sy: 8, lx: 5, ly: 5, blur: 5, mat: .3, w: 3.6, crease: 0, shines: [{ t: 'rim', a0: 98, a1: 126, d: 7.5, th: 2.6, full: 12 }, { t: 'rim', a0: 148, a1: 162, d: 7, th: 2, full: 12 }] })));
 }
 export async function coin(R = 67) {
   const G = (f, o = {}) => ({ ...BRASS, fill: f, sx: 4, sy: 5, lx: 3, ly: 3, blur: 3, mat: .7, w: 3.6, ...o });
@@ -27,15 +28,15 @@ export async function coin(R = 67) {
   const side = part(surf(160, 14, (u, v) => { const a = u * TAU, b = (v - .5) * Math.PI; return [Math.cos(a) * (R - 3 + 3 * Math.cos(b)), Math.sin(a) * (R - 3 + 3 * Math.cos(b)), Math.sin(b) * 9]; }), { ...G('#F0A92A'), tex: reed, proj: 'uv', mat: .8, w: 4.4 });
   const face = z => part(surf(160, 24, (u, v) => { const a = u * TAU, r = v * (R - 2), t = v * (R - 2), h = t > R - 13 ? 9 + 2.4 * Math.sin((t - (R - 13)) / 11 * Math.PI) : t > R - 16 ? 5 + 4 * (t - (R - 16)) / 3 : 5; return [Math.cos(a) * r, Math.sin(a) * r, z * h]; }), G('#FFC63A', { sx: 10, sy: 10, lx: 8, ly: 8, blur: 8, mat: .5, seam: 0, shines: [{ t: 'rim', a0: 122, a1: 166, d: 5.5, th: 2.2 }, { t: 'rim', a0: 108, a1: 115, d: 5.5, th: 1.8 }] }));
   const dish = z => part(put(new THREE.Mesh(), {}) && surf(120, 8, (u, v) => { const a = u * TAU, r = v * (R - 15); return [Math.cos(a) * r, Math.sin(a) * r, z * 5.6]; }), G('#F2A526', { w: 3.4, glow: '#FFDF7A', sx: -7, sy: -7, lx: -6, ly: -6, blur: 5, mat: 0 }));
-  const relief = z => { const s = .315, S = (p, d, f, y, o) => { const m = part(slab(out(p, s, 3), d, 2.4), G(f, o)); m.position.set(0, y, 6); return m; };
+  const relief = z => { const s = .315, S = (p, d, f, y, o) => { const m = part(slab(out(p, s, 3), d, 2.4), G(f, o)); m.position.set(0, y, 4); return m; };
     const g = group(S([[-120, 0], [-112, -44], [-74, -84], [0, -100], [74, -84], [112, -44], [120, 0], [100, 14], [0, 18], [-100, 14]], 13, '#FFCF48', 6, { shines: [{ t: 'rim', a0: 118, a1: 176, d: 6, th: 2.1, full: 12 }] }), S([[-128, -10], [-100, -22], [0, -24], [100, -22], [128, -10], [118, 14, 's'], [92, 8], [66, 28], [38, 10, 's'], [6, 30], [-24, 12, 's'], [-54, 30], [-84, 10, 's'], [-110, 20]], 11, '#FFE07A', -4, {}), S([[-118, -14], [118, -14], [126, 4], [112, 20], [-112, 20], [-126, 4]], 9.5, '#C97A1C', -13), S([[-116, -12], [116, -12], [122, 8], [96, 30], [0, 34], [-96, 30], [-122, 8]], 11, '#FFC63A', -24));
-    const sd = [[-16, 24], [2, 28], [18, 23], [-6, 17], [11, 15]].map(([x, y]) => put(part(ball(2.8, 1.9, 1.4, 14), G('#FFF0B8', { w: 2.4, flat: true, mat: .3, ink: '#8A3A12', pri: 2, contact: 0 })), { x, y, z: 12.6, rz: x * .04 })); const q = group(g, sd); q.rotation.y = z < 0 ? Math.PI : 0; return q; };
+    const sd = [[-16, 24], [2, 28], [18, 23], [-6, 17], [11, 15]].map(([x, y]) => put(part(ball(2.8, 1.9, 1.4, 14), G('#FFF0B8', { w: 2.4, flat: true, mat: .3, ink: '#8A3A12', pri: 2, contact: 0 })), { x, y, z: 10.6, rz: x * .04 })); const q = group(g, sd); q.rotation.y = z < 0 ? Math.PI : 0; return q; };
   return group(side, face(1), face(-1), dish(1), dish(-1), relief(1), relief(-1));
 }
 export async function buoy(R = 50, r = 22) {
   const T = await art('buoy', 400, 100, () => [0, 1, 2, 3].map(i => `<rect x="${-200 + i * 100 + 27}" y="-50" width="46" height="100" fill="#FF5F4D"/>`).join(''));
   const g = surf(200, 40, (u, v) => { const a = u * TAU + Math.PI / 4, b = v * TAU, q = R + r * Math.cos(b); return [Math.cos(a) * q, Math.sin(a) * q, r * .86 * Math.sin(b)]; });
-  const m = part(g, { fill: '#FFFDF6', tex: T, proj: 'uv', shade: '#9A5F86', shadeOp: .62, glow: '#FFFFFF', glowOp: .55, sx: 7, sy: 8, lx: 5, ly: 5, blur: 6, mat: .7, w: 4.8, crease: 4.4, jump: 5, shines: [{ t: 'rim', a0: 118, a1: 168, d: 8.5, th: 2.9, full: 14 }, { t: 'rim', a0: 102, a1: 111, d: 8.5, th: 2.2, full: 14 }] });
+  const m = part(g, { fill: '#FFFDF6', tex: T, proj: 'uv', shade: '#9A5F86', shadeOp: .62, glow: '#FFFFFF', glowOp: .55, sx: 7, sy: 8, lx: 5, ly: 5, blur: 6, mat: .7, w: 4.8, crease: 4.4, jump: 5, shines: [{ t: 'n', x: -.42, y: .46, rx: .17, ry: .2, a0: 116, a1: 172 }, { t: 'n', x: -.35, y: .56, rx: .13, ry: .13, a0: 98, a1: 110 }] });
   const st = [0, 1, 2, 3].map(i => { const a = i * 90 * D, b = part(surf(28, 24, (u, v) => { const q = u * TAU, x = (v - .5) * 9, k = r + 1.6, e = Math.min(1, 2.6 * (1 - Math.abs(v * 2 - 1)) + .2); return [R + Math.cos(q) * k * (.93 + .07 * e), x, Math.sin(q) * k * .87 * (.93 + .07 * e)]; }), { fill: '#F0CB8B', shade: '#A8662F', glow: '#FFF3CF', sx: 2, sy: 2, lx: 1, ly: 1, blur: 1.6, mat: .6, w: 3.6 }); return put(group(b), { rz: a }); });
   return group(m, st);
 }
@@ -68,9 +69,9 @@ export async function spatula() { // 200 long, blade up
 // the slippery fish of toon/pranks/sea.mjs: head to the left, about 200 long. bend = curl of the body, wag = tail sideways
 export async function fish({ bend = 0, wag = 0, gape = 1 } = {}) {
   const BLU = { fill: '#6A8DEB', shade: '#5A58CC', shadeOp: .75, glow: '#BFD6FF', glowOp: .8 }, FIN = { fill: '#FF8A5E', shade: '#C62F4C', shadeOp: .7, glow: '#FFD0A0', glowOp: .8, sx: 3.5, sy: 4, lx: 3, ly: 3, blur: 3, mat: .35, w: 4.6, crease: 0 };
-  const N = 40, len = 138, c = [], th = t => -bend * (t - .35) * 1.9; { let x = 0, y = 0, z = 0; for (let i = 0; i <= N; i++) { const t = i / N; c.push([x, y, z, th(t)]); x += Math.cos(th(t)) * len / N; y += -Math.sin(th(t)) * len / N; z += wag * t * t * len / N; } const m = c[17]; c.forEach(p => { p[0] -= m[0] - 0; p[1] -= m[1]; p[2] -= m[2]; }); }
+  const N = 40, len = 138, c = [], th = t => -bend * (t - .35) * 1.9; { let x = 0, y = 0, z = 0; for (let i = 0; i <= N; i++) { const t = i / N; c.push([x, y, z, th(t)]); x += Math.cos(th(t)) * len / N; y += -Math.sin(th(t)) * len / N; z += wag * t * t * len / N; } const m = [...c[17]]; c.forEach(p => { p[0] -= m[0] - 0; p[1] -= m[1]; p[2] -= m[2]; }); }
   const sp = t => { const k = Math.max(0, Math.min(N, t * N)), i = Math.min(N - 1, k | 0), f = k - i; return [0, 1, 2, 3].map(j => c[i][j] + (c[i + 1][j] - c[i][j]) * f); };
-  const rad = curve([[0, 0], [.012, 16], [.05, 29], [.14, 41], [.29, 45], [.5, 39], [.72, 25], [.9, 12.500], [1, 7.500]], .5), RR = t => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; rad(m)[0] < t ? a = m : b = m; } return rad((a + b) / 2)[1]; };
+  const rad = curve([[0, 0], [1.5, 16], [7, 29], [18, 40], [36, 45], [56, 44], [76, 38.5], [96, 29], [116, 17.500], [138, 8]]), RR = t => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; rad(m)[0] < t * 138 ? a = m : b = m; } return rad((a + b) / 2)[1]; };
   const T = await art('fish', 240, 170, () => { const X = u => (u - .5) * 240, Y = v => (v - .5) * 170; // x = around (0 back, .5 belly), y = head to tail
     const bl = (x, y, a, b, c) => soft(`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${c}"/>`, 3.2);
     return dab(C([[X(.5), Y(-.1)], [X(.33), Y(-.02)], [X(.31), Y(.14)], [X(.335), Y(.34)], [X(.32), Y(.55)], [X(.34), Y(.78)], [X(.4), Y(1.05)], [X(.6), Y(1.05)], [X(.66), Y(.78)], [X(.68), Y(.55)], [X(.665), Y(.34)], [X(.69), Y(.14)], [X(.67), Y(-.02)]]), '#FFF1D6') + bl(X(.3), Y(.24), 9, 11, '#FF9D92') + bl(X(.7), Y(.24), 9, 11, '#FF9D92') +

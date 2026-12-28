@@ -1,0 +1,83 @@
+import CuvenCore
+import SpriteKit
+
+/// One arrow board of the signpost. It hangs on its two nails: a finger makes it swing, the wind moves it a little.
+final class ArrowSign: Button {
+    struct Look { let board: Sprite, nail: CGPoint, area: CGRect, tilt: Double, size: CGFloat, room: CGFloat, text: SKColor, rim: SKColor, shift: CGFloat }
+    private let hinge = SKNode(), look: Look, seed: Double
+    private var angle: Spring, pop = Spring(0, frequency: 3.4, damping: 0.42), clock = 0.0, calm: Bool
+
+    init(_ text: String, _ look: Look, seed: Double, calm: Bool, action: @escaping @MainActor () -> Void) {
+        self.look = look; self.seed = seed; self.calm = calm; angle = Spring(look.tilt, frequency: 1.5, damping: 0.13)
+        let board = look.board.node(at: CGPoint(x: -look.nail.x, y: -look.nail.y))
+        let word = Lettering(text, size: look.size, color: look.text, outline: (look.rim, look.size * 0.085), shadow: (look.rim, CGVector(dx: look.size * 0.05, dy: -look.size * 0.07)), maxWidth: look.room)
+        word.node.position = CGPoint(x: look.shift - look.nail.x, y: -look.nail.y - 2); word.node.zPosition = 1
+        hinge.position = look.nail; hinge.addChild(board); hinge.addChild(word.node)
+        let face = SKNode(); face.addChild(hinge)
+        super.init(face, area: look.area, label: text, action: action)
+        setScale(0.001)
+    }
+    required init?(coder aDecoder: NSCoder) { nil }
+
+    /// Slaps onto the post.
+    func appear() { pop.goal = 1; if calm { pop.jump(to: 1) }; angle.velocity = seed > 1.5 ? -5 : 5 }
+    /// A push in radians per second, for example when the post lands or a neighbour is hit.
+    func shove(_ v: Double) { if !calm { angle.velocity += v } }
+
+    /// The side under the finger goes down at once, the rest is swinging.
+    override func pressed(_ on: Bool) {
+        guard !calm else { return }
+        let side = Double(max(-1, min(1, (finger.x - look.nail.x) / (look.area.width / 2))))
+        if on { angle.value -= 0.045 * side; angle.velocity -= 1.1 * side } else { angle.velocity += 0.9 * side }
+    }
+    func update(_ dt: Double) {
+        clock += dt
+        angle.goal = look.tilt + (calm ? 0 : 0.012 * sin(clock * 1.1 + seed * 2.1) + 0.008 * sin(clock * 1.9 + seed)); angle.step(dt)
+        hinge.zRotation = angle.value
+        if !pop.settled { pop.step(dt); setScale(max(0.001, pop.value)) }
+    }
+}
+
+/// The post on the pier with the three ways into the game. It falls from the sky, sticks in the planks and trembles; the boards slap onto it one after the other.
+/// Units: art units, origin = foot of the post.
+final class Signpost {
+    let node = SKNode()
+    let signs: [ArrowSign]
+    private let pole = SKNode(), calm: Bool, services: any Services
+    private var fall = 1.0, tremble = Spring(0, frequency: 4.2, damping: 0.12), wait = 0.0, next = 0, clock = 0.0
+    /// Tells when the post hits the planks.
+    var landed: (@MainActor () -> Void)?
+
+    init(_ s: any Services, calm: Bool, screen: Screen, host: @escaping @MainActor () -> Void, join: @escaping @MainActor () -> Void, practise: @escaping @MainActor () -> Void) {
+        services = s; self.calm = calm
+        let dark = Palette.hex(0x7E1B2B), deep = Palette.hex(0x0F3468)
+        signs = [
+            ArrowSign(s.say(Say.Title.host), .init(board: .postCoral, nail: CGPoint(x: 12, y: 49), area: CGRect(x: -140, y: -64, width: 290, height: 128), tilt: 0.052, size: 74, room: 218, text: Palette.foam, rim: dark, shift: 10), seed: 1, calm: calm, action: host),
+            ArrowSign(s.say(Say.Title.join), .init(board: .postSea, nail: CGPoint(x: 12, y: 42), area: CGRect(x: -128, y: -64, width: 262, height: 124), tilt: -0.042, size: 62, room: 188, text: Palette.foam, rim: deep, shift: -8), seed: 2, calm: calm, action: join),
+            ArrowSign(s.say(Say.Title.practice), .init(board: .postCream, nail: CGPoint(x: 14, y: 34), area: CGRect(x: -106, y: -66, width: 214, height: 118), tilt: 0.035, size: 50, room: 146, text: Palette.navy, rim: Palette.hex(0xFFF7E4), shift: 8), seed: 3, calm: calm, action: practise),
+        ]
+        let post = Sprite.post.node(); pole.addChild(post); node.addChild(pole)
+        for (i, p) in [CGPoint(x: -14, y: 484), CGPoint(x: -2, y: 340), CGPoint(x: -14, y: 212)].enumerated() { signs[i].position = p; signs[i].zPosition = CGFloat(3 - i); screen.add(signs[i], to: pole) }
+        node.isHidden = true
+    }
+    func enter(after s: Double) { wait = s }
+    /// The place of a board's lower edge in the coordinates of `node`.
+    func below(_ i: Int) -> CGPoint { CGPoint(x: signs[i].position.x, y: signs[i].position.y + signs[i].area.minY) }
+
+    func update(_ dt: Double) {
+        clock += dt
+        if wait > 0 { wait -= dt; return }
+        node.isHidden = false
+        if fall > 0 {
+            // 0.26 s from above the picture to the planks, faster and faster.
+            fall = calm ? 0 : max(0, fall - dt / 0.26); pole.position.y = (1 - pow(1 - fall, 2)) * 1300
+            if fall == 0 { tremble.velocity = 2.4; clock = 0; landed?(); pole.run(.squash(1, amount: calm ? 0 : 0.07)) }
+            pole.alpha = 1
+        }
+        if fall == 0, next < signs.count, clock > 0.16 + 0.1 * Double(next) {
+            signs[next].appear(); tremble.velocity += next % 2 == 0 ? 0.5 : -0.5; services.play("land_\(3 - next)", volume: 0.5, rate: 1, pan: 0.4); next += 1
+        }
+        tremble.step(dt); if !calm { pole.zRotation = tremble.value * 0.35 }
+        signs.forEach { $0.update(dt) }
+    }
+}

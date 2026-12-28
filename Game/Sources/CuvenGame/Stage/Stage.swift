@@ -12,6 +12,8 @@ public final class Stage: SKScene {
     public private(set) var sheets: [Screen] = []
     /// Seconds since the start, never jumps by more than a tenth of a second per frame.
     public private(set) var time = 0.0
+    /// The clock of the device as SpriteKit passes it to `update`: goes on while the app sleeps. Only for the network and for the exact time of a touch.
+    public private(set) var now = 0.0
 
     private var last: TimeInterval?
     private var fingers: [UITouch: (finger: Finger, start: Double, button: Button?, owner: Screen?)] = [:]
@@ -81,7 +83,8 @@ public final class Stage: SKScene {
     // MARK: Time
 
     public override func update(_ currentTime: TimeInterval) {
-        let dt = min(0.1, max(0, currentTime - (last ?? currentTime))); last = currentTime; time += dt
+        let dt = min(0.1, max(0, currentTime - (last ?? currentTime))); last = currentTime; time += dt; now = currentTime
+        flow.tick(dt)
         screen?.update(dt); sheets.forEach { $0.update(dt) }
     }
 
@@ -90,10 +93,10 @@ public final class Stage: SKScene {
     public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         for t in touches {
             let p = t.location(in: self); nextFinger += 1
-            let f = Finger(id: nextFinger, phase: .down, point: p, start: p, step: .zero, age: 0)
+            let f = Finger(id: nextFinger, phase: .down, point: p, start: p, step: .zero, age: 0, time: t.timestamp)
             guard curtain == nil, let owner = sheets.last ?? screen else { continue }
             let b = owner.button(at: p); b?.press(true)
-            fingers[t] = (f, time, b, owner)
+            fingers[t] = (f, t.timestamp, b, owner)
             if b == nil { owner.touch(f) }
         }
     }
@@ -104,7 +107,7 @@ public final class Stage: SKScene {
     private func moved(_ t: UITouch, _ phase: Finger.Phase) {
         guard var e = fingers[t] else { return }
         let p = t.location(in: self)
-        e.finger.step = CGVector(dx: p.x - e.finger.point.x, dy: p.y - e.finger.point.y); e.finger.point = p; e.finger.phase = phase; e.finger.age = time - e.start
+        e.finger.step = CGVector(dx: p.x - e.finger.point.x, dy: p.y - e.finger.point.y); e.finger.point = p; e.finger.phase = phase; e.finger.age = t.timestamp - e.start; e.finger.time = t.timestamp
         fingers[t] = phase == .move ? e : nil
         guard let b = e.button else { e.owner?.touch(e.finger); return }
         let inside = b.hits(p) || e.finger.travel < 12

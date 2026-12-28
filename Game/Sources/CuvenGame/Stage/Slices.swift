@@ -40,7 +40,7 @@ public final class Slices: SKNode {
     }
     private func span(_ i: Int, _ full: CGFloat, _ anchor: CGFloat, _ base: CGFloat, _ now: CGFloat) -> (CGFloat, CGFloat) {
         let a = anchor * full - base / 2 + caps, b = (1 - anchor) * full - base / 2 + caps, edge = now / 2 - caps
-        return i == 0 ? (-edge - a, a) : i == 1 ? (-edge - 0.4, 2 * edge + 0.8) : (edge, b)
+        return i == 0 ? (-edge - a, a) : i == 1 ? (-edge - 1, 2 * edge + 2) : (edge, b)
     }
 
     /// The boards and sheets of the game.

@@ -28,16 +28,25 @@ public extension SKSpriteNode {
     }
 }
 
-/// Keeps every texture once. Small screens shrink the pictures a lot, so all of them use mipmaps.
+/// Keeps every texture once, but only as long as the screen that uses it. Small screens shrink the pictures a lot, so all of them use mipmaps.
 @MainActor public final class Textures {
     public static let shared = Textures()
-    private var cache: [String: SKTexture] = [:]
+    private var cache: [String: SKTexture] = [:], old: [String: SKTexture] = [:]
     public subscript(name: String) -> SKTexture {
         if let t = cache[name] { return t }
-        let t = SKTexture(imageNamed: name)
-        t.usesMipmaps = true
+        let t: SKTexture
+        if let known = old[name] { t = known } else { t = SKTexture(imageNamed: name); t.usesMipmaps = true }
         cache[name] = t
         return t
+    }
+    /// The next screen begins. What it shares with the last one is not loaded again; the rest is given back by `forget`.
+    public func turn() { old.merge(cache) { a, _ in a }; cache = [:] }
+    public func forget() { old = [:] }
+    /// Brings all pictures of these groups (the folders `App/Art.xcassets/<group>.spriteatlas`) into memory, so that nothing stutters when it appears for the first time.
+    public func prepare(_ groups: [String], then done: @escaping @MainActor () -> Void) {
+        let names = groups.flatMap { Sprite.groups[$0] ?? [] }
+        guard !names.isEmpty else { return done() }
+        SKTexture.preload(names.map { self[$0] }) { Task { @MainActor in done() } }
     }
 }
 
