@@ -12,9 +12,11 @@ public final class SignButton: Button {
     private let board: Slices, words = SKNode(), picture: SKSpriteNode?
     private var word: Lettering?, look: Look, text: String
     public private(set) var size: CGSize
+    /// Size of the letters as a part of the height.
+    private let share: CGFloat
 
-    public init(_ text: String, _ look: Look = .coral, width: CGFloat = 200, height: CGFloat = 60, icon: Sprite? = nil, action: @escaping @MainActor () -> Void) {
-        self.look = look; self.text = text; size = CGSize(width: width, height: height)
+    public init(_ text: String, _ look: Look = .coral, width: CGFloat = 200, height: CGFloat = 60, icon: Sprite? = nil, share: CGFloat = 0.42, action: @escaping @MainActor () -> Void) {
+        self.share = share; self.look = look; self.text = text; size = CGSize(width: width, height: height)
         board = Slices.sign(look.up, width: 420); picture = icon?.node()
         let face = SKNode(); face.addChild(board); face.addChild(words); words.zPosition = 1
         super.init(face, area: .zero, label: text, action: action)
@@ -39,7 +41,7 @@ public final class SignButton: Button {
     private func write() {
         word?.node.removeFromParent()
         let h = size.height, room = size.width - h * 0.8 - (picture == nil ? 0 : h * 0.62)
-        let l = Lettering(text, size: h * 0.42, color: look == .cream ? Palette.navy : Palette.foam, outline: look == .cream ? nil : (Palette.ink, h * 0.05), maxWidth: room)
+        let l = Lettering(text, size: h * share, color: look == .cream ? Palette.navy : Palette.foam, outline: look == .cream ? nil : (Palette.ink, h * 0.05), maxWidth: room)
         words.addChild(l.node); word = l
         if let picture, let s = picture.texture?.size(), s.height > 0 {
             let side = h * 0.6, gap = h * 0.12, all = side + gap + l.width

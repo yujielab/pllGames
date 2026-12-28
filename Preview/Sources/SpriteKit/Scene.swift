@@ -18,6 +18,7 @@ public enum SKSceneScaleMode: Int { case fill, aspectFill, aspectFit, resizeFill
     open var scaleMode = SKSceneScaleMode.fill
     open var anchorPoint = CGPoint.zero
     public internal(set) weak var view: SKView?
+    open var camera: SKNode?, listener: SKNode?, audioEngine: AnyObject?, delegate: AnyObject?, physicsWorld: AnyObject?, filter: AnyObject?, shader: AnyObject?, shouldCenterFilter = false, shouldEnableEffects = false, shouldRasterize = false, blendMode = SKBlendMode.alpha
     public init(size: CGSize) { self.size = size; super.init() }
     public required init?(coder aDecoder: NSCoder) { nil }
     open func sceneDidLoad() {}

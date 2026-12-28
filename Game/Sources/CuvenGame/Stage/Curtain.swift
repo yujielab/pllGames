@@ -7,7 +7,8 @@ final class Curtain: SKNode {
     private enum Phase { case comes, closed, leaves, gone }
 
     /// Seconds until the window is covered, and until it is free again.
-    private static let comes = 0.42, leaves = 0.5
+    private var comes: Double { isCalm ? 0.26 : 0.42 }
+    private var leaves: Double { isCalm ? 0.3 : 0.5 }
     /// Asked for calm: the water does not roll, it fades in and out.
     var isCalm: Bool
     private var window: Window, phase: Phase, time = 0.0, unit: CGFloat = 1, last: CGFloat = 0
@@ -51,9 +52,9 @@ final class Curtain: SKNode {
         for i in flows.indices { flows[i].x -= dt * stream * flows[i].pace * Double(unit) / Double(window.width); if flows[i].x < -0.4 { flows[i].x += 1.8 } }
         for i in bubbles.indices { bubbles[i].y += dt * 0.42 * bubbles[i].pace; bubbles[i].x -= dt * stream * 0.35 * Double(unit) / Double(window.width); if bubbles[i].y > 1.08 { bubbles[i].y = -0.08 }; if bubbles[i].x < -0.05 { bubbles[i].x += 1.1 } }
         switch phase {
-        case .comes: if time >= Self.comes { phase = .closed; time = 0; show(); let c = covered; covered = nil; c?(); return }
+        case .comes: if time >= comes { phase = .closed; time = 0; show(); let c = covered; covered = nil; c?(); return }
         case .closed: if isWanted, time > 0.05 { isWanted = false; phase = .leaves; time = 0 }
-        case .leaves: if time >= Self.leaves { phase = .gone; show(); let d = done; done = nil; d?(); return }
+        case .leaves: if time >= leaves { phase = .gone; show(); let d = done; done = nil; d?(); return }
         case .gone: break
         }
         show()
@@ -61,7 +62,7 @@ final class Curtain: SKNode {
     /// Everything follows from phase and time, so that the window may change in the middle of it.
     private func show() {
         isHidden = phase == .gone; let w = window.width, h = window.height
-        let c = Ease.clamp(time / Self.comes), l = Ease.clamp(time / Self.leaves), isMoving = !isCalm && (phase == .comes || phase == .leaves)
+        let c = Ease.clamp(time / comes), l = Ease.clamp(time / leaves), isMoving = !isCalm && (phase == .comes || phase == .leaves)
         front.isHidden = !(isMoving && phase == .comes); tail.isHidden = !(isMoving && phase == .leaves)
         alpha = !isCalm ? 1 : phase == .comes ? Ease.inOut(c) : phase == .leaves ? 1 - Ease.inOut(l) : 1
         // a breaker that rears up while it runs; its tail starts slowly and shoots away

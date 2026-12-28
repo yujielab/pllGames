@@ -17,7 +17,8 @@ final class BurgerView {
     /// Where the board is: not there yet, on its place, leaving after the bell, coming. Seconds.
     private enum Phase { case away, here, goes(Double), comes(Double) }
     /// Seconds after the bell in which the burger ducks and in which the empty board has gone; seconds a new board needs.
-    private static let duck = 0.1, gone = 0.23, comes = 0.22
+    static let duck = 0.08
+    private static let gone = 0.22, comes = 0.22
 
     init() {
         node.addChild(stand); stand.addChild(board); stand.addChild(tower.node); tower.node.zPosition = 1; line.isHidden = true; stand.addChild(line)

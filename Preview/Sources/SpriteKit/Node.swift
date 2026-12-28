@@ -1,5 +1,5 @@
 // Stand-in for SKNode and its simple subclasses: same names, same rules (y up, parents first, zPosition adds up along the tree).
-@MainActor open class SKNode {
+@MainActor open class SKNode: UIResponder {
     open var position = CGPoint.zero
     open var zPosition: CGFloat = 0
     open var zRotation: CGFloat = 0
@@ -14,11 +14,10 @@
     public private(set) weak var parent: SKNode?
     public private(set) var children: [SKNode] = []
     var running: [(key: String?, run: ActionRun)] = []
-    // accessibility, stored only
-    open var isAccessibilityElement = false
-    open var accessibilityLabel: String?
+    // names that exist on the phone, see Names.swift
+    open var userData: AnyObject?, entity: AnyObject?, physicsBody: AnyObject?, constraints: [AnyObject]?, reachConstraints: AnyObject?, focusBehavior = 0, attributeValues: [String: AnyObject] = [:]
 
-    public init() {}
+    public override init() { super.init() }
     public required init?(coder aDecoder: NSCoder) { nil }
 
     open var scene: SKScene? { var n: SKNode? = self; while let p = n { if let s = p as? SKScene { return s }; n = p.parent }; return nil }
@@ -88,6 +87,7 @@
 }
 
 @MainActor open class SKSpriteNode: SKNode {
+    open var lightingBitMask: UInt32 = 0, shadowCastBitMask: UInt32 = 0, shadowedBitMask: UInt32 = 0, normalTexture: SKTexture?, shader: AnyObject?, warpGeometry: AnyObject?, subdivisionLevels = 0
     open var texture: SKTexture?
     open var color: UIColor
     open var colorBlendFactor: CGFloat = 0

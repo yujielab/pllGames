@@ -5,6 +5,8 @@ import SpriteKit
 /// It shows the state of `table.kitchen` in every frame; the events only add what has no state: bounces, flights, sounds.
 public final class KitchenView: MatchPart {
     public let node = SKNode()
+    /// Seconds from the bell until my burger falls into the water behind the counter. The bay lets the swell begin at that moment.
+    public static let toWater = 0.42
     /// The crate, bottle, place on the griddle or bell that the lesson or the life ring wants the player to look at.
     public var hint: Place? { didSet { if case .crate(let f)? = hint { larder.hint = f } else { larder.hint = nil }; if hint == .bell { bell.call() } } }
     private let table: Table, voice: KitchenVoice
@@ -51,7 +53,6 @@ public final class KitchenView: MatchPart {
         case .served(let s): serve(s)
         case .parked: isParked = true
         case .order: burger.begin()
-        case .suffered(.gull, by: .me): if let l = table.loot { robbed(l) }
         case .timeUp, .knockOut: voice.silence()
         default: break
         }
@@ -71,7 +72,8 @@ public final class KitchenView: MatchPart {
         case .waitsForBeef: table.fx.note(table.say(Say.Match.beef), at: crane.point)
         case .complete: voice.feel(.success)
         case .undone(let f): undone(f)
-        default: break
+        case .stolen(let l): robbed(l)
+        case .slipped(let f): slipped(f)
         }
     }
     private func touch(_ p: Place, _ on: Bool) {
@@ -176,6 +178,12 @@ public final class KitchenView: MatchPart {
         case .layer: lidOff(); _ = burger.pop()
         }
     }
+    /// The big wave tears this off the hook or off the burger.
+    private func slipped(_ f: Food) {
+        voice.play("slip", at: .board); voice.breakStreak()
+        if burger.count > table.kitchen.layers.count { lidOff(); if let top = burger.pop() { top.node.setScale(burger.scale); away(top.node, top.at) } }
+        else if let (n, at) = crane.drop() { if f.isSauce { back(f, n, from: at) } else { away(n, at) } }
+    }
     private func serve(_ s: Kitchen.Served) {
         burgers += 1; flying?.isHidden = true; flying = nil; isParked = false; tosses = [:]; voice.breakStreak()
         bell.ring(); voice.play("bell", vary: 0.02, at: .bell); voice.feel(.success); burger.serve(s.layers)
@@ -186,7 +194,7 @@ public final class KitchenView: MatchPart {
         case .fliesOff(let n, let from):
             let to = isParked ? point(.bell) ?? .zero : table.point(.bigWave)
             voice.play("throw", 0.6, at: .board); table.fx.burst(.dust, at: point(.board) ?? .zero, power: 0.8)
-            table.fx.fly(n, from: from, to: to, height: 210 * plan.board.unit, duration: 0.6, turns: 1, shrink: 0.34) { [weak self] in guard let self, !isParked else { return }; table.fx.burst(.splash, at: to, power: 0.7) }
+            table.fx.fly(n, from: from, to: to, height: 210 * plan.board.unit, duration: Self.toWater - BurgerView.duck, turns: 1, shrink: 0.35)
         case .board: voice.play("plate", 0.7, at: .board)
         }
     }

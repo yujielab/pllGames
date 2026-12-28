@@ -44,11 +44,16 @@ export function hook() {
 }
 export const hookFront = () => ro([-6, 66], [-HALF - 1, SURFACE + 10]) + ro([5, 66], [HALF + 1, SURFACE + 9]) + knotAt(-HALF - 1, SURFACE + 11) + knotAt(HALF + 1, SURFACE + 10) + block();
 // ---------- ship's bell. Origin = the hinge it swings on ----------
+// clapper with its cord and wooden knob, hangs behind the bell and swings by itself
+export function bellCord() {
+  const F = new Fig({ contour: 4.4, dx: 2, dy: 3 });
+  F.raw(rope([[1, 124], [0, 138]], 8.5, { contour: 2.2 }));
+  F.part(C([[-9, 137], [0, 133], [10, 137], [12, 147], [5, 156], [-6, 156], [-12, 147]]), { fill: '#F0CB8B', shade: '#B5733A', glow: '#FFF3CF', sx: 4, sy: 4, blur: 2, lx: 3, ly: 3, w: 4, over: line([[-9, 143], [0, 146], [10, 142]], 2.4, { color: '#A8662F' }) + line([[-8, 150], [0, 153], [8, 149]], 2.4, { color: '#A8662F' }) });
+  F.part(ellipse(1, 118, 13, 12), { ...BRASS, fill: '#E9A027', w: 4.6, sx: 5, sy: 5, blur: 3, lx: 3, ly: 3, over: shine(-4, 121, 3, 2.2, -20, .95) });
+  return String(F);
+}
 export function bell() {
   const F = new Fig({ contour: 4.4, dx: 2, dy: 3 }), T = '#8A3E08';
-  F.raw(rope([[1, 126], [-2, 140], [2, 152]], 8.5, { contour: 2.2 }));
-  F.part(C([[-9, 152], [0, 148], [10, 152], [12, 162], [5, 171], [-6, 171], [-12, 162]]), { fill: '#F0CB8B', shade: '#B5733A', glow: '#FFF3CF', sx: 4, sy: 4, blur: 2, lx: 3, ly: 3, w: 4, over: line([[-9, 158], [0, 161], [10, 157]], 2.4, { color: '#A8662F' }) + line([[-8, 165], [0, 168], [8, 164]], 2.4, { color: '#A8662F' }) });
-  F.part(ellipse(1, 119, 13, 12), { ...BRASS, fill: '#E9A027', w: 4.6, sx: 5, sy: 5, blur: 3, lx: 3, ly: 3, over: shine(-4, 121, 3, 2.2, -20, .95) });
   // crown: ring and collar
   F.part(ellipse(0, 0, 12) + C(Array.from({ length: 10 }, (_, i) => { const a = -i / 10 * Math.PI * 2; return [Math.cos(a) * 5, Math.sin(a) * 5]; })), { ...BRASS, sx: 4, sy: 4, blur: 2, lx: 2, ly: 2, w: 4.4 });
   const d = C([[-13, 13, 's'], [0, 9], [13, 13, 's'], [31, 20], [39, 36], [42, 62], [49, 82], [65, 98, 's'], [64, 108, 's'], [36, 114], [0, 116], [-36, 114], [-64, 108, 's'], [-65, 98, 's'], [-49, 82], [-42, 62], [-39, 36], [-31, 20]]);

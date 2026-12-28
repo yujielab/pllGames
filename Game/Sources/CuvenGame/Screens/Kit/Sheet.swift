@@ -1,14 +1,17 @@
+import CuvenCore
 import SpriteKit
 
-/// Paper on two ropes: the frame of every smaller screen (settings, questions, help). It falls in from above, bounces, swings out and is pulled up again.
+/// Paper on two ropes: the frame of every smaller screen (settings, questions, help). It falls in from above, dips, swings out and is pulled up again.
 /// The screen puts `node` into itself, passes on `layout`, `update` and `touch`, and hangs its own things into `content`.
+/// When another sheet comes on top, this one goes up by itself and returns afterwards: there is never paper on paper.
 public final class Sheet {
+    private static let close = Phrase("关闭", "Close")
     public let node = SKNode()
     /// Points, y up, origin = middle of the paper.
     public let content = SKNode()
     /// Size of the paper in points.
     public private(set) var size = CGSize.zero
-    /// True while it is being pulled up.
+    /// True while it is being pulled up for good.
     public private(set) var isLeaving = false
 
     private unowned let screen: Screen
@@ -18,8 +21,8 @@ public final class Sheet {
     private let isClosable: Bool
     private var middle = CGPoint.zero, way: CGFloat = 0
     /// 1 = above the window, 0 = in its place; the turn of the whole thing in radians; the darkness behind it.
-    private var drop = Spring(1, frequency: 1.7, damping: 0.46), swing = Spring(0, frequency: 0.8, damping: 0.13), shade = Spring(0, frequency: 2, damping: 1)
-    private var clock = 0.0, after: (@MainActor () -> Void)?
+    private var drop = Spring(1, frequency: 1.75, damping: 0.6), swing = Spring(0, frequency: 0.8, damping: 0.13), shade = Spring(0, frequency: 2, damping: 1)
+    private var clock = 0.0, after: (@MainActor () -> Void)?, isAside = false, isDown = false
 
     /// `isClosable` = there is a cross, and a tap beside the paper closes it too.
     public init(_ screen: Screen, title: String? = nil, isCard: Bool = false, isClosable: Bool = true) {
@@ -27,9 +30,9 @@ public final class Sheet {
         paper = isCard ? Slices.card(width: 420, height: 300) : Slices.paper(width: 700, height: 500)
         veil.anchorPoint = .zero; veil.alpha = 0; node.addChild(veil); node.addChild(hang); hang.zPosition = 1
         ropes.forEach { hang.addChild($0) }; hang.addChild(board); board.zPosition = 2; board.addChild(paper); board.addChild(content); content.zPosition = 10
-        if let title { let t = SignButton(title, .sea, width: 200, height: 50) {}; t.isListening = false; t.zPosition = 6; board.addChild(t); self.title = t }
-        if isClosable { let c = IconButton(.iconClose, size: 46, label: "x") { [weak self] in self?.close() }; c.sound = "ui_back"; c.zPosition = 20; screen.add(c, to: board); cross = c }
-        swing.velocity = 0.42
+        if let title { let t = SignButton(title, .sea, width: 200, height: 50, share: 0.52) {}; t.isListening = false; t.zPosition = 6; board.addChild(t); self.title = t }
+        if isClosable { let c = IconButton(.iconClose, size: 46, label: screen.services.say(Self.close)) { [weak self] in self?.close() }; c.sound = "ui_back"; c.zPosition = 20; screen.add(c, to: board); cross = c }
+        swing.velocity = 0.42; screen.services.play("ui_whoosh", volume: 0.3, rate: 1.15, pan: 0)
     }
 
     /// Size of the paper in points; it is made smaller if the window is too small.
@@ -47,28 +50,34 @@ public final class Sheet {
     }
     public func update(_ dt: Double) {
         clock += dt
+        let isCovered = screen.stage?.sheets.last.map { $0 !== screen } ?? false
+        if isCovered != isAside, !isLeaving { isAside = isCovered; if !isAside { swing.velocity = 0.3; isDown = false } }
         if isLeaving {
             // A short dip before it goes up.
-            let t = clock / 0.42; drop.jump(to: screen.services.reduceMotion ? 0 : Ease.windUp(Ease.clamp(t), 1.4)); shade.goal = 0
+            let t = clock / 0.42; if !isAside { drop.jump(to: screen.services.reduceMotion ? 0 : Ease.windUp(Ease.clamp(t), 1.4)) }; shade.goal = 0
             if t >= 1 { let a = after; after = nil; screen.stage?.dismiss(screen); a?() }
-        } else { drop.goal = 0; shade.goal = 0.62; drop.step(dt) }
+        } else { drop.goal = isAside ? 1.1 : 0; shade.goal = isAside ? 0 : 0.62; drop.step(dt) }
+        if !isDown, !isAside, drop.value <= 0 { isDown = true; if !screen.services.reduceMotion { screen.services.play("ui_page", volume: 0.5, rate: 0.85, pan: 0) } }
         swing.step(dt); shade.step(dt); place()
     }
     private func place() {
-        let calm = screen.services.reduceMotion
+        let calm = screen.services.reduceMotion, up = screen.window.height + (calm ? 0 : drop.value * way)
         veil.alpha = max(0, shade.value); board.position = CGPoint(x: 0, y: middle.y - screen.window.height + (calm ? 0 : drop.value * way))
-        ropes.forEach { $0.position.y = screen.window.height + (calm ? 0 : drop.value * way) }
-        hang.zRotation = calm ? 0 : swing.value * 0.12; hang.alpha = calm ? Ease.clamp(isLeaving ? 1 - clock / 0.3 : clock / 0.25) : 1
+        ropes.forEach { $0.position.y = up }
+        // Paper gives a little: long while it falls, short where it stops.
+        board.yScale = calm ? 1 : 1 + max(-0.025, min(0.05, abs(drop.velocity) * 0.008)) * (drop.velocity < 0 ? 1 : -0.6)
+        hang.zRotation = calm ? 0 : swing.value * 0.12; hang.alpha = !calm ? 1 : isAside ? Ease.clamp(1.1 - drop.value) : Ease.clamp(isLeaving ? 1 - clock / 0.3 : clock / 0.25)
+        hang.isHidden = isAside && drop.value > 1.04
     }
-    /// A finger that is not on a button: beside the paper it closes the sheet, if that does no harm.
+    /// A finger that is not on a button: beside the paper it closes the sheet, if that does no harm. (Not in the first moment: that is still the finger that opened it.)
     public func touch(_ f: Finger) {
-        guard isClosable, f.phase == .up, f.travel < 14, abs(f.point.x - middle.x) > size.width / 2 + 10 || abs(f.point.y - middle.y) > size.height / 2 + 10 else { return }
+        guard isClosable, !isLeaving, clock > 0.35, f.phase == .up, f.travel < 14, abs(f.point.x - middle.x) > size.width / 2 + 10 || abs(f.point.y - middle.y) > size.height / 2 + 10 else { return }
         screen.services.play("ui_back", volume: 1, rate: 1, pan: 0); close()
     }
     /// Pulls the paper up, takes the screen away and then goes on.
     public func close(then: (@MainActor () -> Void)? = nil) {
         guard !isLeaving else { return }
         isLeaving = true; clock = 0; after = then; screen.buttons.forEach { $0.isListening = false }
-        screen.services.play("ui_whoosh", volume: 0.4, rate: 1.3, pan: 0)
+        if !isAside { screen.services.play("ui_whoosh", volume: 0.35, rate: 1.35, pan: 0) }
     }
 }

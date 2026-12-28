@@ -199,7 +199,8 @@ extension Sprite {
     static let hookFront = Sprite("hook_front", 246, 184.5, 0.5, 0.935)
     static let rope = Sprite("rope", 14, 200, 0.4643, 1)
     static let board = Sprite("board", 356, 137.5, 0.4663, 0.68)
-    static let bell = Sprite("bell", 139.5, 194.5, 0.4875, 0.9254)
+    static let bell = Sprite("bell", 139.5, 138, 0.4875, 0.8949)
+    static let bellCord = Sprite("bell_cord", 35.5, 61.5, 0.4225, 2.6829)
     static let bellArm = Sprite("bell_arm", 142.5, 234.5, 0.0596, 0.838)
     static let iris = Sprite("iris", 512, 512, 0.5, 0.5)
     static let titleBg = Sprite("title_bg", 2350, 1080, 0.5, 0.5)
@@ -1050,7 +1051,7 @@ extension Sprite {
         "keel_duel": "keel_duel_0 keel_duel_1".split(separator: " ").map(String.init),
         "keel_lose": "keel_lose_0 keel_lose_1".split(separator: " ").map(String.init),
         "keel_win": "keel_win_0 keel_win_1 keel_win_2 keel_win_3".split(separator: " ").map(String.init),
-        "kitchen": "griddle fire_0 fire_1 fire_2 fire_3 pole pennant_0 pennant_1 pennant_2 pennant_3 star_hit tray crate_lettuce crate_lettuce_on crate_tomato crate_tomato_on crate_onion crate_onion_on crate_pickles crate_pickles_on crate_cheddar crate_cheddar_on crate_egg crate_egg_on bottle_ketchup bottle_ketchup_on bottle_house bottle_house_on bottle_mustard bottle_mustard_on shelf shelf_back rail trolley hook hook_front rope board bell bell_arm bell_ring_0 bell_ring_1 bell_ring_2 spatula_press_0 spatula_press_1 spatula_press_2 spatula_press_3 spatula_flip_0 spatula_flip_1 spatula_flip_2 spatula_flip_3 spatula_flip_4".split(separator: " ").map(String.init),
+        "kitchen": "griddle fire_0 fire_1 fire_2 fire_3 pole pennant_0 pennant_1 pennant_2 pennant_3 star_hit tray crate_lettuce crate_lettuce_on crate_tomato crate_tomato_on crate_onion crate_onion_on crate_pickles crate_pickles_on crate_cheddar crate_cheddar_on crate_egg crate_egg_on bottle_ketchup bottle_ketchup_on bottle_house bottle_house_on bottle_mustard bottle_mustard_on shelf shelf_back rail trolley hook hook_front rope board bell bell_cord bell_arm bell_ring_0 bell_ring_1 bell_ring_2 spatula_press_0 spatula_press_1 spatula_press_2 spatula_press_3 spatula_flip_0 spatula_flip_1 spatula_flip_2 spatula_flip_3 spatula_flip_4".split(separator: " ").map(String.init),
         "lesson": "guide_0 guide_1 iris".split(separator: " ").map(String.init),
         "menus": "headline_coral headline_cream".split(separator: " ").map(String.init),
         "pranks": "gull_fly_0 gull_fly_1 gull_fly_2 gull_fly_3 gull_hover_0 gull_hover_1 gull_grab_0 gull_grab_1 gull_flat gull_dizzy_0 gull_dizzy_1 gull_boot gull_sulk_0 gull_sulk_1 swat_0 swat_1 swat_2 octopus_0 octopus_1 octopus_2 inkball ink_a_0 ink_a_1 ink_a_2 ink_a_3 ink_b_0 ink_b_1 ink_b_2 ink_b_3 ink_c_0 ink_c_1 ink_c_2 ink_c_3 roller_0 roller_1 roller_2 roller_3 roller_4 hold_ring hands_hold fish_fly_0 fish_fly_1 fish_flop_0 fish_flop_1 fish_flop_2 fish_flop_3 fish_slap_0 fish_slap_1 fish_puffed puddle float float_back float_glow float_water float_water_gull icon_gull icon_gull_off float_water_ink icon_ink icon_ink_off float_water_wave icon_wave icon_wave_off float_water_fish icon_fish icon_fish_off".split(separator: " ").map(String.init),

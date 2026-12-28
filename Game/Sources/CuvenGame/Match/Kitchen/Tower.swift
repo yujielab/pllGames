@@ -53,7 +53,7 @@ final class Tower {
     /// Something hits the stack from above; below 0 = something has been pulled off.
     func hit(_ power: Double, push: Double = 0) {
         guard let f = floors.last(where: { !$0.isComing }) else { return }
-        f.vy -= 480 * power; f.vx += push
+        f.vy -= 640 * power; f.vx += push
         for g in floors { g.vx += push * 0.25 }
     }
     /// Everything is thrown sideways or upwards at once, for example when the board stops.
@@ -74,7 +74,7 @@ final class Tower {
     }
     /// One small step of the chain. Thick floors are softer than thin ones; sideways all of them are alike.
     private func move(_ h: Double, wind: Double) {
-        let bend = 4200.0, rub = 9.0, air = 2.2, press = 210_000.0
+        let bend = 4200.0, rub = 7.0, air = 2.0, press = 130_000.0
         for (i, f) in floors.enumerated() where !f.isComing {
             let low = i > 0 ? floors[i - 1] : nil, high = i + 1 < floors.count && !floors[i + 1].isComing ? floors[i + 1] : nil
             let foot = i == 0 ? 6.0 : 1, k = press / max(9, f.height)

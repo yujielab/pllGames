@@ -2,7 +2,7 @@
 import { griddle } from '../toon/counter/griddle.mjs'; import { fire } from '../toon/counter/firebox.mjs';
 import { pole, pennant, starHit, tray } from '../toon/counter/pole.mjs';
 import { box, flask, shelfFront, shelfBack } from '../toon/counter/boxes.mjs';
-import { rail, trolley, hook, hookFront, ropePiece, bell, bellArm, bellRing } from '../toon/counter/ship.mjs';
+import { rail, trolley, hook, hookFront, ropePiece, bell, bellCord, bellArm, bellRing } from '../toon/counter/ship.mjs';
 import { plate, PLATE } from '../toon/counter/gear.mjs';
 import { spatulaPress, spatulaFlip } from '../toon/counter/turner.mjs';
 const IRON = [312, 743], sprites = {}, add = (n, draw, box, o = {}) => { sprites[n] = { draw: () => String(draw()), box, ...o }; }, seq = (n, k, f, box, o) => { for (let i = 0; i < k; i++) add(`${n}_${i}`, () => f(i), box, o); };
@@ -13,6 +13,6 @@ for (const b of ['ketchup', 'house', 'mustard']) { add('bottle_' + b, () => flas
 add('shelf', shelfFront, [-200, -30, 400, 110]); add('shelf_back', shelfBack, [-200, -60, 400, 100]);
 add('rail', rail, [-380, -40, 760, 90]); add('trolley', trolley, [-130, -80, 260, 190]); add('hook', hook, [-160, -40, 320, 260]); add('hook_front', hookFront, [-160, -40, 320, 260]); add('rope', ropePiece, [-20, -10, 40, 220]);
 add('board', plate, [580, 880, 390, 180], { at: PLATE });
-add('bell', bell, [-110, -40, 220, 250]); add('bell_arm', bellArm, [-60, -70, 220, 290]); seq('bell_ring', 3, bellRing, [-190, -130, 380, 380]);
+add('bell', bell, [-110, -40, 220, 250]); add('bell_cord', bellCord, [-60, 60, 120, 140]); add('bell_arm', bellArm, [-60, -70, 220, 290]); seq('bell_ring', 3, bellRing, [-190, -130, 380, 380]);
 seq('spatula_press', 4, spatulaPress, [-230, -190, 460, 380]); seq('spatula_flip', 5, spatulaFlip, [-280, -250, 480, 460]);
 export { sprites };

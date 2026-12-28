@@ -16,6 +16,8 @@ open class Button: SKNode {
     public private(set) var isDown = false
     /// Where the finger was last, in the button's own coordinates: a board swings to the side that was hit.
     public private(set) var finger = CGPoint.zero
+    /// How much the button is squashed under the finger; big things yield less.
+    public var give: CGFloat = 0.09
     /// False = pale and dead.
     public var isEnabled = true { didSet { body.alpha = isEnabled ? 1 : 0.45 } }
     /// False = looks as always but does not answer, for example while its sheet is being pulled up.
@@ -47,7 +49,7 @@ open class Button: SKNode {
     func press(_ on: Bool) {
         guard on != isDown else { return }
         isDown = on; body.removeAction(forKey: "press"); pressed(on)
-        if on { body.xScale = 1.05; body.yScale = 0.91 } else { body.run(SKAction.scale(to: 1, duration: 0.26).eased { Ease.back($0, 4) }, withKey: "press") }
+        if on { body.xScale = 1 + give * 0.55; body.yScale = 1 - give } else { body.run(SKAction.scale(to: 1, duration: 0.26).eased { Ease.back($0, 4) }, withKey: "press") }
     }
     /// Also used by VoiceOver's double tap.
     public func trigger() {

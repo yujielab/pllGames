@@ -1,5 +1,6 @@
 // Every screen in every state on every window in both languages, as pictures and contact sheets, with a check of all texts.
-//   node gallery.mjs outdir [--only title,room] [--devices duo,duoc,iphone,se,ipad] [--langs zh,en] [--scale 1] [--jobs 4]
+//   node gallery.mjs outdir [--only title,room] [--devices duo,duoc,iphone,se,ipad] [--langs zh,en] [--scale 1] [--jobs 4] [--via se]
+//   --via se: everything happens on that window first, then it changes to the one of the picture, as when a phone is unfolded. Nothing may look different.
 // The states are in gallery/<person>.json: { "name": [["do", "title"], ["wait", "2"]], … }, steps as in shoot.mjs.
 import { browser, DEVICES } from './drive.mjs'
 import { act } from './steps.mjs'
@@ -9,13 +10,13 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url)), sharp = createRequire(join(here, '../Art/package.json'))('sharp'), [, , out, ...a] = process.argv, opt = (n, d) => { const i = a.indexOf('--' + n); return i < 0 ? d : a[i + 1] }
 const states = Object.assign({}, ...readdirSync(join(here, 'gallery')).sort().map((f) => JSON.parse(readFileSync(join(here, 'gallery', f))))), only = opt('only', '').split(',').filter(Boolean), names = Object.keys(states).filter((n) => !only.length || only.some((o) => n.startsWith(o))), devices = opt('devices', 'duo,duoc,iphone,se,ipad').split(','), langs = opt('langs', 'zh,en').split(','), scale = +opt('scale', 1), t0 = Date.now()
-mkdirSync(out, { recursive: true }); const jobs = [], found = []; for (const d of devices) for (const l of langs) for (const n of names) jobs.push([d, l, n])
+const via = opt('via'); mkdirSync(out, { recursive: true }); const jobs = [], found = []; for (const d of devices) for (const l of langs) for (const n of names) jobs.push([d, l, n])
 const b = await browser()
 await Promise.all(Array.from({ length: +opt('jobs', 4) }, async () => {
   for (let j; (j = jobs.shift());) {
-    const [device, lang, name] = j, g = await b.open({ device, lang, scale }), note = (problem, more = {}) => found.push({ name, device, lang, problem, ...more })
+    const [device, lang, name] = j, g = await b.open({ device: via ?? device, lang, scale }), note = (problem, more = {}) => found.push({ name, device, lang, problem, ...more })
     try {
-      await g.step(); await act(g, states[name]); await g.page.evaluate(() => { game.texts = [] }); await g.step(1 / 60); await g.page.locator('canvas').screenshot({ path: join(out, `${name}_${device}_${lang}.png`) })
+      await g.step(); await act(g, states[name]); if (via) { await g.resize(device); await g.step(.5) } await g.page.evaluate(() => { game.texts = [] }); await g.step(1 / 60); await g.page.locator('canvas').screenshot({ path: join(out, `${name}_${device}_${lang}.png`) })
       for (const f of await g.page.evaluate(async ([safe, lang]) => { const { audit, auditButtons } = await import('/audit.js'), c = document.querySelector('canvas'); return [...audit(c, game.texts, safe), ...auditButtons(game.state(), parseFloat(c.style.width), parseFloat(c.style.height), safe, lang)] }, [g.safe, lang])) note(f.problem, { text: f.text, box: f.box })
       const r = await g.report(); for (const m of r.missing) note('missing ' + m); for (const e of g.errors) note('ERROR ' + e)
     } catch (e) { note('ERROR ' + String(e.message).split('\n')[0]) }

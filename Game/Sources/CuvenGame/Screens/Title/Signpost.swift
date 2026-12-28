@@ -21,8 +21,8 @@ final class ArrowSign: Button {
     }
     required init?(coder aDecoder: NSCoder) { nil }
 
-    /// Slaps onto the post.
-    func appear() { pop.goal = 1; if calm { pop.jump(to: 1) }; angle.velocity = seed > 1.5 ? -5 : 5 }
+    /// Slaps onto the post or the wall and swings out.
+    func appear(push: Double = 5) { pop.goal = 1; if calm { pop.jump(to: 1) } else { angle.velocity = seed > 1.5 ? -push : push } }
     /// A push in radians per second, for example when the post lands or a neighbour is hit.
     func shove(_ v: Double) { if !calm { angle.velocity += v } }
 
