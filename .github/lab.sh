@@ -27,7 +27,7 @@ facts() {
 # How does one unfold the iPhone Duo of the simulator?
 fold() {
   id=$(find_device "iPhone Duo"); xcrun simctl boot "$id"; limit 300 xcrun simctl bootstatus "$id" | tail -1
-  { xcrun simctl help; for w in io ui status_bar device display pose fold hinge spawn; do echo "=== $w"; xcrun simctl help $w; done; echo "=== io enumerate"; xcrun simctl io "$id" enumerate; echo "=== ui"; xcrun simctl ui "$id"; } > lab/fold.txt 2>&1
+  { xcrun simctl help; for w in io ui status_bar device display pose fold hinge spawn; do echo "=== $w"; limit 10 xcrun simctl help $w; done; echo "=== io enumerate"; limit 20 xcrun simctl io "$id" enumerate; echo "=== ui"; limit 20 xcrun simctl ui "$id"; } > lab/fold.txt 2>&1
   grep -n -iE "fold|pose|hinge|posture|open|display|screen" lab/fold.txt | head -80
   xcrun simctl list devicetypes | grep -i duo; xcrun simctl getenv "$id" SIMULATOR_DEVICE_NAME
   ls "$(xcode-select -p 2>/dev/null)/Applications" "$DEVELOPER_DIR/Applications"; find "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Library/Developer/CoreSimulator/Profiles" /Library/Developer/CoreSimulator/Profiles -maxdepth 3 -iname "*duo*" 2>/dev/null
@@ -35,9 +35,9 @@ fold() {
   strings "$DEVELOPER_DIR/usr/bin/simctl" | grep -iE "fold|hinge|posture|pose" | sort -u | head -40
   strings /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/CoreSimulator 2>/dev/null | grep -iE "fold|hinge|posture" | sort -u | head -60
   for d in 1 2 3 4; do limit 30 xcrun simctl io "$id" screenshot --display=$d lab/closed-$d.png 2>&1 | tail -1; done
-  open -a Simulator --args -CurrentDeviceUDID "$id"; sleep 12
-  osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu 1 of every menu bar item of menu bar 1' 2>&1 | tr ',' '\n' | head -150
-  screencapture -x lab/desktop.png 2>&1
+  limit 20 open -a Simulator --args -CurrentDeviceUDID "$id"; sleep 12
+  limit 25 osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu 1 of every menu bar item of menu bar 1' 2>&1 | tr ',' '\n' | head -150
+  limit 20 screencapture -x lab/desktop.png 2>&1
 }
 # Size, time and memory of the pictures in the formats the asset compiler offers
 textures() {
