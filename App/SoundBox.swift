@@ -1,0 +1,95 @@
+import AVFoundation
+import UIKit
+
+/// Plays the sounds of `App/Sounds`: short effects and endless loops through one audio engine, music through two players that fade into each other.
+/// Uses the "ambient" category: the silent switch works, and the player's own music keeps running.
+final class SoundBox: NSObject, AVAudioPlayerDelegate {
+    private let engine = AVAudioEngine(), effects = AVAudioMixerNode()
+    private var buffers: [String: AVAudioPCMBuffer] = [:]
+    private struct Voice { let player: AVAudioPlayerNode, speed: AVAudioUnitVarispeed; var busyUntil = 0.0 }
+    private var voices: [Voice] = [], loops: [String: (voice: Voice, volume: Float)] = [:]
+    private var soundVolume: Float = 1, musicVolume: Float = 1
+    private var track: (name: String, player: AVAudioPlayer)?, old: [AVAudioPlayer] = [], next: String?, wanted: String?
+    private var isActive = true
+
+    override init() {
+        super.init()
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+        for url in Bundle.main.urls(forResourcesWithExtension: "wav", subdirectory: nil) ?? [] {
+            guard let f = try? AVAudioFile(forReading: url), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { continue }
+            buffers[url.deletingPathExtension().lastPathComponent] = b
+        }
+        engine.attach(effects); engine.connect(effects, to: engine.mainMixerNode, format: nil)
+        voices = (0 ..< 14).map { _ in voice() }
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(restart), name: .AVAudioEngineConfigurationChange, object: engine)
+        center.addObserver(self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: nil)
+        center.addObserver(self, selector: #selector(othersChanged), name: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil)
+        start()
+    }
+    private var format: AVAudioFormat { buffers.values.first?.format ?? AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)! }
+    private func voice() -> Voice {
+        let v = Voice(player: AVAudioPlayerNode(), speed: AVAudioUnitVarispeed())
+        engine.attach(v.player); engine.attach(v.speed); engine.connect(v.player, to: v.speed, format: format); engine.connect(v.speed, to: effects, format: format)
+        return v
+    }
+    private func start() {
+        guard isActive else { return }
+        try? AVAudioSession.sharedInstance().setActive(true); if !engine.isRunning { try? engine.start() }
+        for (name, l) in loops where l.volume > 0 && !l.voice.player.isPlaying { run(name, l.voice) }
+    }
+    @objc private func restart() { start() }
+    @objc private func interrupted(_ n: Notification) {
+        guard n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue else { return }
+        start(); track?.player.play()
+    }
+    /// The player starts or stops music of another app: ours gives way.
+    @objc private func othersChanged() { refreshMusic() }
+
+    func active(_ on: Bool) {
+        isActive = on
+        if on { start(); refreshMusic() } else { track?.player.pause(); old.forEach { $0.stop() }; old = []; engine.pause() }
+    }
+    func setVolumes(sound: Float, music: Float) {
+        soundVolume = sound; musicVolume = music; effects.outputVolume = sound; refreshMusic()
+    }
+
+    // MARK: Effects
+
+    func play(_ name: String, volume: Float, rate: Float, pan: Float) {
+        guard isActive, soundVolume > 0, engine.isRunning, let b = buffers[name] else { return }
+        let now = CACurrentMediaTime()
+        let i = voices.indices.min { voices[$0].busyUntil < voices[$1].busyUntil }!            // a free voice, or the one that ends first
+        let v = voices[i]; voices[i].busyUntil = now + Double(b.frameLength) / b.format.sampleRate / Double(rate)
+        v.player.stop(); v.player.volume = volume; v.player.pan = pan; v.speed.rate = rate
+        v.player.scheduleBuffer(b, at: nil, options: .interrupts, completionHandler: nil); v.player.play()
+    }
+    func loop(_ name: String, volume: Float, rate: Float) {
+        if loops[name] == nil { guard volume > 0, buffers[name] != nil else { return }; loops[name] = (voice(), 0) }
+        guard var l = loops[name] else { return }
+        l.voice.player.volume = volume; l.voice.speed.rate = rate; l.volume = volume; loops[name] = l
+        if volume <= 0 { l.voice.player.stop() } else if !l.voice.player.isPlaying, engine.isRunning { run(name, l.voice) }
+    }
+    private func run(_ name: String, _ v: Voice) { if let b = buffers[name] { v.player.scheduleBuffer(b, at: nil, options: .loops, completionHandler: nil); v.player.play() } }
+
+    // MARK: Music
+
+    func music(_ name: String?, fade: Double, then follow: String?) { wanted = name; next = follow; change(to: name, fade: fade) }
+    private func change(to name: String?, fade: Double) {
+        guard name != track?.name else { return }
+        if let t = track {
+            t.player.setVolume(0, fadeDuration: fade); old.append(t.player); let p = t.player
+            Task { try? await Task.sleep(for: .seconds(fade + 0.1)); p.stop(); self.old.removeAll { $0 === p } }
+        }
+        track = nil
+        guard let name, musicVolume > 0, isActive, !AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint, let url = Bundle.main.url(forResource: name, withExtension: "flac"), let p = try? AVAudioPlayer(contentsOf: url) else { return }
+        p.numberOfLoops = next == nil ? -1 : 0; p.delegate = self; p.volume = 0; p.prepareToPlay(); p.play(); p.setVolume(musicVolume, fadeDuration: max(0.05, fade)); track = (name, p)
+    }
+    private func refreshMusic() {
+        if musicVolume <= 0 || AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint { change(to: nil, fade: 0.2); return }
+        if let p = track?.player { p.setVolume(musicVolume, fadeDuration: 0.1); if isActive, !p.isPlaying { p.play() } } else { change(to: wanted, fade: 0.4) }
+    }
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in if let n = self.next { self.next = nil; self.wanted = n; self.track = nil; self.change(to: n, fade: 0.05) } }
+    }
+}

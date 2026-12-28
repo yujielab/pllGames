@@ -15,10 +15,10 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
-      - name: Start the simulators
-        run: .github/simulators.sh boot
       - name: Build
         run: set -o pipefail; xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Start the simulators
+        run: .github/simulators.sh boot
       - name: Screenshots
         run: .github/simulators.sh shoot build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app
       - uses: actions/upload-artifact@v4

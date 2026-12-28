@@ -44,6 +44,12 @@
 	<string>public.app-category.casual-games</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>LilitaOne.ttf</string>
+		<string>ZCOOLKuaiLe.ttf</string>
+		<string>ZCOOLQingKeHuangYou.ttf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

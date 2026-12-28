@@ -10,3 +10,4 @@ node_modules/
 /Preview/out/
 /Art/out/
 /Preview/.build*/
+__pycache__/
