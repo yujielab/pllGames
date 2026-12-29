@@ -122,7 +122,14 @@ public final class Stage: SKScene {
         if let m = s.music { services.music(m, fade: 0.6, then: nil) }
     }
     /// Without the wave, for tests.
-    public func put(_ s: Screen) { coming = nil; after = nil; turn = .rest; curtain?.removeFromParent(); install(s) }
+    public func put(_ s: Screen) {
+        coming = nil; after = nil; turn = .rest; curtain?.removeFromParent()
+        #if canImport(UIKit)
+        s.stage = self; Textures.shared.prepare(s.pictures) { [weak self] in self?.install(s) }
+        #else
+        install(s)
+        #endif
+    }
     public func present(_ s: Screen) {
         cancelFingers(); sheets.append(s); s.stage = self; s.zPosition = 5000 + CGFloat(sheets.count) * 100
         addChild(s); s.build(); s.layout(); s.appeared()

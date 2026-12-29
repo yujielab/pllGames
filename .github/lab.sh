@@ -81,5 +81,21 @@ PY
     done <<< $'title|title|8\nroom|room|8\nmatch|practise normal|16\nresult|result win|9'
   done
 }
+# How the pictures are loaded best: time, the most memory ever used and what is used afterwards, for every way of Textures.prepare
+loads() {
+  id=$(find_device "iPhone 17e"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
+  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
+  app=build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app; wait; echo "built after $SECONDS s"; limit 120 xcrun simctl install "$id" $app || exit 1
+  for way in 1 2 3 0; do
+    echo "== way $way"
+    while IFS='|' read -r shot words wait; do
+      (limit $((wait + 5)) xcrun simctl launch --console-pty --terminate-running-process "$id" $bundle -AppleLanguages "(zh-Hans)" -way $way -debug "$words" > "lab/$way-$shot.txt" 2>&1) & sleep "$wait"
+      pid=$(pgrep -f 'CuvenHamburger.app/CuvenHamburger' | head -1); footprint "$pid" > lab/f.txt 2>/dev/null
+      echo "$shot: $(grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B' lab/f.txt), $(grep -m1 -oE 'phys_footprint_peak: [0-9.]+ [KMG]B' lab/f.txt); $(grep LOAD "lab/$way-$shot.txt" | tr -d '\r' | tr '\n' ';')"
+      limit 60 xcrun simctl io "$id" screenshot "lab/$way-$shot.png" >/dev/null 2>&1; wait $!
+    done <<< $'title|title|7\nroster|roster|9\nroom|room|9\nmatch|practise normal|14\nresult|result win|9'
+  done
+  cat lab/f.txt | tail -25
+}
 "$1"
 exit 0

@@ -72,7 +72,16 @@ public extension SKSpriteNode {
         ready.insert(name)                                                                            // whoever asks uses it at once, and SpriteKit loads it then
         return known(name)
     }
-    private static func make(_ name: String) -> SKTexture { let t = SKTexture(imageNamed: name); t.usesMipmaps = true; return t }
+    /// For the measurement on the Mac: 0 = picture by picture, 1 = whole atlases at once, 2 = one atlas after the other, 3 = picture by picture, one atlas after the other, the first picture alone.
+    private static let way = UserDefaults.standard.integer(forKey: "way")
+    private static let home = Dictionary(Sprite.groups.flatMap { g in g.value.map { ($0, g.key) } }) { a, _ in a }
+    private static var atlases: [String: SKTextureAtlas] = [:]
+    private static func atlas(_ g: String) -> SKTextureAtlas { if let a = atlases[g] { return a }; let a = SKTextureAtlas(named: g); atlases[g] = a; return a }
+    private static func make(_ name: String) -> SKTexture {
+        let t: SKTexture = if way == 1 || way == 2, let g = home[name] { atlas(g).textureNamed(name) } else { SKTexture(imageNamed: name) }
+        t.usesMipmaps = true
+        return t
+    }
     private func known(_ name: String) -> SKTexture {
         if let t = cache[name] { return t }
         let t = old[name] ?? Self.make(name)
@@ -90,12 +99,23 @@ public extension SKSpriteNode {
         waiting.append((names, done))
         guard !fresh.isEmpty else { return }
         let list = fresh.map(known); coming.formUnion(fresh)
-        #if DEBUG && canImport(UIKit)
-        let start = ProcessInfo.processInfo.systemUptime
-        SKTexture.preload(list) { Task { @MainActor in print("LOAD \(fresh.count) pictures, \(groups.count) groups: \(Int((ProcessInfo.processInfo.systemUptime - start) * 1000)) ms"); self.arrived(fresh) } }
-        #else
-        SKTexture.preload(list) { Task { @MainActor in self.arrived(fresh) } }
-        #endif
+        let start = ProcessInfo.processInfo.systemUptime, homes = Set(fresh.compactMap { Self.home[$0] }).sorted(), single = fresh.filter { Self.home[$0] == nil }.map(known), n = homes.count
+        let over: @Sendable () -> Void = { Task { @MainActor in print("LOAD \(fresh.count) pictures, \(n) atlases: \(Int((ProcessInfo.processInfo.systemUptime - start) * 1000)) ms"); self.arrived(Set(fresh)) } }
+        switch Self.way {
+        case 1: SKTextureAtlas.preloadTextureAtlases(homes.map(Self.atlas)) { over() }
+        case 2: oneByOne(homes) { SKTexture.preload(single, withCompletionHandler: over) }
+        case 3: oneByOne(homes, of: Set(fresh)) { SKTexture.preload(single, withCompletionHandler: over) }
+        default: SKTexture.preload(list, withCompletionHandler: over)
+        }
+    }
+    private func oneByOne(_ rest: [String], then: @escaping @MainActor () -> Void) {
+        guard let g = rest.first else { return then() }
+        Self.atlas(g).preload { Task { @MainActor in self.oneByOne(Array(rest.dropFirst()), then: then) } }
+    }
+    private func oneByOne(_ rest: [String], of names: Set<String>, then: @escaping @MainActor () -> Void) {
+        guard let g = rest.first else { return then() }
+        let l = names.filter { Self.home[$0] == g }.sorted().map(known)
+        SKTexture.preload([l[0]]) { Task { @MainActor in SKTexture.preload(l) { Task { @MainActor in self.oneByOne(Array(rest.dropFirst()), of: names, then: then) } } } }
     }
     private func arrived(_ names: Set<String>) {
         coming.subtract(names); names.forEach { copies[$0] = nil }
