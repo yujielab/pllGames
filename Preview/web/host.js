@@ -46,7 +46,7 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', fo
   const tinted = (id, tint) => {
     if (tint < 0) return images[id]
     const key = id + ':' + tint; let c = tints.get(key); if (c) return c
-    const im = images[id]; if (!im?.naturalWidth) return null
+    const im = images[id]; if (!im?.naturalWidth || !im.complete) return null       // half loaded it would stay a plain white box
     c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight); const g = c.getContext('2d'), v = (s) => Math.round(((tint >> s) & 31) * 255 / 31)
     g.drawImage(im, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${v(10)},${v(5)},${v(0)})`; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0)
     c.naturalWidth = c.width; c.naturalHeight = c.height; if (tints.size > 300) tints.delete(tints.keys().next().value); tints.set(key, c); return c

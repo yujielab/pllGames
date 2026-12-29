@@ -1,6 +1,7 @@
 name: Lab
-# Questions that only a Mac can answer. Runs when the questions change.
+# Questions that only a Mac can answer. Runs when the questions change, and by hand before a game is given away.
 on:
+  workflow_dispatch:
   push:
     paths: ['.github/lab.sh', '.github/film.swift', '.github/click.swift', '.github/workflows/lab.yml', 'AppUITests/**']
 # The newest push counts: an older run that is still busy gives its Mac back.
