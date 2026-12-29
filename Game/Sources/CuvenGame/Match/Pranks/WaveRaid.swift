@@ -15,10 +15,12 @@ final class WaveRaid: Caper {
     private var since: Double?, squeeze = 0.0
     /// Seconds since the grip has been firm, and since a finger has let go too early.
     private var firm: Beat?, slip: Beat?
+    /// Where its eyes look past the clock. Nil = they stand free below it.
+    private var nook: RollerFace.Nook?
 
     init(_ s: Scenery, age: Double) {
         self.s = s; air = Beat(age); dark = WaveShade(s); behind.addChild(crest); behind.addChild(face.node); face.node.zPosition = 1.5; for n in [water, ring, hands] { node.addChild(n); n.isHidden = true }
-        shade.addChild(dark.node); shade.addChild(sun); sun.color = Palette.hex(0xFFE3A8); sun.colorBlendFactor = 1; sun.blendMode = .screen; shade.isHidden = true
+        shade.addChild(dark.node); shade.addChild(sun); sun.color = Palette.hex(0xFFE3A8); sun.colorBlendFactor = 1; sun.blendMode = .screen; shade.isHidden = true; nook = clear()
     }
     var middle: CGPoint { CGPoint(x: crest.position.x, y: crest.position.y + 170 * crest.yScale) }
     var size: CGFloat { crest.xScale }
@@ -28,7 +30,15 @@ final class WaveRaid: Caper {
     var began: Double? { since }
     var isClose = false
     func strike() { air.jump(to: 0) }
-    func layout() { dark.cut() }
+    func layout() { dark.cut(); nook = clear() }
+    /// On a phone the wall of water ends so high that the clock would cover the eyes: there they stay on the side from which it comes.
+    private func clear() -> RollerFace.Nook? {
+        let l = s.table.layout, high = s.table.window.height, k = s.high(0, top: s.edge + Self.towers * wide * Scenery.crest), eyes = s.edge + (Scenery.foam + RollerFace.seats[0].y + 35) * k
+        let ring = l.isRegular ? 58 : 33 as CGFloat, below = high - CGFloat(l.clock.maxY) - (l.isRegular ? 17 : 20), side: CGFloat = s.shop.x > CGFloat(l.clock.midX) ? 1 : -1
+        return eyes > below ? RollerFace.Nook(x: CGFloat(l.clock.midX) + side * ring, side: side, top: high - CGFloat(l.bar.maxY) - 14) : nil
+    }
+    /// How high it stands at the end, measured in the height of its picture.
+    private static let towers: CGFloat = 1.14
     func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(0); s.fx.hush(.prank) }
 
     /// Seconds to put a finger down.
@@ -69,9 +79,9 @@ final class WaveRaid: Caper {
         let tremble = (0.02 * sin(t * 16) + 0.014 * up * sin(t * 47)) * s.swing, isCurled = tail != nil || left < 0.13
         // over there it rises out of the sea up to his sill, and it grows on its way
         let unit = Double(wide * Scenery.crest), sill = Double(s.shop.y - 30 * u - s.edge), comes: Double = s.isCalm ? 1 : Ease.out(Ease.ramp(p, 0, 0.16))
-        let grown: Double = Ease.mix(sill + 0.14 * unit, 0.74 * unit, near) + 0.4 * unit * Ease.out(up), x: Double = Ease.mix(Double(s.shop.x), Double(foot.x), near)
+        let grown: Double = Ease.mix(sill + 0.14 * unit, (Double(Self.towers) - 0.4) * unit, near) + 0.4 * unit * Ease.out(up), x: Double = Ease.mix(Double(s.shop.x), Double(foot.x), near)
         s.stand(crest, isCurled ? 1 : 0, x: CGFloat(x), top: s.edge + CGFloat(grown * comes * (1 + tremble)), wide: wide * CGFloat(Ease.mix(0.2, 1, near)))
-        face.ride(crest, curled: isCurled, at: board, tail != nil ? (ending == .suffered ? .gleeful : .hurt) : squeeze > 0.33 ? .startled : left < 0.4 ? .gleeful : .sly, dt, calm: s.isCalm)
+        face.ride(crest, curled: isCurled, at: board, tail != nil ? (ending == .suffered ? .gleeful : .hurt) : squeeze > 0.33 ? .startled : left < 0.4 ? .gleeful : .sly, dt, calm: s.isCalm, nook: nook)
         if t > -0.4, tail == nil, air.every(1 / 7, from: -0.4) { s.fx.drip(Sprite.dripWater, at: CGPoint(x: foot.x + .random(in: -0.45 ... 0.45) * s.table.window.width, y: foot.y + 330 * u * CGFloat(0.7 + 0.4 * up)), size: 1.1) }
     }
     /// The ring asks for a finger and closes while it stays down: tight and golden it is exactly when the water breaks, so nobody lets go before. The hands hold on harder and harder.

@@ -28,6 +28,7 @@ extension Sprite {
     static let seaBack = Sprite("sea_back", 2647.3333, 155.3333, 0.2099, 3.7597)
     static let splatBurger = Sprite("splat_burger", 389.375, 378.75, 0.4719, 0.4703)
     static let splatSmear = Sprite("splat_smear", 119.375, 231.25, 0.4974, 0.1459)
+    static let splatBun = Sprite("splat_bun", 158.125, 160.625, 0.502, 0.5175)
     static let gulperGape = Sprite("gulper_gape", 1195, 427, 0.4678, 0.1335)
     static let gulperOpen = Sprite("gulper_open", 1195, 488, 0.4678, 0.1701)
     static let gulperGulp = Sprite("gulper_gulp", 1194.3333, 308, 0.468, 0.1991)
@@ -674,6 +675,18 @@ extension Sprite {
     static let swash: [Sprite] = [
         Sprite("swash_0", 357.5, 189.5, 0.5007, 0.3061),
         Sprite("swash_1", 357.5, 192.5, 0.5007, 0.3013),
+    ]
+    static let splatStar: [Sprite] = [
+        Sprite("splat_star_0", 389.2857, 378.5714, 0.4716, 0.4698),
+        Sprite("splat_star_1", 389.2857, 378.5714, 0.4716, 0.4698),
+        Sprite("splat_star_2", 389.2857, 378.5714, 0.4716, 0.4698),
+        Sprite("splat_star_3", 389.2857, 378.5714, 0.4716, 0.4698),
+    ]
+    static let splatTrail: [Sprite] = [
+        Sprite("splat_trail_0", 120, 231.4286, 0.5, 0.1451),
+        Sprite("splat_trail_1", 120, 231.4286, 0.5, 0.1451),
+        Sprite("splat_trail_2", 120, 231.4286, 0.5, 0.1451),
+        Sprite("splat_trail_3", 120, 231.4286, 0.5, 0.1451),
     ]
     static let gulperRoll: [Sprite] = [
         Sprite("gulper_roll_0", 1194, 364.5, 0.4682, 0.1632),
@@ -1800,7 +1813,7 @@ extension Sprite {
     /// Names of all pictures of one atlas, for loading them ahead of time.
     static let groups: [String: [String]] = [
         "animals": "gull_bone_0 gull_bone_1 bone gull_throw gull_hot_0 gull_hot_1 gull_hot_2 gull_cool octo_dot_0 octo_dot_1 blot_eyes_0 blot_eyes_1 blot_eyes_2 blot_eyes_3 blot_pupil roller_eyes_0 roller_eyes_1 roller_eyes_2 roller_arms_0 roller_arms_1 fish_more_0 fish_more_1 goldfish_hat gull_dine_0 gull_dine_1 gull_bath octo_beret signature fish_kiss lip_print octo_aim crab_0 crab_1 crab_2 crab_3 fish_bed fish_case gull_straw_0 gull_straw_1 tenant_look_0 tenant_case_0 tenant_look_1 tenant_case_1 tenant_huff gull_salute gull_card_0 gull_card_1".split(separator: " ").map(String.init),
-        "bay": "bay_shore cloud_0 cloud_1 cloud_2 boat buoy farbird_0 farbird_1 shop_0 shop_1 shop_2 shop_3 shop_4 shop_ledge_0 shop_ledge_1 shop_ledge_2 shop_ledge_3 shop_ledge_4 shop_wreck swash_0 swash_1 bubble fade sea_back splat_burger splat_smear gulper_roll_0 gulper_roll_1 gulper_roll_2 gulper_roll_3 gulper_roll_4 gulper_roll_5 gulper_lip_0 gulper_lip_1 gulper_lip_2 gulper_lip_3 gulper_lip_4 gulper_lip_5 gulper_gape gulper_open gulper_gulp gulper_swallow gulper_bliss gulper_full gulper_hic gulper_grin gulper_pardon gulper_munch_0 gulper_munch_1 gulper_chew_0 gulper_chew_1 gulper_burp_0 gulper_burp_1 gulper_bleh_0 gulper_bleh_1 gulper_eye_0 gulper_eye_1 gulper_pupil gulper_lid_0 gulper_lid_1 gulper_lid_2 gulper_lid_3 gulper_lid_4 gulper_lid_5 gulper_lid_6 gulper_lid_7 gulper_farlid_0 gulper_farlid_1 gulper_farlid_2 gulper_farlid_3 gulper_farlid_4 gulper_farlid_5 gulper_farlid_6 gulper_farlid_7 gulper_brow gulper_tongue_0 gulper_tongue_1 gulper_tongue_2 gulper_tongue_3 gulper_maw gulper_maw_lip gulper_pat_0 gulper_pat_1 gulper_lump gulper_drool gulper_ring_0 gulper_ring_1 gulper_ring_2 gulper_bubble_0 gulper_bubble_1 surge_0 surge_1 surge_2 surge_3 sign_rope glint_0 glint_1 shutter splinter_0 splinter_1 splinter_2 sea_front foam_0 foam_1 foam_2 drop_0 drop_1 drop_2 counter awning deck_sun deck_rim deck_shade deck_pool wave_shade deck_wet deck_water deck_trace deck_puddle_0 deck_puddle_1 deck_puddle_2 deck_run deck_ring deck_post deck_lamp_0 deck_lamp_1 shop_lamp".split(separator: " ").map(String.init),
+        "bay": "bay_shore cloud_0 cloud_1 cloud_2 boat buoy farbird_0 farbird_1 shop_0 shop_1 shop_2 shop_3 shop_4 shop_ledge_0 shop_ledge_1 shop_ledge_2 shop_ledge_3 shop_ledge_4 shop_wreck swash_0 swash_1 bubble fade sea_back splat_burger splat_smear splat_bun splat_star_0 splat_star_1 splat_star_2 splat_star_3 splat_trail_0 splat_trail_1 splat_trail_2 splat_trail_3 gulper_roll_0 gulper_roll_1 gulper_roll_2 gulper_roll_3 gulper_roll_4 gulper_roll_5 gulper_lip_0 gulper_lip_1 gulper_lip_2 gulper_lip_3 gulper_lip_4 gulper_lip_5 gulper_gape gulper_open gulper_gulp gulper_swallow gulper_bliss gulper_full gulper_hic gulper_grin gulper_pardon gulper_munch_0 gulper_munch_1 gulper_chew_0 gulper_chew_1 gulper_burp_0 gulper_burp_1 gulper_bleh_0 gulper_bleh_1 gulper_eye_0 gulper_eye_1 gulper_pupil gulper_lid_0 gulper_lid_1 gulper_lid_2 gulper_lid_3 gulper_lid_4 gulper_lid_5 gulper_lid_6 gulper_lid_7 gulper_farlid_0 gulper_farlid_1 gulper_farlid_2 gulper_farlid_3 gulper_farlid_4 gulper_farlid_5 gulper_farlid_6 gulper_farlid_7 gulper_brow gulper_tongue_0 gulper_tongue_1 gulper_tongue_2 gulper_tongue_3 gulper_maw gulper_maw_lip gulper_pat_0 gulper_pat_1 gulper_lump gulper_drool gulper_ring_0 gulper_ring_1 gulper_ring_2 gulper_bubble_0 gulper_bubble_1 surge_0 surge_1 surge_2 surge_3 sign_rope glint_0 glint_1 shutter splinter_0 splinter_1 splinter_2 sea_front foam_0 foam_1 foam_2 drop_0 drop_1 drop_2 counter awning deck_sun deck_rim deck_shade deck_pool wave_shade deck_wet deck_water deck_trace deck_puddle_0 deck_puddle_1 deck_puddle_2 deck_run deck_ring deck_post deck_lamp_0 deck_lamp_1 shop_lamp".split(separator: " ").map(String.init),
         "burger": "burger_spin_0 burger_spin_7 burger_spin_3 burger_spin_1 burger_spin_2 burger_spin_4 burger_spin_5 burger_spin_6 burger_spin_8 burger_spin_9 burger_spin_10 burger_spin_11 burger_spin_12 burger_spin_13 burger_spin_14 burger_spin_15 burger_spin_16 burger_spin_17 burger_spin_18 burger_spin_19 burger_spin_20 burger_spin_21 burger_spin_22 burger_spin_23".split(separator: " ").map(String.init),
         "busts": "cook_duel_0 cook_duel_1 cuven_duel_0 cuven_duel_1 granny_duel_0 granny_duel_1 keel_duel_0 keel_duel_1".split(separator: " ").map(String.init),
         "cook": "cook_cook_0 cook_cook_1 cook_cook_2 cook_cook_3 cook_giggle_0 cook_giggle_1 cook_gloat_0 cook_gloat_1 cook_soaked_0 cook_soaked_1 cook_cheer_0 cook_cheer_1 cook_ouch cook_serve cook_tease cook_whistle cook_stunned cook_start cook_fist_0 cook_fist_1 cook_blink cook_empty cook_blown cook_spill_0 cook_spill_1".split(separator: " ").map(String.init),

@@ -33,7 +33,7 @@ jobs:
           mkdir -p ipa/Payload; app=ipa/Payload/CuvenHamburger.app; ditto build/game.xcarchive/Products/Applications/CuvenHamburger.app $app
           for k in CFBundleDisplayName CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion CuvenHost; do echo "$k: $(plutil -extract $k raw $app/Info.plist)"; done
           echo "made for: $(lipo -archs $app/CuvenHamburger), unpacked $(du -sm $app | cut -f1) MB"; test -f $app/PrivacyInfo.xcprivacy; test -f $app/Assets.car
-          cd ipa; zip -qry CuvenHamburger-unsigned.ipa Payload; rm -rf Payload; ls -la; xcrun altool --help 2>&1 | head -90
+          cd ipa; zip -qry CuvenHamburger-unsigned.ipa Payload; rm -rf Payload; ls -la
       - uses: actions/upload-artifact@v4
         with: { name: CuvenHamburger-unsigned, path: ipa/CuvenHamburger-unsigned.ipa, compression-level: 0, retention-days: 30 }
       - name: Sign it and send it to TestFlight
@@ -51,5 +51,5 @@ jobs:
             plutil -insert signingStyle -string automatic build/how.plist; plutil -insert teamID -string "$TEAM" build/how.plist
           }
           how export; xcodebuild -exportArchive -archivePath build/signed.xcarchive -exportOptionsPlist build/how.plist -exportPath build/out "${sign[@]}"
-          if xcrun altool --upload-app -f build/out/*.ipa -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"; then exit 0; fi
+          if xcrun altool --upload-app -f build/out/*.ipa --api-key "$KEY_ID" --api-issuer "$ISSUER" --p8-file-path "$file"; then exit 0; fi
           echo "altool has not sent it, Xcode itself tries"; how upload; xcodebuild -exportArchive -archivePath build/signed.xcarchive -exportOptionsPlist build/how.plist -exportPath build/sent "${sign[@]}"

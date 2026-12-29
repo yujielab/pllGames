@@ -34,6 +34,8 @@ final class LessonCourse: Course {
     private var coming: [(left: Double, phrase: Phrase)] = []
     /// What happens before my first touch: her burger, and then it is my turn.
     private var hasSplashed = false, isMyTurn = false
+    /// He has chosen his place on the griddle: a second finger does not get a second patty. And: he is reading the ticket now, the light stays on it.
+    private var hasChosen = false, isReading = false
     /// Taps while there is only something to look at.
     private var isHurried = false, isOver = false, sinceFace = 99.0
 
@@ -79,7 +81,7 @@ final class LessonCourse: Course {
     }
     /// The control works at once, the sentence follows a moment later, when the last thing has been seen. `keeps` = what he is saying stays until then.
     private func go(_ s: Step, after pause: Double = 0, keeps: Bool = false) {
-        step = s; since = 0; idle = 0; slips = 0; isHurried = false
+        step = s; since = 0; idle = 0; slips = 0; isHurried = false; isReading = false; if s == .smash { hasChosen = false }
         for f in [table.kitchen.load?.food, table.kitchen.waiting?.food] { if let f, control != .crate(f) { table.kitchen.cancel(f) } }          // whoever has fetched a second cheese gets rid of it
         view.hand.hide(); if !keeps { view.speech.hush() }; coming = words.map { [(pause, $0)] } ?? []
         let all = Step.allCases; match.flow.client?.learn(true, step: all.firstIndex(of: s) ?? 0, of: all.count - 1)      // a friend who waits sees how far I am
@@ -155,7 +157,7 @@ final class LessonCourse: Course {
         switch step {
         case .hello, .real: return nil
         case .smash: return light(on: l.spots, by: 1.1)
-        case .flip where !coming.isEmpty && since > 0.4: return light(on: [l.ticket], by: 1.2)                       // time to read while it fries
+        case .flip where isReading && !coming.isEmpty && since > 0.4: return light(on: [l.ticket], by: 1.2)                       // time to read while it fries
         case .flip, .lift: return light(on: [l.spots[spot]], by: 1.35)
         case .hold: return light(on: [l.crates[4]], by: 1.5)
         case .drop: return light(on: [Box(l.burger.x, l.craneY, l.burger.w, l.burger.maxY - l.craneY)], by: 1.15)
@@ -173,9 +175,9 @@ final class LessonCourse: Course {
     /// Asked once for every touch of a control. The wrong one makes the light jump; after the third one the teacher says it in words and then once more what to do; whoever hammers on still gets time to read it.
     func allows(_ p: Place) -> Bool {
         if case .crate = p, table.kitchen.load?.stage == .falling { return false }                    // it is on its way already
+        if step == .smash, !hasChosen, case .spot(let i) = p { spot = i; hasChosen = true; return true }
         if p == control { return true }
-        if step == .smash, case .spot(let i) = p { spot = i; return true }
-        view.nudge(); slips += 1
+        view.nudge(); if coming.isEmpty { slips += 1 }                                          // what he is about to say comes first
         if slips == 3, let words { slips = -3; idle = patience; view.speech.say(Say.Lesson.bright); coming = [(1.7, words)] }
         return false
     }
@@ -184,7 +186,7 @@ final class LessonCourse: Course {
 
     func kitchen(_ e: Kitchen.Event) {
         switch e {
-        case .pressed where step == .smash: praise(at: table.point(.spot(spot))); go(.flip); coming = [(0.45, Self.stack), (2.8, Say.Lesson.flip)]
+        case .pressed where step == .smash: praise(at: table.point(.spot(spot))); go(.flip); coming = [(0.45, Self.stack), (2.8, Say.Lesson.flip)]; isReading = true
         case .flipped where step == .flip: praise(at: table.point(.spot(spot))); go(.lift, after: 0.45)
         case .landed(_, .patty, _, _): praise(at: table.point(.burgerTop)); go(.hold, after: 0.5)
         case .undone(.cheddar) where step == .drop: go(.hold); if isCrooked, let words { isCrooked = false; coming = [(0, Self.again), (1.7, words)] }

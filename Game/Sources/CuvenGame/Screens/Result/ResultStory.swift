@@ -52,7 +52,7 @@ public struct ResultStory: Equatable, Sendable {
         case "golden": Phrase("全靠那张金单！", "The golden order did it!")
         case "streak": Phrase("连出 \(n) 个神汉堡！", "\(n) superb burgers in a row!")
         case "nabs": Phrase("海鸥叼走 \(n) 块肉，没给钱！", "The gull took \(n) patties. No tip!")
-        case "gold": n == 1 ? Phrase("1 个汉堡全是金勾！", "One burger, all gold checks!") : Phrase("\(n) 个汉堡全是金勾！", "\(n) burgers, all gold checks!")
+        case "gold": n == 1 ? Phrase("一个汉堡完美无缺！", "One perfect burger!") : Phrase("\(n) 个汉堡完美无缺！", "\(n) perfect burgers!")
         case "close": Phrase("就差一片菜叶！", "By a lettuce leaf!")
         case "total": n == 0 ? nil : n == 1 ? Phrase("喂了 1 个，浪还没饱！", "One burger and still hungry!") : Phrase("你俩喂了 \(n) 个，浪还没饱！", "You two fed it \(n) burgers. Still hungry!")
         default: nil

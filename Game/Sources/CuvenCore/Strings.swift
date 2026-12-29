@@ -175,7 +175,7 @@ public enum Say {
         /// step 8
         public static let gull = Phrase("海鸥来偷肉，点一下赶走！", "A thief! Tap to shoo him away!")
         /// step 9, no touch needed
-        public static let tide = Phrase("大浪吃得香，就去淹对面！淹了就赢！", "A well-fed wave floods their shop. That’s how you win!")
+        public static let tide = Phrase("大浪吃得香，就来淹我的店！淹了你就赢！", "A well-fed wave floods my shop. That’s how you win!")
         /// step 10
         public static let prank = Phrase("做得好就攒恶作剧。点它，送过去！", "Good burgers earn a prank. Tap to send it!")
         /// step 11

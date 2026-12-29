@@ -17,12 +17,24 @@ final class RollerFace {
         }
     }
     /// Where the eyes sit in the two pictures of the standing roller, seen from its foot: in the wall of water, and above the lip that curls over.
-    private static let seats = [CGPoint(x: -4, y: 196), CGPoint(x: -6, y: 330)]
+    static let seats = [CGPoint(x: -4, y: 196), CGPoint(x: -6, y: 330)]
+
+    /// In a low window the clock hangs where the eyes would be. There they look past it: beside it, and with their brows below the bar.
+    /// `x` = where the clock ends on that side, `side` = 1 to the right of it or -1, `top` = the height below which the brows stay.
+    struct Nook { let x: CGFloat, side: CGFloat, top: CGFloat }
+    /// So far the brows reach above the middle of the eyes, and the eyes to the left and to the right of it.
+    static let brow: CGFloat = 111
+    private static let left: CGFloat = 106, right: CGFloat = 83, size: CGFloat = 0.92
 
     /// Rides on the crest and stares at `goal`.
-    func ride(_ crest: SKSpriteNode, curled: Bool, at goal: CGPoint, _ mood: Mood, _ dt: Double, calm: Bool) {
-        time += dt; let seat = Self.seats[curled ? 1 : 0], k = crest.xScale
-        node.position = CGPoint(x: crest.position.x + seat.x * k, y: crest.position.y + seat.y * crest.yScale); node.setScale(k * 0.92); node.alpha = crest.alpha
+    func ride(_ crest: SKSpriteNode, curled: Bool, at goal: CGPoint, _ mood: Mood, _ dt: Double, calm: Bool, nook: Nook? = nil) {
+        time += dt; let seat = Self.seats[curled ? 1 : 0], k = crest.xScale, size = Self.size * k
+        var p = CGPoint(x: crest.position.x + seat.x * k, y: crest.position.y + seat.y * crest.yScale)
+        if let n = nook {
+            p.y -= 0.8 * max(0, p.y + Self.brow * size - n.top)
+            p.x = n.side > 0 ? max(p.x, n.x + Self.left * size) : min(p.x, n.x - Self.right * size)
+        }
+        node.position = p; node.setScale(size); node.alpha = crest.alpha
         let way = CGVector(dx: goal.x - node.position.x, dy: goal.y - node.position.y), long = max(1, hypot(way.dx, way.dy))
         x.goal = Double(way.dx / long); y.goal = Double(way.dy / long); x.step(dt); y.step(dt); up.goal = mood == .startled ? 26 : mood == .gleeful ? 12 : mood == .hurt ? -8 : -6; up.step(dt)
         let blinks = time.truncatingRemainder(dividingBy: 1.3) > 1.2 && mood == .sly, wide = mood == .startled ? 0.6 : 1

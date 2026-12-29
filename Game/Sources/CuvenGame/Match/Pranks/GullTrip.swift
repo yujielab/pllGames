@@ -20,8 +20,13 @@ final class GullTrip: Caper {
 
     /// 1 = the shop is to the right of my float.
     private var side: CGFloat { s.shop.x > start.x ? 1 : -1 }
-    /// Over the patty beside the cook, on the side he comes from: the cook's face stays free.
-    private var perch: CGPoint { s.shift(s.cook, -128 * side, 40) }
+    /// Over the patty beside the cook, on the side he comes from: the cook's face stays free. On a phone he hovers lower, below the figures of the clock.
+    private var perch: CGPoint {
+        let p = s.shift(s.cook, -128 * side, 40), l = s.table.layout; guard !l.isRegular else { return p }
+        return CGPoint(x: p.x, y: min(p.y, s.table.window.height - CGFloat(l.clock.maxY) - Self.wings * CGFloat(Scenery.far) * s.unit))
+    }
+    /// So far his wings reach above the middle of him while he bobs up and down there.
+    private static let wings: CGFloat = 268
     private var up: CGPoint { s.shift(start, 0, 110) }
     var middle: CGPoint { bird.position }
     /// A last laugh has taken him over: he comes home in another way.

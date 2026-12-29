@@ -2,7 +2,7 @@
 import * as B from '../toon/bay/bay.mjs';
 import { far, cloudSprite, shoreOnly } from '../toon/bay/far.mjs';
 import { counter, awningTop } from '../toon/bay/counter.mjs';
-import { splatBurger, splatSmear } from '../toon/bay/splat.mjs';
+import { splatBurger, splatSmear, splatStar, splatBun, splatTrail } from '../toon/bay/splat.mjs';
 import * as G from '../toon/bay/gulper.mjs';
 import * as A from '../toon/bay/gulper_acts.mjs';
 import * as Z from '../toon/bay/gulper_end.mjs';
@@ -38,6 +38,8 @@ export const sprites = {
   sea_back: { draw: frame(M.seaBack), box: [-557, 424, 2650, 160], k: 1.5 },
   // the burger that the wave has spat back: how it sticks where it lands (0, 0 = its middle), and the trail it leaves when it slides down (0, 0 = lower end)
   splat_burger: { draw: splatBurger, box: [-215, -215, 430, 420], k: 1.6 }, splat_smear: { draw: splatSmear, box: [-80, -220, 160, 272], k: 1.6 },
+  splat_bun: { draw: splatBun, box: [-100, -100, 200, 200], k: 1.6 },
+  ...seq(4, i => [`splat_star_${i}`, { draw: () => splatStar(i), box: [-215, -215, 430, 420], k: 1.4 }]), ...seq(4, i => [`splat_trail_${i}`, { draw: () => splatTrail(i), box: [-80, -220, 160, 272], k: 1.4 }]),
   // The big wave (Gulper). 0, 0 = foot of its crest on the water line, it rolls to the right. While it rolls it is a sandwich: gulper_roll_i behind, then tongue, eyes, brows as pictures of their own, then gulper_lip_i; an act is one whole picture instead. One pixel per unit is enough for an act, the lines are broad and nothing stands still; only what the camera comes close to at the end is finer: bliss and gulp (3), roll and lip (2). 130 MB for all of them.
   ...seq(6, i => [`gulper_roll_${i}`, { draw: one(() => A.roll(i)), box: [-600, -345, 1280, 425], k: 2 }]),
   ...seq(6, i => [`gulper_lip_${i}`, { draw: one(() => A.lips(i)), box: [-200, -280, 720, 360], k: 2 }]),

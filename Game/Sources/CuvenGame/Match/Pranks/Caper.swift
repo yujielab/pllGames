@@ -100,8 +100,11 @@ struct Scenery {
     /// Puts the standing roller (picture 0, or 1 when it curls over) into the sea. However far away it is, its foot of foam stands behind my counter: nothing shows below the water.
     /// `top` = where its crest is, never above the window; `wide` = points per unit of its width. Where it has to be very high for its width it gets broader, so that it stays a wave and is no tower.
     func stand(_ roller: SKSpriteNode, _ i: Int = 0, x: CGFloat, top: CGFloat, wide: CGFloat) {
-        let p = Sprite.roller[i], most = (table.window.height - 6 - edge) / (Self.foam + p.height * (1 - p.anchor.y)), k = max(0.001, min(most, (top - edge) / (Self.foam + Self.crest)))
-        Self.float(roller, i); roller.position = CGPoint(x: x, y: edge + Self.foam * k); roller.xScale = max(wide, k / 3); roller.yScale = k
+        let k = high(i, top: top); Self.float(roller, i); roller.position = CGPoint(x: x, y: edge + Self.foam * k); roller.xScale = max(wide, k / 3); roller.yScale = k
+    }
+    /// Points per unit of its height when its crest is to be at `top`.
+    func high(_ i: Int, top: CGFloat) -> CGFloat {
+        let p = Sprite.roller[i], most = (table.window.height - 6 - edge) / (Self.foam + p.height * (1 - p.anchor.y)); return max(0.001, min(most, (top - edge) / (Self.foam + Self.crest)))
     }
     /// Units from the foot of the roller to its crest, and how much of the foam below its foot can be seen.
     static let crest = Sprite.roller[0].height * (1 - Sprite.roller[0].anchor.y), foam: CGFloat = 44

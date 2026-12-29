@@ -2,7 +2,7 @@ import CuvenCore
 import SpriteKit
 
 /// My ink goes over: the ball drops into the water beside the rival's shop, the octopus comes up there and squirts at the cook.
-/// The blots lie round his face: his eyes stay free, they are the funniest thing in the picture.
+/// The blots lie round his face: his eyes stay free, they are the funniest thing in the picture. Only the ball is in the air above everything; octopus and ink belong to the far side, behind my crane, my tickets and my burger.
 final class InkTrip: Caper {
     let kind = Prank.ink, node = SKNode(), behind = SKNode()
     private(set) var isOver = false
@@ -15,7 +15,7 @@ final class InkTrip: Caper {
 
     init(_ s: Scenery, from p: CGPoint) {
         self.s = s; start = p; air = Beat(-s.flight()); shots = Self.spots.map { _ in Sprite.inkball.node(z: 5) }; blots = Self.spots.map { $0.frames[0].node(z: 4) }
-        octopus.node.zPosition = 2; node.addChild(octopus.node); node.addChild(ball); for n in shots + blots { n.isHidden = true; node.addChild(n) }
+        octopus.node.zPosition = 2; behind.addChild(octopus.node); node.addChild(ball); for n in shots + blots { n.isHidden = true; behind.addChild(n) }
         s.fx.pop(.ink, at: p); s.play("throw", x: p.x)
     }
     func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(min(0, air.now)) }
@@ -23,7 +23,10 @@ final class InkTrip: Caper {
     /// 1 = the shop is to the right of my float. He comes up on the near side.
     private var side: CGFloat { s.shop.x > start.x ? 1 : -1 }
     private var sea: CGPoint { s.shift(s.shop, -168 * side, -66) }
-    private func spot(_ i: Int) -> CGPoint { s.shift(s.cook, Self.spots[i].x * side, Self.spots[i].y) }
+    /// In a low window the lowest one sits higher: it ends above my counter.
+    private func spot(_ i: Int) -> CGPoint {
+        let q = Self.spots[i], ink = q.frames[0], p = s.shift(s.cook, q.x * side, q.y); return CGPoint(x: p.x, y: max(p.y, s.edge + 5 * s.unit + ink.height * ink.anchor.y * q.size * s.unit))
+    }
     var middle: CGPoint { air.now < Self.plop ? ball.position : air.now < 0 ? s.shift(sea, 0, 24) : s.cook }
     var size: CGFloat { abs(ball.yScale) }
     var biggest: Stain? { air.now > 0.3 && !blots[0].isHidden ? Stain(node: blots[0], finger: nil) : nil }
