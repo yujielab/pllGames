@@ -107,6 +107,25 @@ nonisolated final class FlowTests: XCTestCase {
         }
     }
 
+    /// An iPad turns the game with itself, but not while somebody plays: whoever leans back in the middle of a match keeps his griddle where it is.
+    @MainActor func test6Turn() {
+        guard Player.isPad else { return }
+        let p = Player("turn"); p.start(debug: "played")
+        guard p.arrives("TitleScreen", 30) else { return p.end() }
+        if !p.lies(true) { p.fail("the title does not lie flat on a flat iPad") }
+        p.step("flat", after: 2.5); p.turn(false); if !p.lies(false) { p.fail("the title does not turn with the iPad") }
+        p.step("upright", after: 2.5); p.turn(true); if !p.lies(true) { p.fail("the title does not turn back with the iPad") }
+
+        guard again(p) else { return p.end() }
+        p.pause(2); p.turn(false); if p.lies(false, 4) { p.fail("the picture turns in the middle of a match") }
+        p.step("held-in-the-match", after: 0, names: false); goesOn(p, after: p.match?.clock ?? 0)
+        guard again(p) else { return p.end() }                                                 // out by the menu and in once more: between the two matches it may follow the hand
+        p.step("upright-match", after: 1.5, names: false); if !p.lies(false, 1) { p.fail("after the match the picture does not follow the iPad") }
+        p.turn(true); if p.lies(true, 4) { p.fail("the picture turns in the middle of the second match") }
+        home(p); if !p.lies(true) { p.fail("at the title the picture does not follow the iPad") }
+        p.end()
+    }
+
     /// The button "Skip" is only there in the lesson.
     @MainActor private func isLesson(_ p: Player) -> Bool { p.glass?.buttons.contains { $0.label == (p.zh ? "跳过" : "Skip") } == true }
     /// The match runs again: its clock has moved. Eight seconds from the moment on when the Mac answers.

@@ -1,8 +1,8 @@
 #!/bin/bash
-# Questions that only a Mac can answer. lab.sh flow | flow17e | click | film | friends | smooth | release | sound | facts | fold | loads | astc | textures; everything worth keeping goes into the folder lab.
+# Questions that only a Mac can answer. lab.sh flow | flow17e | flowpad | click | film | friends | smooth | release | sound | facts | fold | loads | astc | textures; everything worth keeping goes into the folder lab.
 set -uo pipefail
 mkdir -p lab
-bundle=com.cuven.hamburger
+bundle=com.cuven.hamburger.dev
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 find_device() { xcrun simctl list devices available | grep -F "    $1 (" | tail -1 | grep -oE '[0-9A-F-]{36}' | head -1; }
 
@@ -12,7 +12,7 @@ build() {
   (cd build/Build/Products && tar -cf ../../../app.tar *.xctestrun */*.app) && ls -la app.tar || { echo "the app was not built"; exit 1; }
 }
 app=build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app
-devices() { case $1 in flow|film|click) echo "iPhone Duo";; friends) printf 'iPad Air 11-inch (M4)\niPhone 17e\n';; *) echo "iPhone 17e";; esac; }
+devices() { case $1 in flowpad) echo "iPad Air 11-inch (M4)";; flow|film|click) echo "iPhone Duo";; friends) printf 'iPad Air 11-inch (M4)\niPhone 17e\n';; *) echo "iPhone 17e";; esac; }
 # Turns the simulators of a question on; they start while the app is being fetched.
 boot() { devices "$2" | while read -r d; do limit 100 xcrun simctl boot "$(find_device "$d")" </dev/null; done; }
 prepare() {                                                              # question: its simulators are awake and have the app
@@ -38,6 +38,7 @@ crashes() { find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer
 # The real app with a real finger: AppUITests on one simulator. The list of what was done, the picture of every step and what the game printed lie in lab.
 flow() { fingers flow duo zh 1; }
 flow17e() { fingers flow17e iphone en 0; }
+flowpad() { fingers flowpad pad zh 0; }                                  # the real app on an iPad that lies flat, and that is turned in the middle of a match
 fingers() {                                                              # question, short name, language, 1 = the match is played to its end
   id=$(find_device "$(devices "$1")")                                    # the iPhone Duo starts closed and stays so: no finger of the test tool ever reaches its inner display (that is what `click` is for)
   prepare "$1"; run=$(ls build/Build/Products/*.xctestrun 2>/dev/null | head -1); [ -n "$run" ] || { echo "the tests were not built"; exit 1; }
@@ -47,6 +48,7 @@ fingers() {                                                              # quest
   echo "xcodebuild says $?, after $SECONDS s"; kill $eyes 2>/dev/null; stood
   echo "memory of every start, MB: $(awk '$2 != p { if (p) printf "(highest %d)  ", top; p = $2 } { printf "%s ", $3; top = $4 } END { printf "(highest %d)", top }' "lab/$2-memory.txt" | cut -c1-1800)"
   grep -hE "STEP|FAILED|started|closes|displays|on top|back in the game|LOST|ASTRAY|   (try|away|the (home button|settings|order|Mac)|a fresh match)" "lab/$2-steps.txt" | cut -c1-240; echo "fingers that came down: $(grep -ac "^TOUCH" "lab/$2-game.txt")"; grep -aE "^TOUCH" "lab/$2-game.txt" | head -4; grep -aE "^(PHASE|STILL)" "lab/$2-game.txt" | cut -c1-160 | tail -40
+  grep -aE "^(ROW|HOLD)" "lab/$2-game.txt" | uniq | cut -c1-170 | head -40     # where the upper row begins on an iPad; whether the picture is held while somebody plays
   grep -hE "^Test Case.*(passed|failed)|error: -|crashed" lab/xcodebuild.txt | cut -c1-260 | sort -u | tail -40
   crashes; [ -s "lab/$2-steps.txt" ] || tail -60 lab/xcodebuild.txt
   ! grep -q FAILED "lab/$2-steps.txt" && grep -q "TEST.* SUCCEEDED" lab/xcodebuild.txt || exit 1
@@ -151,7 +153,7 @@ smooth() {
 }
 # What goes to the App Store: the finished game for a real device, and the same game on a simulator in a start without any arguments. Whom does it talk to?
 release() {
-  id=$(find_device "iPhone 17e")
+  id=$(find_device "iPhone 17e"); bundle=com.cuven.hamburger          # only the finished game carries the name that belongs to the App Store
   make() { xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration Release -destination "generic/platform=$1" -derivedDataPath build CODE_SIGNING_ALLOWED=NO ${2:-} 2>&1 | grep -E "error|warning: " | sort -u | head -30; echo "$1: built after $SECONDS s"; }
   make "iOS Simulator" "ARCHS=arm64"; b=build/Build/Products/Release-iphonesimulator/CuvenHamburger.app; [ -s $b/CuvenHamburger ] || { echo "no Release for the simulator"; exit 1; }
   boot x release; limit 420 xcrun simctl bootstatus "$id" >/dev/null 2>&1; echo "awake after $SECONDS s"; limit 120 xcrun simctl install "$id" $b || exit 1
@@ -161,12 +163,19 @@ release() {
   make iOS; a=build/Build/Products/Release-iphoneos/CuvenHamburger.app; [ -s $a/CuvenHamburger ] || { echo "no Release for a device"; exit 1; }
   echo "host $(plutil -extract CuvenHost raw $a/Info.plist), version $(plutil -extract CFBundleShortVersionString raw $a/Info.plist), system $(plutil -extract MinimumOSVersion raw $a/Info.plist), $(lipo -archs $a/CuvenHamburger), privacy file $([ -f $a/PrivacyInfo.xcprivacy ] && echo there || echo MISSING), test code: $(nm $a/CuvenHamburger 2>/dev/null | grep -c 'CuvenHamburger5Watch') names"
   ditto -c -k --keepParent $a build/game.zip; du -sm $a build/game.zip; du -sm $a/* | sort -rn | head -8
+  # What the button "Run" of Xcode puts on somebody's own phone: the same finished game, but without the rights that only a paid account can sign. No configuration is named here, just as in Xcode.
+  xcodebuild build -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO > lab/run.txt 2>&1; echo "Run: built after $SECONDS s"
+  m=build/Build/Products/MyPhone-iphoneos/CuvenHamburger.app; [ -s $m/CuvenHamburger ] || { echo "Run builds something else: $(ls build/Build/Products)"; grep -E "error:" lab/run.txt | sort -u | head; exit 1; }
+  slow=$(grep -c -- "-Onone" lab/run.txt); test=$(nm $m/CuvenHamburger 2>/dev/null | grep -c 'CuvenHamburger5Watch'); rights=$(xcodebuild -showBuildSettings -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration MyPhone 2>/dev/null | grep -c "CODE_SIGN_ENTITLEMENTS = .")
+  echo "Run: compiled without optimization $slow times, test code $test names, rights that need a paid account $rights, program $(stat -f %z $m/CuvenHamburger) bytes (Release $(stat -f %z $a/CuvenHamburger))"
+  grep -oE -- "-module-name (CuvenCore|CuvenGame|CuvenHamburger) -O[a-z]*" lab/run.txt | sort | uniq -c; tail -c 300000 lab/run.txt > lab/run-end.txt; rm lab/run.txt
+  [ "$slow$test$rights" = 000 ] || { echo "the game on somebody's own phone is not the finished one"; exit 1; }
   crashes; echo "done after $SECONDS s"
 }
 # What SpriteKit really does (Game/Sources/CuvenGame/Facts.swift), as numbers and as a picture, and the screens of the game in Chinese
 facts() {
   id=$(find_device "iPhone 17e"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
-  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
+  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
   wait; app=build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app; echo "built after $SECONDS s, app $(du -sm $app | cut -f1) MB, pictures $(du -sm $app/Assets.car | cut -f1) MB"
   limit 120 xcrun simctl install "$id" $app || exit 1
   for l in zh-Hans en; do
@@ -186,7 +195,7 @@ fold() {
   ls -d /Applications/Xcode*; find /Applications/Xcode*/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -name "XCUIHinge*" 2>/dev/null | head -3
   id=$(find_device "iPhone Duo"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
   .github/hinge.sh build
-  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
+  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
   wait; app=build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app; limit 120 xcrun simctl install "$id" $app || exit 1; echo "ready after $SECONDS s"
   shot() { for d in 1 3; do limit 40 xcrun simctl io "$id" screenshot --display=$d "lab/$1-$d.png" >/dev/null 2>&1; done; echo "$1 after $SECONDS s"; }
   .github/hinge.sh "$id" 180; sleep 2; shot open-home
@@ -217,7 +226,7 @@ d=json.load(open('lab/textures-$how.json')); s=set((x.get('Encoding'),x.get('Com
 # The whole game with the pictures as they are and as compressed textures: memory, loading time, looks
 astc() {
   id=$(find_device "iPhone 17e"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
-  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
+  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
   app=build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app; echo "built after $SECONDS s"
   for how in plain gpu-optimized-best; do
     if [ $how != plain ]; then
@@ -241,7 +250,7 @@ PY
 # How the pictures are loaded best: time, the most memory ever used and what is used afterwards, for every way of Textures.prepare
 loads() {
   id=$(find_device "iPhone 17e"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
-  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
+  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
   app=build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app; wait; echo "built after $SECONDS s"; limit 120 xcrun simctl install "$id" $app || exit 1
   for way in 2 1 3 0; do
     echo "== way $way"

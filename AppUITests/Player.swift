@@ -26,6 +26,7 @@ nonisolated struct Glass: Decodable {
     private(set) var zh = true
     private static let given = ProcessInfo.processInfo.environment
     static var isWhole: Bool { given["WHOLE"] == "1" }
+    static var isPad: Bool { given["DEVICE"] == "pad" }
     static var speaksChinese: Bool { given["SPEAK"] != "en" }
     private let folder = Player.given["LAB"] ?? "/tmp", device = Player.given["DEVICE"] ?? "phone", name: String, began = Date()
     private var steps = 0, heard = 0, screen: XCUIScreen?
@@ -157,6 +158,9 @@ nonisolated struct Glass: Decodable {
     }
     /// How often the game has gone to sleep so far, in its own words.
     private var naps: Int { said.components(separatedBy: " asleep,").count - 1 }
+    /// Somebody turns the device in his hands. Does the game lie flat or stand upright afterwards? It has some seconds for it.
+    func turn(_ flat: Bool) { XCUIDevice.shared.orientation = flat ? .landscapeLeft : .portrait; note("   the device is turned: \(flat ? "flat" : "upright")"); pause(1.5); settle() }
+    func lies(_ flat: Bool, _ seconds: Double = 8) -> Bool { sees(seconds) { (glass?.size).map { ($0[0] > $0[1]) == flat } ?? false } }
     /// From the home screen, or another app, back into the game.
     func comeBack() {
         app.activate(); wait("the game is in front again", 12) { app.state == .runningForeground }

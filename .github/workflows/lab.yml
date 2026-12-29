@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        question: [friends]   # answered and only asked again when their part changes: flow, flow17e, smooth, click; film: a match on the folding phone as a film
+        question: [flowpad]   # answered and only asked again when their part changes: friends, flow, flow17e, smooth, click; film: a match on the folding phone as a film
     steps:
       - uses: actions/checkout@v5
         with: { sparse-checkout: .github }

@@ -10,14 +10,18 @@ iPhone / iPad 上的双人对战游戏。两家汉堡店隔着海湾做同样的
 
 ## 装到自己的手机上
 
-需要一台装有 Xcode 27 的 Mac，iPhone 或 iPad 系统为 iOS 17 以上。
+需要一台装有 Xcode 27 的 Mac，iPhone 或 iPad 系统为 iOS 17 以上。免费的 Apple 账号就够，装上后 7 天内有效，到期再装一次。
 
-1. 打开 `CuvenHamburger.xcodeproj`。
-2. 左侧选中项目 → Signing & Capabilities → Team 选自己的 Apple 账号（免费账号也可以，装上后 7 天内有效，到期再装一次）。
-3. 如果提示 Bundle Identifier 被占用，把 `com.cuven.hamburger` 改成自己的，例如 `com.<你的名字>.hamburger`。
-4. 用线连上手机，顶部选中它，按 ▶︎。第一次需要在手机的「设置 → 通用 → VPN 与设备管理」里信任自己的账号。
+1. 在仓库页面点 Code → Download ZIP，解压后打开 `CuvenHamburger.xcodeproj`。Xcode 如果问要装哪些平台，勾上 iOS。
+2. 用线连上手机，解锁，在手机上点「信任」。第一次还要打开手机的「设置 → 隐私与安全性 → 开发者模式」，手机会重启一次。这个开关要等手机连上 Xcode 才会出现（[苹果的说明](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)）。
+3. 在 Xcode 左侧选中最上面的项目 → TARGETS 里的 CuvenHamburger → Signing & Capabilities → **先点上面那排 All / Debug / Release / MyPhone 里的 MyPhone**，再把 Team 选成自己的 Apple 账号。
+   用免费账号时不要在 All 或 Release 里选：它会占住上架要用的包名 `com.cuven.hamburger`，以后换成付费账号就登记不了（[别人遇到的例子](https://developer.apple.com/forums/thread/843925)）。
+4. 如果提示 Bundle Identifier 被占用，在同一页把 `com.cuven.hamburger.dev` 改成自己的，例如 `com.<你的名字>.hamburger`。
+5. 窗口顶部左边选 CuvenHamburger，右边选中自己的手机，按 ▶︎。第一次要编译几分钟。
+6. 手机提示「不受信任的开发者」时，在「设置 → 通用 → VPN 与设备管理」里信任自己的账号，再点一次图标。
 
 两台手机各装一次就能对战：一边点「约朋友」，另一边点「进房间」输入六位数字。
+这样装上的和上架的是同一个游戏，只差一处：点房间链接会先打开网页，再按网页上的「打开游戏」进来。
 
 ### 不用 Mac：IPA 和 TestFlight
 

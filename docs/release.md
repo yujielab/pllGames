@@ -13,7 +13,7 @@
 
 ## 发给朋友试玩（不用上架）
 
-- 自己的 Mac 直接装：免费账号最多 3 台设备，7 天有效。
+- 自己的 Mac 直接装：免费账号最多 3 台设备，7 天有效。用的是 `MyPhone` 配置，包名 `com.cuven.hamburger.dev`，和上架版互不影响。步骤见 [README](../README.md)，免费账号不要在 All 或 Release 里选 Team。
 - TestFlight 内部测试：不用审核；把朋友加进自己的 App Store Connect 团队即可，个人账号最多再加 50 位（[说明](https://developer.apple.com/help/app-store-connect/manage-your-team/overview-of-accounts-and-roles/)）。
 - TestFlight 外部测试：最多 10,000 人，第一个版本要过一次简单审核，每个版本 90 天有效（[说明](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/)）。
 
@@ -34,6 +34,8 @@
 
 4. 把 `Server/wrangler.jsonc` 的 `TEAM_ID` 改成同一个 Team ID 并重新发布服务器（不一致时，签名那一步会停下来提醒）。
 5. 仓库 → Actions → IPA → Run workflow。跑完后几分钟到半小时，版本会出现在 App Store Connect 的 TestFlight 页面。
+
+有 Mac 的话也可以在 Xcode 里做：Signing & Capabilities 的 All 里选付费团队 → Product → Archive → Distribute App。
 
 签名和上传这一步要用你的账号才能真正跑通，目前只验证过不签名的打包。
 

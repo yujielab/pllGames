@@ -7,7 +7,7 @@ set -u
 id=$(xcrun simctl list devices available | grep -F "    $2 (" | tail -1 | grep -oE '[0-9A-F-]{36}' | head -1)
 [ -n "$id" ] || { echo "no simulator called $2"; xcrun simctl list devices available; exit 1; }
 if [ "$1" = boot ]; then xcrun simctl boot "$id"; exit 0; fi
-short=$3 app=$4 bundle=com.cuven.hamburger; mkdir -p shots
+short=$3 app=$4 bundle=com.cuven.hamburger.dev; mkdir -p shots
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }                       # macOS has no timeout command
 # Memory of the game in MB, "now highest". The highest is counted by the system itself since the start of the process, so nothing is missed between two looks.
 memory() {
