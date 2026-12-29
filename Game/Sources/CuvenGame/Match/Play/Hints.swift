@@ -68,6 +68,8 @@ final class Hints {
     private static let meat = Phrase("没肉了，点铁板！", "Out of meat! Tap the griddle")
 
     init(_ t: Table, _ f: Flow) { table = t; flow = f; speech = Speech(t, .me) }
+    /// Another window: words and glove go along.
+    func layout() { speech.layout(); hand.layout() }
 
     private func isNew(_ h: Hint) -> Bool { !flow.profile.hints.contains(h.rawValue) }
     private func wish(_ h: Hint, after s: Double = 0) { if isNew(h) { later = (h, s) } }

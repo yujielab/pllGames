@@ -86,7 +86,7 @@ final class RoomCourse: Course {
         readRoom(g, isFirst: true); leader = abs(table.tide) < Self.clear ? nil : table.tide > 0 ? .me : .rival
     }
 
-    func layout() { hints?.speech.layout() }
+    func layout() { hints?.layout() }
 
     // MARK: Once per frame
 

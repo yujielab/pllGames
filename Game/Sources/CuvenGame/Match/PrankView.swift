@@ -33,7 +33,7 @@ public final class PrankView: MatchPart, InkKeeper {
     public func layout() {
         let plate = HudPlan(table.layout, table.window).portholes[0]
         table.fx.ceiling = max(CGFloat(table.layout.clock.maxY), table.window.height - plate.at.y + 92 * plate.unit)              // no word covers the clock and the names
-        for a in coming + going { a.layout() }; scene.impact.clear()
+        for a in coming + going { a.layout() }; scene.impact.clear(); hand.layout()
     }
 
     public func update(_ dt: Double) {

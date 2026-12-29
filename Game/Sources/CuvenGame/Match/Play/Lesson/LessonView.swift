@@ -25,7 +25,7 @@ final class LessonView {
     /// Well done: everybody shall see how glad the teacher is.
     func shine() { sincePraise = 0 }
     /// The next frame puts everything at its place without a movement.
-    func layout() { isLit = false; speech.layout() }
+    func layout() { isLit = false; speech.layout(); hand.layout() }
 
     /// `light` = what lies in the light, nil = broad daylight. `finger` = where the glove points.
     func update(_ dt: Double, light: Spot?, finger: CGPoint?) {

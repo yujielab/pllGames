@@ -26,10 +26,10 @@ final class Speech {
         b.node.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()]))
     }
     func update(_ dt: Double) { sinceHush += dt; if isOpen { left -= dt; if left <= 0 { hush() } } }
-    /// Another window: the same words, broken into lines again.
+    /// Another window: the same words, broken into lines again. They stand there at once, and what was on its way back into the mouth is gone.
     func layout() {
-        guard let p = phrase, let old = bubble else { return }
-        old.node.removeFromParent(); let b = make(p); bubble = b; node.addChild(b.node); b.pop(calm: true)
+        let old = bubble; node.removeAllChildren(); guard let p = phrase, let old else { return }
+        let b = make(p); bubble = b; node.addChild(b.node); b.follow(old)
     }
 
     /// What a finger may need at any moment while he talks: the two floats, and the bell with its gallows.

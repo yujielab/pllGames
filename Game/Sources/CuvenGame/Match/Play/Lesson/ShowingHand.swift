@@ -12,6 +12,8 @@ final class ShowingHand {
 
     func show(_ g: Gesture) { guard !isOn else { return }; isOn = true; gesture = g; time = 0 }
     func hide() { isOn = false }
+    /// Another window: one that was leaving would point at nothing there.
+    func layout() { if !isOn { alpha = 0 } }
 
     /// A hand on the left half is a left hand and one on the right half a right hand, unless the edge of the window would cut it off.
     private func isLeft(_ p: CGPoint, _ w: Window, _ room: CGFloat) -> Bool { p.x < w.width / 2 ? p.x - w.safe.left > room : w.width - w.safe.right - p.x < room }

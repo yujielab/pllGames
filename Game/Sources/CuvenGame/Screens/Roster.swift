@@ -55,7 +55,6 @@ public final class RosterScreen: Screen {
         let rest = max(0, top - (y + 59 * k) - 4 - 762 * size) / 3; done.zoom = k; done.position = CGPoint(x: middle, y: y + rest); head.position.x = middle
         stack(); arrange(); for (i, p) in posters.enumerated() { places[i].jump(to: places[i].goal); p.setScale(size); p.position = CGPoint(x: places[i].value, y: top - rest + [5, -7, -1, -9][i]) }
         home.resize(side); home.position = window.point(f.minX + corner, f.minY + corner)
-        bubble?.node.removeFromParent(); bubble = nil
     }
 
     /// The middles of the four when `c` is chosen, and half the width of their row, at full size.
