@@ -92,7 +92,7 @@ extension World {
     private func comesBack() {
         let wave = sea.wave, p = frame.pane.at, s = frame.sill, wide = frame.pane.width
         toss(Toss.Way(from: { wave.mouth }, to: { CGPoint(x: p.x - s.x, y: p.y - s.y) }, start: 0.2, end: 0.75 * wide / 262, height: 150, duration: 0.6, turns: 2), load: served.isEmpty ? nil : SpatBurger.pile(served)) { [unowned self] in
-            edge.splat.hit(at: p, scale: wide / 389, way: 0.7 * wide); play("splat_cloth"); table.services.feel(.thud); rig?.shake(0.3)
+            edge.splat.hit(at: p, scale: wide / 389, way: 0.7 * wide, of: served); play("splat_cloth"); table.services.feel(.thud); rig?.shake(0.3)
         }
     }
     /// His own burger lands in his face.

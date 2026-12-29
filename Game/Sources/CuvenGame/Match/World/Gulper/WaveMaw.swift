@@ -19,8 +19,8 @@ final class WaveMaw {
         behind.addChild(head); front.addChild(lip); head.addChild(Sprite.gulperMaw.node()); lip.addChild(Sprite.gulperMawLip.node()); head.isHidden = true; lip.isHidden = true
         near.sit((-92, 436, 7)); far.sit((70, 446, -5)); for e in [far, near] { head.addChild(e.node); head.addChild(e.brow) }
     }
-    /// It shoots up at this place; `isCalm` = it only appears there.
-    func rise(at p: CGPoint, scale s: Double, isCalm c: Bool) { at = p; size = s; isCalm = c; isLeaving = false; up.value = c ? 1 : 0; up.velocity = c ? 0 : 11; up.goal = 1; for n in [head, lip] { n.alpha = c ? 0 : 1 }; isOn = true }
+    /// It shoots up at this place, out of the water or, when a part of it is there already, from this height; `isCalm` = it only appears there.
+    func rise(at p: CGPoint, scale s: Double, isCalm c: Bool, from h: Double = 0) { at = p; size = s; isCalm = c; isLeaving = false; up.value = c ? 1 : h; up.velocity = c ? 0 : 11; up.goal = 1; for n in [head, lip] { n.alpha = c ? 0 : 1 }; isOn = true }
     /// As wide as it goes.
     func gape() { if !isCalm { up.velocity += 2.6 } }
     func hide() { if isCalm { isLeaving = true } else { isOn = false } }

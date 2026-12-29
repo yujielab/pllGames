@@ -48,7 +48,7 @@ fingers() {                                                              # quest
 # The same finger on the inner display of the folding phone: the test tool does not reach it, so the mouse of the Mac presses into the window of the Simulator (.github/click.swift).
 click() {
   prepare click; id=$(find_device "iPhone Duo"); .github/hinge.sh build; xcrun swiftc -O -swift-version 5 .github/click.swift -o build-click 2>&1 | grep -E "error" ; [ -x build-click ] || exit 1
-  .github/hinge.sh "$id" 180; hub=$(ls -d "${DEVELOPER_DIR%/Developer}"/Applications/Device*Hub.app "$DEVELOPER_DIR"/Applications/Simulator.app 2>/dev/null | head -1); echo "the phone is shown by ${hub:-nobody}"
+  .github/hinge.sh "$id" 0; hub=$(ls -d "${DEVELOPER_DIR%/Developer}"/Applications/Device*Hub.app "$DEVELOPER_DIR"/Applications/Simulator.app 2>/dev/null | head -1); echo "the phone is shown by ${hub:-nobody}"
   open -a "${hub:-DeviceHub}" --args -CurrentDeviceUDID "$id"; sleep 15; open "devices://device/open?id=$id"; sleep 10
   limit 60 xcrun simctl launch --terminate-running-process --stdout="$PWD/lab/click-game.txt" "$id" $bundle -AppleLanguages "(zh-Hans)" -net -probe "$PWD/lab/click-glass.json" -debug played; sleep 12
   (for n in 01 02 03 04 05 06 07 08 09 10 11 12; do limit 20 screencapture -x -t jpg "lab/click-desk-$n.jpg" 2>&1 | head -2; sleep 6; done) & eyes=$!

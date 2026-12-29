@@ -28,7 +28,12 @@ final class GullRaid: Caper {
     }
     var middle: CGPoint { bird.position }
     var size: CGFloat { abs(bird.yScale) }
-    var cue: (gesture: ShowingHand.Gesture, at: CGPoint)? { tail == nil && tease == nil && air.now > -0.45 ? (.tap, s.shift(perch, 0, -20)) : nil }
+    /// The glove follows him down: before he hangs there it would point at the patty with its star.
+    var cue: (gesture: ShowingHand.Gesture, at: CGPoint)? {
+        guard tail == nil, tease == nil, air.now > -0.45 else { return nil }
+        let k = CGFloat(Ease.ramp(air.now, -0.2, 0.05)), a = s.shift(bird.position, 0, -20), b = s.shift(perch, 0, -20)
+        return (.tap, CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k))
+    }
     /// From the moment he has left the other shop: whoever is too early sees him dodge.
     var target: CGPoint? { tail == nil && air.now > 0.1 - s.flight() ? CGPoint(x: bird.position.x, y: bird.position.y - 40 * size) : nil }
     var rebound: CGPoint? { ending == .countered && tail?.hits(Swatter.hit) == true ? last : nil }

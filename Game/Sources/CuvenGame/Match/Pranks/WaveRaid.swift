@@ -19,7 +19,7 @@ final class WaveRaid: Caper {
     private var nook: RollerFace.Nook?
 
     init(_ s: Scenery, age: Double) {
-        self.s = s; air = Beat(age); dark = WaveShade(s); behind.addChild(crest); behind.addChild(face.node); face.node.zPosition = 1.5; for n in [water, ring, hands] { node.addChild(n); n.isHidden = true }
+        self.s = s; air = Beat(age); dark = WaveShade(s); behind.zPosition = 6; behind.addChild(crest); behind.addChild(face.node); face.node.zPosition = 1.5; for n in [water, ring, hands] { node.addChild(n); n.isHidden = true }
         shade.addChild(dark.node); shade.addChild(sun); sun.color = Palette.hex(0xFFE3A8); sun.colorBlendFactor = 1; sun.blendMode = .screen; shade.isHidden = true; nook = clear()
     }
     var middle: CGPoint { CGPoint(x: crest.position.x, y: crest.position.y + 170 * crest.yScale) }

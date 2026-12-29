@@ -64,6 +64,8 @@ extension Scenery {
         let l = table.layout, u = BayFrame(table.window, l).unit, p = WavePath(table.window, l).at(table.tide), k = CGFloat(p.scale) * u
         return CGRect(x: shop.x + CGFloat(p.x) * u - 100 * k, y: shop.y + CGFloat(p.y - 36) * u + 20 * k, width: 200 * k, height: 306 * k)
     }
+    /// Its grin when my side drowns: broader than its eyes, above all on the side to which it looks then, my end of the pier.
+    var grin: CGRect { let g = gaze, k = g.width / 200, out: CGFloat = table.layout.isMirrored ? -1 : 1; return CGRect(x: g.midX - (out > 0 ? 225 : 150) * k, y: g.minY, width: 375 * k, height: 180 * k) }
     /// What no balloon may cover: the eyes of the wave, the clock, the bar with its portraits and names, the friend's face, my bell and the trolley of my crane. `things` = floats, steering wheel and the rail; it may at most touch their edge.
     private var walls: (faces: [CGRect], things: [CGRect]) {
         let l = table.layout, w = table.window, plan = HudPlan(l, w), c = plan.clock, mine = KitchenPlan(l, w), b = mine.bell, t = mine.crane
@@ -78,13 +80,13 @@ extension Scenery {
         return ([gaze, clock, up(l.bar), friend, bell, trolley] + plates, things)
     }
     /// A few words out of somebody's mouth in a drawn balloon. It lies where it covers nothing that lives: beside the mouth, in the free sky over the head, or low over the water; a long line is broken for that. nil = there is no such place, then the picture has to be funny enough.
-    /// `mouth` = where the tail points, best a little beside the face; `side` = where the balloon lies if nothing is in its way. `also` = what should stay free too, if it can be done.
-    func balloon(_ p: Phrase, from mouth: CGPoint, side: CGFloat, face: CGRect, also: [CGRect] = []) -> Bubble? {
-        let l = table.layout, w = table.window, size: CGFloat = l.isRegular ? 21 : 15, text = table.say(p), walls = self.walls, faces = walls.faces + [face], roof = w.height - (l.isRegular ? 28 : 13)
+    /// `mouth` = where the tail points, best a little beside the face; `side` = where the balloon lies if nothing is in its way. `also` = what should stay free too, if it can be done. `isShy` = it keeps well away from the big wave, whose grin is broader than its eyes.
+    func balloon(_ p: Phrase, from mouth: CGPoint, side: CGFloat, face: CGRect, also: [CGRect] = [], isShy: Bool = false) -> Bubble? {
+        let l = table.layout, w = table.window, size: CGFloat = l.isRegular ? 21 : 15, text = table.say(p), walls = self.walls, wave = walls.faces[0], faces = walls.faces + [face], roof = w.height - (l.isRegular ? 28 : 13)
         var best: (tip: CGPoint, shift: CGFloat, line: CGFloat, up: Bool, cost: CGFloat) = (mouth, 0, size * 13, true, .infinity)
         // the tail may end anywhere beside his face, but the mouth is best; and rather not on his belly
         var tips = [mouth]; let body = CGRect(x: face.minX, y: edge, width: face.width, height: max(1, face.minY - edge))
-        for q in stride(from: 0 as CGFloat, through: 1, by: 0.25) {
+        for q in stride(from: 0 as CGFloat, through: 1, by: isShy ? 0.125 : 0.25) {
             tips.append(CGPoint(x: face.minX + face.width * q, y: face.maxY + 2)); for x in [face.minX - 0.7 * size, face.maxX + 0.7 * size] { tips.append(CGPoint(x: x, y: face.minY + face.height * q)) }
         }
         // Chinese breaks after any sign: three of them in a line, if nothing else helps
@@ -99,8 +101,9 @@ extension Scenery {
                     for isUp in [true, false] {
                         let box = CGRect(x: tip.x + x - half, y: isUp ? tip.y + 54 * k * long : tip.y - 54 * k * long - high, width: 2 * half, height: high)
                         guard box.minX >= w.free.minX + 2, box.maxX <= w.free.maxX - 2, box.maxY <= roof, box.minY >= edge + 3, case let ink = box.insetBy(dx: 2, dy: 2), !faces.contains(where: ink.intersects) else { continue }
-                        var cost = 0.8 * hypot(tip.x - mouth.x, tip.y - mouth.y) + 0.3 * abs(tip.x + x - mouth.x - side * (half - size)) + (isUp ? 0 : 12) + (line < size * 4 ? 100 : line < size * 9 ? 10 : 0)
+                        var cost = 0.8 * hypot(tip.x - mouth.x, tip.y - mouth.y) + 0.3 * abs(tip.x + x - mouth.x - side * (half - size)) + (isUp ? 0 : 12) + (line < size * 4 ? 100 : line < size * 9 ? isShy ? 60 : 10 : 0)
                         func part(_ b: CGRect) -> CGFloat { let c = ink.intersection(b); return c.isNull ? 0 : c.width * c.height / (box.width * box.height) }
+                        if isShy { cost += 0.9 * max(0, 60 - max(wave.minX - ink.maxX, ink.minX - wave.maxX)) }
                         for (b, dear) in [(body, 1.0)] + also.map({ ($0, 2.0) }) where part(b) > 0 { cost += dear * (30 + 120 * part(b)) }
                         let touch = walls.things.map(part).max() ?? 0; if touch > 0 { cost += 40 + 900 * touch }
                         if touch < 0.2, cost < best.cost { best = (tip, step, line, isUp, cost) }

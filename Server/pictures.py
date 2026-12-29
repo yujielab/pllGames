@@ -32,7 +32,7 @@ s.populate(unicodes=used)
 s.subset(font)
 fonts = {}
 exec((root / "Art/fonts.py").read_text("utf8").split("\nroot = ")[0], fonts)  # the upper part of that file: how the strokes get thicker
-fonts["fatten"](font)
+fonts["fatten"](font, str(root / "Art/fonts/ZCOOLKuaiLe.ttf"))
 subset.save_font(font, str(out / "signs.woff2"), o)
 for n in ("LilitaOne", "ZCOOLKuaiLe"):
     shutil.copyfile(root / f"Art/fonts/{n}-OFL.txt", out / f"{n}-OFL.txt")

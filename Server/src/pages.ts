@@ -12,7 +12,7 @@ interface Visit { lang: Lang; place: Place; origin: string; path: string; env: E
 const TEXT = {
   zh: {
     title: "码头对决：房间 ", inviting: "朋友在码头等你。抄起锅铲，三分钟，看谁被淹！",
-    call: "朋友喊你来对决！", code: "房间号", copy: "复制", copied: "复制好了", open: "打开游戏", get: "下载游戏", join: "进朋友的房间",
+    call: "朋友叫你来对决！", code: "房间号", copy: "复制", copied: "复制好了", open: "打开游戏", get: "下载游戏", join: "进朋友的房间",
     what: "三分钟汉堡大战：谁的店先被淹，谁就输。免费，不用注册。",
     silent: "没反应？打开游戏，点「进房间」，输入房间号。", later: "刚装好？再点一次这个链接就行。", got: "装好以后回到这一页，点「进朋友的房间」。", ask: "还没有游戏？问问发链接的朋友。",
     wechat: "微信里打不开游戏。点右上角「…」，选「在浏览器打开」。", chat: "这里打不开游戏。点右上角，选「在浏览器打开」。",

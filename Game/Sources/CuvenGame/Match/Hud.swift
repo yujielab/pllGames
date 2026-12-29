@@ -189,7 +189,7 @@ public final class Hud: MatchPart {
     /// The verdict is in. The wave looks at the one and at the other, and whoever it looks at is frightened; then it falls, now the bar knows it too and makes room for the face of the wave.
     private func verdict(_ w: Side?) {
         // it swallows the last two burgers first, however quickly the room has answered; until it falls the water in the bar stands still
-        let falls = max(0, WaveFinale.gulp - (bell.time ?? 0)) + table.falls; bell.decide(in: falls); held = table.tide
+        let falls = max(0, WaveFinale.gulp - (bell.time ?? 0)) + table.falls; bell.decide(in: falls, early: w == .rival ? 0.42 : 0); held = table.tide
         for (s, from, to) in [(w?.other ?? .me, 1.65, 1.08), (w ?? .rival, 1.08, 0.6)] as [(Side, Double, Double)] { after(falls - from) { $0.feel(s, .panic, .infinity) }; after(falls - to) { $0.feel(s, .calm, .infinity) } }
         after(falls) { hud in for s in [Side.me, .rival] { hud.cook(s).isWatching = false; if s != w { hud.feel(s, .wet, .infinity); hud.cook(s).hurt(1) } }; hud.held = w.map { $0 == .me ? 1 : -1 } }
         if let w { after(falls + 0.35) { $0.feel(w, .happy, .infinity); $0.cook(w).hop() } }

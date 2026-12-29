@@ -22,6 +22,8 @@ extension World {
     private func swallowHim() {
         after(0.01) { [unowned self] in sea.wave.devour(.rival, at: .zero, scale: 1, closed: { [unowned self] in shop.leave(); shop.node.zPosition = 20; lamp.burn(); bites() }, burp: { [unowned self] in giveBack() }) }
         after(0.02) { [unowned self] in shop.splash(0.1, scale: 1.5); after(0.1) { [unowned self] in shop.settle(isWreck: true) } }; after(0.4) { [unowned self] in shop.node.zPosition = 45; shop.scoop() }
+        // the splash that hid the wreck is a puddle by then, and nothing of it may lie over the mouth
+        after(0.43) { [unowned self] in shop.spray.node.isHidden = true }; clearTheAir(in: 0.4)
     }
     private func giveBack() { hush(false); light.comeBack(); rig?.shake(0.4); table.services.feel(.thud)
         // every third time the gull comes to drink the sea (LastLaughs). Whoever has been taken for a burger always flies out himself
@@ -35,7 +37,8 @@ extension World {
         let side: CGFloat = frame.isMirrored ? -1 : 1, at = lands(340), hat = table.rival.endHat.node()
         jetsam.spit(hat, .init(from: sea.wave.mouth, to: at, scale: 0.79, height: 300, turns: side, after: 0.05, duration: 0.6, isGone: true), isCalm: table.isCalm) { [unowned self] in
             let g = Gentleman(table.rival, words: table.say(Say.Curtain.hats), unit: frame.unit * 1.32, isMirrored: frame.isMirrored) { [weak self] in self?.play($0, 0.8) }
-            g.node.position = at; jetsam.node.addChild(g.node); gentleman = g; play("drop_soft"); sea.spray.play(at: CGPoint(x: at.x, y: at.y - 24), scale: 0.4)
+            // in front of the foam that falls when the wave rolls on: his face is the last thing one sees
+            g.node.position = at; g.node.zPosition = 4; jetsam.node.addChild(g.node); gentleman = g; play("drop_soft"); sea.spray.play(at: CGPoint(x: at.x, y: at.y - 24), scale: 0.4)
         }
     }
     /// First his door, and he hangs over it as over his window sill. Then his pan falls on his head (not in the calm version). Last comes the sign of his shop, and it lands round his neck.
@@ -69,9 +72,15 @@ extension World {
     }
     /// It takes me. What one sees of that from inside is the business of the Director.
     private func swallowMe() {
-        let wave = sea.wave; isLost = true; edge.flood.end()
+        let wave = sea.wave; isLost = true; edge.flood.end(); clearTheAir(after: 0.25 - Last.still, in: Last.inside - 0.25)
         after(0.01) { [unowned self] in wave.devour(.me, at: CGPoint(x: -frame.sill.x, y: -frame.sill.y - 156), scale: 1.2, closed: { [unowned self] in bites() }, burp: { [unowned self] in hideWave(frame.half.width < 500); hush(false); light.comeBack(); rig?.shake(0.4); table.services.feel(.thud); shop.cook.feel(.stares, for: .infinity) }) }
         after(Last.inside - Last.still) { [unowned self] in hideWave(true) }
+    }
+    /// Smoke and steam over my griddle do not belong to the bay: they leave the picture together with my kitchen, or they would hang before the face of the wave. Without camera moves the kitchen stays, and so do they.
+    private func clearTheAir(after s: Double = 0, in seconds: Double) {
+        let fx = table.fx, down = -1.3 * table.window.height; guard !table.isCalm else { return }
+        after(s) { fx.back.run(.moveBy(x: 0, y: down, duration: seconds, curve: Ease.into)) }
+        after(s + seconds + 0.02) { fx.air.clear(); fx.back.position = .zero }
     }
     private func hideWave(_ on: Bool) { sea.wave.node.isHidden = on; if on { sea.wave.behind.isHidden = true } }
 
@@ -99,7 +108,11 @@ extension World {
         timeIsUp(); if isShut { shop.shut(false) }
         let (loser, other) = winner == .rival ? (me, him) : (him, me), drop = winner.map { $0 == .me ? CGPoint(x: frame.isMirrored ? 50 : -50, y: -60) : CGPoint(x: me.x, y: me.y - 90) }
         if winner == .me, !table.isCalm { let p = WavePath(table.window, table.layout), x = -p.toRival * p.at(water.value).x; beside = p.toRival * max(0, x - 400) }
-        rig?.fall = table.falls; sea.wave.judge(looks: [loser, other], drop: drop, scale: winner == .me ? 1.5 : 2.1, after: table.falls) { [unowned self] in decided(winner) }
+        let falls = sea.wave.judge(looks: [loser, other], drop: drop, scale: winner == .me ? 1.5 : 2.1, after: table.falls) { [unowned self] in decided(winner) }
+        rig?.fall = falls; if winner == .me { clearTheAir(after: falls - 0.26, in: 0.46) }
+        guard winner == .rival, !table.isCalm else { return }
+        // the near water goes while the wave comes up: nothing stands between the open mouth and the glass. Behind the water that falls it comes back
+        clearTheAir(after: falls - 0.36, in: 0.36); after(falls - 0.46) { [unowned self] in sea.front.run(.fadeAlpha(to: 0, duration: 0.12)) }; after(falls + 0.2) { [unowned self] in sea.front.removeAllActions(); sea.front.alpha = 1 }
     }
     private func decided(_ winner: Side?) {
         rig?.fall = 0; hasFallen = true; rig?.shake(0.8); play("tide_2"); table.services.feel(.blow, strength: 1); verdict = winner.map { $0 == .me ? 1 : -1 }; light.comeBack(isDraw: winner == nil); let cook = shop.cook

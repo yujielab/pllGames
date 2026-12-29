@@ -1,6 +1,7 @@
 // pole.mjs: the flagpole timer in pieces. Pole origin = foot. The pennant hangs at y = -24 - 80 * level; the star marks level 2/3.
 import { INK, C, cel, Fig, line, dab, shine, ellipse, poly, soft } from '../../lib/toon.mjs';
 import { BRASS, WOOD } from './bits.mjs';
+import { patty } from './patty.mjs';
 export const STAR = [-25, -77];
 const star5 = (x, y, R, k = .52) => C(Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R * k : R; return [x + Math.cos(a) * q, y + Math.sin(a) * q, ...(i % 2 ? [] : ['s'])]; }), true, .2);
 export function pole() {
@@ -27,12 +28,12 @@ export function starHit() {
   const rays = Array.from({ length: 10 }, (_, i) => { const a = (i + .5) * Math.PI / 5, r1 = i % 2 ? 44 : 52, P = r => [Math.cos(a) * r, Math.sin(a) * r]; return line([P(32), P(r1)], 8.5, { taper: [.6, .9], peak: .7 }) + line([P(33.5), P(r1 - 1.6)], 4.4, { color: '#FFF3B0', taper: [.6, .9], peak: .7 }); }).join('');
   return soft(dab(ellipse(0, 0, 44), '#FFE27A', .95), 9) + rays + new Fig({ contour: 3, dx: 1.2, dy: 1.6 }).part(star5(0, 1, 28), { fill: '#FFD23C', shade: '#E8860E', shadeOp: .7, glow: '#FFFDE0', glowOp: 1, sx: 5, sy: 5, blur: 3, lx: 4, ly: 4, w: 4.2, over: shine(-8, -6, 4.6, 3, -30, 1) + shine(-2, -14, 2, 2.6, 0, 1) });
 }
-// small wooden board with a steel sheet for finished patties; origin = middle, 150 x 70
+// small wooden board with a steel sheet for finished patties; origin = middle, 150 x 70. The faint picture of a patty on the steel says what belongs here: bare and shiny it was taken for a mirror
 export function tray() {
   const F = new Fig({ contour: 3.2 }), W = 4.4, o = (k, r = 1) => C([[-72 * k, 6], [-60 * k, -20 * k, 's'], [-40 * k, -25 * k], [40 * k, -25 * k], [60 * k, -20 * k, 's'], [72 * k, 6], [64 * k, 20 * k * r, 's'], [40 * k, 25 * k * r], [-40 * k, 25 * k * r], [-64 * k, 20 * k * r, 's']]);
   F.part(C([[-72, 4], [-60, -21, 's'], [-40, -26], [40, -26], [60, -21, 's'], [72, 4], [68, 22, 's'], [44, 32], [-44, 32], [-68, 22, 's']]), { ...WOOD, fill: '#C98750', sx: 7, sy: 6, blur: 4, w: W });
   F.raw(cel(o(.985), { ...WOOD, fill: '#EDBB7E', sx: 6, sy: 4, blur: 3, lx: 5, ly: 3, w: 3.6, detail: [-14, 0, 14].map(y => line([[-68, y + 2], [0, y], [68, y + 2]], 2, { color: '#B9763F', opacity: .7 })).join('') }));
-  F.raw(cel(C([[-56, 3], [-47, -14, 's'], [-30, -18], [30, -18], [47, -14, 's'], [56, 3], [49, 12, 's'], [32, 16], [-32, 16], [-49, 12, 's']]), { fill: '#CBD8E3', shade: '#5F7391', shadeOp: .7, glow: '#fff', glowOp: .95, sx: 6, sy: 5, lx: 5, ly: 3, blur: 4, w: 3.6, detail: dab('M-30,-30H-8L-34,30H-58ZM6,-30H16L-8,30H-18Z', '#fff', .7) }));
+  F.raw(cel(C([[-56, 3], [-47, -14, 's'], [-30, -18], [30, -18], [47, -14, 's'], [56, 3], [49, 12, 's'], [32, 16], [-32, 16], [-49, 12, 's']]), { fill: '#D5DDE4', shade: '#5F7391', shadeOp: .5, glow: '#fff', glowOp: .95, sx: 6, sy: 5, lx: 5, ly: 3, blur: 4, w: 3.6, detail: `<g transform="translate(0 12) scale(.42)" opacity=".6">${patty()}</g>` }));
   F.raw(line([[-61, 20], [-44, 27], [-10, 29]], 3.4, { color: '#FFE3B3', taper: [.3, .2] }));
   return soft(dab(ellipse(6, 24, 76, 16), '#5A3A52', .5), 5) + F;
 }

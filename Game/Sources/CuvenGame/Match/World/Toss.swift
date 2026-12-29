@@ -1,3 +1,4 @@
+import CuvenCore
 import SpriteKit
 
 /// A burger in the air over the bay: from the hand of the cook into the mouth of the wave, or back to whoever has made it when the wave spits it out.
@@ -32,13 +33,16 @@ final class Toss {
 /// A burger that sticks where it has hit, slides down, leaves a trail of sauce, and falls off.
 final class Splat {
     let node = SKNode()
-    private let burger = Sprite.splatBurger.node(z: 0.2), smear = Sprite.splatSmear.node()
+    private let burger = SKNode(), smear = Sprite.splatSmear.node()
     private var time = 9.0, size: CGFloat = 1, way: CGFloat = 0
     private static let sticks = 0.3, slides = 0.95, falls = 0.32
 
-    init() { node.addChild(smear); node.addChild(burger); node.isHidden = true }
-    /// `way` = how far it slides before it falls off.
-    func hit(at p: CGPoint, scale: CGFloat, way w: CGFloat) { node.position = p; size = scale; way = w; time = 0 }
+    init() { node.addChild(smear); burger.zPosition = 0.2; node.addChild(burger); node.isHidden = true }
+    /// `way` = how far it slides before it falls off. `layers` = what was in it, when one knows that.
+    func hit(at p: CGPoint, scale: CGFloat, way w: CGFloat, of layers: [Kitchen.Layer] = []) {
+        node.position = p; size = scale; way = w; time = 0; burger.removeAllChildren()
+        burger.addChild(layers.isEmpty ? Sprite.splatBurger.node() : SplatBurger.node(layers)); smear.show(layers.isEmpty ? Sprite.splatSmear : SplatBurger.trail(layers))
+    }
     func update(_ dt: Double) {
         let slide = Ease.ramp(time, Self.sticks, Self.sticks + Self.slides), fall = Ease.ramp(time, Self.sticks + Self.slides, Self.sticks + Self.slides + Self.falls)
         node.isHidden = fall >= 1; guard fall < 1 else { return }

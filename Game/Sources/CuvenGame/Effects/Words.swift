@@ -105,8 +105,8 @@ final class ShoutedWord {
             // the smallest plate in which the letters come out about as large as in any other; in a low place it gets broader than it is drawn
             let texts = Self.lines(s), isLong = (texts[0].first?.width ?? 0) > 5.4, plans = WordPlate.all(for: l, isLong: isLong).flatMap { b in texts.map { lines in
                 let p = b.pictures[0], y = min(1.15 * fx.unit, free.height / p.height), x = min(1.15 * fx.unit, free.width / p.width, 1.32 * y)
-                let area = lines.count == 1 ? b.one : b.two, letters = min(area.width * x / (lines.map(\.width).max() ?? 1), area.height * y / (lines.count == 1 ? 1 : 1.9)), k = min(1, Self.best * fx.unit / letters)
-                return (plate: b, x: x * k, y: min(y, x) * k, size: letters * k, lines: lines)
+                let area = lines.count == 1 ? b.one : b.two, high = min(x, y), letters = min(area.width * x / (lines.map(\.width).max() ?? 1), area.height * high / (lines.count == 1 ? 1 : 1.9)), k = min(1, Self.best * fx.unit / letters)
+                return (plate: b, x: x * k, y: high * k, size: letters * k, lines: lines)
             } }
             let most = plans.map(\.size).max() ?? 0, plan = plans.first { $0.size >= 0.92 * most } ?? plans[0], p = plan.plate.pictures[0], big = plan.size
             size = big; pictures = plan.plate.pictures; plateSize = CGSize(width: plan.x, height: plan.y); half = CGSize(width: p.width * plan.x / 2, height: p.height * plan.y / 2); plate = p.node(); drop = 30 * plan.y

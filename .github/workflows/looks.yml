@@ -119,7 +119,8 @@ jobs:
       - *code
       - *tools
       - *download
-      - run: sudo apt-get install -y --no-install-recommends ffmpeg > /dev/null
+      - &ffmpeg
+        run: for i in 1 2 3; do sudo timeout 150 apt-get install -y --no-install-recommends ffmpeg > /dev/null && break; sudo dpkg --configure -a; sudo timeout 90 apt-get update > /dev/null; done; ffmpeg -version | head -1    # it once hung for good
       - run: node Preview/films.mjs films ${{ matrix.args }} --jobs 2
       - uses: actions/upload-artifact@v4
         if: always()
@@ -134,7 +135,7 @@ jobs:
       - *code
       - *tools
       - *download
-      - run: sudo apt-get install -y --no-install-recommends ffmpeg > /dev/null
+      - *ffmpeg
       - run: node Preview/publish.mjs Preview/.build/out/Products/Release-webassembly-wasm32/PreviewHost.wasm site --quality 76
       - uses: actions/upload-artifact@v4
         with: { name: site, path: site, retention-days: 3, compression-level: 0 }

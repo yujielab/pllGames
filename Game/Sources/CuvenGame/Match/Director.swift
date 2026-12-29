@@ -76,7 +76,8 @@ public final class Director: MatchPart {
                 if d > 0.2 { cheer(dt, laughs: d > 0.35) }
             case nil: if hasFallen { shot.zoom *= 1 - 0.06 * Ease.out(Ease.ramp(d, 0, 0.8)) }
             default:
-                // the water covers the lens. When it sinks my kitchen is gone, as after a knock-out, and I come up out of it
+                // my planks give way before the open mouth, and it comes at the glass. Then the water covers the lens. When it sinks my kitchen is gone, as after a knock-out, and I come up out of it
+                let down = Ease.into(Ease.ramp(d, -0.36, 0)); stance = Shot(y: -frame.below(1) * down, roll: -0.05 * down)
                 guard hasFallen else { return }
                 let isOut = d > 0.16; if isOut { shot = adrift; stance = away }
                 flood.update(dt, level: isOut ? Self.surface : 0, cover: isOut ? 1 - Ease.inOut(Ease.ramp(d, 0.22, 0.62)) : Ease.out(d / 0.16), isCalm: calm)

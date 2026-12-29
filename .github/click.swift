@@ -37,8 +37,14 @@ for w in all where shows(w[kCGWindowOwnerName as String] as? String) {
     print("window \(r), layer \(w[kCGWindowLayer as String] ?? "?")"); windows.append(r)
 }
 guard let window = windows.max(by: { $0.width * $0.height < $1.width * $1.height }), window.width > 100 else { stop("no window shows the phone; there are \(Set(all.compactMap { $0[kCGWindowOwnerName as String] as? String }).sorted())") }
-guard let first = glass() else { stop("the game tells nothing") }
-print("the game: \(first.screen), \(first.size), fingers so far \(first.touch)")
+guard let closed = glass() else { stop("the game tells nothing") }
+print("the game: \(closed.screen), \(closed.size), fingers so far \(closed.touch)")
+// The hub starts with the phone closed. Its own button opens it: the second of the three at the bottom (closed, open, half open)
+for (u, v) in [(0.692, 0.961), (0.7, 0.955), (0.685, 0.965)] where (glass()?.size.first ?? 0) < 900 {
+    press(CGPoint(x: window.minX + window.width * u, y: window.minY + window.height * v), 0.08); _ = wait(12) { (glass()?.size.first ?? 0) > 900 }
+}
+guard let first = glass(), first.size[0] > 900 else { stop("the hub does not open the phone, the game still has \(glass()?.size ?? [])") }
+print("opened: the game now has \(first.size)"); sleep(3)
 
 // three places that do not lie on one line, felt well inside of the display. On the left the hub has its list of phones, there nothing is pressed
 var here: [CGPoint] = [], there: [CGPoint] = []

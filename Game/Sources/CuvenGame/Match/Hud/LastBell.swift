@@ -19,7 +19,8 @@ final class LastBell {
     /// Bar, portraits and clock have left the picture, 0...1. They go as soon as it is decided: at a knock-out at once, after a full match behind the water that covers everything while the wave falls. From then on the picture belongs to its face.
     var gone: Double { guard let time, let leaves else { return 0 }; return Ease.ramp(time, leaves.from, leaves.to) }
     /// The verdict falls in so many seconds.
-    func decide(in s: Double) { let t = (time ?? 0) + s; leaves = (t + 0.02, t + 0.16) }
+    /// `early` = the wave comes at my own glass first, and its face must be seen.
+    func decide(in s: Double, early: Double = 0) { let t = (time ?? 0) + s - early; leaves = (t + 0.02, t + 0.16) }
 
     func layout(_ p: HudPlan) { plan = p; if let w = word { w.position = place(p) } }
     /// Whoever has won reads it in the free sky on his own side, away from the sinking shop. For the other one the mouth is shut round everything: it stands in the dark, above the two eyes.

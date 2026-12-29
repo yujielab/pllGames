@@ -4,14 +4,17 @@ import SpriteKit
 /// The last act of a match: the wave swallows the shop that has gone under, or gives its verdict when the time is up. Nothing else can happen to it then.
 final class WaveFinale {
     /// Everything it has to know about the window: the place it comes from, the way it looks when it rolls to the rival, the middle of the window. Units from the sill. `isCalm` = nothing leaps or grows, one picture gives way to the next.
-    struct Set { var home: CGPoint, scale: Double, toRival: Double, lens: CGPoint, isCalm: Bool }
+    /// `roof` = lower edge of the bar.
+    struct Set { var home: CGPoint, scale: Double, toRival: Double, lens: CGPoint, roof: Double, isCalm: Bool }
 
     private(set) var isOn = false
     /// Where the body stands, how large it is and how much of it can be seen.
     private(set) var at = CGPoint.zero, scale = 1.0, seen = 1.0
+    /// The same as the window allows it: there one sees it.
+    var seat = (at: CGPoint.zero, scale: 1.0)
     /// Something sticks out of its shut mouth.
     private(set) var isPlugged = false
-    let maw = WaveMaw()
+    let maw = WaveMaw(), wash = WaveWash()
     /// What it has to respect: nothing while it bites or falls, only the edges of the window, or everything that hangs at the top as well. The bar hangs there until the water has fallen, so even its leap stays below it.
     enum Limit { case none, window, all }
     private(set) var limit = Limit.none
@@ -39,7 +42,7 @@ final class WaveFinale {
     /// `p` = middle of the sill of his shop, or the place behind my rope from which it comes at me. `isRaw` = it has taken the cook for a burger, because of what he wears on his head.
     func devour(_ loser: Side, at p: CGPoint, scale k: Double, isRaw: Bool, set s: Set, closed: @escaping () -> Void, burp: @escaping () -> Void) {
         begin(s); if loser == .rival { himself(p, k, s, closed) } else { me(p, k, s, closed) }
-        let way = loser == .rival ? s.toRival : -s.toRival, t = Self.belch
+        let way = s.toRival, t = Self.belch
         for i in 0 ... 3 { step(t - 0.55 + 0.115 * Double(i)) { [unowned self] in show(.pat(i % 2), i % 2 == 0 ? 1.03 : 0.93, 1); if i % 2 == 1 { acting.play("jelly", 0.35) } } }
         if isRaw {
             // it wants to swallow, and stops
@@ -48,8 +51,8 @@ final class WaveFinale {
             step(t) { [unowned self] in isPlugged = false; burp(); acting.says(Say.Curtain.underdone) }
         } else {
             step(t - 0.1) { [unowned self] in show(.full, 0.8, 1.06); body.tremble = 1; acting.play("burp_big_1") }
-            step(t) { [unowned self] in isPlugged = false; breath.blow(size: 1.6, isGolden: false, side: way); body.shift.velocity = 520; burp() }
-            for i in 0 ... 7 { step(t + 0.085 * Double(i)) { [unowned self] in show(.burp(i), i == 0 ? 0.8 : i % 2 == 0 ? 1.05 : 0.97, 1); body.lean.goal = 0.06; body.shift.goal = 24 } }
+            step(t) { [unowned self] in isPlugged = false; breath.blow(size: 1.6, isGolden: false, side: way); body.shift.velocity = loser == .me ? 0 : 520; burp() }
+            for i in 0 ... 7 { step(t + 0.085 * Double(i)) { [unowned self] in show(.burp(i), i == 0 ? 0.8 : i % 2 == 0 ? 1.05 : 0.97, 1); body.lean.goal = 0.06; body.shift.goal = loser == .me ? 0 : 24 } }
         }
         step(t + 0.7) { [unowned self] in body.tremble = 0; body.lean.goal = 0; body.shift.goal = 0; show(isRaw ? .bleh(1) : .bliss, 0.84, 1) }
         step(t + 0.95) { [unowned self] in show(.pardon, 1.05, 1) }
@@ -74,10 +77,17 @@ final class WaveFinale {
         step(0.3) { [unowned self] in show(.gulp, 0.8, 0.7); glide(to: CGPoint(x: at.x, y: at.y - 420), scale: scale, in: 0.1) }
         // the mouth opens for the one who is looking at it, until there is nothing else in the picture
         step(0.4) { [unowned self] in isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.04, y: -0.12); maw.rise(at: head, scale: 0.8 * k, isCalm: isCalm); acting.play("ui_whoosh", 0.7, rate: 0.7) }
-        step(0.62) { [unowned self] in maw.gape(); if isCalm { return }; rush = ((head, 0.8 * k), (CGPoint(x: s.lens.x, y: s.lens.y - 100 * 3.6 * k), 3.6 * k), 0) }
-        step(Self.bite.me) { [unowned self] in rush = nil; maw.hide(); isSeen = true; limit = .window; put(s.home, s.scale); show(.swallow, 1, 1); closed(); acting.play("chomp") }
+        step(0.62) { [unowned self] in rushes(from: head, scale: 0.8 * k, set: s) }
+        step(Self.bite.me) { [unowned self] in rush = nil; maw.hide(); isSeen = true; limit = .window; body.face(s.toRival); put(s.home, s.scale); show(.swallow, 1, 1); closed(); acting.play("chomp") }
         step(1.3) { [unowned self] in show(.full, 1.08, 1) }
     }
+    /// The open mouth comes at the glass until there is nothing else in the picture.
+    private func rushes(from p: CGPoint, scale k: Double, set s: Set) {
+        maw.gape(); if isCalm { return }
+        rush = ((p, k), (CGPoint(x: s.lens.x, y: s.lens.y - 100 * Self.near), Self.near), 0)
+    }
+    /// So large the great mouth is when it has reached the glass.
+    private static let near = 4.32
 
     // MARK: The verdict
 
@@ -86,6 +96,8 @@ final class WaveFinale {
     /// The least time from the answer of the room until the water falls; the silence and the leap at its end.
     static let weighs = 1.65
     private static let quiet = 0.25, leap = 0.25
+    /// On the loser's own phone it does not leap at anybody else: so long before the water falls it turns its face to the glass, and its open mouth comes at him.
+    private static let comes = 0.48
 
     /// The last bell: whatever lies on the two boards flies into its mouth, finished or not. It takes both in one gulp and chews with round cheeks, and while it chews it looks from one to the other, until `judge` comes.
     func weighs(_ s: Set) {
@@ -100,9 +112,10 @@ final class WaveFinale {
     func gulps() { guard abs(time - Self.gulp) > 0.12 else { return }; acting.play("gulp_1", 0.6); if chewing != nil, !isCalm { body.stretch.velocity = -3 } }
 
     /// The room knows who has won. `after` seconds from now the water falls. It has looked at the first one of `looks`, now it looks at the last one, swallows, is silent, and leaps at `drop` without another look. nil = nobody has won: it swells and bursts over both.
-    func judge(_ looks: [Side], after: Double, drop: CGPoint?, scale k: Double, set s: Set, falls: @escaping () -> Void) {
+    /// Returns the seconds until the water falls.
+    func judge(_ looks: [Side], after: Double, drop: CGPoint?, scale k: Double, set s: Set, falls: @escaping () -> Void) -> Double {
         if !isOn { weighs(s) }
-        let lands = max(time, Self.gulp) + max(Self.weighs, after), done = lands - Self.leap - Self.quiet; isOpen = false
+        let isMine = drop != nil && looks[0] == .me, lands = max(time, Self.gulp) + max(Self.weighs, after), done = lands - (isMine ? Self.comes + 0.16 : Self.leap + Self.quiet); isOpen = false
         for (who, t, joy) in [(looks[0], max(time, Self.gulp + 0.25), 1.05), (looks[looks.count - 1], lands - 1.08, 1.3)] { step(t) { [unowned self] in self.looks(at: who); body.face.delight = joy } }
         // down it goes. Then nothing moves, nothing is heard, and it looks at nobody any more
         step(done - 0.1) { [unowned self] in chewing = nil; suspect = nil; show(.swallow, 1.2, 1); acting.play("gulp_0", 0.5) }
@@ -112,11 +125,26 @@ final class WaveFinale {
             step(lands) { [unowned self] in body.tremble = 0; show(.hic, 1.2, 1); if !isCalm { body.hop.velocity = 500 }; for w in [-1.0, 1] { breath.blow(size: 1.3, isGolden: false, side: w, isMore: w > 0) }; acting.play("burp_big_0"); falls(); glide(to: home, scale: 0.7 * size, in: 0.3) }
             step(lands + 0.5) { [unowned self] in show(.pardon, 0.9, 1) }
             step(lands + 1.6) { [unowned self] in rests() }
-            return
+            return lands - time
         }
+        if isMine { turnsOnMe(lands, s, falls); return lands - time }
         step(done + Self.quiet) { [unowned self] in isStill = false; body.turn(to: drop.x > at.x ? 1 : -1); show(.open, 0.76, 1.1); body.lean.goal = -0.22; glide(to: drop, scale: k, in: Self.leap, arc: 170) }
         step(lands) { [unowned self] in limit = .none; body.lean.goal = 0; show(.gulp, 0.6, 0.92); falls() }
         step(lands + 0.3) { [unowned self] in limit = .window; show(.bliss, 1.1, 1); glide(to: home, scale: 0.85 * size, in: 0.45) }
+        step(lands + 1.2) { [unowned self] in rests() }
+        return lands - time
+    }
+    /// I have lost. It ducks, and the great mouth of the knock-out stands in its place, turned to me. It opens, it comes, and then there is water. Behind the water the wave is at home again.
+    private func turnsOnMe(_ lands: Double, _ s: Set, _ falls: @escaping () -> Void) {
+        let t = lands - Self.comes
+        step(t) { [unowned self] in isStill = false; if !isCalm { show(.gulp, 0.75, 0.6) } }
+        step(t + 0.06) { [unowned self] in
+            // from its lower lip to its brows it is 695 units tall, and the bar still hangs there
+            let k = min(0.62 * seat.scale, (s.roof - 10 - seat.at.y) / 695), p = CGPoint(x: seat.at.x, y: seat.at.y + 135 * k); isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.04, y: -0.12); acting.play("ui_whoosh", 0.7, rate: 0.7)
+            maw.rise(at: p, scale: k, isCalm: isCalm, from: 0.6); step(t + 0.17) { [unowned self] in rushes(from: p, scale: k, set: s) }
+        }
+        step(lands) { [unowned self] in limit = .none; if !isCalm { wash.start() }; falls() }
+        step(lands + 0.2) { [unowned self] in rush = nil; maw.hide(); isSeen = true; limit = .window; body.face(toRival); put(home, 0.85 * size); show(.bliss, 1.1, 1) }
         step(lands + 1.2) { [unowned self] in rests() }
     }
     /// At him over there, or straight out of the picture at the player, and then it comes a little closer.

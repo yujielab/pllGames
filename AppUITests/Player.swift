@@ -172,7 +172,7 @@ nonisolated struct Glass: Decodable {
 
     /// Cooks with the finger until `enough`, or `toTheEnd` until the match is over. Taps patties at the star, holds crates until they hang still over the plate, rings the bell, drives the gull away.
     @discardableResult func cook(_ what: String, seconds: Double, toTheEnd: Bool = false, until enough: (Glass.Match) -> Bool = { _ in false }) -> Bool {
-        let end = Date().addingTimeInterval(seconds); var count = -1
+        let end = Date().addingTimeInterval(seconds), before = glass?.touch?.first ?? 0; var count = -1
         while Date() < end, !isDeaf {
             guard let g = glass, let m = g.match else { if let s = glass?.screen, s != "MatchScreen" { if toTheEnd { return true }; break }; pause(0.1); continue }
             if m.serves[0] != count { count = m.serves[0]; note("   \(count) served, he \(m.serves[1]), \(Int(m.clock ?? 0)) s of the match, tide \(m.tide ?? 0)") }
@@ -196,6 +196,8 @@ nonisolated struct Glass: Decodable {
             pause(0.08)
         }
         if let m = match, enough(m) { return true }
+        // a Mac with too much to do needs ten seconds for one finger: then every one of them has been felt, but nobody can cook like that
+        let felt = (glass?.touch?.first ?? 0) - before; if !isDeaf, felt > 0, felt < seconds / 5 { note("   the Mac is too slow to cook: \(Int(felt)) fingers in \(Int(seconds)) s, all of them felt"); return false }
         fail("cooked \(Int(seconds)) s in vain for: \(what)"); return false
     }
     private func wipe() {

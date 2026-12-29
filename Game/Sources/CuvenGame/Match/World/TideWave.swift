@@ -8,7 +8,7 @@ final class TideWave {
     /// How near it is, for the camera.
     private(set) var depth = 1.1
     /// Its window, its voice, its words and whether the player wants it calm.
-    weak var table: Table? { didSet { acting.table = table } }
+    weak var table: Table? { didSet { acting.table = table; if let t = table { finale.wash.node.zPosition = 10; t.fx.back.addChild(finale.wash.node) } } }
     private var path: WavePath?
     /// Belongs between the sea and the shop at the end of a match: the great mouth behind the shop.
     var behind: SKNode { finale.maw.behind }
@@ -18,6 +18,8 @@ final class TideWave {
     private var frame = 0.0, time = 0.0, rush = Spring(0, frequency: 1.1, damping: 0.45)
     /// Every burger is one heave of the whole wave towards the shop that gets it: seconds since it began, and how strong it is.
     private var surge = (age: 9.0, size: 0.0), ration = WaveRation()
+    /// A roller on its way to my counter has a face of its own: the big wave ducks behind it, 0 ... 1, or its brows would lie on that crest like a moustache.
+    private var duck = Spring(0, frequency: 2.4, damping: 1)
     /// Where it wants to be and how large, and what this window allows.
     private var spot = (at: CGPoint.zero, scale: 1.0), fit = WaveFit(), sides = -9999.0 ... 9999
 
@@ -69,13 +71,14 @@ final class TideWave {
     /// The last bell: whom will it take? What lies on the two boards flies into its mouth, there in 0.45 seconds, and it looks from one to the other while it chews. It begins by itself when the clock stands at 0.
     func weighs() { if !finale.isOn { finale.weighs(stage); acting.play("drumroll", 0.8, rate: 1.12) } }
     /// The verdict, some time after the last bell: now the room knows who has won. `looks` = the loser, then the winner, any order when nobody has won. It looks at the one, then at the other, nothing moves for a moment, and it leaps at `drop`, where it is as large as `scale`; nil = a draw, it bursts over both.
-    /// `falls` = the frame of contact, `after` seconds from this call: at least 1.65, later when a swell still has to arrive first.
-    func judge(looks: [CGPoint], drop: CGPoint?, scale: CGFloat, after: Double = 1.65, falls: @escaping () -> Void) {
+    /// `falls` = the frame of contact, `after` seconds from this call: at least 1.65, later when a swell still has to arrive first. Returns how long it is in truth, because it swallows first.
+    /// Whoever has lost sees no leap: there its open mouth comes at the glass.
+    func judge(looks: [CGPoint], drop: CGPoint?, scale: CGFloat, after: Double = 1.65, falls: @escaping () -> Void) -> Double {
         finale.judge(looks.map { hypot($0.x - WaveFinale.him.x, $0.y - WaveFinale.him.y) < 60 ? .rival : .me }, after: after, drop: drop, scale: scale, set: stage, falls: falls)
     }
     /// At whom it looks while it weighs the two burgers after the last bell: he may be frightened. nil = at nobody.
     var suspect: Side? { finale.suspect }
-    private var stage: WaveFinale.Set { .init(home: spot.at, scale: spot.scale, toRival: path?.toRival ?? 1, lens: path?.lens ?? CGPoint(x: -100, y: -100), isCalm: table?.isCalm ?? false) }
+    private var stage: WaveFinale.Set { .init(home: spot.at, scale: spot.scale, toRival: path?.toRival ?? 1, lens: path?.lens ?? CGPoint(x: -100, y: -100), roof: path.map { $0.bay(CGPoint(x: 0, y: $0.signs[1].minY)).y } ?? 400, isCalm: table?.isCalm ?? false) }
     /// A push from the match: it swells for a moment.
     func kick(_ power: Double) { push.velocity += (acting.isFree ? 4.2 : 1.6) * power }
 
@@ -102,6 +105,7 @@ final class TideWave {
         acting.update(dt); mind.update(dt, view(tide, place.xScale))
         // the drawing may be another one now: it gets its place in the same frame
         fits(0, tide, .all); place.yScale *= flat; body.update(dt); breath.update(dt)
+        ducks(dt, table?.defence.map { $0.kind == .wave && $0.outcome == nil && $0.age > -0.75 } ?? false)
         // it goes on rolling with a shut mouth
         guard acting.isFree else { frame = 4; return false }
         let old = Int(frame); frame += dt * (mind.isWaiting ? 5 : 8 + 4 * min(1, heave) + 2 * max(0, rush.value)); if Int(frame) != old || body.pose != .rolls { body.roll(to: Int(frame) % 6) }
@@ -138,8 +142,10 @@ final class TideWave {
         let near = 1.5, z = Double(sheet.yScale), sill = -Double(p.lens.y), forward = (1 - 1 / z) / depth, travel = (sill - Double(sheet.position.y) / z) / depth, k = 1 / max(0.1, 1 - forward * near)
         return ((sill - travel * near) * k + y * k - Double(sheet.position.y)) / z
     }
+    private func ducks(_ dt: Double, _ isOn: Bool) { duck.goal = isOn ? 1 : 0; place.position.y -= 150 * place.yScale * duck.step(dt) }
     private func ends(_ dt: Double, _ tide: Double) {
-        rush.goal = (table?.left ?? 99) < 30 ? 1 : 0; rush.step(dt); finale.update(dt); spot = (finale.at, finale.scale); fits(dt, tide, finale.limit); place.alpha = finale.seen
+        rush.goal = (table?.left ?? 99) < 30 ? 1 : 0; rush.step(dt); finale.update(dt); if let t = table { finale.wash.update(dt, window: t.window, isMirrored: t.layout.isMirrored) }
+        spot = (finale.at, finale.scale); fits(dt, tide, finale.limit); finale.seat = (place.position, Double(place.yScale)); ducks(dt, false); place.alpha = finale.seen
         breath.home = mouth; breath.scale = place.xScale; breath.side = body.heading; body.update(dt); breath.update(dt)
     }
 }

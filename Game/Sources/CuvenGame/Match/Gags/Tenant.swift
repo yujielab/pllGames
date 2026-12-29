@@ -24,16 +24,16 @@ final class TenantCalls: Gag {
     private static let speaks = 0.88, walk = 0.7
 
     init(_ sc: Scenery, _ st: Lease.Step) {
-        s = sc; step = st; let p = Perch(sc); side = p.side; size = p.size; leaves = Self.speaks + sc.hold(st.line); length = leaves + (st == .looks ? 0.4 : 0.55)
+        s = sc; step = st; let p = Perch(sc); side = p.side; size = p.size; leaves = Self.speaks + sc.hold(st.line) + (st == .moves ? Scenery.linger + 0.1 : 0); length = leaves + (st == .looks ? 0.4 : 0.55)
         place = CGPoint(x: p.at.x + (st == .looks ? 26 : 6) * p.size * p.side, y: sc.edge + (st == .looks ? 0 : 5) * p.size)
         fish = (st == .looks ? Sprite.tenantLook[0] : st == .moves ? Sprite.tenantCase[0] : .tenantHuff).node(z: 3); (st == .moves || sc.isTight ? behind : node).addChild(fish)
         let mouth: (x: CGFloat, y: CGFloat) = st == .looks ? (128, 118) : st == .moves ? (168, 140) : (124, 150)
-        words = sc.balloon(st.line, from: CGPoint(x: place.x + mouth.x * p.size * side, y: place.y + mouth.y * p.size), side: side, face: Self.face(st, sc, place, p.size, side))
+        words = sc.balloon(st.line, from: CGPoint(x: place.x + mouth.x * p.size * side, y: place.y + mouth.y * p.size), side: side, face: Self.face(st, sc, place, p.size, side), also: [sc.grin], isShy: true)
     }
     private static func face(_ st: Lease.Step, _ s: Scenery, _ p: CGPoint, _ size: CGFloat, _ side: CGFloat) -> CGRect {
         switch st {
         case .looks: s.face(-105 ... 95, 20 ... 170, at: p, size, looks: side)
-        case .moves: s.face(-100 ... 110, 60 ... 275, at: p, size, looks: side)
+        case .moves: s.face(-100 ... 110, 60 ... 288, at: p, size, looks: side)
         case .leaves: s.face(-90 ... 115, 70 ... 260, at: p, size, looks: -side)
         }
     }
@@ -42,7 +42,8 @@ final class TenantCalls: Gag {
     private func show(_ p: Sprite, at: CGPoint, _ k: Double = 0, tilt: Double = 0, turned: Bool) { fish.show(p); fish.position = at; fish.zRotation = CGFloat(tilt) * side; fish.squash(size, k, flipped: turned == (side > 0)) }
 
     func play(_ t: Beat) {
-        if t.hits(Self.speaks) { words?.pop(); s.play("pop", x: place.x, volume: 0.6, rate: 0.8) }; if t.hits(leaves + Scenery.linger) { words?.hide() }
+        // when he moves in he jumps up to where his words hang: they go first
+        if t.hits(Self.speaks) { words?.pop(); s.play("pop", x: place.x, volume: 0.6, rate: 0.8) }; if t.hits(leaves + (step == .moves ? -0.17 : Scenery.linger)) { words?.hide() }
         switch step { case .looks: look(t); case .moves: moveIn(t); case .leaves: moveOut(t) }
     }
     /// First only his eyes, to one side and to the other; then up on his fins, and he likes what he sees.

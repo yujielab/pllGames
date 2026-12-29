@@ -3,15 +3,19 @@ import SpriteKit
 
 /// The end of every third match, for the one who has won: the other shop has gone down, only its chimney comes up again. The gull sits on it and drinks the sea with a straw.
 final class GullDrinks: Gag {
-    let node = SKNode(), behind = SKNode(), length = 2.6
+    /// Long enough for the curtain to find him still there.
+    let node = SKNode(), behind = SKNode(), length = 3.2
     private(set) var words: Bubble?
     private let s: Scenery, guest = Sprite.gullStraw[0].node(z: 3), place: CGPoint, size: CGFloat, isRight: Bool
     private static let up = 0.26, sucks = 0.36, full = 0.76
 
     init(_ sc: Scenery) {
-        // beside the head of the wave, which for left-handers comes up on the other side: there his chimney has drifted out to sea
-        s = sc; isRight = sc.table.layout.isMirrored; let out: CGFloat = isRight ? -1 : 1; size = sc.unit * CGFloat(Scenery.far) * 1.7; place = sc.shift(sc.shop, isRight ? -450 : 30, -84)
-        behind.addChild(guest); let b = Bubble(sc.table.say(Say.Curtain.refill), size: sc.table.layout.isRegular ? 21 : 15); b.node.position = CGPoint(x: place.x - 108 * size * out, y: place.y + 250 * size); b.node.zPosition = 9; words = b
+        // beside the head of the wave, which for left-handers comes up on the other side: there his chimney has drifted out to sea. When all is calm the wave stays where the shop was: then he sits behind its back
+        let isCalm = sc.table.isCalm, at = sc.shift(sc.shop, sc.table.layout.isMirrored ? -450 : 30, -84)
+        s = sc; isRight = sc.table.layout.isMirrored != isCalm; let out: CGFloat = isRight ? -1 : 1; size = sc.unit * CGFloat(Scenery.far) * 1.7; place = isCalm ? CGPoint(x: sc.table.window.width * (isRight ? 0.17 : 0.83), y: at.y) : at
+        behind.addChild(guest); let b = Bubble(sc.table.say(Say.Curtain.refill), size: sc.table.layout.isRegular ? 21 : 15)
+        // above his brows: one has to see how good it tastes
+        b.node.position = CGPoint(x: place.x - 62 * size * out, y: min(place.y + 366 * size, sc.table.window.height - b.size.height - 8)); b.node.zPosition = 9; words = b
     }
     func still() { guest.show(Sprite.gullStraw[1]); guest.position = place; guest.squash(size, 0, flipped: isRight) }
 

@@ -20,8 +20,8 @@ public final class LastLaughs: MatchPart {
     private var isOver = false
     /// Everybody has to believe that it is over; and no joke comes late.
     private static let pause = 0.5, patience = 0.5, exit = 0.1
-    /// The big wave has swallowed the other shop and burped; now the stage is free.
-    private static let burp = 2.2
+    /// The big wave has swallowed the other shop, burped and shut its mouth again; now the stage is free.
+    private static let burp = 2.75
 
     public init(_ t: Table) {
         table = t; scene = Scenery(table: t); node.accessibilityElementsHidden = true; behind.accessibilityElementsHidden = true

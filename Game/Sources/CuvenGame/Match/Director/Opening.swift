@@ -55,19 +55,19 @@ final class Guide {
     var eats: () -> Void = {}
     private let bird = Sprite.gullHover[0].node(), burger = Sprite.burgerSpin[0].node(at: CGPoint(x: 0, y: -210), scale: 0.62, z: -0.1)
     private var time = 0.0, isFed = false
-    /// Seconds of the match clock: he comes, he is over the nose, he is gone.
-    private static let comes = -3.95, smells = -2.6, gone = -1.6
+    /// Seconds of the match clock: he comes, he is over the nose, he is gone. When the 3 jumps into the bubble he has just passed it.
+    private static let comes = -4.4, smells = -3.05, gone = -2.05
 
     init() { node.isHidden = true; node.zPosition = 80; node.addChild(bird); node.addChild(burger) }
-    /// `nose` = where the wave lies in the window, from its middle, in units of the bay. The number of the countdown hangs beside it: the bird keeps clear of that.
+    /// `nose` = where the wave lies in the window, from its middle, in units of the bay. The number of the countdown hangs beside it: the bird keeps clear of that. For left-handers he comes from the other end, because the number hangs on the other side.
     func update(_ dt: Double, clock: Double, nose: CGPoint, half: CGSize, isMirrored: Bool) {
         time += dt; let t = Ease.ramp(clock, Self.comes, Self.gone); node.isHidden = t <= 0 || t >= 1; if clock > -1.7, clock < -1, !isFed { isFed = true; eats() }; guard !node.isHidden else { return }
         let m = (Self.smells - Self.comes) / (Self.gone - Self.comes)
         /// The smooth curve through the three places.
         func way(_ a: Double, _ b: Double, _ c: Double) -> Double { a * (t - m) * (t - 1) / m + b * t * (t - 1) / (m * (m - 1)) + c * t * (t - m) / (1 - m) }
-        let s = exp(way(log(1.3), log(0.46), log(0.1))), w = Double(half.width), h = Double(half.height)
-        node.position = CGPoint(x: way(-w - 380, Double(nose.x) + (isMirrored ? -60 : 40), w * 0.8), y: way(-h * 0.05, Double(nose.y) + 150, h * 0.66) + 14 * sin(time * 9) * s)
+        let s = exp(way(log(1.3), log(0.46), log(0.1))), w = Double(half.width), h = Double(half.height), out = isMirrored ? -1.0 : 1
+        node.position = CGPoint(x: out * way(-w - 380, out * Double(nose.x) + 40, w * 0.8), y: way(-h * 0.05, Double(nose.y) + 150, h * 0.66) + 14 * sin(time * 9) * s)
         bird.show(Sprite.gullHover[Int(time * 9) % 2]); burger.zRotation = 0.13 * sin(time * 5.5)
-        node.xScale = -s; node.yScale = s; node.zRotation = 0.06 + 0.08 * sin(time * 2.2); node.alpha = 1 - Ease.ramp(t, 0.9, 1)
+        node.xScale = -s * out; node.yScale = s; node.zRotation = out * (0.06 + 0.08 * sin(time * 2.2)); node.alpha = 1 - Ease.ramp(t, 0.9, 1)
     }
 }

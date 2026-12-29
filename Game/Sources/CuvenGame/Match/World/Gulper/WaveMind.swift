@@ -28,6 +28,9 @@ final class WaveMind {
     /// Before the bell it is turned away from the shop, with a bubble at its nose.
     private(set) var isWaiting = false
     let count = WaveCount()
+    /// In the lesson a burger wakes it long before the bell: at the first smell of it the bubble bursts, and its mouth is free for the first great gulp.
+    private var isAwake = false
+    private static let smells = -2.72
     private let body: Gulper, acting: WaveActing, breath: WaveBreath
     private var mood: WaveFace.Mood?, moodLeft = 0.0, spot = CGPoint(x: 0, y: 90), stay = 1.2, nextBit = 4.0, growl = 9.0, sulked = 0.0, drips = 0.0, pokes: [Double] = [], time = 0.0, poke: CGPoint?
     private var old = (mine: 0.0, his: 0.0), isAtMine = false, snores = 0.0, tick = 0, prey = 0.0, wants = 0.0, flood = 0.0
@@ -75,14 +78,14 @@ final class WaveMind {
     private func waits(_ dt: Double, _ v: View) -> Bool {
         guard v.clock < 0 else {
             if isWaiting {
-                isWaiting = false; count.bursts(); acting.play("pop"); acting.sprays(at: count.middle); feel(.startled, for: 0.8); spot = v.player; stay = 1.1; body.lean.goal = 0
+                isWaiting = false; if !isAwake { pops() }; isAwake = false; feel(.startled, for: 0.8); spot = v.player; stay = 1.1; body.lean.goal = 0
                 if v.isCalm { body.face(v.toRival) } else { body.turn(to: v.toRival); body.hop.velocity = 480 }
             }
             return false
         }
         if !isWaiting { isWaiting = true; body.face(-v.toRival) }
         let k = v.scale, foot = CGPoint(x: v.eyes.x + 18 * body.heading * k, y: v.eyes.y - 225 * k), breath = v.isCalm ? 0 : sin(2 * .pi * v.clock)
-        count.show(dt, left: -v.clock, nose: CGPoint(x: foot.x + 76 * body.heading * k, y: foot.y + 158 * k), side: body.heading, size: min(1, 1.5 * k), sides: v.sides, isCalm: v.isCalm)
+        if count.isMute, v.clock > Self.smells { if !isAwake { isAwake = true; pops() } } else { count.show(dt, left: -v.clock, nose: CGPoint(x: foot.x + 76 * body.heading * k, y: foot.y + 158 * k), side: body.heading, size: min(1, 1.5 * k), sides: v.sides, isCalm: v.isCalm) }
         snores -= dt; if snores <= 0, !v.isAgain, v.clock > -3.7, v.clock < -1 { snores = 1.95; acting.play("snore", 0.55) }
         // the gull flies by with a burger: it smells that in its sleep
         if v.clock > -2.7, v.clock - dt <= -2.7 { body.sniffs(); acting.play("sniff", 0.5) }
@@ -91,6 +94,7 @@ final class WaveMind {
         f.mood = moodLeft > 0 ? mood ?? rests : rests; f.tongue = v.isAgain || v.clock > -2.6 && v.clock < -2.1 ? 2 : 1; body.lean.goal = v.isCalm ? 0 : 0.03; body.stretch.goal = v.isCalm ? 1 : 1 + 0.045 * breath; body.tremble = 0
         look(poke ?? (v.isAgain ? count.middle : spot), v); return true
     }
+    private func pops() { count.bursts(); acting.play("pop"); acting.sprays(at: count.middle) }
     /// The water stands at the roof of somebody: it has made up its mind, and stares at the one it is going to eat. When the room takes its time it looks at the other one in between.
     private func stares(_ dt: Double, _ v: View) -> Bool {
         guard abs(v.fate) > 0.999 else { prey = 0; return false }
