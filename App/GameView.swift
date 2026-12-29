@@ -163,22 +163,23 @@ private final class GameSKView: SKView {
     /// On the iPad the three window buttons lie in the upper left corner. What the game shows there begins below them.
     override var safeAreaInsets: UIEdgeInsets { var e = super.safeAreaInsets; e.top = max(e.top, controls); return e }
     /// The system hears only after a while where the window buttons of a new window lie, and it tells nobody when it knows: one start in seven was laid out as if there were none.
-    /// So it is asked a few times more after everything that can change them: a new window, another size, the return to the front, the end of a match. Then it is quiet again.
+    /// So it is asked a few times more after everything that can change them: a new window, another size, the return to the front, the end of a match. And then every other second,
+    /// because after a slow start it has needed longer than those four.
     func settle(_ why: String) {
         guard #available(iOS 26, *), traitCollection.userInterfaceIdiom == .pad else { return }
         asking?.cancel()
         asking = Task { [weak self] in
-            for pause in [0.05, 0.15, 0.3, 0.5, 1, 2] {
-                try? await Task.sleep(for: .seconds(pause)); guard !Task.isCancelled, let self, window != nil else { return }
-                let old = controls; measure(); guard controls != old else { continue }
-                changed?()
+            var pauses = [0.05, 0.15, 0.3, 0.5, 1, 2][...]
+            while true {
+                let pause = pauses.popFirst()
+                try? await Task.sleep(for: .seconds(pause ?? 2)); guard !Task.isCancelled, let self, window != nil else { return }
+                let old = controls; measure(); let isNew = controls != old
+                if isNew { changed?() }
                 #if DEBUG
-                print("ROW the system knew it late: window buttons down to \(old), now to \(controls), \(((CACurrentMediaTime() - since) * 100).rounded() / 100) s after the window had its size")
+                if isNew { print("ROW the system knew it late: window buttons down to \(old), now to \(controls), \(((CACurrentMediaTime() - since) * 100).rounded() / 100) s after the window had its size") }
+                if pause == nil ? isNew : pauses.isEmpty { print("ROW \(why): the upper row begins at \(safeAreaInsets.top), window buttons down to \(controls), window \(Int(bounds.width)) x \(Int(bounds.height))"); fflush(nil) }
                 #endif
             }
-            #if DEBUG
-            if let self { print("ROW \(why): the upper row begins at \(safeAreaInsets.top), window buttons down to \(controls), window \(Int(bounds.width)) x \(Int(bounds.height))"); fflush(nil) }
-            #endif
         }
     }
     private func measure() {

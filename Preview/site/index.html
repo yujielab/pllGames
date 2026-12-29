@@ -20,7 +20,7 @@ canvas { position: fixed; left: 0; top: 0; display: block; transform-origin: 0 0
 /* The door: logo, a burger that grows with the bytes, the signboard */
 #door { position: fixed; inset: 0; background: #2F86D6; display: grid; justify-items: center; align-content: center; gap: 2vmin; transition: opacity .25s; --u: min(1vh, .62vw) }
 #door.gone { opacity: 0; pointer-events: none }
-#logo { width: calc(64 * var(--u)); height: calc(36 * var(--u)); object-fit: contain }
+#logo { position: relative; z-index: 6; width: calc(64 * var(--u)); height: calc(36 * var(--u)); object-fit: contain }  /* in front: the burger hops behind the name, never over it */
 #stack { position: relative; width: calc(34 * var(--u)); height: calc(27 * var(--u)) }
 #stack img { position: absolute; left: 50%; width: calc(26 * var(--u)); translate: -50% 0; opacity: 0; transform: translateY(-90%) rotate(var(--turn)) }
 #stack img.on { opacity: 1; transform: none; transition: transform .38s cubic-bezier(.3, .1, .5, 1), opacity .08s }
