@@ -1,5 +1,5 @@
 #!/bin/bash
-# Questions that only a Mac can answer. lab.sh flow | flow17e | flowpad | click | film | friends | smooth | release | sound | facts | fold | loads | astc | textures; everything worth keeping goes into the folder lab.
+# Questions that only a Mac can answer. lab.sh flow | flow17e | flowpad | click | film | friends | smooth | release | run | pack | sound | facts | fold | loads | astc | textures; everything worth keeping goes into the folder lab.
 set -uo pipefail
 mkdir -p lab
 bundle=com.cuven.hamburger.dev
@@ -156,21 +156,49 @@ release() {
   id=$(find_device "iPhone 17e"); bundle=com.cuven.hamburger          # only the finished game carries the name that belongs to the App Store
   make() { xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration Release -destination "generic/platform=$1" -derivedDataPath build CODE_SIGNING_ALLOWED=NO ${2:-} 2>&1 | grep -E "error|warning: " | sort -u | head -30; echo "$1: built after $SECONDS s"; }
   make "iOS Simulator" "ARCHS=arm64"; b=build/Build/Products/Release-iphonesimulator/CuvenHamburger.app; [ -s $b/CuvenHamburger ] || { echo "no Release for the simulator"; exit 1; }
-  boot x release; limit 420 xcrun simctl bootstatus "$id" >/dev/null 2>&1; echo "awake after $SECONDS s"; limit 120 xcrun simctl install "$id" $b || exit 1
-  limit 90 xcrun simctl launch "$id" $bundle; sleep 15; limit 40 xcrun simctl io "$id" screenshot lab/release.png >/dev/null 2>&1; sips -r 270 -Z 1300 lab/release.png >/dev/null
+  boot x release; limit 420 xcrun simctl bootstatus "$id" >/dev/null 2>&1; echo "awake after $SECONDS s"; limit 400 xcrun simctl install "$id" $b || exit 1       # on a slow day two minutes were not enough
+  limit 200 xcrun simctl launch "$id" $bundle; sleep 15; limit 40 xcrun simctl io "$id" screenshot lab/release.png >/dev/null 2>&1; sips -r 270 -Z 1300 lab/release.png >/dev/null
   limit 30 xcrun simctl terminate "$id" $bundle; echo "what the game has written down after its first start (hello = the server has answered; long secrets are covered):"
   plutil -p "$(limit 30 xcrun simctl get_app_container "$id" $bundle data)/Library/Preferences/$bundle.plist" | sed -E 's/[A-Za-z0-9_-]{20,}/.../g' | cut -c1-200 | tee lab/release-defaults.txt | head -30
   make iOS; a=build/Build/Products/Release-iphoneos/CuvenHamburger.app; [ -s $a/CuvenHamburger ] || { echo "no Release for a device"; exit 1; }
   echo "host $(plutil -extract CuvenHost raw $a/Info.plist), version $(plutil -extract CFBundleShortVersionString raw $a/Info.plist), system $(plutil -extract MinimumOSVersion raw $a/Info.plist), $(lipo -archs $a/CuvenHamburger), privacy file $([ -f $a/PrivacyInfo.xcprivacy ] && echo there || echo MISSING), test code: $(nm $a/CuvenHamburger 2>/dev/null | grep -c 'CuvenHamburger5Watch') names"
   ditto -c -k --keepParent $a build/game.zip; du -sm $a build/game.zip; du -sm $a/* | sort -rn | head -8
-  # What the button "Run" of Xcode puts on somebody's own phone: the same finished game, but without the rights that only a paid account can sign. No configuration is named here, just as in Xcode.
-  xcodebuild build -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO > lab/run.txt 2>&1; echo "Run: built after $SECONDS s"
-  m=build/Build/Products/MyPhone-iphoneos/CuvenHamburger.app; [ -s $m/CuvenHamburger ] || { echo "Run builds something else: $(ls build/Build/Products)"; grep -E "error:" lab/run.txt | sort -u | head; exit 1; }
-  slow=$(grep -c -- "-Onone" lab/run.txt); test=$(nm $m/CuvenHamburger 2>/dev/null | grep -c 'CuvenHamburger5Watch'); rights=$(xcodebuild -showBuildSettings -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration MyPhone 2>/dev/null | grep -c "CODE_SIGN_ENTITLEMENTS = .")
-  echo "Run: compiled without optimization $slow times, test code $test names, rights that need a paid account $rights, program $(stat -f %z $m/CuvenHamburger) bytes (Release $(stat -f %z $a/CuvenHamburger))"
-  grep -oE -- "-module-name (CuvenCore|CuvenGame|CuvenHamburger) -O[a-z]*" lab/run.txt | sort | uniq -c; tail -c 300000 lab/run.txt > lab/run-end.txt; rm lab/run.txt
-  [ "$slow$test$rights" = 000 ] || { echo "the game on somebody's own phone is not the finished one"; exit 1; }
   crashes; echo "done after $SECONDS s"
+}
+# What the button "Run" of Xcode puts on somebody's own phone: the same finished game, but without the rights that only a paid account can sign. No configuration is named here, just as in Xcode,
+# and the newest Xcode of this Mac is taken, because that is the one the App Store gives to people.
+run() {
+  built=no
+  for x in $(ls -d /Applications/Xcode_27*.app | grep -viE "beta|candidate" | sort -rV); do
+    export DEVELOPER_DIR=$x/Contents/Developer; echo "$x, $(xcodebuild -version | tr '\n' ' ')"
+    if xcodebuild build -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO > lab/run.txt 2>&1; then built=yes; break; fi
+    grep -m1 "is not installed" lab/run.txt | cut -c1-240 || break            # an Xcode without its part for iOS: the next older one
+  done
+  [ $built = yes ] || { grep -E "error:|FAILED" lab/run.txt | sort -u | head -30; exit 1; }
+  m=build/Build/Products/MyPhone-iphoneos/CuvenHamburger.app; [ -s $m/CuvenHamburger ] || { echo "Run builds something else: $(ls build/Build/Products)"; exit 1; }
+  fast=$(grep -oE -- "-module-name (CuvenCore|CuvenGame|CuvenHamburger) -O( |$)" lab/run.txt | sort -u | wc -l | tr -d ' '); slow=$(grep -c -- "-Onone" lab/run.txt); test=$(nm $m/CuvenHamburger 2>/dev/null | grep -c 'CuvenHamburger5Watch')
+  rights=$(xcodebuild -showBuildSettings -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration MyPhone 2>/dev/null | tee lab/run-settings.txt | grep -c "CODE_SIGN_ENTITLEMENTS = ."); name=$(plutil -extract CFBundleIdentifier raw $m/Info.plist)
+  echo "Run: $fast of 3 modules with -O, compiled without optimization $slow times, test code $test names, rights that need a paid account $rights, called $name, program $(stat -f %z $m/CuvenHamburger) bytes, after $SECONDS s"
+  grep -E "warning: " lab/run.txt | sort -u | head -20; tail -c 300000 lab/run.txt > lab/run-end.txt; rm lab/run.txt
+  [ "$fast$slow$test$rights$name" = 3000com.cuven.hamburger.dev ] && [ -s lab/run-settings.txt ] || { echo "the game on somebody's own phone is not the finished one"; exit 1; }
+}
+# The first half of the way to TestFlight, the half that needs no account: does the game carry its rights into the export?
+pack() {
+  BUILD=1 .github/testflight.sh pack || exit 1; a=build/store.xcarchive/Products/Applications/CuvenHamburger.app
+  codesign -dv --entitlements - $a 2>&1 | tee lab/pack.txt | grep -vE "^(Hashes|CDHash|Sealed|Page|Internal)" | head -30; codesign --verify --strict --verbose=1 $a 2>&1 | tail -3; plutil -p build/store.xcarchive/Info.plist | tee -a lab/pack.txt
+  # Apple refuses a game that asks the system for one of these things without saying so in PrivacyInfo.xcprivacy
+  nm -u $a/CuvenHamburger | awk '{ print $NF }' > lab/asks.txt; plutil -convert xml1 -o lab/says.txt $a/PrivacyInfo.xcprivacy; silent=""
+  [ "$(wc -l < lab/asks.txt)" -gt 100 ] || { echo "nm has read nothing"; exit 1; }
+  while read -r what calls; do
+    found=$(grep -xE "$calls" lab/asks.txt | tr '\n' ' '); [ -z "$found" ] && continue
+    if grep -q "Category$what<" lab/says.txt; then echo "$what, declared: $found"; else echo "$what, NOT DECLARED: $found"; silent=yes; fi
+  done <<'LIST'
+SystemBootTime _mach_(absolute|continuous)_time
+FileTimestamp _[fl]?stat|_fstatat|_f?getattrlist(at|bulk)?|_NSFile(Creation|Modification)Date|_NSURL(Creation|ContentModification)DateKey
+DiskSpace _f?statv?fs|_NSFileSystem(Free)?Size|_NSURLVolumeAvailable.*
+UserDefaults _OBJC_CLASS_[$]_NSUserDefaults
+LIST
+  [ -z "$silent" ] || exit 1; echo "done after $SECONDS s"
 }
 # What SpriteKit really does (Game/Sources/CuvenGame/Facts.swift), as numbers and as a picture, and the screens of the game in Chinese
 facts() {

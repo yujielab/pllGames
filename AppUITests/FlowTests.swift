@@ -110,7 +110,7 @@ nonisolated final class FlowTests: XCTestCase {
     /// An iPad turns the game with itself, but not while somebody plays: whoever leans back in the middle of a match keeps his griddle where it is.
     @MainActor func test6Turn() {
         guard Player.isPad else { return }
-        let p = Player("turn"); p.start(debug: "played")
+        let p = Player("turn"); p.start(["-fresh"], debug: "played")                           // fresh: a room that an earlier test did not leave would call the player back into it
         guard p.arrives("TitleScreen", 30) else { return p.end() }
         if !p.lies(true) { p.fail("the title does not lie flat on a flat iPad") }
         p.step("flat", after: 2.5); p.turn(false); if !p.lies(false) { p.fail("the title does not turn with the iPad") }
@@ -159,7 +159,8 @@ nonisolated final class FlowTests: XCTestCase {
     var isSharing: Bool { [app.collectionViews, app.cells, app.navigationBars].contains { $0.count > 0 } }
     func closeShare() {
         let words = zh ? ["关闭", "取消", "完成"] : ["Close", "Cancel", "Done"]
-        if let b = (["header.closeButton"] + words).lazy.map({ self.app.buttons[$0].firstMatch }).first(where: { $0.exists }) { note("closes the share sheet with \(b.label)"); b.tap() } else {
+        if Self.isPad { note("on the iPad it is a balloon without a button: a tap beside it"); poke(8, 8) }          // looking for a button took the slow Mac a minute, and then the test was over
+        else if let b = (["header.closeButton"] + words).lazy.map({ self.app.buttons[$0].firstMatch }).first(where: { $0.exists }) { note("closes the share sheet with \(b.label)"); b.tap() } else {
             note("no button to close the share sheet: a tap beside it"); poke(8, 8)
         }
         pause(1.5); if isSharing { note("still there: pulls it down"); app.swipeDown(velocity: .fast); pause(1.5) }

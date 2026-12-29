@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        question: [release]   # is the finished game clean, how large is it, whom does it talk to; answered: sound
+        question: [release, run, pack]   # is the finished game clean, and whom does it talk to; what does Xcode put on somebody's own phone; does the game for TestFlight keep its rights; answered: sound
     steps:
       - uses: actions/checkout@v5
       - run: .github/lab.sh ${{ matrix.question }}
