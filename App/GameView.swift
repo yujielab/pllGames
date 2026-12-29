@@ -40,7 +40,7 @@ final class GameController: UIViewController {
         super.viewDidAppear(animated)
         UIApplication.shared.applicationSupportsShakeToEdit = false; becomeFirstResponder()     // keys and shaking arrive here
         #if DEBUG
-        if Self.remedy == 3 { UIDevice.current.beginGeneratingDeviceOrientationNotifications() }
+        if Self.remedy > 0 { UIDevice.current.beginGeneratingDeviceOrientationNotifications() }
         #endif
         view.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 640, height: 430)   // on the iPad: smaller than that no two thumbs fit beside each other
     }
@@ -124,7 +124,12 @@ final class GameController: UIViewController {
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { traitCollection.userInterfaceIdiom == .pad ? .all : .landscape }
     /// During a match the picture does not turn when somebody tilts the device. But whoever folds or unfolds his phone in the middle of it takes it into his hands anew:
     /// for a few seconds the picture may follow him, otherwise it would stand on its head until the end of the match.
-    @available(iOS 26, *) override var prefersInterfaceOrientationLocked: Bool { services.screen.attention == .playing && !isTakenAnew }
+    @available(iOS 26, *) override var prefersInterfaceOrientationLocked: Bool {
+        #if DEBUG
+        if Self.remedy == 9 { return false }
+        #endif
+        return services.screen.attention == .playing && !isTakenAnew
+    }
     private var isTakenAnew = false, hold: Task<Void, Never>?
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
@@ -137,25 +142,37 @@ final class GameController: UIViewController {
         guard #available(iOS 26, *) else { return }
         setNeedsUpdateOfPrefersInterfaceOrientationLocked(); parent?.setNeedsUpdateOfPrefersInterfaceOrientationLocked()
         #if DEBUG
-        if !prefersInterfaceOrientationLocked { follow() }
+        if Self.remedy == 9, services.screen.attention == .playing, let o = viewIfLoaded?.window?.windowScene?.effectiveGeometry.interfaceOrientation { Self.allowed = mask(o.rawValue); retell() } else if !prefersInterfaceOrientationLocked { follow() }
         Task { try? await Task.sleep(for: .seconds(1)); print("HOLD the game wants \(prefersInterfaceOrientationLocked), the system says \(viewIfLoaded?.window?.windowScene?.effectiveGeometry.isInterfaceOrientationLocked ?? false)"); fflush(nil) }
         #endif
     }
 
     #if DEBUG
-    /// An experiment (`.github/lab.sh turns`): the device has been turned while the picture was held. What makes the picture follow it afterwards?
-    private static let remedy = ProcessInfo.processInfo.arguments.firstIndex(of: "-turns").flatMap { Int(ProcessInfo.processInfo.arguments[$0 + 1]) } ?? 0
+    /// An experiment (`.github/lab.sh turnspad`): the device has been turned while the picture was held. What makes the picture follow it afterwards?
+    static let remedy = ProcessInfo.processInfo.arguments.firstIndex(of: "-turns").flatMap { Int(ProcessInfo.processInfo.arguments[$0 + 1]) } ?? 0
+    /// What the app allows at the moment, asked by the system through the delegate of the app; nil = everything of the Info.plist.
+    static var allowed: UIInterfaceOrientationMask?
+    private func mask(_ o: Int) -> UIInterfaceOrientationMask { .init(rawValue: 1 << UInt(o)) }
+    private func ask(_ why: String) {
+        guard let scene = viewIfLoaded?.window?.windowScene else { return }
+        let held = UIDevice.current.orientation, seen = scene.effectiveGeometry.interfaceOrientation; var isHeld = false
+        if #available(iOS 26, *) { isHeld = scene.effectiveGeometry.isInterfaceOrientationLocked }
+        print("TURN remedy \(Self.remedy), \(why): the picture is \(seen.rawValue), the device \(held.rawValue), locked \(isHeld)"); fflush(nil)
+        guard held.isValidInterfaceOrientation, held.rawValue != seen.rawValue, view.bounds.width > 0, supportedInterfaceOrientations.contains(mask(held.rawValue)) else { return }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask(held.rawValue))) { print("TURN refused: \($0)"); fflush(nil) }
+    }
+    private func retell() { setNeedsUpdateOfSupportedInterfaceOrientations(); parent?.setNeedsUpdateOfSupportedInterfaceOrientations(); view.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
     private func follow() {
         Task {
-            try? await Task.sleep(for: .seconds(0.5)); guard let scene = viewIfLoaded?.window?.windowScene else { return }
-            let held = UIDevice.current.orientation, seen = scene.effectiveGeometry.interfaceOrientation
-            print("TURN remedy \(Self.remedy): the picture is \(seen.rawValue), the device \(held.rawValue)"); fflush(nil)
-            let refused: (any Error) -> Void = { print("TURN refused: \($0)"); fflush(nil) }
+            func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
             switch Self.remedy {
-            case 1: setNeedsUpdateOfSupportedInterfaceOrientations(); parent?.setNeedsUpdateOfSupportedInterfaceOrientations()
-            case 2: scene.requestGeometryUpdate(.iOS(interfaceOrientations: supportedInterfaceOrientations), errorHandler: refused)
-            case 3: if held.isValidInterfaceOrientation, held.rawValue != seen.rawValue { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .init(rawValue: 1 << UInt(held.rawValue))), errorHandler: refused) }
-            case 4: UIViewController.attemptRotationToDeviceOrientation()
+            case 5: for s in [0.5, 1, 1.5] { await pause(s); ask("asked again and again") }                                            // the first time may be too early
+            case 6: await pause(2); ask("late")
+            case 7: await pause(0.5); ask("and tells what it allows"); await pause(0.1); retell()
+            case 8:                                                                                                                    // for a moment nothing but the way in which the device is held is allowed
+                await pause(0.5); let held = UIDevice.current.orientation
+                if held.isValidInterfaceOrientation, supportedInterfaceOrientations.contains(mask(held.rawValue)) { Self.allowed = mask(held.rawValue); print("TURN remedy 8: only \(held.rawValue) is allowed"); retell(); await pause(1); Self.allowed = nil; retell() }
+            case 9: Self.allowed = nil; print("TURN remedy 9: everything is allowed again"); retell()
             default: break
             }
         }

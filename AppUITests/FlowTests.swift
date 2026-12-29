@@ -173,7 +173,7 @@ nonisolated final class TurnTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
     @MainActor func testTurns() {
         var good: [String] = []
-        for remedy in 0 ... 4 {
+        for remedy in 5 ... 9 {
             let p = Player("remedy\(remedy)"), start = XCUIDevice.shared.orientation; p.start(["-fresh", "-turns", "\(remedy)"], debug: "played")
             guard p.arrives("TitleScreen", 60) else { p.end(); continue }
             p.pause(3); let first = p.glass?.facing

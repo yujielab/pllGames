@@ -51,7 +51,8 @@ final class Watch: NSObject {
         if let file { try? (Probe.state(stage).dropLast() + ",\"touch\":[\(touches),\(place.x),\(place.y)],\"size\":[\(stage.window.width),\(stage.window.height)],\"facing\":\(stage.view?.window?.windowScene?.effectiveGeometry.interfaceOrientation.rawValue ?? 0)}").write(toFile: file, atomically: true, encoding: .utf8) }
         if let orders { obey(orders) }
         if listens, let s = stage.view?.window?.windowScene {
-            let f = "the picture \(s.effectiveGeometry.interfaceOrientation.rawValue), the device \(UIDevice.current.orientation.rawValue), \(Int(stage.window.width)) x \(Int(stage.window.height))"; if f != facing { facing = f; print("FACING \(clock) \(f)") }
+            var isHeld = false; if #available(iOS 26, *) { isHeld = s.effectiveGeometry.isInterfaceOrientationLocked }
+            let f = "the picture \(s.effectiveGeometry.interfaceOrientation.rawValue), the device \(UIDevice.current.orientation.rawValue), \(Int(stage.window.width)) x \(Int(stage.window.height))\(isHeld ? ", held" : "")"; if f != facing { facing = f; print("FACING \(clock) \(f)") }
         }
         if stage.sheets.isEmpty { played = now } else if goesOn, now - played > 4, Probe.scene(stage) == "cooking" { played = now; print("BREAK ended at \(seconds(now - start)) s"); _ = stage.goBack() }
         fflush(nil)                                                                         // a line that waits in memory helps nobody
