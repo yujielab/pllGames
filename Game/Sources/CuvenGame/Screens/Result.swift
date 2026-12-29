@@ -24,6 +24,8 @@ public final class ResultScreen: Screen {
     /// Everything that plays on the painting. In a window that is higher than wide it is smaller than the painting, so that all of it has room side by side.
     let actors = SKNode()
     private var pier: SKSpriteNode!
+    /// The post with the numbers has dropped into the water, or is on its way: a new window does not bring it back.
+    var isCleared = false
     /// Size of the gull: as planned, or a little smaller below a paper that hangs low.
     private(set) var gullSize: CGFloat = 0.84
     let gull = FeastGull(), post = SKNode(), card = StoryCard(), choice = ToppingChoice(), glass = WetGlass()
@@ -134,7 +136,7 @@ public final class ResultScreen: Screen {
     public override func layout() {
         plan = ResultPlan(window, story, isLatin: services.language == .en); let p = plan!, w = window
         backdrop.layout(w); actors.setScale(p.zoom); actors.position = CGPoint(x: 0, y: 540 * (p.zoom - 1)); fx.unit = max(0.4, p.unit); fx.layout(w); rain.unit = fx.unit; rain.layout(w)
-        pier.position = p.pier; dancer?.node.position = p.winner; dancer?.node.setScale(p.winnerScale); soaked?.node.position = p.wreck; post.position = p.post; post.setScale(p.boards); ribbon.node.position = p.ribbon; ribbon.node.setScale(p.ribbonScale)
+        pier.position = p.pier; dancer?.node.position = p.winner; dancer?.node.setScale(p.winnerScale); soaked?.node.position = p.wreck; post.position = p.post; post.setScale(p.boards); if isCleared { post.removeAllActions(); post.isHidden = true }; ribbon.node.position = p.ribbon; ribbon.node.setScale(p.ribbonScale)
         prize.setScale(0.62 / p.boards)
         for (i, r) in rows.enumerated() { r.node.position.y = -p.rows[i] }; duel.forEach { $0.sink = p.sink; $0.zoom = p.bust }; for (i, s) in sparks.enumerated() { s.position = p.sparks[i]; s.setScale(0.42); s.xScale = i == 0 ? 0.42 : -0.42 }
         func set(_ k: String, _ at: CGPoint, from: CGPoint, scale: CGFloat = 1, tilt: CGFloat = 0) { guard let q = props[k] else { return }; q.home = at; q.outside = from; q.scale = scale; q.tilt = tilt }

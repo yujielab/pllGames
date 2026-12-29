@@ -201,7 +201,7 @@ extension ResultScreen {
 
     /// The post with the numbers drops into the water and the gull takes off, so that the word for the next match has the middle to itself.
     func clearStage() {
-        glass.wipe(); gull.flee(); sound("gull_flap", 0.8, 1.2)
+        isCleared = true; glass.wipe(); gull.flee(); sound("gull_flap", 0.8, 1.2)
         post.run(calm ? .fadeOut(withDuration: 0.25) : .sequence([SKAction.moveBy(x: 0, y: 40, duration: 0.09).eased(Ease.out), SKAction.moveBy(x: 0, y: -1100, duration: 0.42).eased(Ease.into), .hide()]))
     }
 
