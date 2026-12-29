@@ -1,2 +1,2 @@
 # A changed line here makes a new .ipa (see workflows/ipa.yml).
-29 December 13:49: everything that is written over the match follows a phone that is folded, too; the file has a name of its own, so that anybody may sign it
+29 December 22:41: the picture goes with the device in a match, too, and everything that is under way goes along: words, gloves, stars, burgers; the numbers in the help keep their size
