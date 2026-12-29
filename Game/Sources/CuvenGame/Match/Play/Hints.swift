@@ -37,20 +37,26 @@ enum Hint: String, CaseIterable {
         case .toss: Self.ruined
         }
     }
+    /// About a prank that is on its way or has landed: nothing else is said while one is on.
+    var isWarning: Bool { [.gull, .ink, .wave, .fish].contains(self) }
     init(_ p: Prank) { self = switch p { case .gull: .gull; case .ink: .ink; case .wave: .wave; case .fish: .fish } }
 }
 
 /// Watches a match and lets my own cook say the right hint at the right moment. It leaves in the moment in which it is obeyed.
+/// None opens while something big is written over the bay, and none flashes: it opens only if there is time to read it, and obeyed at once it still stands that long, unless something big comes.
 /// In the first matches it also helps whoever stands still: first the sun of the lesson shines behind the next thing, then the glove shows what to do.
 final class Hints {
     let speech: Speech, hand = ShowingHand()
     private let table: Table, flow: Flow
     private var current: Hint?
+    /// Seconds that the words have been standing there, whether they have done their work, and the shortest time in which they can be read.
+    private var age = 0.0, isObeyed = false
+    private static let glance = 0.8
     /// What the words of the glove are about, as long as they stand there.
     private var told: Place?
     /// How long something has been needed.
     private var waits: [Hint: Double] = [:]
-    /// Comes when the other sentence has been read, and so many seconds from now at the earliest; how often it was explained that a crate wants to be held.
+    /// Comes as soon as there is nothing else to read, and so many seconds from now at the earliest; how often it was explained that a crate wants to be held.
     private var later: (hint: Hint, wait: Double)?, taps = 0
     /// Seconds without a useful touch, and whether my cook has said what is missing.
     private var stuck = 0.0, hasAsked = false, asked: Place?
@@ -64,14 +70,15 @@ final class Hints {
     init(_ t: Table, _ f: Flow) { table = t; flow = f; speech = Speech(t, .me) }
 
     private func isNew(_ h: Hint) -> Bool { !flow.profile.hints.contains(h.rawValue) }
-    private func show(_ h: Hint, onlyOnce: Bool = true) {
+    private func wish(_ h: Hint, after s: Double = 0) { if isNew(h) { later = (h, s) } }
+    private func show(_ h: Hint) {
         guard isNew(h) else { return }
-        if onlyOnce { flow.profile.hints.insert(h.rawValue) }
+        if h != .keep { flow.profile.hints.insert(h.rawValue) }                                            // that one may have to be said again
         say(h.text(tapsTwice: flow.profile.tapsTwice), for: h == .ink ? 6 : 4, isAside: h == .gull || h == .fish); current = h
         speech.node.zPosition = [.gull, .fish, .wave].contains(h) ? MatchScreen.overBoards : MatchScreen.overAll               // the animal he warns of flies in front of his words
     }
     private func say(_ p: Phrase, for seconds: Double = 4, isAside: Bool = false) {
-        current = nil; told = nil; _ = table.spot.take(.order, for: seconds) { [weak self] in self?.stop() }; speech.say(p, for: seconds, isAside: isAside)
+        current = nil; told = nil; age = 0; isObeyed = false; _ = table.spot.take(.order, for: seconds) { [weak self] in self?.stop() }; speech.say(p, for: seconds, isAside: isAside)
     }
     /// For pictures: says this one now.
     func debug(_ name: String) { if let h = Hint(rawValue: name) { flow.profile.hints.remove(name); isPosing = true; show(h) } }
@@ -79,31 +86,31 @@ final class Hints {
     /// The player has done it: he knows.
     func knows(_ h: Hint) {
         if isNew(h) { flow.profile.hints.insert(h.rawValue) }
-        if current == h { leave() }
+        if current == h { isObeyed = true }
     }
     private func leave() { table.spot.leave(.order); stop() }
-    private func stop() { current = nil; told = nil; speech.hush() }
+    private func stop() { current = nil; told = nil; isObeyed = false; speech.hush() }
     /// A prank has taken off over there: its flight is time enough to read. When it strikes, the call of the prank itself takes over. The ink has nothing to say before there is a blot.
-    func comes(_ p: Prank) { if p != .ink { show(Hint(p)) } }
-    func strikes() { if table.defence?.kind == .ink { show(.ink) } }
+    func comes(_ p: Prank) { if p != .ink, isNew(Hint(p)) { leave(); wish(Hint(p)) } }
+    func strikes() { if table.defence?.kind == .ink { wish(.ink) } }
     /// Two pranks have met: nobody would guess that it can be done on purpose.
-    func crashed() { if isNew(.shield) { later = (.shield, 1.1) } }                                  // the bang has the stage first
+    func crashed() { wish(.shield, after: 0.6) }                                                     // by then the word for it stands there, and has the stage first
     /// The big sign comes down into the bay: what can wait gives way to it.
     func yields() { if let c = current, [.shield, .flame, .undo].contains(c) { leave() } }
     /// The third superb burger in a row has turned the fire blue; the word for the burger comes first.
-    func served() { if table.streak.me == 3 { later = (.flame, 1.6) } }
+    func served() { if table.streak.me == 3 { wish(.flame, after: 1.6) } }
     func hears(_ e: Kitchen.Event) {
         switch e { case .star, .smoking, .burnt, .cleared, .hopped, .stolen, .slipped: return; default: stuck = 0; hasAsked = false; hand.hide() }          // no finger has done these
         switch e {
         case .pressed: knows(.smash)
         case .flipped: knows(.flip)
         case .lifted(_, let b, _):
-            knows(.lift); if table.kitchen.isRuined(b), table.defence == nil { if current == nil { show(.toss) } else { later = (.toss, 0) } }
+            knows(.lift); if table.kitchen.isRuined(b), table.defence == nil { wish(.toss) }
         case .binned: knows(.toss)
         case .landed(_, let f, .neat, _) where f != .patty, .landed(_, let f, .fine, _) where f != .patty: for h in [Hint.hold, .drop, .keep] { knows(h) }
-        case .landed(_, let f, .crooked, _) where f != .patty: if taps < 3, table.defence == nil, isNew(.keep) { taps += 1; show(.keep, onlyOnce: false); stuck = Self.glove; hasAsked = true }
+        case .landed(_, let f, .crooked, _) where f != .patty: if taps < 3, table.defence == nil, isNew(.keep) { taps += 1; wish(.keep); stuck = Self.glove; hasAsked = true }
         case .sauced: knows(.hold)
-        case .wrong: if table.defence == nil { if current == nil { show(.undo) } else { later = (.undo, 0) } }                // one thing after the other
+        case .wrong: if table.defence == nil { wish(.undo) }
         default: break
         }
     }
@@ -134,27 +141,33 @@ final class Hints {
         default: missing == p
         }
     }
-    func update(_ dt: Double, isRunning: Bool) {
+    /// A prank takes the stage 0.7 seconds before it is here: what warns of it has to be read by then.
+    private func hasTime(_ h: Hint) -> Bool { guard h.isWarning, h != .ink, let d = table.defence else { return true }; return -d.age - 0.7 > Self.glance }
+    /// `quiet` = seconds until the clock brings the next big word.
+    func update(_ dt: Double, isRunning: Bool, quiet: Double) {
         let isRunning = isRunning && !table.isOver; speech.update(dt); table.words = speech.frame; if !speech.isOpen { current = nil; told = nil }
         if table.isOver { if speech.isOpen { leave() }; hand.hide() }
-        if !isPosing, let c = current, !isOpen(c) { leave() }
-        if let t = told, !isOpen(t) { leave() }
-        help(isRunning ? dt : 0, hand: dt)
+        if !isPosing, let c = current, !isOpen(c) { isObeyed = true }
+        if let t = told, !isOpen(t) { isObeyed = true }
+        age += dt; if isObeyed, age > Self.glance || table.hasNews { leave() }
+        let mayTalk = isRunning && !table.hasNews && quiet > Self.glance
+        help(isRunning ? dt : 0, hand: dt, mayTalk: mayTalk)
         if let l = later { later = (l.hint, l.wait - dt) }
-        guard isRunning, current == nil, table.defence == nil, dt > 0 else { return }
+        guard mayTalk, current == nil, told == nil || age > Self.glance, dt > 0 else { return }
+        if let l = later, l.wait <= 0, l.hint.isWarning || table.defence == nil { later = nil; if isOpen(l.hint), hasTime(l.hint) { return show(l.hint) } }
+        guard table.defence == nil else { return }
         let k = table.kitchen
-        if let l = later, l.wait <= 0 { later = nil; if isOpen(l.hint) { return show(l.hint) } }
         func watch(_ h: Hint, for seconds: Double, _ fits: Bool = true) {
             guard isNew(h), current == nil else { return }
             waits[h] = isOpen(h) && fits ? (waits[h] ?? 0) + dt : 0; if waits[h] ?? 0 > seconds { show(h) }
         }
-        func fits(_ p: Place?) -> Bool { asked == nil || asked == p }                              // while the glove points at one thing nobody talks about another
+        func fits(_ p: Place?) -> Bool { told == nil && (asked == nil || asked == p) }             // while the glove points at one thing nobody talks about another, or says the same again
         watch(.flip, for: 0.2)
         watch(.lift, for: 0.1)
-        watch(.drop, for: 0.1, k.load?.stage == .hanging && k.load?.food.isSauce == false)
+        watch(.drop, for: 0.9, k.load?.stage == .hanging && k.load?.food.isSauce == false)
         watch(.hold, for: 2.5, fits(k.wanted.map(Place.crate)))
         watch(.smash, for: 2.5, fits(.spot(0)))
-        watch(.bell, for: 2)
+        watch(.bell, for: 2, fits(.bell))
         watch(.send, for: 4)
     }
 
@@ -169,13 +182,13 @@ final class Hints {
         return f != .patty ? .crate(f) : k.tray.isEmpty && k.spots.allSatisfy({ $0 == nil }) ? .spot(0) : nil
     }
     /// `step` = time for the glove: it also goes away when nothing is counted any more, after the last bell or a knock-out.
-    private func help(_ dt: Double, hand step: Double) {
+    private func help(_ dt: Double, hand step: Double, mayTalk: Bool) {
         let p = flow.profile.matches < Self.beginner ? missing : nil
         if p != asked { if p == nil || stuck < Self.glove { stuck = 0; hasAsked = false }; asked = p; hand.hide() }
         stuck += dt; table.help = p != nil && stuck > Self.sun ? p : nil
         if let p, stuck > Self.glove, dt > 0 {
             if case .crate = p { hand.show(flow.profile.tapsTwice ? .tap : .hold) } else { hand.show(.tap) }
-            if !hasAsked, !speech.isOpen { hasAsked = true; say(words(p)); told = p; speech.node.zPosition = MatchScreen.overAll }
+            if !hasAsked, !speech.isOpen, mayTalk { hasAsked = true; say(words(p)); told = p; speech.node.zPosition = MatchScreen.overAll }
         }
         let at = p.map(table.point) ?? hand.node.position
         hand.update(step, at: at, in: table.window, scale: table.fx.unit * 0.86, isCalm: table.isCalm)

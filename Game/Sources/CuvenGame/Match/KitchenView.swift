@@ -123,7 +123,8 @@ public final class KitchenView: MatchPart {
     /// The patty is ready. On the patient griddle of a beginner it says so again and again: from the second time on more and more softly, so that it invites and does not nag.
     /// Two phones on one table ring at different pitches: nobody turns his meat because of the other's ting.
     private func call(_ i: Int, _ side: Int) {
-        let n = griddle.spots[i].call(); voice.play(side == 1 ? "cue_flip" : "cue_done", max(0.25, pow(0.7, Double(n))), rate: table.pitch, vary: 0.01, at: .spot(i)); if n == 0 { voice.feel(.star) }
+        let n = griddle.spots[i].call(), isSpoiled = griddle.spots[i].isSpoiled
+        voice.play(side == 1 ? "cue_flip" : "cue_done", max(0.25, pow(0.7, Double(n))) * (isSpoiled ? 0.45 : 1), rate: table.pitch, vary: 0.01, at: .spot(i)); if n == 0 { voice.feel(isSpoiled ? .soft : .star) }
     }
     private func touch(_ p: Place, _ on: Bool) {
         switch p {

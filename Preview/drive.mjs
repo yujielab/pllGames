@@ -10,6 +10,8 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 /** Windows of real devices: width, height, then safe area top, left, bottom, right. */
 export const DEVICES = {
   duo: [951, 669, 0, 0, 34, 84], duoc: [678, 466, 0, 0, 21, 84], iphone: [852, 393, 0, 59, 21, 59], se: [667, 375, 0, 0, 0, 0], max: [956, 440, 0, 62, 21, 62], ipad: [1180, 820, 0, 0, 20, 0], mini: [1133, 744, 0, 0, 20, 0], pro13: [1376, 1032, 0, 0, 20, 0], upright: [820, 1180, 24, 0, 20, 0], half: [582, 820, 0, 0, 20, 0],
+  // held the other way round: the camera of the Duo on the left; an iPad whose window shows its three buttons
+  duol: [951, 669, 0, 84, 34, 0], duocl: [678, 466, 0, 84, 21, 0], padbar: [1180, 820, 50, 0, 20, 0],
 }
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf', '.wav': 'audio/wav', '.flac': 'audio/flac', '.m4a': 'audio/mp4' }
 

@@ -21,35 +21,39 @@ final class ServedCard {
         switch n { case ...1: Say.Match.superb; case 2: Phrase("绝了！", "Amazing!"); case 3: Phrase("香哭了！", "Mouth-watering!"); case 6: Phrase("鲜掉眉毛！", "Eye-popping!"); default: Phrase("连着 \(n) 个！", "\(n) in a row!") }
     }
 
-    func show(_ s: Kitchen.Served, plan p: HudPlan, name reach: CGFloat, in t: Table) {
+    /// `signs` = the name plates that hang up there too.
+    func show(_ s: Kitchen.Served, plan p: HudPlan, beside signs: [CGRect], in t: Table) {
         clear()
         let (praise, look): (Phrase, Effects.Shout) = switch s.grade { case .superb: (Self.praise(t.streak.me), .great); case .good: (s.quality < 85 ? Self.passable : Say.Match.good, .good); case .fair: (Say.Match.fair, .good); case .oops: (Say.Match.oops, .bad) }
-        let (n, wide) = paper(s, t.kitchen.rules.quality), text = t.say(praise), high: CGFloat = 92, beside = Self.after(reach, p.praise[0], p), over = t.isLesson ? Self.trim(p.praise[1], p) : p.praise[1]
+        let (n, wide) = paper(s, t.kitchen.rules.quality), text = t.say(praise), high: CGFloat = 92, most: CGFloat = p.isRegular ? 0.64 : 0.4, signs = t.isLesson ? signs + [Self.skip(p)] : signs
         // beside his shop or beside the bar, and the slip may also hang beside the bar when the word stands beside the shop: the largest word wins
-        var best: (word: Praise, room: CGRect, shelf: CGRect, unit: CGFloat)?
-        for (room, shelf) in [(beside, beside), (beside, over), (over, over)] {
-            let u = min(p.isRegular ? 0.64 : 0.4, shelf.width / (wide + 8)), w = Praise(text, look, in: CGSize(width: room.width, height: min(room.maxY, shelf.maxY - high * u - 2) - room.minY), unit: t.fx.unit); if w.scale > (best?.word.scale ?? 0) * 1.02 { best = (w, room, shelf, u) }
+        var best: (word: Praise, place: CGRect, shelf: CGRect)?
+        for (room, shelf) in [(p.praise[0], p.praise[0]), (p.praise[0], p.praise[1]), (p.praise[1], p.praise[1])] {
+            let left = min(room.maxY, shelf.maxY - high * most - 3) - room.minY; guard left > 0 else { continue }
+            let place = Self.rest(of: CGRect(x: room.minX, y: room.minY, width: room.width, height: left), signs)
+            if let w = Praise(text, look, in: place.size, unit: t.fx.unit), w.scale > (best?.word.scale ?? 0) * 1.02 { best = (w, place, shelf) }
         }
-        guard let (w, room, shelf, u) = best else { return }
-        unit = u; age = 0; card = n; let at = CGPoint(x: min(max(p.bell.x, room.minX + w.width / 2), room.maxX - w.width / 2), y: room.minY + w.below), half = wide * u / 2 + 3
-        n.position = CGPoint(x: min(max(at.x, shelf.minX + half), shelf.maxX - half), y: at.y + w.above + 2 + high * u / 2); n.zPosition = 5; n.isHidden = true; node.addChild(n)
-        guard !t.fx.shouts.isOrdering else { return }                                                    // somebody has to do something at once: that word goes first
+        let place = best?.place ?? p.praise[1], shelf = best?.shelf ?? p.praise[1], half = (best?.word.width ?? 0) / 2, at = CGPoint(x: min(max(p.bell.x, place.minX + half), place.maxX - half), y: place.minY + (best?.word.down ?? 0)), top = at.y + (best?.word.up ?? 0) + 2
+        let lane = Self.rest(of: CGRect(x: shelf.minX, y: top, width: shelf.width, height: high * most), signs, isRow: true); unit = min(most, max(40, lane.width - 6) / wide); age = 0; card = n
+        n.position = CGPoint(x: min(max(at.x, lane.minX + wide * unit / 2 + 3), lane.maxX - wide * unit / 2 - 3), y: top + high * unit / 2); n.zPosition = 5; n.isHidden = true; node.addChild(n)
+        guard let w = best?.word, !t.fx.shouts.isOrdering else { return }                                 // somebody has to do something at once: that word goes first
         word = w; w.node.position = at; node.addChild(w.node); if look == .great, !t.isCalm { t.fx.burst(.stars, at: at, power: 1.2, inFront: true) }
+    }
+    /// What is left of a place beside the signs that hang in it: the largest piece. `isRow` = it keeps its height.
+    private static func rest(of place: CGRect, _ signs: [CGRect], isRow: Bool = false) -> CGRect {
+        signs.reduce(place) { r, sign in
+            let s = sign.insetBy(dx: -4, dy: -2); guard s.intersects(r) else { return r }
+            let sides = [CGRect(x: r.minX, y: r.minY, width: max(0, s.minX - r.minX), height: r.height), CGRect(x: s.maxX, y: r.minY, width: max(0, r.maxX - s.maxX), height: r.height)], under = CGRect(x: r.minX, y: r.minY, width: r.width, height: max(0, s.minY - r.minY))
+            return (isRow ? sides : sides + [under]).max { $0.width * $0.height < $1.width * $1.height } ?? r
+        }
+    }
+    /// In the lesson the sign "Skip" hangs in the upper corner.
+    private static func skip(_ p: HudPlan) -> CGRect {
+        let w = p.window, g: CGFloat = p.isRegular ? 1.2 : 1, m = w.point(p.side < 0 ? w.free.minX + 48 * g : w.free.maxX - 48 * g, w.free.minY + 27 * g); return CGRect(x: m.x - 45 * g, y: m.y - 24 * g, width: 90 * g, height: 48 * g)
     }
 
     // MARK: The slip
 
-    /// A long name reaches further than his shop: the word begins behind it.
-    private static func after(_ reach: CGFloat, _ r: CGRect, _ p: HudPlan) -> CGRect {
-        let end = p.portholes[1].at.x + p.side * (reach + 5); guard p.side > 0 ? end > r.minX : end < r.maxX, r.width > 130 else { return r }
-        return p.side > 0 ? CGRect(x: end, y: r.minY, width: max(110, r.maxX - end), height: r.height) : CGRect(x: r.minX, y: r.minY, width: max(110, end - r.minX), height: r.height)
-    }
-    /// In the lesson the sign "Skip" hangs in the upper corner: word and slip end in front of it.
-    private static func trim(_ r: CGRect, _ p: HudPlan) -> CGRect {
-        let w = p.window, wide: CGFloat = p.isRegular ? 116 : 96
-        if p.side < 0 { let x = max(r.minX, w.free.minX + wide); return CGRect(x: x, y: r.minY, width: max(40, r.maxX - x), height: r.height) }
-        return CGRect(x: r.minX, y: r.minY, width: max(40, min(r.maxX, w.free.maxX - wide) - r.minX), height: r.height)
-    }
     /// What was not right with one layer. `share` = how much of its own points it has lost, 0...1: from half of them on it was bad.
     private struct Fault { let picture: Sprite, label: Sprite?, share: Double, cost: Double }
     private static func faults(_ s: Kitchen.Served, _ q: Rules.Quality) -> [Fault] {

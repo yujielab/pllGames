@@ -60,6 +60,12 @@ final class RoomCourse: Course {
     private var rules: Rules { table.kitchen.rules }
     private var now: Int { Int(table.clock * 1000) }
     var isRunning: Bool { table.clock > 0 && table.clock < length && result == nil }
+    /// Seconds until the clock brings the next big word: golden order announced and called, high tide, end of the pranks, last bell.
+    private var quiet: Double {
+        guard let g = client.room?.g else { return 0 }
+        let next = [g.gold.at - rules.golden.notice, g.gold.at, rules.match.highTide, g.dur].filter { $0 > now }.min() ?? now
+        return !table.arePranksOver && Referee.impact(at: now + 1000, last: nil, rules) == nil ? 0 : Double(next - now) / 1000
+    }
     /// The room's tide belongs to seat 0, mine is seen from my shop.
     private func mine(_ tide: Int) -> Double { Double(seat == 0 ? tide : -tide) / Double(Referee.full) }
     private func side(_ s: Int) -> Side { s == seat ? .me : .rival }
@@ -85,7 +91,7 @@ final class RoomCourse: Course {
     // MARK: Once per frame
 
     func update(_ dt: Double) {
-        hints?.update(dt, isRunning: isRunning)
+        hints?.update(dt, isRunning: isRunning, quiet: quiet)
         guard result == nil else { return leaveSoon(dt) }
         if case .closed(let why) = client.state { return close(why) }
         readClock(dt); tellTime()

@@ -37,7 +37,7 @@ final class WaveTrip: Caper {
     }
     /// It jumps up at my edge and gets smaller and smaller; at his window it rears up until its crest stands over his cap, hangs there, and falls when it is decided.
     private func roll(_ t: Double, _ k: Double, _ sill: CGPoint) {
-        let w = s.table.window, wide = max(s.unit, w.width / 1640), p = Ease.clamp(1 + t / s.flight()), g = s.glide(p), unit = Double(wide * Scenery.crest)
+        let w = s.table.window, wide = s.broad, p = Ease.clamp(1 + t / s.flight()), g = s.glide(p), unit = Double(wide * Scenery.crest)
         let away = s.isCalm ? g.way : Ease.ramp(p, 0.1, 1) * (0.35 + 0.65 * Ease.out(Ease.ramp(p, 0.1, 1))), up = s.isCalm ? 1 : Ease.back(Ease.clamp(p / 0.17), 1.6), window = Double(s.table.kitchen.rules.pranks.wave.window) / 1000
         let rears = Ease.back(Ease.ramp(t, window - 0.5, window - 0.2), 1.4), falls = Ease.into(Ease.ramp(k, 0, 0.12)), tremble = t > window - 0.2 ? 0.03 * sin(t * 40) * s.swing : 0, big = 0.3 + (s.isCalm ? 0.18 : 0.18 * rears)
         crest.isHidden = k > 0.14; crest.alpha = g.veil

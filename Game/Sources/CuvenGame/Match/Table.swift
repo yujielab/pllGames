@@ -114,6 +114,8 @@ public final class Table {
     public var speaker: Side?
     /// Where the words of my own cook hang, in window points: the wave does not put its face behind them.
     public var words: CGRect?
+    /// Something big is written over the bay: golden sign, high tide, end of the pranks, crash, the word at the beginning. Nobody explains anything beside it.
+    public internal(set) var hasNews = false
     /// My griddle, crane and board.
     public var kitchen = Kitchen()
     /// Places on the griddle with a finger resting on them: no gull takes that patty.

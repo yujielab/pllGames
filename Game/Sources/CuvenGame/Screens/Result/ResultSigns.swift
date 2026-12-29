@@ -83,7 +83,7 @@ final class TallyTicket {
         let colon = Lettering(":", size: 66, color: Palette.navy, face: .digit)
         for (l, x) in [(digits[0], -86.0), (colon, -44), (digits[1], -2)] { l.node.position = CGPoint(x: x, y: l === colon ? -8 : -20); node.addChild(l.node) }
         // our two heads, looking at each other
-        for (c, side) in zip(cooks, [-1.0, 1]) { let n = c.looks.happy.node(at: CGPoint(x: -44 + side * 113, y: -28), scale: 0.72); if c.looks.looksRight == (side > 0) { n.xScale *= -1 }; node.addChild(n) }
+        for (c, side) in zip(cooks, [-1.0, 1]) { let n = c.badge.happy.node(at: CGPoint(x: -44 + side * 113, y: -28), scale: 0.72); if c.looks.looksRight == (side > 0) { n.xScale *= -1 }; node.addChild(n) }
         node.children.dropFirst().forEach { $0.zPosition = 1 }
     }
     /// The new number is stamped on.

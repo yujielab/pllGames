@@ -46,7 +46,7 @@ public final class MatchScreen: Screen {
 
     public override func update(_ real: Double) {
         let dt = table.isPaused ? 0 : real
-        course.update(dt)
+        table.hasNews = hud.hasNews || table.fx.shouts.hasNews; course.update(dt)
         hands.isOpen = course.isRunning
         if course.isRunning { table.kitchen.step(min(dt, table.clock)); if table.kitchen.isRingDue { ring() } }                        // rung in the last moment of the stars
         hands.update(dt); defend(dt); flush(); table.spot.update(CGFloat(dt))

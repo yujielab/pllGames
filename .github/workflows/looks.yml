@@ -37,7 +37,9 @@ jobs:
           echo "films=$(grep -v '^#' .github/looks.txt | awk '$1 == "films" { $1 = ""; print substr($0, 2) }' | jq -Rnc '[inputs | { args: . }]')" >> "$GITHUB_OUTPUT"
           echo "safari=$(grep -v '^#' .github/looks.txt | awk '$1 == "safari" { l = $NF; $1 = ""; $NF = ""; sub(/^ +/, ""); sub(/ +$/, ""); print l "|" $0 }' | jq -Rnc '[inputs | split("|") | { lang: .[0], device: .[1] }]')" >> "$GITHUB_OUTPUT"
           echo "matches=$(grep -v '^#' .github/looks.txt | awk '$1 == "matches" { $1 = ""; print substr($0, 2) }' | jq -Rnc '[inputs | { args: . }]')" >> "$GITHUB_OUTPUT"
+          echo "trailer=$(grep '^trailer' .github/looks.txt | head -1 | cut -c9-)" >> "$GITHUB_OUTPUT"
     outputs:
+      trailer: ${{ steps.plan.outputs.trailer }}
       pictures: ${{ steps.plan.outputs.pictures }}
       matches: ${{ steps.plan.outputs.matches }}
       phones: ${{ steps.plan.outputs.phones }}
@@ -125,6 +127,21 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'films-${{ strategy.job-index }}', path: films, retention-days: 7, compression-level: 1 }
+  trailer:
+    name: The film of a match between two friends
+    needs: game
+    if: needs.game.outputs.trailer != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *code
+      - *tools
+      - *download
+      - *ffmpeg
+      - run: cd Server && npm ci --no-audit --no-fund
+      - run: mkdir trailer; node Preview/trailer.mjs trailer/match.mp4 ${{ needs.game.outputs.trailer }}; ls -la trailer
+      - uses: actions/upload-artifact@v4
+        with: { name: trailer, path: trailer, retention-days: 7, compression-level: 0 }
   site:
     name: Pack the browser version
     needs: game

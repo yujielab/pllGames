@@ -86,8 +86,13 @@ public final class LastLaughs: MatchPart {
         guard !table.isLesson, isEnd || !isOver && (table.defence.map { $0.kind == .ink || $0.outcome != nil } ?? true) && table.spot.take(.topper, for: CGFloat(g.length), cut: { [weak self] in self?.cut() }) else { return false }
         clear(); node.addChild(g.node); behind.addChild(g.behind); if let w = g.words { g.node.addChild(w.node) }
         turn = (g, Beat(0), nil)
-        if table.isCalm { g.still(); g.words?.pop(calm: true); show(0) } else { g.play(Beat(0)) }
+        if table.isCalm { g.still(); hushing(g) { g.words?.pop(calm: true) }; show(0) } else { g.play(Beat(0)) }
         return true
+    }
+    /// As long as the other cook holds a full float it may come in the next moment, and words that vanish again at once are only a flicker. Whoever opens his mouth then plays on without them.
+    private func hushing(_ g: any Gag, _ act: () -> Void) {
+        let wasOpen = g.words?.isOpen ?? false; act()
+        if !wasOpen, let w = g.words, w.isOpen, !isOver, !table.arePranksOver, table.rivalFloats > 0 { w.node.isHidden = true }
     }
     private func forget() { next?.gag?.leave(); next = nil }
     private func cut() { if turn != nil, turn?.left == nil { turn?.left = Self.exit } }
@@ -101,7 +106,7 @@ public final class LastLaughs: MatchPart {
         }
         guard var t = turn else { visit(dt); return }
         t.beat.step(dt); if let l = t.left { t.left = l - dt }; turn = t; let now = t.beat.now
-        if !table.isCalm { t.gag.play(t.beat) } else if now > t.gag.length - 0.2 { t.gag.words?.hide(calm: true) }
+        if !table.isCalm { hushing(t.gag) { t.gag.play(t.beat) } } else if now > t.gag.length - 0.2 { t.gag.words?.hide(calm: true) }
         let isOver = t.left.map { $0 <= 0 } ?? (now >= (table.isCalm ? t.gag.length : t.gag.end)); if isOver { clear(); return }
         if let l = t.left { show(l / Self.exit) } else if table.isCalm { show(min(Ease.ramp(now, 0, 0.2), 1 - Ease.ramp(now, t.gag.length - 0.2, t.gag.length))) }
     }

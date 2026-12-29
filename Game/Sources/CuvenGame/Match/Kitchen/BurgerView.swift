@@ -47,7 +47,7 @@ final class BurgerView {
     private func listen() { tower.bursts = { [unowned self] y in cue(.yolk(CGPoint(x: home.x, y: home.y + (stand.position.y + (y + 14) * size.value) * unit))) } }
     func layout(_ p: KitchenPlan) { aside.layout(p); home = p.board.at; unit = p.board.unit; side = p.side; box = p.burgerRoom; room = p.hookRoom; node.position = home; node.setScale(unit) }
 
-    func cast(_ s: KitchenShades) { s.add(.board, of: board); s.add(.napkin, of: aside.paper, far: 0.5) }
+    func cast(_ s: KitchenShades) { s.add(.board, of: board); s.add(.sideShelf, of: aside.shelf); s.add(.layerPatty, of: aside.bulk) }
 
     // MARK: What others need to know
 

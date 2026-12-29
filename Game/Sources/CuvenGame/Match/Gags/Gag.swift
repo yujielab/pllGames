@@ -48,12 +48,13 @@ extension Scenery {
     /// The outer end of the free sky over that part of my counter.
     var pierEnd: CGFloat { let l = table.layout, w = table.window; return out < 0 ? w.free.maxX : isTight ? CGFloat(l.bell.midX + 0.3 * l.bell.w) : w.free.minX }
 
-    /// So long he stands there after he has spoken: until the line is found and read (17 letters or 7 Chinese signs a second, as in subtitles for children). The balloon stays a little longer than he does.
+    /// So long he stands there after he has spoken: until the line is found and read (17 letters or 7 Chinese signs a second, as in subtitles for children).
     func hold(_ p: Phrase) -> Double {
         let t = table.say(p), isChinese = t.unicodeScalars.contains { $0.value > 0x2E80 }
-        return max(0.7, 0.35 + Double(t.count) / (isChinese ? 7 : 17) - Self.linger)
+        return max(0.92, 0.35 + Double(t.count) / (isChinese ? 7 : 17)) - Self.linger
     }
-    static let linger = 0.22
+    /// His balloon closes as soon as he moves off: no words stay behind in the empty air.
+    static let linger = 0.02
     /// The face of whoever speaks, in the window. `x` and `y` in units of his drawing, which looks to the left; `looks` = 1 when he looks to the right.
     func face(_ x: ClosedRange<CGFloat>, _ y: ClosedRange<CGFloat>, at p: CGPoint, _ size: CGFloat, looks: CGFloat) -> CGRect {
         let a = p.x - x.lowerBound * size * looks, b = p.x - x.upperBound * size * looks

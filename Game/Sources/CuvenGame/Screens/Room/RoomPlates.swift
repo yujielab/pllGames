@@ -31,6 +31,7 @@ final class RoomPlate {
         let mine = side == .me; ducks = PlateDucks(side, label: mine ? services.say(RoomWords.duck) : ""); ducks.button.position.y = 46
         board = Slices(mine ? .plateMine : .plateHis, base: CGSize(width: 190, height: 88)); plate.addChild(board)
         words = Lettering(services.say(mine ? Say.Room.me : Say.Room.friend), size: 48, color: Palette.foam, face: .hand, outline: (mine ? Palette.tealDeep : Palette.navy, 5), maxWidth: 130); words.node.zPosition = 1; words.node.position.y = 3; plate.addChild(words.node)
+        board.resize(width: max(200, words.width + 100))                                                   // the word never touches the two screws. Not 190: at its own size SpriteKit draws the ends too wide
         let paper = Slices.card(width: 480, height: 196), frame = Sprite.stampReady.node(z: 1); paper.setScale(0.5)
         green = Lettering(services.say(Say.Room.ready), size: 46, color: Palette.hex(0x17783F), face: .hand, maxWidth: 176); green.node.zPosition = 2
         for n in [paper, frame, green.node] as [SKNode] { stamp.addChild(n) }; stamp.isHidden = true

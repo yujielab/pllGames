@@ -9,6 +9,8 @@ final class FireWord {
     private var word: SKNode?, isDown = false, squash = Spring(0, frequency: 3.4, damping: 0.24)
     private static let lands = 0.55, falls = 0.11, stays = 0.4, leaves = 0.15
 
+    /// It stands there, or will in a moment.
+    var isUp: Bool { word != nil }
     /// Hung up before the curtain opens; later there is no time for it. `clock` = seconds since the start.
     func layout(_ p: HudPlan, _ s: Sprite, clock: Double) {
         word?.removeFromParent(); word = nil; guard clock < 0 else { return }

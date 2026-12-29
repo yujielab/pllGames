@@ -59,15 +59,20 @@ while IFS='|' read -r shot args wait most; do
   fi
   # Which groups of pictures were loaded, with the milliseconds since the start; LATE = asked for in the middle of the game although no list names them.
   echo "  loaded: $(grep -a '^LOAD' "$said" 2>/dev/null | cut -d' ' -f2- | tr '\r\n' '  ')"; grep -a '^LATE' "$said" 2>/dev/null | sed 's/^/  /'
+  # Where the upper row begins below the window buttons of an iPad, as the system said it when the window had come to rest; and whether the picture is held during a match.
+  grep -a '^ROW the system' "$said" 2>/dev/null | head -3 | sed 's/^/  /'; row=$(grep -a '^ROW.*begins at' "$said" 2>/dev/null | tail -1 | tr -d '\r'); [ "$short" = ipad ] && { echo "  ${row:-ROW never told}"; echo "$shot: $(echo "$row" | sed -E 's/.*(begins at [0-9.]+).*/\1/')" >> "shots/rows$1.txt"; }
+  grep -a '^HOLD' "$said" 2>/dev/null | uniq | head -4 | sed 's/^/  /'
   [ "${now:-0}" -gt "${most:-9999}" ] && heavy+="$line, allowed are $most"$'\n'
   [ "$top" -gt "$PEAK" ] && heavy+="$shot: highest $top MB, allowed are $PEAK"$'\n'
 done
 }
 look "" < .github/screens.txt
 [ "$short" = ipad ] && limit 120 xcrun simctl install "$id" "$app" && look up < <(grep -E '^(title|roster|room|match|result)[|]' .github/screens.txt)
+# The upper row stands at the same height after every start.
+for f in shots/rows*.txt; do [ -s "$f" ] && [ "$(sed 's/.*: //' "$f" | sort -u | wc -l)" -ne 1 ] && heavy+="the upper row is not at the same height after every start: $(tr '\n' ',' < "$f")"$'\n'; done
 xcrun simctl terminate "$id" $bundle >/dev/null 2>&1; sleep 2                                  # the icon and the name below it on the home screen
 for d in "${displays[@]}"; do snap "$d" "shots/$short${d#--display=}_home.png"; done
 crash=$(find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer .github/screens.txt 2>/dev/null | head -1)
 [ -n "$crash" ] && { cp "$crash" shots/; echo "CRASHED: $crash"; head -c 3000 "$crash"; }
-ls -la shots; [ -z "$heavy" ] || printf 'TOO MUCH MEMORY, OR NOTHING TO SEE\n%s' "$heavy"
+ls -la shots; [ -z "$heavy" ] || printf 'NOT AS IT SHOULD BE\n%s' "$heavy"
 [ "$(ls shots/*.png | wc -l)" -ge 1 ] && [ -z "$crash" ] && [ -z "$heavy" ]

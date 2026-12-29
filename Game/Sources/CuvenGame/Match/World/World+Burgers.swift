@@ -13,7 +13,7 @@ extension World {
 
     /// I have rung. The kitchen shows the burger in the air.
     func bell(_ quality: Int, golden: Bool) {
-        rang = time; bite = Bite(left: KitchenView.toWater, quality: quality, isGolden: golden); let d = 0.09
+        rang = time; bite = Bite(left: KitchenView.toWater, quality: quality, isGolden: golden); let d = 0.05                    // before it leaves the board: it flies to where the open mouth is
         after(d) { [unowned self] in if bite != nil { sea.wave.expect(in: KitchenView.toWater - d) } }
     }
     func eat(_ dt: Double) {

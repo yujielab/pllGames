@@ -10,7 +10,7 @@ final class LessonCourse: Course {
     static let stack = Phrase("看单子：从下往上叠", "See the ticket? Stack it from the bottom up"), payback = Phrase("摇铃，泼回去！", "Ring the bell. Payback time!")
     // A friend is waiting in the room: the gull steals from his burger as well, over there on his phone.
     static let bored = Phrase("朋友等急了，送只海鸥过去！", "Your friend is getting bored. Send a gull!"), gone = Phrase("朋友的汉堡也没了！来真的！", "Your friend’s burger is gone, too! Now for real!")
-    static let again = Phrase("歪啦，再来一次！", "Crooked! Try once more!")
+    static let again = Phrase("歪啦，再来一次！", "Crooked! Try once more!"), slanted = Phrase("有点歪！", "A bit crooked!")
     // For players who tap twice instead of holding.
     static let tapCheese = Phrase("点一下芝士，吊车会送过去", "Tap the cheese: the crane takes it"), tapAgain = Phrase("晃到正中间，再点一下", "Tap again when it’s in the middle"), tapSauce = Phrase("点一下爪印瓶，挤满自己会停", "Tap the paw bottle. It stops by itself")
 
@@ -86,6 +86,8 @@ final class LessonCourse: Course {
         view.hand.hide(); if !keeps { view.speech.hush() }; coming = words.map { [(pause, $0)] } ?? []
         let all = Step.allCases; match.flow.client?.learn(true, step: all.firstIndex(of: s) ?? 0, of: all.count - 1)      // a friend who waits sees how far I am
     }
+    /// The ticket draws an orange line for the last layer: there are no stars for that.
+    private var isFlawed: Bool { table.kitchen.layers.last.map { table.kitchen.mark($0) == .flaw } ?? false }
     /// The house lights go up for a moment, she cheers.
     private func praise(at p: CGPoint) { match.say(.praised); table.fx.burst(.stars, at: p, inFront: true); view.shine() }
     /// Her burger, and the wave slaps over to me: that is what it is all about.
@@ -197,8 +199,8 @@ final class LessonCourse: Course {
         case .landed(_, .patty, _, _): praise(at: table.point(.burgerTop)); go(.hold, after: 0.5)
         case .undone(.cheddar) where step == .drop: go(.hold); if isCrooked, let words { isCrooked = false; coming = [(0, Self.again), (1.7, words)] }
         case .landed(_, .cheddar, .crooked, _) where retries > 0: retries -= 1; isCrooked = true; goesBack = 0.6; view.speech.hush()
-        case .landed(_, .cheddar, let how, _): if how != .crooked { praise(at: table.point(.burgerTop)) }; go(.sauce, after: 0.5)
-        case .sauced(_, _, let amount): if amount < 0.6 { table.kitchen.undo(); idle = patience } else { praise(at: table.point(.burgerTop)); go(.bell, after: 0.5) }
+        case .landed(_, .cheddar, _, _): if isFlawed { go(.sauce, after: 1.7); view.speech.say(Self.slanted) } else { praise(at: table.point(.burgerTop)); go(.sauce, after: 0.5) }
+        case .sauced(_, _, let amount): if amount < 0.6 { table.kitchen.undo(); idle = patience } else { if !isFlawed { praise(at: table.point(.burgerTop)) }; go(.bell, after: 0.5) }
         default: break
         }
     }

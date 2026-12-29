@@ -73,9 +73,9 @@ public final class TitleScreen: Screen {
         // The paper boat keeps its distance from the edge of the window, a cat's ear in the middle of the picture may not hide it either.
         logo.node.position = CGPoint(x: logoX, y: top - Double(max(14 * g, window.safe.top + 6)) / u - Logo.top * fit)
         gear.resize(50 * g); gear.position = window.point(f.maxX - 34 * g, f.minY + 34 * g)
-        // The ticket hangs to the left of the lettering; in a window without room there between the lettering and the wheel.
+        // The ticket hangs to the left of the lettering; in a window without room there between the lettering and the wheel, with its label away from the golden ball of the post.
         let free = (logoX - 400 * fit - left) * u, a = middle.x + (logoX + 385 * fit) * u, b = f.maxX - 66 * g, isAside = free < 118
-        ticket?.place(x: isAside ? (a + b) / 2 : f.minX + free / 2, width: isAside ? max(96, min(b - a - 14, 118 * g)) : max(108, min(free - 22, 118 * g)), in: window)
+        ticket?.place(x: isAside ? (a + b) / 2 : f.minX + free / 2, width: isAside ? max(96, min(b - a - 14, 118 * g)) : max(108, min(free - 22, 118 * g)), side: isAside ? -1 : 1, in: window)
     }
     /// Development only: gag <n> · question <n> · swept (without the wave) · wins <mine> <his>, then `title`.
     public override func command(_ w: [String]) {

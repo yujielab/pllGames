@@ -17,6 +17,9 @@ final class Flagpole {
     private var time: Double, drop = Faller(gravity: 900, bounce: 0.3), droop = Spring(-0.5, frequency: 2.6, damping: 0.35), slap = Spring(0, frequency: 5.5, damping: 0.16), bend = Spring(0, frequency: 6, damping: 0.13)
     private var up = Spring(0, frequency: 4.6, damping: 0.42), lit = Spring(0, frequency: 3.6, damping: 0.34), size = Spring(1, frequency: 3.4, damping: 0.4), hasStar = true
 
+    /// The first side was no good: the star lights up all the same, but it does not cheer.
+    var isQuiet = false
+
     init(seed: Double) { time = seed; for n in [rays, pole, cloth, warm, star] { node.addChild(n) }; pole.xScale = Self.size; pole.yScale = Self.high }
 
     /// The star is reached: it lights up, the cloth cracks like a whip, the pole gives.
@@ -44,8 +47,8 @@ final class Flagpole {
             n.position.y = Self.foot + drop.height; n.zRotation = -droop.value - slap.value * 0.085; n.xScale = -Self.size * (1 + long); n.yScale = Self.size * (1 - long)
         }
         let g = max(0, lit.value), beat = calm ? 0 : sin(time * 11) * Ease.clamp(g)
-        star.show(g > 0.45 ? .flagStarOn : .flagStarOff); star.isHidden = size.value < 0.03; star.setScale(max(0.01, Self.size * size.value * (1 + 0.3 * g + 0.05 * beat))); star.zRotation = calm ? 0 : 0.12 * beat + (isLate ? 0.2 : 0)
-        rays.isHidden = g < 0.04 || !hasStar; rays.alpha = Ease.clamp(g * 1.5); rays.setScale(max(0.01, Self.size * (0.45 + 0.7 * g) * (1 + 0.06 * beat))); rays.zRotation = calm ? 0 : -time * 0.7
+        star.show(g > 0.45 ? .flagStarOn : .flagStarOff); star.isHidden = size.value < 0.03; star.setScale(max(0.01, Self.size * size.value * (1 + (isQuiet ? 0.12 : 0.3) * g + 0.05 * beat))); star.zRotation = calm ? 0 : 0.12 * beat + (isLate ? 0.2 : 0)
+        rays.isHidden = g < 0.04 || !hasStar || isQuiet; rays.alpha = Ease.clamp(g * 1.5); rays.setScale(max(0.01, Self.size * (0.45 + 0.7 * g) * (1 + 0.06 * beat))); rays.zRotation = calm ? 0 : -time * 0.7
     }
     private func stand(_ dt: Double, _ isUp: Bool, _ calm: Bool) {
         // down it goes faster, and without a second look

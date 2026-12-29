@@ -7,12 +7,12 @@ final class HighSea {
     /// Bands for the rig with their depths, far to near.
     let layers: [(node: SKNode, depth: Double)]
     var pictures: [SKSpriteNode] { bands.flatMap { [$0.picture, $0.twin] } }
-    /// Upper edges of the bands as depths: 0 = horizon, 1 = the line of the shop. The first one begins right below the shore and stays with it.
-    private static let cuts = [0.09, 0.2, 0.38, 0.6, 0.86], shore = 0.02
+    /// Upper edges of the bands as depths: 0 = horizon, 1 = the line of the shop. The first one lies over the foot of the shore and stays with it: the painted shore ends 9 below the horizon.
+    private static let cuts = [0.09, 0.2, 0.38, 0.6, 0.86], shore = 0.02, foot: CGFloat = 7.5
     /// Height of the picture between horizon and shop, and between the two in the bay at rest, in units.
     private static let line: CGFloat = 790, rest: CGFloat = 150
     private var bands: [Band] = []
-    private struct Band { let node: SKNode, picture: SKSpriteNode, twin: SKSpriteNode, height: CGFloat, top: CGFloat }
+    private struct Band { let node: SKNode, picture: SKSpriteNode, twin: SKSpriteNode, height: CGFloat; var top: CGFloat }
 
     init() {
         let s = Sprite.seaHigh
@@ -26,7 +26,7 @@ final class HighSea {
     }
     /// `left` = left edge of the painted plate, `k` = its scale. The picture goes on as its own mirror image to the left, for the flight at the start.
     func layout(left x: CGFloat, scale k: CGFloat) {
-        for b in bands { b.picture.xScale = k; b.twin.xScale = -k; b.picture.position = CGPoint(x: x, y: b.top); b.twin.position = CGPoint(x: x + 0.5, y: b.top) }
+        bands[0].top = BayFrame.horizon - Self.foot * k; for b in bands { b.picture.xScale = k; b.twin.xScale = -k; b.picture.position = CGPoint(x: x, y: b.top); b.twin.position = CGPoint(x: x + 0.5, y: b.top) }
     }
     /// Call when the rig has placed its layers. `floor` = lower edge of the window in units of the rig.
     func join(floor: CGFloat) {

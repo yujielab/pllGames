@@ -26,6 +26,9 @@ final class WaveActing {
     var isFree: Bool { part == .free }
     /// It has room for a new thing: nothing is lost when it is interrupted.
     var isIdle: Bool { part == .free || part == .after }
+    /// It waits for a burger and opens its mouth by itself. It burps: a burger that comes now is swallowed behind that.
+    var isReady: Bool { part == .waits }
+    var isBurping: Bool { part == .burps }
     /// Seconds since the last burger.
     private(set) var hunger = 0.0
     /// The burp that leaves the mouth right now is the great one.

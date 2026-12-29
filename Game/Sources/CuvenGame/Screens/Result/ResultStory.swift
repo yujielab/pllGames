@@ -36,7 +36,7 @@ public struct ResultStory: Equatable, Sendable {
         outcome = r.w < 0 ? .draw : r.w == seat.rawValue ? .win : r.why == .time && abs(r.tide) < 100 ? .close : .lose
         headline = r.head.flatMap(Self.words); isHungry = r.head?.k == "total"
         // a fact about somebody carries his face: proud of what he has done, shocked at what the gull has done to him
-        hero = r.head.flatMap { h in h.s.map { let c = $0 == seat.rawValue ? me : rival; return h.k == "nabs" ? c.looks.panic : c.looks.happy } }
+        hero = r.head.flatMap { h in h.s.map { let c = $0 == seat.rawValue ? me : rival; return h.k == "nabs" ? c.badge.panic : c.badge.happy } }
     }
     private static func words(_ h: Wire.Head) -> Phrase? {
         let n = h.n ?? 0

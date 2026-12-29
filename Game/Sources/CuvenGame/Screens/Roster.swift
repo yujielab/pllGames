@@ -12,8 +12,8 @@ public final class RosterScreen: Screen {
     private let wall = SKNode(), head = SKNode()
     /// Where the four hang from left to right. Whoever is chosen comes forward and is larger, and the others make room for him.
     private var places = [Spring](repeating: Spring(0, frequency: 2.6, damping: 0.5), count: RosterScreen.order.count)
-    /// Size of the posters, how much farther than necessary they hang apart, and the middle of their row.
-    private var size = 1.0, spare = 0.0, middle = 0.0
+    /// Size of the posters, how much farther than necessary they hang apart, the middle of their row, and how far everything hangs lower than usual.
+    private var size = 1.0, spare = 0.0, middle = 0.0, low = 0.0
     private var chosen = Chef.cuven, friend: Chef?, said: [Chef: Int] = [:], clock = 0.0, fall = Spring(1, frequency: 1.6, damping: 0.45)
     /// Seconds until the balloon goes, until somebody on the wall loses patience, and what is about to be said.
     private var hush = 0.0, patience = 11.0, coming: (wait: Double, poster: Poster, text: Phrase, voice: Int)?
@@ -42,15 +42,19 @@ public final class RosterScreen: Screen {
         // The board at the bottom is at least 52 points high and stays above the bar of the system; the posters take what is left.
         let k = max(1, 53 / (118 * u)), y = -540 + max(window.safe.bottom / u, 34) + 66 * k
         // Reckoned with the chosen poster, the largest one, and its shadow: it touches neither the headline nor the board below. The row fits whoever is chosen.
-        let top = 346.0, half = Double(f.width) / 2 / u - 8, need = Self.order.map { row($0.0).half }.max() ?? 1
-        size = min(1, half / need, (top - (y + 59 * k) - 4) / 762); spare = max(0, min(80, (half - need * size) / 3))
+        let half = Double(f.width) / 2 / u - 8, need = Self.order.map { row($0.0).half }.max() ?? 1, side = 50 * min(1.25, window.grow), corner = 36 * min(1.3, window.grow)
+        func hang(_ top: Double) { size = min(1, half / need, (top - (y + 59 * k) - 4) / 762); spare = max(0, min(80, (half - need * size) / 3)) }
+        hang(346)
+        // An iPad keeps a strip at the top for the three buttons of its window, and the round one hangs below it. If the first poster reached under that one, they all give way, and the headline with them.
+        let free = Double(corner + side / 2) + 8, isUnder = window.safe.top > 0 && Double(window.width) / 2 - (need * size + 1.5 * spare) * u < Double(f.minX) + free
+        low = isUnder ? max(0, 379 - (Double(window.height) / 2 - Double(f.minY) - free) / u) : 0; let top = 346 - low; hang(top)
         // It hangs in the middle of the window, also when only one side has a camera in it. There a bare edge of paper may reach a little way under it, more does not fit: then the row moves aside, and the headline and the board below with it.
         let wide = (need * size + 1.5 * spare) * u, from = Double(window.width) / 2 - wide, to = from + 2 * wide
         middle = (max(0, Double(f.minX) - 14 - from) - max(0, to - Double(f.maxX) - 14)) / u
         // In an upright window the width decides: what is left of the height is shared out above the posters, below them and below the board.
         let rest = max(0, top - (y + 59 * k) - 4 - 762 * size) / 3; done.zoom = k; done.position = CGPoint(x: middle, y: y + rest); head.position.x = middle
         stack(); arrange(); for (i, p) in posters.enumerated() { places[i].jump(to: places[i].goal); p.setScale(size); p.position = CGPoint(x: places[i].value, y: top - rest + [5, -7, -1, -9][i]) }
-        home.resize(50 * min(1.25, window.grow)); home.position = window.point(f.minX + 36 * min(1.3, window.grow), f.minY + 36 * min(1.3, window.grow))
+        home.resize(side); home.position = window.point(f.minX + corner, f.minY + corner)
         bubble?.node.removeFromParent(); bubble = nil
     }
 
@@ -107,7 +111,7 @@ public final class RosterScreen: Screen {
     public override func update(_ dt: Double) {
         clock += dt; backdrop.update(dt); posters.forEach { $0.update(dt) }; done.update(dt); watchFriend()
         for i in posters.indices { if services.reduceMotion { places[i].jump(to: places[i].goal) } else { places[i].step(dt) }; posters[i].position.x = places[i].value }
-        fall.goal = 0; if services.reduceMotion { fall.jump(to: 0) }; fall.step(dt); head.position.y = 450 + fall.value * 330
+        fall.goal = 0; if services.reduceMotion { fall.jump(to: 0) }; fall.step(dt); head.position.y = 450 - low + fall.value * 330
         if clock > 0.95, clock - dt <= 0.95 { showStamps(); services.play("ui_stamp", volume: 0.5, rate: 1, pan: 0); if let p = posters.first(where: { $0.isChosen }) { say(p.chef.remarks[0], p, after: 0.6, voice: 2); said[p.chef] = 0 } }
         if let s = leaving { leaving = s - dt; if s > 0, s - dt <= 0 { leave() }; return }
         if var n = coming { n.wait -= dt; coming = n; if n.wait <= 0 { coming = nil; open(n.text, n.poster, voice: n.voice) } }

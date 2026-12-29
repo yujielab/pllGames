@@ -10,8 +10,8 @@ final class FloatRack {
     /// How far my counter still lies below its place, see `TicketLine`.
     var lift: CGFloat = 0
     private var plan: HudPlan, thuds = 0, isGone = false
-    /// Was it a good moment to throw this one, and seconds since the glass has last told so.
-    private var wasRipe = [false, false], quiet = 9.0
+    /// Was it full, was it a good moment to throw this one, and seconds since the glass has last told so.
+    private var wasFull = [false, false], wasRipe = [false, false], quiet = 9.0
 
     init(_ t: Table) { table = t; plan = HudPlan(t.layout, t.window); floats.forEach { node.addChild($0.node) } }
     func layout(_ p: HudPlan) { plan = p; for (i, f) in floats.enumerated() { f.layout(p.floats[i], hook: p.hooks[i], isLong: p.isLong, side: p.side) } }
@@ -29,12 +29,13 @@ final class FloatRack {
         }
     }
     private func fill(_ i: Int, _ f: PrankFloat, _ hook: CGPoint, _ dt: Double, _ isCalm: Bool) {
-        let s = table.floats[i], to = s.isFull ? 1 : s.fill; if s.kind != kinds[i] { kinds[i] = s.kind; seen[i] = to; drops[i] = 0 }
+        // behind the lid nothing happens any more: no drops, no glow, no bell
+        let s = table.floats[i], isOver = table.arePranksOver, to = isOver ? seen[i] : s.isFull ? 1 : s.fill; if isOver { drops[i] = 0 }; if s.kind != kinds[i] { kinds[i] = s.kind; seen[i] = to; drops[i] = 0 }
         if to < seen[i] || table.clock < 1 || isCalm { seen[i] = to }
         if to > seen[i] + 0.005, drops[i] == 0 { drops[i] = 0.62; pour(i, count: s.isFull ? 5 : 3) }
         if drops[i] > 0 { drops[i] -= dt; if drops[i] <= 0 { drops[i] = 0; seen[i] = to; f.splash(); play("drop_wet", 0.25, rate: 1.5) } }
-        let isFull = s.isFull && seen[i] >= to - 0.005, isRipe = isFull && table.isRipe(s.kind); if isRipe, !wasRipe[i], quiet > 3 { quiet = 0; play("float_full", 0.35, rate: 1.4) }; wasRipe[i] = isRipe
-        f.update(dt, Float2(s.kind, fill: s.fill, isFull: isFull), fill: seen[i], at: hook, isShield: table.isShieldTime, isRipe: isRipe, isOver: table.arePranksOver, isCalm: isCalm)
+        let isFull = isOver ? wasFull[i] : s.isFull && seen[i] >= to - 0.005; wasFull[i] = isFull; let isRipe = isFull && table.isRipe(s.kind); if isRipe, !wasRipe[i], quiet > 3 { quiet = 0; play("float_full", 0.35, rate: 1.4) }; wasRipe[i] = isRipe
+        f.update(dt, Float2(s.kind, fill: s.fill, isFull: isFull), fill: seen[i], at: hook, isShield: table.isShieldTime, isRipe: isRipe, isOver: isOver, isCalm: isCalm)
     }
     private func pour(_ i: Int, count: Int) {
         let from = table.point(.burgerTop), to = floats[i].middle, u = plan.bar.unit
@@ -46,15 +47,15 @@ final class FloatRack {
     func isFull(_ i: Int) -> Bool { table.floats.indices.contains(i) && table.floats[i].isFull }
     func press(_ i: Int, _ on: Bool) { guard isFull(i), floats.indices.contains(i) else { return }; floats[i].press(on); if on { play("ui_tap", 0.4) } }
     func rattle(_ i: Int) { if floats.indices.contains(i) { floats[i].rattle() } }
-    /// It has become full: when the last drop is in, it rings.
-    func ring(_ i: Int) { let t = table.isCalm ? 0.19 : 0.62; after(t - 0.19) { $0.table.services.feel(.floatFull) }; after(t) { rack in guard rack.floats.indices.contains(i) else { return }; rack.floats[i].cheer(); rack.play("float_full") } }
+    /// It has become full: when the last drop is in, it rings. Not any more when the pranks have been closed in the meantime.
+    func ring(_ i: Int) { let t = table.isCalm ? 0.19 : 0.62; after(t - 0.19) { if !$0.table.arePranksOver { $0.table.services.feel(.floatFull) } }; after(t) { rack in guard rack.floats.indices.contains(i), !rack.table.arePranksOver else { return }; rack.floats[i].cheer(); rack.play("float_full") } }
     /// It has been sent across the bay.
     func empty(_ i: Int) { guard floats.indices.contains(i) else { return }; floats[i].press(false); floats[i].turnRound(); table.fx.burst(.splash, at: floats[i].middle, power: 0.8, inFront: true) }
     /// The last ten seconds: nothing can be thrown any more. The lids fall, and once it stands above them why; whoever knocks on one hears wood and reads it again.
     func close() { play("drop_soft", 0.9, rate: 0.7); floats.forEach { $0.rattle() }; after(0.2) { $0.tellClosed(over: ($0.floats[0].middle.x + $0.floats[1].middle.x) / 2, for: 1.7) } }
     func knock(_ i: Int) { guard floats.indices.contains(i) else { return }; floats[i].rattle(); play("drop_soft", 0.5, rate: 1.15); tellClosed(over: (floats[0].middle.x + floats[1].middle.x) / 2, for: 1.2) }
     private static let closed = Phrase("恶作剧收摊！", "Pranks closed!")
-    private func tellClosed(over x: CGFloat, for seconds: Double) { let f = plan.floats[0]; table.fx.note(table.say(Self.closed), at: CGPoint(x: x, y: f.at.y + 100 * f.unit + 8), hold: seconds) }
+    private func tellClosed(over x: CGFloat, for seconds: Double) { let f = plan.floats[0]; table.fx.note(table.say(Self.closed), at: CGPoint(x: x, y: f.at.y + 100 * f.unit + 8), hold: seconds, isNews: true) }
     /// The counter has been shaken.
     func shake(_ v: Double) { floats.forEach { $0.push(v) } }
     /// The first wave after the final bell tears them off.

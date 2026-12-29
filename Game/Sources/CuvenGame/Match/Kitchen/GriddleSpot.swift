@@ -28,7 +28,11 @@ final class GriddleSpot {
     /// Seconds since the outline has begun to breathe, seconds one breath takes (there are two), seconds a patty stands on its edge.
     private var breath = 9.0
     private static let breathing = 0.9, standing = 0.18
-    private var calls = 0, stage: Kitchen.Patty.Stage?, last = -1.0, age = 0.0, ghost: (picture: Sprite, left: Double)?
+    private var calls = 0, stage: Kitchen.Patty.Stage?, last = -1.0, age = 0.0, ghost: (beef: Kitchen.Beef, left: Double)?
+    /// How black the meat is, 0...1. What has once been burnt stays so until the patty is taken off.
+    private var black = 0.0
+    /// Something was lost on the first side: whatever happens now, this patty will not be perfect any more.
+    private(set) var isSpoiled = false
 
     /// `foot` = where the pole stands, seen from the place.
     init(seed: Double, foot: CGPoint) {
@@ -40,13 +44,13 @@ final class GriddleSpot {
     // MARK: Answers to events
 
     /// The flag has reached the star: the patty hops, the cloth cracks. How often this side has called before.
-    func call() -> Int { flag.strike(); hop.speed = 330; nextHop = 0.9; defer { calls += 1 }; return calls }
+    func call() -> Int { flag.strike(); hop.speed = isSpoiled ? 190 : 330; nextHop = 0.9; defer { calls += 1 }; return calls }
     /// The finger came at the wrong time.
     func refuse() { lean.velocity = lean.value > 0 ? -9 : 9; squash.velocity -= 2.4; flag.remind() }
     /// Something heavy has hit the iron elsewhere.
     func jolt(_ power: Double) { flag.jolt(power); if hop.isDown { hop.speed = 190 * power } }
     /// The hand throws the finished patty off the iron. It is seen here until it flies.
-    func toss(_ beef: Kitchen.Beef) { ghost = (beef.look == .dark ? .meatDark : .meatDone, CookHand.Toss.up); work(.toss); cue(.scrape) }
+    func toss(_ beef: Kitchen.Beef) { ghost = (beef, CookHand.Toss.up); work(.toss); cue(.scrape) }
     /// Turned right on the star, and the star has just landed on it.
     func gild() { if !meat.isHidden { rim.flash(round: meat, shape: .meatTurned); squash.velocity -= 2 } }
     /// Middle of the star on its pole, seen from the place.
@@ -64,9 +68,9 @@ final class GriddleSpot {
 
     func update(_ dt: Double, _ patty: Kitchen.Patty?, _ g: Rules.Griddle, calm: Bool) {
         time += dt; squash.step(dt); lean.step(dt); if hop.step(dt), !calm { squash.velocity -= 1.6 }
-        if patty?.stage != stage { stage = patty?.stage; last = -1; calls = 0; if stage == .pressing { work(.press, slow: Double(g.press) / 450); hop = Faller(gravity: 2600, bounce: 0.3) }; if stage == .flipping { work(.flip, slow: Double(g.flip) / 450); cue(.scrape) } }
+        if patty?.stage != stage { stage = patty?.stage; last = -1; calls = 0; judge(patty); if stage == .pressing { work(.press, slow: Double(g.press) / 450); hop = Faller(gravity: 2600, bounce: 0.3) }; if stage == .flipping { work(.flip, slow: Double(g.flip) / 450); cue(.scrape) } }
         age = patty?.age ?? 0
-        for n in [shadow, meat, crust, fat] { n.isHidden = true }
+        for n in [shadow, meat, crust, fat] { n.isHidden = true }; singe(crust, 0)
         meat.position = .zero; meat.zRotation = 0; meat.alpha = 1; hot.goal = 0; sooty.goal = 0; isBurning = false
         meat.zPosition = high(patty, g); crust.zPosition = meat.zPosition + 0.1
         if let p = patty {
@@ -78,7 +82,7 @@ final class GriddleSpot {
             case .charcoal: burn(calm)
             }
         } else if let h = ghost {
-            shadow.isHidden = false; meat.isHidden = false; meat.show(h.picture); squash.goal = 0.9
+            shadow.isHidden = false; meat.isHidden = false; show(finished: h.beef); squash.goal = 0.9
             if h.left <= dt { ghost = nil; meat.isHidden = true; shadow.isHidden = true; squash.goal = 1; if hands.contains(where: { $0.act == .toss }) { cue(.toss) } } else { ghost?.left -= dt }
         }
         if patty != nil { ghost = nil; squash.goal = 1 }
@@ -114,7 +118,7 @@ final class GriddleSpot {
         if t < F.up {
             // while it is lifted its brown edge slips out of sight
             let k = t / F.up; meat.show(Sprite.pattyTurn[0]); squash.jump(to: 1 - 0.1 * k)
-            crust.isHidden = false; crust.show(p.firstLook == .pale ? .meatRaw : p.firstLook == .dark ? .meatDark : .meatSear); crust.alpha = 1 - Ease.ramp(k, 0.3, 1)
+            crust.isHidden = false; crust.show(p.firstLook == .pale ? .meatRaw : p.firstLook == .dark ? .meatDark : .meatSear); crust.alpha = 1 - Ease.ramp(k, 0.3, 1); if p.firstLook == .good { singe(crust, black) }
             meat.position = CGPoint(x: 5 * k, y: -7 * k); meat.zRotation = -0.05 * k
         } else if t < slap {
             let k = (t - F.up) / (slap - F.up), up = 4 * k * (1 - k); squash.jump(to: 1)
@@ -126,30 +130,58 @@ final class GriddleSpot {
             shadow.setScale(1 - 0.42 * up); shadow.alpha = 1 - 0.55 * up
         } else if t < F.slap {
             let k = (t - slap) / Self.standing, over = Ease.ramp(k, 0.7, 1); meat.show(Sprite.pattyTurn[5 + Int(over * 6)]); meat.zRotation = 0.07 * sin(k * 11) * (1 - over); meat.position.y = 24 * (1 - over * over)
-        } else { meat.show(.meatTurned) }
-        tint(p)
+        } else { turned(p) }
+        singe(meat, black)
     }
     /// It sizzles. Brown creeps over it until the star. In the moment the star is over it shudders, a good third of the black that lies below shows through at once, and it smokes grey; from there on it gets darker the longer it is forgotten.
     private func cook(_ p: Kitchen.Patty, _ g: Rules.Griddle, _ dt: Double, _ calm: Bool) {
         let side = Double(g.side) / 1000, f = age / side, isFirst = p.stage == .first
         let free = side + Double(g.perfect + (isFirst ? 0 : g.rest)) / 1000, late = Ease.ramp(age, free, side + Double(isFirst ? g.dark : g.burnt) / 1000), over = age - free; isBurning = late > 0
-        let below: Sprite = late > 0 ? .meatDark : isFirst ? .meatRaw : .meatTurned, brown: Sprite = isFirst ? .meatSear : late > 0 ? .meatLate : .meatDone
         let isStill = calm || isCold, shake: Double = isStill ? 0 : 0.7 + 1.9 * late, fright: Double = isStill || over < 0 ? 0 : max(0, 1 - over / 0.4), done = Ease.ramp(f, 0.3, 0.84)
         let shiver: Double = shake * sin(time * 41) + 13 * fright * fright * sin(over * 75)
         if hits(free), !calm { squash.velocity -= 4.5; flag.jolt(1) }
-        meat.show(below); meat.position = CGPoint(x: shiver, y: hop.height + shake * 0.6 * sin(time * 53))
+        let char = late > 0 ? Ease.ramp(over, 0, 0.15) * (0.38 + 0.62 * min(1, late * 1.5)) : 0, brown = done * done * (3 - 2 * done)
+        if isFirst { black = char; first(brown, isLate: late > 0) } else { second(p, brown, char, isLate: late > 0) }
+        meat.position = CGPoint(x: shiver, y: hop.height + shake * 0.6 * sin(time * 53))
         meat.xScale = 1.03 - 0.05 * min(1, f); meat.yScale = 0.97 + 0.06 * min(1, f); shadow.setScale(1 - hop.height / 200)
-        crust.isHidden = false; crust.show(brown); crust.alpha = late > 0 ? 1 - Ease.ramp(over, 0, 0.15) * (0.38 + 0.62 * min(1, late * 1.5)) : done * done * (3 - 2 * done)
         fat.isHidden = hop.height > 3; fat.show(Sprite.sizzle[Int(time * 12) % 4]); fat.alpha = 0.5 + 0.5 * Ease.ramp(f, 0.05, 0.6)
         hot.goal = late > 0 ? 0 : Ease.ramp(f, 0.42, 0.75) * 0.9; sooty.goal = late > 0 ? 0.75 + 0.25 * late : 0
         // on time: an invitation every now and then
-        if f >= 1, late == 0, !isCold { nextHop -= dt; if nextHop <= 0, !calm { hop.speed = 240; nextHop = 0.95 } }
-        if isFirst || late > 0 { meat.colorBlendFactor = 0 } else { tint(p) }
+        if f >= 1, late == 0, !isCold { nextHop -= dt; if nextHop <= 0, !calm { hop.speed = isSpoiled ? 140 : 240; nextHop = 0.95 } }
     }
-    /// A first side that stayed on too long stays black after the flip.
-    private func tint(_ p: Kitchen.Patty) {
-        let isDark = p.firstLook == .dark; meat.color = SKColor(red: 0.5, green: 0.44, blue: 0.46, alpha: 1); meat.colorBlendFactor = isDark ? 1 : 0
+    /// What the first side has become when the hand turns it.
+    private func judge(_ p: Kitchen.Patty?) {
+        guard let p else { return }
+        let isTurned = p.stage == .flipping || p.stage == .second
+        isSpoiled = isTurned && p.firstLoss > 0; flag.isQuiet = isSpoiled; if !isTurned { black = 0 } else if p.firstLook == .dark { black = 1 }
     }
+    /// From raw to brown; when it is late, black shows through.
+    private func first(_ brown: Double, isLate: Bool) {
+        meat.show(isLate ? .meatDark : .meatRaw); singe(meat, 0); crust.isHidden = false; crust.show(.meatSear); crust.alpha = isLate ? 1 - black : brown
+    }
+    /// It only glistens when nothing was lost on the first side. Black stays black, a little too dark stays dull, raw stays pink, whatever the flag says.
+    private func second(_ p: Kitchen.Patty, _ brown: Double, _ char: Double, isLate: Bool) {
+        black = max(black, char); turned(p); singe(meat, black); if p.firstLook == .pale { return singe(crust, black) }
+        crust.isHidden = false
+        if p.firstLook == .dark { crust.show(.meatDark); crust.alpha = brown; return }
+        if isLate { meat.show(.meatDark); singe(meat, 0); crust.show(.meatLate); crust.alpha = 1 - black } else { crust.show(isSpoiled ? .meatLate : .meatDone); singe(crust, black); crust.alpha = brown }
+    }
+    /// The finished side is on top, the other one still pink below it. Turned too early the top is pink as well.
+    private func turned(_ p: Kitchen.Patty) {
+        meat.show(.meatTurned); guard p.firstLook == .pale else { return }
+        crust.isHidden = false; crust.show(.meatRaw); crust.alpha = 0.5
+    }
+    /// Taken off it looks as it did on the iron, and as it will on the burger.
+    private func show(finished b: Kitchen.Beef) {
+        singe(meat, 0)
+        switch b.look {
+        case .dark: meat.show(.meatDark)
+        case .pale: meat.show(.meatTurned); crust.isHidden = false; crust.show(.meatRaw); crust.alpha = 0.5
+        case .good: meat.show(b.loss > 0 ? .meatLate : .meatDone); singe(meat, black)
+        }
+    }
+    /// Darker by `k`: 1 = as black as a side that has burnt.
+    private func singe(_ n: SKSpriteNode, _ k: Double) { n.color = SKColor(red: 0.5, green: 0.44, blue: 0.46, alpha: 1); n.colorBlendFactor = k }
     /// Charcoal glows for a moment, then it crumbles.
     private func burn(_ calm: Bool) {
         meat.show(.meatBurnt); meat.colorBlendFactor = 0; meat.setScale(1); sooty.goal = 1

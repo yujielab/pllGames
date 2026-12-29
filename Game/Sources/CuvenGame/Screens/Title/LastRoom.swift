@@ -10,8 +10,9 @@ final class LastRoom: Button {
     /// 1 = above the window, 0 = in its place; the cord swings, the ticket on it swings after it. Radians.
     private var drop = Spring(1, frequency: 1.6, damping: 0.55), swing = Spring(0.03, frequency: 0.8, damping: 0.1), turn = Spring(-0.05, frequency: 1.15, damping: 0.1)
     private var wait = 1.35, clock = 0.0, length = 0.0, hasLanded = false
-    /// The label with the score: seconds until it slides out from behind the ticket, how far it is still hidden, how it swings.
+    /// The label with the score: on which side of the ticket it hangs, seconds until it slides out from behind it, how far it is still hidden, how it swings.
     private let score = SKNode()
+    private var side = 1.0
     private var untilScore = 0.4, slide = Spring(1, frequency: 1.9, damping: 0.36), tail = Spring(0, frequency: 1.5, damping: 0.09)
 
     /// `wins` = the score of the evening, mine first.
@@ -46,9 +47,9 @@ final class LastRoom: Button {
 
     /// Hangs there already; the breaker has just gone over it.
     func stand() { wait = 0; drop.jump(to: 0); hasLanded = true; untilScore = 0; slide.jump(to: 0); swing.velocity = 0.5; turn.velocity = -1.2 }
-    /// `x` = middle of the ticket and `width` = its width in points; the cord comes out of the upper edge of the window.
-    func place(x: CGFloat, width w: CGFloat, in window: Window) {
-        let k = w / Self.width; setScale(k); position = CGPoint(x: x, y: window.height)
+    /// `x` = middle of the ticket and `width` = its width in points, `side` = where the label hangs, -1 left, 1 right; the cord comes out of the upper edge of the window.
+    func place(x: CGFloat, width w: CGFloat, side s: Double, in window: Window) {
+        let k = w / Self.width; setScale(k); position = CGPoint(x: x, y: window.height); side = s
         length = max(12 * window.grow, window.safe.top + 6) / k + Self.above
         cord.yScale = (length + 60) / 200; area = CGRect(x: -Self.width / 2, y: -length - Self.below, width: Self.width, height: Self.above + Self.below)
     }
@@ -74,6 +75,6 @@ final class LastRoom: Button {
         }
         guard !score.isHidden else { return }
         slide.goal = 0; tail.goal = calm ? 0 : 0.03 * sin(clock * 1.7 + 2); if calm { slide.jump(to: 0); tail.jump(to: 0) } else { slide.step(dt); tail.step(dt) }
-        score.position = CGPoint(x: 58, y: 8 - Self.below + 108 * slide.value); score.zRotation = tail.value - 0.8 * (turn.value + swing.value)
+        score.position = CGPoint(x: 58 * side, y: 8 - Self.below + 108 * slide.value); score.zRotation = tail.value - 0.8 * (turn.value + swing.value)
     }
 }

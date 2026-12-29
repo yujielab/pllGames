@@ -34,7 +34,7 @@ public final class JoinSheet: Screen {
         let g = window.grow
         sheet.layout(width: 590 * g, height: 310 * g)
         let W = sheet.size.width, H = sheet.size.height, across = 66 * g, down = min(62 * g, (H - 50 * g) / 4), size = max(60, min(60 * g, down))
-        let right = W / 2 - 28 * g - size / 2, top = 1.5 * down - 4 * g
+        let right = W / 2 - 28 * g - size / 2, top = 1.5 * down - 10 * g                 // a finger on the 3 keeps off the cross
         for (i, k) in keys.enumerated() {
             let column = i < 9 ? i % 3 : [1, 2, 0][i - 9], row = i < 9 ? i / 3 : 3
             k.resize(size, pitch: CGSize(width: across, height: down)); k.position = CGPoint(x: right - CGFloat(2 - column) * across, y: top - CGFloat(row) * down)

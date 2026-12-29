@@ -32,8 +32,9 @@ struct KitchenPlan {
         board = Stand(at: w.point(l.burger.midX, min(l.burger.maxY, w.height - 2 - 84 * u)), unit: u)
         let railY = l.isRegular ? l.craneY + 14 : l.craneY - 14, room = (w.height - railY - board.at.y) / u
         crane = Stand(at: w.point(l.burger.midX, railY), unit: u * max(0.78, min(1, room / 470)))
-        let paper = side > 0 ? l.ticket.maxX : l.ticket.x, free = abs(l.burger.midX - paper) - 16 * Double(crane.unit)
-        aside = Stand(at: w.point(paper + Double(side) * free / 2, railY + 215 * Double(crane.unit)), unit: CGFloat(min(0.46 * Double(u), 0.86 * free / 300)))
+        // Every ticket leans to the right. For the left hand its foot therefore reaches into the gap where the shelf hangs.
+        let paper = side > 0 ? l.ticket.maxX : l.ticket.x, gap = abs(l.burger.midX - paper) - 16 * Double(crane.unit), lean = side > 0 ? 0 : 0.13 * gap, free = gap - lean
+        aside = Stand(at: w.point(paper + Double(side) * (lean + free / 2), railY + 215 * Double(crane.unit)), unit: CGFloat(min(0.46 * Double(u), 0.76 * free / 300)))
         burgerRoom = Double(min(l.burger.maxY, w.height - 2 - 84 * u) - l.burger.y) / Double(u); hookRoom = Double(room) - 262 * Double(crane.unit / u)
         let half = 1.22 * l.burger.w / 2, xs = l.crates.map(\.x), ends = [l.burger.midX - half, l.burger.midX + half, xs.min() ?? 0, (xs.max() ?? 0) + l.crates[0].w]
         rail = (ends.min() ?? 0) ... (ends.max() ?? 1)

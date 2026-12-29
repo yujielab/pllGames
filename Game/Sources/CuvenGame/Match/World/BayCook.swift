@@ -46,6 +46,9 @@ final class BayCook {
     }
     /// A prank has hit him: for three seconds one can see what it was, whatever he does.
     func mark(_ p: Prank) { trace = (p, 3) }
+    /// He has lost and says that it was not his fault: he shakes his head over so much injustice, and then he sinks a little deeper, deeply hurt.
+    func protest() { protests = 0; stretch.velocity += 4; hat.hop(0.4) }
+    private var protests: Double?
     /// He pulls his head in, or he is pushed.
     func duck(_ power: Double) { stretch.velocity -= power; hat.hop(0.12 * power) }
 
@@ -97,6 +100,7 @@ final class BayCook {
             blinks(dt); let isUp = since > 0.4; show(!isUp ? looks.ouch : isWet ? looks.soaked[1] : blink < 0 ? chef.blink : looks.cook[0]); isSoaked = isWet && isUp
             let rest = isSoaked ? shown.mark("crown").map { Double(($0.y - 157) / shown.height) } ?? 0.32 : 0.32
             slide = 0.96 * Ease.into(Ease.ramp(since, 0.06, 0.3)) - (0.96 - rest) * Ease.back(Ease.ramp(since, 0.46, 0.76), 1.3); turn = 0
+            if let p = protests { protests = p + dt; turn = 0.13 * sin(p * 16) * (1 - Ease.ramp(p, 0.45, 1)); slide += 0.055 * Ease.inOut(Ease.ramp(p, 0.85, 1.15)) }
         case .stares: blinks(dt); show(blink < 0 ? chef.blink : looks.cook[0]); lean.goal = looks.looksRight ? -0.04 : 0.04
         }
         // the soaked pictures bring their own water, for all others it is laid over him

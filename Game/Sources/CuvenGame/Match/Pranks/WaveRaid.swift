@@ -6,7 +6,7 @@ final class WaveRaid: Caper {
     let kind = Prank.wave, node = SKNode(), behind = SKNode()
     private(set) var isOver = false
     private let s: Scenery
-    private let crest = Sprite.roller[0].node(z: 1), water = Sprite.roller[2].node(z: 20), ring = Sprite.holdRing.node(z: 30), hands = Sprite.handsHold.node(z: 31), face = RollerFace()
+    private let crest = Sprite.roller[0].node(z: 1), water = Sprite.roller[2].node(z: 20), pools = Sprite.roller[4].node(z: 19), ring = Sprite.holdRing.node(z: 30), hands = Sprite.handsHold.node(z: 31), face = RollerFace()
     /// Lies over the kitchen: the shadow of the water, and a pool of sun around the ring.
     let shade = SKNode()
     private let dark: WaveShade, sun = Sprite.deckPool.node(z: 1)
@@ -19,7 +19,7 @@ final class WaveRaid: Caper {
     private var nook: RollerFace.Nook?
 
     init(_ s: Scenery, age: Double) {
-        self.s = s; air = Beat(age); dark = WaveShade(s); behind.zPosition = 6; behind.addChild(crest); behind.addChild(face.node); face.node.zPosition = 1.5; for n in [water, ring, hands] { node.addChild(n); n.isHidden = true }
+        self.s = s; air = Beat(age); dark = WaveShade(s); behind.zPosition = 6; behind.addChild(crest); behind.addChild(face.node); face.node.zPosition = 1.5; for n in [pools, water, ring, hands] { node.addChild(n); n.isHidden = true }
         shade.addChild(dark.node); shade.addChild(sun); sun.color = Palette.hex(0xFFE3A8); sun.colorBlendFactor = 1; sun.blendMode = .screen; shade.isHidden = true; nook = clear()
     }
     var middle: CGPoint { CGPoint(x: crest.position.x, y: crest.position.y + 170 * crest.yScale) }
@@ -44,13 +44,15 @@ final class WaveRaid: Caper {
     /// Seconds to put a finger down.
     private var window: Double { s.table.defence?.window ?? 0.9 }
     /// Points per unit of the water: it always reaches from edge to edge.
-    private var wide: CGFloat { max(s.unit, s.table.window.width / 1640) }
+    private var wide: CGFloat { s.broad }
     private var foot: CGPoint { CGPoint(x: s.table.window.width / 2, y: s.edge) }
     private var board: CGPoint { s.shift(s.table.point(.board), 0, 40) }
     /// The middle of the ring around the board; the whole ring stays in the window.
     private var knot: CGPoint { CGPoint(x: board.x, y: max(board.y, s.table.window.safe.bottom * 0.4 + 112 * 1.4 * s.unit + 4)) }
-    /// Held: it bounces off my counter and runs home crying.
-    var rebound: CGPoint? { ending == .countered && tail?.hits(fall + 0.3) == true ? CGPoint(x: s.gap.x, y: foot.y) : nil }
+    /// Held: it bounces off my counter and runs home crying, out of the water that is drawn back over the rail.
+    var rebound: CGPoint? { ending == .countered && tail?.hits(fall + Self.back) == true ? foot : nil }
+    /// Seconds after the hit until the water that was held is drawn back.
+    private static let back = 0.15
     /// Seconds from the outcome until the water hits. When the time runs out it hits at once, because it has curled over before.
     private var fall: Double { ending == .suffered ? 0 : 0.1 }
 
@@ -117,11 +119,16 @@ final class WaveRaid: Caper {
             s.fx.breaker(at: s.shift(foot, 0, -10), wide: s.table.window.width, power: isHeld ? 0.8 : 1.15)
         }
         if isHeld, k.hits(fall + 0.3) { s.play("clash", x: board.x, volume: 0.7); s.table.services.feel(.gold); s.fx.shout(s.table.say(isClose ? Say.Joke.closeOne : Say.Match.steady), at: CGPoint(x: knot.x, y: knot.y + 112 * 1.4 * u + 40), .great, hold: 0.7); s.fx.burst(.spark, at: s.shift(board, 0, 40), power: 1.1, inFront: true) }
-        // over the counter it goes, as a sheet that runs down to my feet, and leaves puddles; held, it breaks at the edge
-        water.isHidden = t < 0; guard t >= 0 else { return }
-        let i = t < 0.16 ? 2 : t < 0.5 && !isHeld ? 3 : 4, high = s.edge / 570
-        water.show(Sprite.roller[i]); water.position = CGPoint(x: foot.x, y: foot.y - (i == 3 ? CGFloat(Ease.ramp(t, 0.16, 0.5)) * 34 * u : 0)); water.xScale = wide; water.yScale = high * CGFloat(i == 2 ? (isHeld ? 0.62 : 0.8) + 0.25 * Ease.ramp(t, 0, 0.16) : 1)
-        water.alpha = CGFloat((isHeld ? 0.85 : 1) * (s.isCalm ? Ease.ramp(t, 0, 0.1) : 1) * (i == 4 ? (isHeld ? 0.7 : 1) * (1 - Ease.ramp(t, isHeld ? 0.5 : 0.9, isHeld ? 1.1 : 1.6)) : 1))
+        water.isHidden = t < 0; pools.isHidden = t < 0; if t >= 0 { pour(t, isHeld) }
         isOver = t > 1.6
+    }
+    /// Over the counter it goes, as a sheet that creeps down to my feet and then runs off over the front edge. Held, it does not get that far: it is drawn back over the rail. Both leave puddles.
+    private func pour(_ t: Double, _ isHeld: Bool) {
+        let u = s.unit, high = s.edge / 570, goes = isHeld ? Self.back : 0.44, off = Ease.ramp(t, goes, goes + 0.2), moves = CGFloat(s.isCalm ? 0 : off * off), isLow = !isHeld && t >= 0.16
+        water.show(Sprite.roller[isLow ? 3 : 2]); water.isHidden = off >= 1; water.xScale = wide; water.zRotation = isHeld ? 0 : 0.05 * moves
+        water.yScale = high * (isLow ? 1 : (isHeld ? 0.62 : 0.8) + 0.25 * CGFloat(Ease.ramp(t, 0, 0.16))) * (isHeld ? 1 - moves : 1)
+        water.position = CGPoint(x: foot.x, y: foot.y - (isLow ? CGFloat(Ease.ramp(t, 0.16, 0.5)) * 34 * u + moves * (s.edge + 30 * u) : 0))
+        water.alpha = CGFloat((isHeld ? 0.85 : 1) * (s.isCalm ? Ease.ramp(t, 0, 0.1) * (1 - off) : 1))
+        pools.position = foot; pools.xScale = wide; pools.yScale = high; pools.alpha = CGFloat((isHeld ? 0.7 : 1) * Ease.ramp(t, goes, goes + 0.1) * (1 - Ease.ramp(t, isHeld ? 0.5 : 0.9, isHeld ? 1.1 : 1.6)))
     }
 }

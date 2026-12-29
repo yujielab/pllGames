@@ -31,6 +31,7 @@ final class GameController: UIViewController {
         v.isMultipleTouchEnabled = true; v.ignoresSiblingOrder = false; v.shouldCullNonVisibleNodes = true
         v.backgroundColor = UIColor(named: "LaunchSea")                                    // the same colour as the launch screen: no flash in between
         v.changed = { [weak self] in self?.fit() }
+        v.isPlaying = { [services] in services.screen.attention == .playing }
         view = v; run()
         // The phone has become hot, or cool again. The system says it on a thread of its own.
         NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.run() } }
@@ -82,7 +83,7 @@ final class GameController: UIViewController {
         #if DEBUG
         watch?.phase(on ? "active" : "inactive")
         #endif
-        if on { becomeFirstResponder(); awake() }
+        if on { becomeFirstResponder(); awake(); (view as? GameSKView)?.settle("in front") }
     }
     /// SpriteKit stops the view by itself when the game leaves the front, and on the return it gives back the value from before. So nobody else touches `isPaused`: whoever did so a moment too early
     /// would have his "stopped" given back, and the game would stand still for good. After every return it is looked after all the same.
@@ -128,7 +129,14 @@ final class GameController: UIViewController {
         isTakenAnew = true; attentionChanged(); hold?.cancel()
         hold = Task { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { isTakenAnew = false; attentionChanged() } }
     }
-    func attentionChanged() { if #available(iOS 26, *) { setNeedsUpdateOfPrefersInterfaceOrientationLocked(); parent?.setNeedsUpdateOfPrefersInterfaceOrientationLocked() } }
+    func attentionChanged() {
+        (viewIfLoaded as? GameSKView)?.settle("attention")
+        guard #available(iOS 26, *) else { return }
+        setNeedsUpdateOfPrefersInterfaceOrientationLocked(); parent?.setNeedsUpdateOfPrefersInterfaceOrientationLocked()
+        #if DEBUG
+        Task { try? await Task.sleep(for: .seconds(1)); print("HOLD the game wants \(prefersInterfaceOrientationLocked), the system says \(viewIfLoaded?.window?.windowScene?.effectiveGeometry.isInterfaceOrientationLocked ?? false)"); fflush(nil) }
+        #endif
+    }
 
     // MARK: Keys, shaking
 
@@ -143,11 +151,42 @@ final class GameController: UIViewController {
 /// Reports every change of size or safe area: rotation, folding the phone, moving and pulling a window.
 private final class GameSKView: SKView {
     var changed: (() -> Void)?
-    private var controls: CGFloat = 0
-    override func layoutSubviews() { super.layoutSubviews(); measure(); changed?() }
-    override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); measure(); changed?() }
+    /// While somebody plays nothing may jump, and no finger may be lost: a new place for the upper row waits until he is done.
+    var isPlaying: () -> Bool = { false }
+    private var controls: CGFloat = 0, measured = CGSize.zero, since = 0.0, asking: Task<Void, Never>?
+    override func layoutSubviews() {
+        super.layoutSubviews(); let isNew = measured != bounds.size; measure(); changed?()
+        if isNew { settle("size") }
+    }
+    override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); measure(); changed?(); settle("safe area") }
+    override func didMoveToWindow() { super.didMoveToWindow(); settle("window") }
     /// On the iPad the three window buttons lie in the upper left corner. What the game shows there begins below them.
     override var safeAreaInsets: UIEdgeInsets { var e = super.safeAreaInsets; e.top = max(e.top, controls); return e }
+    /// The system hears only after a while where the window buttons of a new window lie, and it tells nobody when it knows: one start in seven was laid out as if there were none.
+    /// So it is asked a few times more after everything that can change them: a new window, another size, the return to the front, the end of a match. Then it is quiet again.
+    func settle(_ why: String) {
+        guard #available(iOS 26, *), traitCollection.userInterfaceIdiom == .pad else { return }
+        asking?.cancel()
+        asking = Task { [weak self] in
+            for pause in [0.05, 0.15, 0.3, 0.5, 1, 2] {
+                try? await Task.sleep(for: .seconds(pause)); guard !Task.isCancelled, let self, window != nil else { return }
+                let old = controls; measure(); guard controls != old else { continue }
+                changed?()
+                #if DEBUG
+                print("ROW the system knew it late: window buttons down to \(old), now to \(controls), \(((CACurrentMediaTime() - since) * 100).rounded() / 100) s after the window had its size")
+                #endif
+            }
+            #if DEBUG
+            if let self { print("ROW \(why): the upper row begins at \(safeAreaInsets.top), window buttons down to \(controls), window \(Int(bounds.width)) x \(Int(bounds.height))"); fflush(nil) }
+            #endif
+        }
+    }
+    private func measure() {
+        guard #available(iOS 26, *), traitCollection.userInterfaceIdiom == .pad else { return }
+        let now = CACurrentMediaTime(); if measured != bounds.size { measured = bounds.size; since = now }       // whoever pulls at his window is not cooking at that moment
+        let old = controls; controls = 0
+        let new = edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top; controls = isPlaying() && now - since > 5 ? old : new
+    }
     // What VoiceOver, Voice Control, Switch Control and the tests find on the glass is the list of the game (`Reader`). SpriteKit would answer with all its nodes, and those have no wheel in a match.
     private var parts: [Any]?
     override var accessibilityElements: [Any]? { get { parts } set { parts = newValue } }
@@ -155,8 +194,4 @@ private final class GameSKView: SKView {
     override func accessibilityElementCount() -> Int { parts?.count ?? 0 }
     override func accessibilityElement(at index: Int) -> Any? { parts.flatMap { $0.indices.contains(index) ? $0[index] : nil } }
     override func index(ofAccessibilityElement element: Any) -> Int { parts?.firstIndex { $0 as AnyObject === element as AnyObject } ?? NSNotFound }
-    private func measure() {
-        guard #available(iOS 26, *), traitCollection.userInterfaceIdiom == .pad else { return }
-        controls = 0; controls = edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top
-    }
 }

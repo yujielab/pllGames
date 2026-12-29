@@ -73,8 +73,8 @@ public final class World: MatchPart {
         swell += ((table.isHighTide ? 0.85 : 0.5) + 0.35 * abs(t) - swell) * min(1, dt * 1.5)
         crown(); shop.cook.become(table.rival); if !isOver { shop.sill.show(table.rivalOrder, layers: table.pose.b) }; shop.sill.isHot = table.streak.rival > 2; shop.ducks.show(table.ducks.rival); sky.update(dt, wind: table.isHighTide ? 2.4 : 1); edge.update(dt, away: CGFloat(-(rig?.stance.y ?? 0)))
         if abs(light.glow + 2 * light.gloom - lit) > 0.004 { lit = light.glow + 2 * light.gloom; sea.light = edge.light.color(.wave); shop.light = sea.light }
-        // the sun comes back behind the winner. My own lamps stay out when I have lost
-        let (gold, storm) = isLost ? (0, 1) : (light.glow, light.gloom); edge.light.update(dt, gold: gold, storm: storm, isCalm: table.isCalm); edge.flood.update(dt, tide: t, gold: gold, storm: storm, isCalm: table.isCalm)
+        // hills, shop, big wave and my own pier stand in the light of the sky, up to the last picture and whoever has won
+        let gold = light.glow, storm = light.gloom; edge.light.update(dt, gold: gold, storm: storm, isCalm: table.isCalm); edge.flood.update(dt, tide: t, gold: gold, storm: storm, isCalm: table.isCalm)
         shop.update(dt, tide: t, heave: swell, act: table.act, isCalm: table.isCalm); if isOver { shop.cook.node.bathe(); jetsam.node.bathe() }
         sea.ebb = isLost ? Ease.into(Ease.ramp(end, 0.2, 0.7)) : 0; if sea.update(dt, tide: t, heave: swell) { crash(t) }
         wave?.depth = sea.wave.depth; if beside != 0, let f = rig?.fall { wave?.home.x = frame.sill.x + beside * Ease.inOut(Ease.ramp(-f, 0.3, 0.75)) }; watch()

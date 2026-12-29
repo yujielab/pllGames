@@ -12,7 +12,7 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', fo
   const text = (p, n) => dec.decode(new Uint8Array(mem.buffer, p, n))
   const names = [], images = []
   // How large one pixel of a picture has been shown at most, in points: is it drawn finely enough, does it carry more than anybody can see?
-  const grain = (id, a, b, points, pixels) => { if (!S.grain || !(pixels > 0)) return; const r = Math.hypot(a, b) * Math.abs(points) / pixels; if (r > (S.grain[names[id]] ?? 0)) S.grain[names[id]] = r }
+  const grain = (id, a, b, points, pixels) => { if (!S.grain || !(pixels > 0)) return; const r = Math.hypot(a, b) * Math.abs(points) / pixels; if (r > (S.grain[names[id]] ?? 0)) S.grain[names[id]] = r; if (S.least && r < (S.least[names[id]]?.[0] ?? 9)) S.least[names[id]] = [r, Math.round(Math.hypot(a, b) * Math.abs(points))] }
   // Where every picture lies, which groups are there, and those that are coming.
   const home = new Map(), shelf = new Map(), coming = new Map(); let asked = 0
   for (const [g, list] of Object.entries(sheets ?? {})) for (const s of list) for (const [n, [, , , , w, h]] of Object.entries(s.pics)) home.set(n, { g, blank: { w, h, naturalWidth: 0, complete: true } })

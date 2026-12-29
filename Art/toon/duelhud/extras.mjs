@@ -1,6 +1,7 @@
 // extras.mjs: what the running match needs around the line with the tickets, the floats and the points, beyond the pieces of the approved picture.
 import { INK, C, cel, Fig, line, dab, shine, ellipse, rrect, tube, soft, poly, uid, at, star, starPath, WOOD, BRASS, SEA, S, rope, knot } from './parts.mjs';
 import { MINI } from '../food/minis.mjs';
+import { piece, drop } from '../words/bits.mjs';
 
 // ================= line and floats =================
 // brass hook that holds a float: origin = its eye, where the rope is tied; the loop of the float hangs in the bow 48 below
@@ -70,3 +71,24 @@ export function floatFoam(i) {
 export const floatLit = () => rope([...Array(25)].map((_, i) => [Math.cos(-Math.PI / 2 + i / 24 * Math.PI * 2) * 69, Math.sin(-Math.PI / 2 + i / 24 * Math.PI * 2) * 69]), 13, { contour: 2.8, fill: '#FFD42E', shade: '#F29A12' });
 /** Loop and knot of that ring alone: they lie over the place where the yellow rope begins and ends. The same origin. */
 export const floatCap = () => rope([[-9, -76], [-18.5, -86], [-13.5, -97], [1, -101], [15.5, -97], [19, -86], [10, -76]], 9, { contour: 2.6 }) + at(0, -73, 0, .7, knot(0, 0, 14, 0));
+
+// ================= behind the praise over the bell =================
+// Two stars and a puff for a low place. They are drawn low: rays of one length stand round a long field, so nothing in them is pressed and they are as broad as the word. Origin = middle.
+// a point on the edge of such a field (two half circles of radius r, 2 s apart) and its direction outwards; t = 0...1 from the middle of the upper edge
+const edge = (s, r, t) => {
+  const arc = Math.PI * r; let d = ((t % 1) + 1) % 1 * (4 * s + 2 * arc); if (d < s) return [d, -r, 0, -1]; d -= s;
+  if (d < arc) { const a = d / r - Math.PI / 2; return [s + Math.cos(a) * r, Math.sin(a) * r, Math.cos(a), Math.sin(a)]; } d -= arc; if (d < 2 * s) return [s - d, r, 0, 1]; d -= 2 * s;
+  if (d < arc) { const a = d / r + Math.PI / 2; return [-s + Math.cos(a) * r, Math.sin(a) * r, Math.cos(a), Math.sin(a)]; } return [d - arc - s, -r, 0, -1];
+};
+const lowRays = (s, r, n, jag, off = 0) => {
+  const p = []; for (let i = 0; i < n; i++) for (const [o, l] of [[0, jag[i % jag.length]], [.5, 0]]) { const [x, y, nx, ny] = edge(s, r, (i + off + o) / n), lean = .7 * x / (s + r), k = Math.hypot(nx + lean, ny); p.push([x + (nx + lean) / k * l * (1 + .3 * Math.abs(nx)), y + ny / k * l]); }
+  return `M${p[0].map(v => +v.toFixed(2))}` + p.map((a, i) => { const b = p[(i + 1) % p.length]; return `Q${[(a[0] + b[0]) / 2 * .975, (a[1] + b[1]) / 2 * .975].map(v => +v.toFixed(2))} ${b.map(v => +v.toFixed(2))}`; }).join('') + 'Z';
+};
+const field = (s, r) => `M${-s} ${-r}H${s}A${r} ${r} 0 0 1 ${s} ${r}H${-s}A${r} ${r} 0 0 1 ${-s} ${-r}Z`;
+export const praiseGold = () => at(0, 0, -2, 1, piece(lowRays(168, 86, 26, [54, 32, 46, 28]), { fill: '#FFB625', shade: '#EE7F12', glow: '#FFE48A', w: 5, c: 3, sx: 5, sy: 6, lx: 4, ly: 4 }) + piece(lowRays(158, 82, 26, [18, 8, 14, 6], .5), { fill: '#FFDF6B', w: 0, c: 0, shade: '#FFC636', glow: '#FFF3B8', sx: 5, sy: 6, lx: 4, ly: 4 }) + `<path d="${field(146, 62)}" fill="#FFF6C8"/>`);
+export const praiseGood = () => at(0, 0, -2, 1, piece(lowRays(168, 92, 22, [52, 34, 44, 38]), { fill: '#FF6A55', shade: '#CF2C42', glow: '#FFA58C', w: 5, c: 3, sx: 5, sy: 6, lx: 4, ly: 4 }) + piece(lowRays(160, 80, 22, [46, 28, 38, 32]), { fill: '#FFD03C', shade: '#F3A21C', glow: '#FFE88C', w: 4.4, c: 0, sx: 5, sy: 6, lx: 4, ly: 4 }) + soft(`<path d="${field(128, 44)}" fill="#FFEE9C"/>`, 9));
+export function praiseMeh() {
+  const d = C([[-262, 6], [-256, -34], [-216, -52, 's'], [-194, -82], [-144, -84, 's'], [-106, -104], [-54, -98], [-30, -84, 's'], [14, -106], [66, -100], [94, -82, 's'], [148, -88], [194, -56, 's'], [242, -48], [260, -8], [248, 26, 's'], [240, 60], [194, 66, 's'], [160, 92], [104, 80, 's'], [58, 104], [2, 96], [-24, 82, 's'], [-72, 102], [-128, 82, 's'], [-178, 92], [-216, 58, 's'], [-252, 50]]);
+  const curl = (x, y, k, f = 1) => `<g transform="translate(${x} ${y}) scale(${k * f} ${k})">${line([[-26, 4], [-12, -14], [10, -12], [15, 4], [4, 12], [-5, 5], [0, -3]], 6.4 / k, { color: '#6A5A8C', taper: [.3, .3] })}</g>`;
+  return at(0, 0, 2, 1, piece(d, { fill: '#B9A9C9', shade: '#8E7BA9', glow: '#E2D7EC', w: 4.8, c: 2.8, sx: 7, sy: 9, lx: 5, ly: 5 }) + curl(-214, -14, 1) + curl(214, 18, .95, -1) + curl(122, 68, .8)) + drop(238, -86, 11, 24, 2);
+}

@@ -1,0 +1,66 @@
+{
+  "cuven_face_happy_small": {
+    "w": 94.1667,
+    "h": 120,
+    "ax": 0.531,
+    "ay": 0.3819,
+    "k": 1.2,
+    "hash": "61d446811db2"
+  },
+  "cuven_face_panic_small": {
+    "w": 117.5,
+    "h": 133.3333,
+    "ax": 0.5461,
+    "ay": 0.3375,
+    "k": 1.2,
+    "hash": "e36834f06493"
+  },
+  "keel_face_happy_small": {
+    "w": 103.3333,
+    "h": 123.3333,
+    "ax": 0.4355,
+    "ay": 0.3649,
+    "k": 1.2,
+    "hash": "7ed8e3161830"
+  },
+  "keel_face_panic_small": {
+    "w": 121.6667,
+    "h": 125,
+    "ax": 0.4315,
+    "ay": 0.36,
+    "k": 1.2,
+    "hash": "7801ca452e32"
+  },
+  "granny_face_happy_small": {
+    "w": 90,
+    "h": 112.5,
+    "ax": 0.5,
+    "ay": 0.4,
+    "k": 1.2,
+    "hash": "3db305c1c4da"
+  },
+  "granny_face_panic_small": {
+    "w": 95,
+    "h": 115,
+    "ax": 0.5088,
+    "ay": 0.3913,
+    "k": 1.2,
+    "hash": "0e5a980f0a3e"
+  },
+  "cook_face_happy_small": {
+    "w": 123.3333,
+    "h": 125,
+    "ax": 0.527,
+    "ay": 0.3933,
+    "k": 1.2,
+    "hash": "eff6a1698927"
+  },
+  "cook_face_panic_small": {
+    "w": 124.1667,
+    "h": 130.8333,
+    "ax": 0.5168,
+    "ay": 0.3694,
+    "k": 1.2,
+    "hash": "746cdf1927eb"
+  }
+}

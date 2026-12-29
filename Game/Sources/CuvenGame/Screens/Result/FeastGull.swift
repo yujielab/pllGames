@@ -23,6 +23,8 @@ final class FeastGull {
     var isAtRest: Bool { if case .sits = act { return true }; return false }
     /// How far his crest sticks out above the post.
     static let high: CGFloat = 240
+    /// The highest point of his picture: the tuft and the tips of the fries.
+    static let top: CGFloat = 254
     /// From the middle of the flying picture down to his feet.
     private static let legs: CGFloat = 138
 

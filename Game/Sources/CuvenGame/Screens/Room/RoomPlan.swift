@@ -14,6 +14,8 @@ struct RoomPlan {
     let shareSize: CGSize, warmSize: CGSize, readySize: CGSize
     /// Name plates, the tags below them, the arrows beside mine.
     let plates: [CGPoint], tags: [CGPoint], plateScale: CGFloat, arrows: [CGPoint], arrowSize: CGFloat
+    /// My side is narrow, for example beside the camera of a closed phone: the arrows lie on both ends of my plate, and a finger hits only what it sees of them.
+    let isNarrow: Bool
     let stamps: [CGPoint], stampScale: CGFloat
     /// Room for a line of words on one side.
     let sideWidth: CGFloat
@@ -48,16 +50,16 @@ struct RoomPlan {
         leaveSize = CGSize(width: 104 * g, height: 46 * min(g, 1.3)); leave = p(f.minX + 10 + leaveSize.width / 2, f.minY + 10 + leaveSize.height / 2)
 
         // middle column, from the headline down to the lower edge
-        let column = 236 * g, th = 122 * g, hh = (isTall ? 41 : 25) * g, gap = 7 * g
+        let column = 236 * g, th = 122 * g, hh = (isTall ? 41 : 25) * g, gap = 7 * g, clear = max(9, gap)                             // clear = between two boards that a finger can hit
         shareSize = CGSize(width: 220 * g, height: 62 * g); warmSize = CGSize(width: 220 * g, height: 50 * g); readySize = CGSize(width: 220 * g, height: 68 * g)
-        let all = th + hh + shareSize.height + warmSize.height + 3 * gap
+        let all = th + hh + shareSize.height + warmSize.height + 2 * gap + clear
         // An upright window would cut off their eyes: there the two stand so near that every eye is whole, and the boards hang below their noses.
         let half = middle / unit, eyes = half - 282, isUpright = eyes < (column / 2 + 46) / unit
         below = isUpright ? H / 2 + 14 : nil
         var y = below ?? under + max(0, (bottom - under - all) * 0.5)
         ticketScale = column / 432; ticket = p(cx, y + th / 2); y += th + gap
         hint = p(cx, y + hh / 2); y += hh + gap
-        share = p(cx, y + shareSize.height / 2); y += shareSize.height + gap
+        share = p(cx, y + shareSize.height / 2); y += shareSize.height + clear
         warm = p(cx, y + warmSize.height / 2)
         ready = p(cx, f.maxY - 8 * g - readySize.height / 2)
         cornerScale = 134 * g / 432; corner = p(f.maxX - 10 - 67 * g, f.minY + 8 + 35 * g)
@@ -66,13 +68,14 @@ struct RoomPlan {
         shout = CGRect(x: l, y: brows, width: r - l, height: H - f.minY - 4 - brows)
 
         // both sides
-        let left = (f.minX + cx - column / 2) / 2, right = (cx + column / 2 + f.maxX) / 2
+        let edge = cx - max(column / 2, readySize.width / 2 + 8), left = (f.minX + edge) / 2, right = (cx + column / 2 + f.maxX) / 2
         sideWidth = min(cx - column / 2 - f.minX, f.maxX - cx - column / 2) - 8
         plateScale = 0.5 * g; let ph = 100 * plateScale, tagY = f.maxY - 6 - 13 * g, plateY = tagY - 13 * g - 5 - ph / 2
         plates = [p(left, plateY), p(right, plateY)]; tags = [p(left, tagY), p(right, tagY)]
-        arrowSize = 46 * g; let ax = 207 * plateScale / 2 + arrowSize / 2 + 3; arrows = [p(left - ax, plateY), p(left + ax, plateY)]
-        stampScale = 0.44 * g; let sx = 207 * plateScale * 0.42, sy = plateY - ph * 0.82
-        stamps = [p(left + sx, sy), p(right - sx, sy)]
+        let beside = 207 * plateScale / 2 + 23 * g + 3, reach = left - f.minX; isNarrow = beside + 23 * g + 3 > reach
+        arrowSize = isNarrow ? max(44, 44 * g) : 46 * g; let ax = isNarrow ? min(beside, reach - arrowSize / 2) : beside; arrows = [p(left - ax, plateY), p(left + ax, plateY)]
+        stampScale = (isNarrow ? 0.36 : 0.44) * g; let sx = 207 * plateScale * 0.42, sy = plateY - ph * 0.82
+        stamps = [p(left + min(sx, reach - 124 * stampScale), sy), p(right - sx, sy)]                      // mine never slips under the boards in the middle
         // A cook holds his tool 460 to 745 units behind his nose: either all of it is in the picture, or nothing. Without it the face has more air.
         func stand(_ near: CGFloat, _ wide: CGFloat) -> CGFloat { isUpright ? max(40, eyes) : near + 20 + 745 + 12 <= half ? near : max(wide, half - 470) }
         apart = stand((column / 2 + 14) / unit, (column / 2 + 46) / unit)

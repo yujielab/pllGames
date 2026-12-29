@@ -22,7 +22,7 @@ final class WaveFinale {
     private var steps: [(at: Double, run: () -> Void)] = [], time = 0.0, look: CGPoint?, frame = 0.0, isSeen = true, isCalm = false
     private var home = CGPoint.zero, size = 1.0, toRival = 1.0
     /// Seconds since it has begun to chew what lay on the two boards, and whether it still looks about without a plan because the room has not answered.
-    private var chewing: Double?, isOpen = false
+    private var chewing: Double?, isWeighing = false, isOpen = false
     /// Nothing moves, not even the water in its barrel.
     private var isStill = false
     /// At whom it looks while it weighs the two of them, nil = at nobody.
@@ -101,15 +101,18 @@ final class WaveFinale {
 
     /// The last bell: whatever lies on the two boards flies into its mouth, finished or not. It takes both in one gulp and chews with round cheeks, and while it chews it looks from one to the other, until `judge` comes.
     func weighs(_ s: Set) {
-        begin(s); limit = .all; isOpen = true; show(.gape, 0.9, 1.05)
+        begin(s); limit = .all; isOpen = true; isWeighing = true; show(.gape, 0.9, 1.05)
         step(0.14) { [unowned self] in show(.open, 1.12, 1.03); acting.play("slurp", 0.35) }
         step(Self.gulp) { [unowned self] in show(.gulp, 0.62, 0.92); acting.play("gulp_2") }
         for t in [Self.gulp, 1.05, 1.5] { step(t) { [unowned self] in acting.feel(.heart) } }
         step(Self.gulp + 0.1) { [unowned self] in body.face.mood = .eager; show(.munch(0), 1.24, 1) }
         step(Self.gulp + 0.25) { [unowned self] in chewing = 0; if suspect == nil { looks(at: .rival) } }
     }
+    /// It snaps by itself in this moment. It still takes what was rung before the last bell.
+    var isAtGulp: Bool { abs(time - Self.gulp) <= 0.12 }
+    var isTaking: Bool { isWeighing && time < 1.2 }
     /// A burger that was rung before the last bell comes down. It is counted, but it gets no burp any more.
-    func gulps() { guard abs(time - Self.gulp) > 0.12 else { return }; acting.play("gulp_1", 0.6); if chewing != nil, !isCalm { body.stretch.velocity = -3 } }
+    func gulps() { guard !isAtGulp else { return }; acting.play("gulp_1", 0.6); if chewing != nil, !isCalm { body.stretch.velocity = -3 } }
 
     /// The room knows who has won. `after` seconds from now the water falls. It has looked at the first one of `looks`, now it looks at the last one, swallows, is silent, and leaps at `drop` without another look. nil = nobody has won: it swells and bursts over both.
     /// Returns the seconds until the water falls.
@@ -163,7 +166,7 @@ final class WaveFinale {
 
     // MARK: Tools
 
-    private func begin(_ s: Set) { acting.stops(); steps = []; time = 0; isOn = true; limit = .none; isSeen = true; seen = 1; isPlugged = false; isStill = false; chewing = nil; suspect = nil; body.tremble = 0; isCalm = s.isCalm; home = s.home; size = s.scale; toRival = s.toRival; put(home, size) }
+    private func begin(_ s: Set) { acting.stops(); steps = []; time = 0; isOn = true; limit = .none; isSeen = true; seen = 1; isPlugged = false; isStill = false; isWeighing = false; chewing = nil; suspect = nil; body.tremble = 0; isCalm = s.isCalm; home = s.home; size = s.scale; toRival = s.toRival; put(home, size) }
     private func step(_ t: Double, _ run: @escaping () -> Void) { steps.append((t, run)) }
     private func show(_ p: Gulper.Pose, _ jump: Double, _ goal: Double) { body.show(p); if isCalm { return }; body.stretch.value = jump; body.stretch.velocity = 0; body.stretch.goal = goal }
     private func feels(_ m: WaveFace.Mood, at p: CGPoint?) { body.show(.rolls); body.face.mood = m; look = p }

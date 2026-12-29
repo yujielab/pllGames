@@ -26,8 +26,8 @@ final class KitchenShades {
     func update(_ dt: Double, in kitchen: SKNode, isGolden: Bool, isHighTide: Bool) {
         gold.goal = isGolden ? 1 : 0; storm.goal = isHighTide ? 1 : 0; gold.step(dt); storm.step(dt); paint(Ease.clamp(gold.value), Ease.clamp(storm.value))
         for c in casts {
-            guard isBig || !c.onlyBig, let (at, turn, x, y) = place(c.thing, in: kitchen) else { c.picture.isHidden = true; continue }
-            c.picture.isHidden = false; c.picture.position = CGPoint(x: at.x + reach.x * c.far, y: at.y + reach.y * c.far); c.picture.zRotation = turn; c.picture.xScale = x; c.picture.yScale = y
+            guard isBig || !c.onlyBig, let (at, turn, x, y, alpha) = place(c.thing, in: kitchen) else { c.picture.isHidden = true; continue }
+            c.picture.isHidden = false; c.picture.position = CGPoint(x: at.x + reach.x * c.far, y: at.y + reach.y * c.far); c.picture.zRotation = turn; c.picture.xScale = x; c.picture.yScale = y; c.picture.alpha = Shade.alpha * alpha
         }
     }
     /// The colours of `Shade` as numbers, to blend them.
@@ -39,14 +39,14 @@ final class KitchenShades {
         let c = SKColor(red: part(16), green: part(8), blue: part(0), alpha: 1)
         for k in casts { k.picture.color = c }; for case let n as SKSpriteNode in rail?.children ?? [] { n.color = c }
     }
-    /// Where a thing stands, how it is turned and scaled, seen from the kitchen. nil = it is hidden.
-    private func place(_ thing: SKNode, in kitchen: SKNode) -> (CGPoint, CGFloat, CGFloat, CGFloat)? {
-        var at = CGPoint.zero, turn: CGFloat = 0, x: CGFloat = 1, y: CGFloat = 1, n: SKNode? = thing
+    /// Where a thing stands, how it is turned and scaled and how much of it is to be seen, all of it from the kitchen. nil = it is hidden.
+    private func place(_ thing: SKNode, in kitchen: SKNode) -> (CGPoint, CGFloat, CGFloat, CGFloat, CGFloat)? {
+        var at = CGPoint.zero, turn: CGFloat = 0, x: CGFloat = 1, y: CGFloat = 1, alpha: CGFloat = 1, n: SKNode? = thing
         while let up = n, up !== kitchen {
             if up.isHidden || up.alpha < 0.05 { return nil }
             let a = CGPoint(x: at.x * up.xScale, y: at.y * up.yScale), c = cos(up.zRotation), s = sin(up.zRotation)
-            at = CGPoint(x: up.position.x + a.x * c - a.y * s, y: up.position.y + a.x * s + a.y * c); turn = (up.xScale * up.yScale < 0 ? -turn : turn) + up.zRotation; x *= up.xScale; y *= up.yScale; n = up.parent
+            at = CGPoint(x: up.position.x + a.x * c - a.y * s, y: up.position.y + a.x * s + a.y * c); turn = (up.xScale * up.yScale < 0 ? -turn : turn) + up.zRotation; x *= up.xScale; y *= up.yScale; alpha *= up.alpha; n = up.parent
         }
-        return n == nil ? nil : (at, turn, x, y)
+        return n == nil ? nil : (at, turn, x, y, alpha)
     }
 }

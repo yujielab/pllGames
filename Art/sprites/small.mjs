@@ -1,0 +1,6 @@
+// The heads of the four cooks once more, in the size of a card or a ticket. SpriteKit makes no smaller copies of the pictures of an atlas:
+// one that is drawn for the duel bar breaks into hard pixels when it is shown at a third of its size. A line runs round the whole head here, also where the porthole would cut off the chin.
+import { sprites as cuven } from './cuven.mjs'; import { sprites as granny } from './granny.mjs'; import { sprites as cook } from './cook.mjs'; import { sprites as keel } from './keel.mjs';
+const ringed = (m) => `<filter id="ringed" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2"/><feComponentTransfer result="a"><feFuncA type="linear" slope="7" intercept="-.7"/></feComponentTransfer><feFlood flood-color="#211A2C"/><feComposite in2="a" operator="in" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><g filter="url(#ringed)">${m}</g>`;
+export const sprites = {};
+for (const [name, s] of Object.entries({ ...cuven, ...keel, ...granny, ...cook })) if (/^[a-z]+_face_(happy|panic)$/.test(name)) { const { points, ...rest } = s; sprites[name + '_small'] = { ...rest, draw: () => ringed(s.draw()), k: 1.2 }; }

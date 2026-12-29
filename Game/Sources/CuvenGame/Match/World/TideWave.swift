@@ -19,7 +19,7 @@ final class TideWave {
     /// Every burger is one heave of the whole wave towards the shop that gets it: seconds since it began, and how strong it is.
     private var surge = (age: 9.0, size: 0.0), ration = WaveRation()
     /// A roller on its way to my counter has a face of its own: the big wave ducks behind it, 0 ... 1, or its brows would lie on that crest like a moustache.
-    private var duck = Spring(0, frequency: 2.4, damping: 1)
+    private var duck = Spring(0, frequency: 2.4, damping: 1), bite = WaveBite()
     /// Where it wants to be and how large, and what this window allows.
     private var spot = (at: CGPoint.zero, scale: 1.0), fit = WaveFit(), sides = -9999.0 ... 9999
 
@@ -34,7 +34,7 @@ final class TideWave {
     /// With every new window: the path is reckoned from it.
     func layout() { if let t = table { let p = WavePath(t.window, t.layout); path = p; acting.toRival = p.toRival } }
     /// Where a burger disappears, in the units of the bay: the middle of the open mouth.
-    var mouth: CGPoint { CGPoint(x: place.position.x + body.mouth.x * body.heading * place.xScale, y: place.position.y + body.mouth.y * place.yScale) }
+    var mouth: CGPoint { CGPoint(x: place.position.x + body.mouth.x * body.heading * place.xScale, y: place.position.y + ((bite.isBusy ? 150 * duck.value : 0) + body.mouth.y) * place.yScale) }
     /// The corner of its shut mouth, as long as it has the shop in it: there his stove pipe sticks out.
     var pipe: CGPoint? { finale.isPlugged ? mouth : nil }
     /// What it has swallowed shines through here.
@@ -45,9 +45,12 @@ final class TideWave {
     /// What it looks at, in the units of the bay: a burger in the air, a gull. nil = it looks from one board to the other.
     func watch(_ p: CGPoint?) { mind.watched = p; finale.watched = p }
     /// A burger is on its way to the mouth.
-    func expect(in seconds: Double) { if !finale.isOn { acting.expect(in: seconds) } }
+    func expect(in seconds: Double) { bite.expect(in: seconds); if !finale.isOn { acting.expect(in: seconds) } }
     /// It is in, a burger of this side. The wave chews until the room has answered and `burp` comes.
-    func swallow(_ quality: Int, golden: Bool, by side: Side = .me) { finale.isOn ? finale.gulps() : acting.swallow(quality, golden: golden, by: side) }
+    func swallow(_ quality: Int, golden: Bool, by side: Side = .me) {
+        bite.lands(isShown: finale.isOn ? finale.isAtGulp : !acting.isBurping)
+        finale.isOn ? finale.gulps() : acting.swallow(quality, golden: golden, by: side)
+    }
     /// `side` = who gets it, `amount` = the push, 0 ... 1 of the way to a shop. `release` is called once, in the frame in which the ring of foam leaves the mouth: then the swell starts there, and `isLoud` tells whether it is a great burp.
     /// With the water at somebody's roof a burger is only swallowed: `isSilent` is true in `release`, and no ring and no swell leave the mouth. After the last bell the swell leaves without a burp.
     func burp(to side: Side, quality: Int, golden: Bool, amount: Double? = nil, release: @escaping () -> Void) {
@@ -93,7 +96,7 @@ final class TideWave {
         let isCalm = table?.isCalm ?? false; time += dt; push.step(dt); height.goal = 1
         if let t = table, t.left <= 0, t.clock > 0 { weighs() }
         if finale.isOn { ends(dt, tide); return false }
-        if acting.isFree, !mind.isWaiting, tide * body.heading * (path?.toRival ?? 1) < -0.07 {
+        if acting.isFree, !mind.isWaiting, !bite.isBusy, tide * body.heading * (path?.toRival ?? 1) < -0.07 {
             if !isCalm { body.turn(to: -body.heading); body.hop.velocity = 420 } else { height.goal = 0; if height.value < 0.12 { body.face(-body.heading) } }
         }
         // the high tide: it draws its breath, then it is larger, and stays so
@@ -102,10 +105,10 @@ final class TideWave {
         spot = (CGPoint(x: x + WavePath.nod * s * lead.value + 9 * sin(time * 0.47) + lead.value * 40 * (push.value + up), y: y - 5 * sin(time * 0.9) * heave - 70 * (1 - min(1, h))), s)
         let flat = 0.35 + 0.65 * h; fits(dt, tide, .all); place.yScale *= flat; place.alpha = min(1, h * 2.2); depth = max(1.06, BayFrame.depth(376 - y))
         breath.home = mouth; breath.scale = place.xScale; breath.side = body.heading
-        acting.update(dt); mind.update(dt, view(tide, place.xScale))
+        acting.update(dt); mind.update(dt, view(tide, place.xScale)); snaps(dt, acting.isReady, isCalm)
         // the drawing may be another one now: it gets its place in the same frame
         fits(0, tide, .all); place.yScale *= flat; body.update(dt); breath.update(dt)
-        ducks(dt, table?.defence.map { $0.kind == .wave && $0.outcome == nil && $0.age > -0.75 } ?? false)
+        ducks(dt, table?.defence.map { $0.kind == .wave && $0.outcome == nil && $0.age > -0.75 } ?? false && !bite.isBusy)
         // it goes on rolling with a shut mouth
         guard acting.isFree else { frame = 4; return false }
         let old = Int(frame); frame += dt * (mind.isWaiting ? 5 : 8 + 4 * min(1, heave) + 2 * max(0, rush.value)); if Int(frame) != old || body.pose != .rolls { body.roll(to: Int(frame) % 6) }
@@ -142,9 +145,14 @@ final class TideWave {
         let near = 1.5, z = Double(sheet.yScale), sill = -Double(p.lens.y), forward = (1 - 1 / z) / depth, travel = (sill - Double(sheet.position.y) / z) / depth, k = 1 / max(0.1, 1 - forward * near)
         return ((sill - travel * near) * k + y * k - Double(sheet.position.y)) / z
     }
+    /// A burger on its way wins over whatever it is doing, as long as its mouth is not open for it anyway.
+    private func snaps(_ dt: Double, _ isReady: Bool, _ isCalm: Bool) {
+        let p = bite.update(dt, isReady: isReady), opens = p == .open || p == .gape, isOpen = body.pose == .open || body.pose == .gape
+        body.snaps(finale.isOn && !finale.isTaking || opens && isOpen ? nil : p, isCalm: isCalm)
+    }
     private func ducks(_ dt: Double, _ isOn: Bool) { duck.goal = isOn ? 1 : 0; place.position.y -= 150 * place.yScale * duck.step(dt) }
     private func ends(_ dt: Double, _ tide: Double) {
-        rush.goal = (table?.left ?? 99) < 30 ? 1 : 0; rush.step(dt); finale.update(dt); if let t = table { finale.wash.update(dt, window: t.window, isMirrored: t.layout.isMirrored) }
+        rush.goal = (table?.left ?? 99) < 30 ? 1 : 0; rush.step(dt); finale.update(dt); snaps(dt, false, table?.isCalm ?? false); if let t = table { finale.wash.update(dt, window: t.window, isMirrored: t.layout.isMirrored) }
         spot = (finale.at, finale.scale); fits(dt, tide, finale.limit); finale.seat = (place.position, Double(place.yScale)); ducks(dt, false); place.alpha = finale.seen
         breath.home = mouth; breath.scale = place.xScale; breath.side = body.heading; body.update(dt); breath.update(dt)
     }

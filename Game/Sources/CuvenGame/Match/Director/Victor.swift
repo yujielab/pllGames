@@ -16,8 +16,13 @@ final class Victor {
     /// He comes up in the lower corner in which the result will show him, stands there with his mouth open and looks at what floats on the water. Then he laughs. The edge of the window hides that he ends at the hip.
     func cheer(_ dt: Double, chef: Chef, window w: Window, isLeft: Bool, laughs: Bool, isCalm: Bool) {
         let i = laughs ? 1 + Int(time * 3.6) % 2 : 0; if i != frame { frame = i; stretch.velocity += i == 0 ? 0 : 2.8; if i == 1 { hat.hop(0.5) } }
-        let unit = min(w.height * 0.5, w.width * 0.32) / 320, x = 8 + 184 * unit + (isLeft ? w.safe.left : w.safe.right)
+        let unit = min(w.height * 0.5, w.width * 0.295) / 320, x = 8 + reach(chef) * unit + (isLeft ? w.safe.left : w.safe.right)
         stand(dt, i == 0 ? chef.gape : chef.endCheer[i - 1], chef, unit, at: CGPoint(x: isLeft ? x : w.width - x, y: -34 * unit), isLeft: isLeft, isCalm: isCalm, turn: laughs ? 0.035 * sin(time * 5) : 0)
+    }
+    /// How far his ladle, spatula or thumb goes out to his side of the window, in the units of his pictures: the widest of them, and when he laughs he leans.
+    private func reach(_ c: Chef) -> CGFloat {
+        func out(_ s: Sprite, _ leans: CGFloat) -> CGFloat { (c.looks.looksRight ? s.anchor.x : 1 - s.anchor.x) * s.width + leans * s.height }
+        return c.endCheer.map { out($0, 0.032) }.reduce(out(c.gape, 0), max)
     }
     /// He comes up out of the water that stands before the lens and rides on it, spits it out, hiccups, and says that it was not his fault. `surface` in points from below. His words lie in the calm water under him.
     func swim(_ dt: Double, chef: Chef, excuse: String, surface: CGFloat, window w: Window, isLeft: Bool, isCalm: Bool) {

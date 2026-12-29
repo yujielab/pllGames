@@ -94,12 +94,12 @@ extension World {
         guard !isOver else { return }
         isOver = true; weighing = 0; acting.close(); let cook = shop.cook, wave = sea.wave, s = shop.sill.node.position, from = CGPoint(x: s.x, y: s.y + 26)
         guard !isShut else { return }                                               // nobody is at home over there
-        cook.feel(.robbed, for: 0.8)
+        cook.feel(cook.isWet ? .fumes : .robbed, for: 0.8)
         tosses[0].fly(Toss.Way(from: { from }, to: { wave.mouth }, start: 0.6, end: 0.36, height: 210, duration: 0.45, turns: 1, swells: 0.62), load: shop.sill.jump() ?? Sprite.tray.node()) {}
     }
-    /// Whoever the big wave looks at is frightened: at the edge of the last bite, and while it chews after the whistle.
+    /// Whoever the big wave looks at is frightened: at the edge of the last bite, and while it chews after the whistle. If the water stands at his window he keeps his goggles on until it has hit him.
     func fear(_ dt: Double) {
-        if let t = weighing { weighing = t + dt; if t > 0.6, !hasFallen { shop.cook.feel(sea.wave.suspect == .rival ? .fears : .stares, for: .infinity) } }
+        if let t = weighing { weighing = t + dt; if t > 0.6, !hasFallen { let isHe = sea.wave.suspect == .rival, isWet = shop.cook.isWet; shop.cook.feel(isHe ? isWet ? .starts : .fears : isWet ? .looks : .stares, for: .infinity) } }
         else if !isOver, table.brink == .rival, rolling.isEmpty, !acting.isOn { shop.cook.feel(.fears, for: 0.2) }
     }
 
@@ -121,7 +121,7 @@ extension World {
         if let w = winner { after(w == .me ? 0.12 : 0.18) { [unowned self] in shop.settle(isWreck: w == .me) } }
         if winner != .me { for (d, x, p) in [(0, -0.35, 1.4), (0.1, 0.2, 1.3), (0.24, 0.6, 1.1)] { edge.slap(at: frame.half.width * x, power: p, after: d) } }
         switch winner {
-        case .me: cook.feel(.hurts, for: 0.34); after(0.34) { cook.feel(.loses, for: .infinity) }; after(0.35) { [unowned self] in laugh(1) }
+        case .me: cook.feel(.hurts, for: 0.34); after(0.34) { cook.feel(.loses, for: .infinity) }; after(0.35) { [unowned self] in laugh(1) }; after(Self.complains) { [unowned self] in complain() }
         case .rival: after(0.35) { [unowned self] in cook.feel(.gloats, for: .infinity); speak(1) }
         case nil: cook.feel(.hangs, for: .infinity)
         }

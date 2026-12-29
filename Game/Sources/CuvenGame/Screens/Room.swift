@@ -128,8 +128,8 @@ public final class RoomScreen: Screen {
         for (k, b, at, s) in [("share", share!, p.share, p.shareSize), ("warm", warm!, p.warm, p.warmSize), ("ready", ready!, p.ready, p.readySize), ("other", other!, p.ready, p.readySize)] { b.resize(width: s.width, height: s.height); set(k, at, from: CGPoint(x: at.x, y: low)) }
         leave.resize(width: p.leaveSize.width, height: p.leaveSize.height); set("leave", p.leave, from: CGPoint(x: -p.leaveSize.width, y: p.leave.y))
         for i in 0 ... 1 {
-            arrows[i].resize(p.arrowSize); set(i == 0 ? "left" : "right", p.arrows[i], from: CGPoint(x: p.arrows[i].x, y: low))
-            plates[i].room = p.sideWidth; set("plate\(i)", p.plates[i], from: CGPoint(x: p.plates[i].x, y: low), scale: p.plateScale, tilt: i == 0 ? 0.06 : -0.05)
+            arrows[i].resize(p.arrowSize); if p.isNarrow { let a = p.arrowSize; arrows[i].area = CGRect(x: -a / 2, y: -a / 2, width: a, height: a) }; set(i == 0 ? "left" : "right", p.arrows[i], from: CGPoint(x: p.arrows[i].x, y: low))
+            plates[i].room = p.sideWidth; plates[i].ducks.isNarrow = p.isNarrow; set("plate\(i)", p.plates[i], from: CGPoint(x: p.plates[i].x, y: low), scale: p.plateScale, tilt: i == 0 ? 0.06 : -0.05)
             set("tag\(i)", p.tags[i], from: CGPoint(x: p.tags[i].x, y: low)); plates[i].stamp.position = p.stamps[i]; plates[i].setStamp(plates[i].isStamped, scale: p.stampScale, tilt: i == 0 ? 0.14 : -0.12, atOnce: true)
         }
         set("who", CGPoint(x: p.plates[1].x, y: p.plates[1].y + 40 * p.plateScale), from: CGPoint(x: p.plates[1].x, y: low), scale: 0.6 * p.plateScale)

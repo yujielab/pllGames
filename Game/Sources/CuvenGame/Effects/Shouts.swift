@@ -4,8 +4,8 @@ import SpriteKit
 final class Shouts {
     /// A small remark: jumps up a little, stays until it has been read, fades.
     private final class Note {
-        let text: String, node = SKNode(), hold: Double, isCalm: Bool, rect: CGRect; var age = 0.0
-        init(_ s: String, _ l: Lettering, _ r: CGRect, _ h: Double, _ c: Bool) { text = s; rect = r; hold = h; isCalm = c; node.addChild(l.node) }
+        let text: String, node = SKNode(), hold: Double, isCalm: Bool, isNews: Bool, rect: CGRect; var age = 0.0
+        init(_ s: String, _ l: Lettering, _ r: CGRect, _ h: Double, _ c: Bool, _ n: Bool) { text = s; rect = r; hold = h; isCalm = c; isNews = n; node.addChild(l.node) }
     }
     private var words: [ShoutedWord] = [], notes: [Note] = []
     private let layer: SKNode
@@ -44,14 +44,16 @@ final class Shouts {
     /// Where that plate stands.
     var order: CGRect? { words.first { $0.look == .prank && $0.age < $0.hold }.map { CGRect(x: $0.home.x - $0.half.width, y: $0.home.y - $0.half.height, width: 2 * $0.half.width, height: 2 * $0.half.height) } }
     func hush(_ look: Effects.Shout) { for n in words where n.look == look { n.age = max(n.age, n.hold) } }
-    func hushNotes() { for n in notes { n.age = max(n.age, n.hold - 0.2) } }
-    func note(_ text: String, at p: CGPoint, color: SKColor, hold: Double, in fx: Effects) {
+    func hushNotes() { for n in notes where !n.isNews { n.age = max(n.age, n.hold - 0.2) } }
+    /// Something is written over the bay that everybody has to read: a big word, or a note with news.
+    var hasNews: Bool { words.contains { $0.look != .prank } || notes.contains(where: \.isNews) }
+    func note(_ text: String, at p: CGPoint, color: SKColor, hold: Double, isNews: Bool, in fx: Effects) {
         if let old = notes.first(where: { $0.text == text && $0.age < $0.hold }) { old.age = min(old.age, 0.1); return }
         let w = fx.window, size: CGFloat = w.height > 560 ? 24 : 18, longest = min(w.width * 0.3, size * 11), isLong = LetterRow.width(text, font: Face.sign.font(for: text).name, size: size) > longest
         let l = Lettering(text, size: size, color: color, outline: (Palette.ink, size / 8), wrap: isLong ? longest : nil), half = CGSize(width: l.width / 2 + 6, height: l.height / 2 + 6)
         if isLong { l.node.position.y = l.height / 2 }                                       // the origin of a paragraph is its upper edge
         let free = sky(fx).insetBy(dx: half.width, dy: half.height), q = CGPoint(x: min(max(p.x, free.minX), free.maxX), y: min(max(p.y, free.minY), free.maxY - Self.rise))
-        let n = Note(text, l, CGRect(x: q.x - half.width, y: q.y - half.height, width: 2 * half.width, height: 2 * half.height), hold, fx.isCalm)
+        let n = Note(text, l, CGRect(x: q.x - half.width, y: q.y - half.height, width: 2 * half.width, height: 2 * half.height), hold, fx.isCalm, isNews)
         notes.removeAll { if $0.rect.intersects(n.rect) { $0.node.removeFromParent(); return true }; return false }          // the newer one is right
         n.node.zPosition = 70; notes.append(n); layer.addChild(n.node); show(n)
     }

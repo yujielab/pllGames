@@ -45,6 +45,14 @@ export function plate(isGold = false) {
 }
 // the paper alone, for a burger that has to wait beside the board
 export const napkin = () => shadow(ellipse(782, 974, 128, 38), 7, .5) + check(new Fig({ contour: 4 }), 770, 963);
+// the shelf it waits on: a board on two iron brackets that folds out of the wall. Origin = PLATE, like the paper that lies on it
+export function sideShelf([X, Y] = PLATE) {
+  const F = new Fig({ contour: 4 }), box = (...p) => rpoly(p.map(([x, y, r]) => [X + x, Y + y, r]));
+  for (const x of [-96, 96]) F.part(box([x - 10, 34, 2], [x + 10, 34, 2], [x + 9, 72, 4], [x, 84, 5], [x - 9, 72, 4]), { ...STEEL, sx: 4, sy: 4, blur: 2.4, lx: 3, ly: 3, w: 4.4, over: dab(ellipse(X + x, Y + 64, 3.4), INK) });
+  F.part(box([-150, 18, 4], [150, 17, 4], [147, 40, 4], [-147, 41, 4]), { ...WOOD, sx: 6, sy: 6, blur: 3, lx: 3, ly: 3, w: 4.6, over: line([[X - 124, Y + 30], [X, Y + 29], [X + 96, Y + 30]], 2.4, { color: '#8E4F2A', opacity: .7 }) });
+  F.part(box([-134, -28, 4], [134, -29, 4], [150, 18, 4], [-150, 19, 4]), { fill: '#F6CF9A', shade: '#B56C39', glow: '#FFF0CF', sx: 6, sy: 3, blur: 3, lx: 4, ly: 2, w: 4.6 });
+  return String(F);
+}
 // contact shadow of the burger on the paper
 export const stackShadow = ([x, y] = PLATE) => `<g style="mix-blend-mode:multiply">${soft(dab(ellipse(x + 10, y + 7, 122, 20), '#8A3A46', .75), 6)}</g>`;
 

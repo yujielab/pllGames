@@ -38,6 +38,18 @@ public enum Chef: Int, CaseIterable, Sendable {
     }
 }
 
+extension Chef {
+    /// His head on a card or a ticket, drawn once more in that size: the large one breaks into hard pixels when it is shown that small.
+    var badge: (happy: Sprite, panic: Sprite) {
+        switch self {
+        case .cuven: (.cuvenFaceHappySmall, .cuvenFacePanicSmall)
+        case .keel: (.keelFaceHappySmall, .keelFacePanicSmall)
+        case .granny: (.grannyFaceHappySmall, .grannyFacePanicSmall)
+        case .cook: (.cookFaceHappySmall, .cookFacePanicSmall)
+        }
+    }
+}
+
 extension Services {
     /// The text in the language of the device.
     public func say(_ p: Phrase) -> String { language == .zh ? p.zh : p.en }

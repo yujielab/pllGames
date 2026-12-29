@@ -13,6 +13,10 @@ final class Gulper {
     let belly = SKNode()
     private let picture = Sprite.gulperRoll[0].node(), lip = Sprite.gulperLip[0].node(z: 8), lump = Sprite.gulperLump.node(z: -1)
     private(set) var pose = Pose.rolls
+    /// A burger on its way wins over whatever it is doing: this is seen instead, and the pose goes on behind it.
+    private(set) var snap: Pose?
+    private var seen: Pose { snap ?? pose }
+    private var pop = Spring(1, frequency: 3.4, damping: 0.3)
     private var frame = 0
     /// 1 = it looks the way it was drawn, -1 = the other way. A quick turn runs from one to the other.
     private(set) var side = 1.0
@@ -52,7 +56,7 @@ final class Gulper {
     }
     /// An open mouth may stand in the water with its lower lip, a shut one has to be seen as a whole. Of the rolling wave it is the eyes.
     var head: Head {
-        switch pose {
+        switch seen {
         case .rolls: Head(from: -112, to: 72, top: 322 + face.lift, low: 150, reach: 130)
         case .gape: Head(from: -140, to: 49, top: 369, low: 24, reach: 206)
         case .open: Head(from: -174, to: 15, top: 404, low: 32, reach: 290)
@@ -72,7 +76,7 @@ final class Gulper {
     }
     /// Middle of the mouth, or of what is left of it when it is shut, beside and above the foot.
     var mouth: CGPoint {
-        switch pose {
+        switch seen {
         case .burp: CGPoint(x: 168, y: 132)
         case .full: CGPoint(x: 142, y: 92)
         case .pat: CGPoint(x: 104, y: 200)
@@ -86,13 +90,27 @@ final class Gulper {
     var light = SKColor.white { didSet { for n in [picture, lip, lump] { n.color = light; n.colorBlendFactor = 1 } } }
     func show(_ p: Pose) {
         guard p != pose else { return }
-        pose = p; let s = Self.drawing(p); lip.isHidden = s != nil; face.node.isHidden = s != nil
+        pose = p; if snap == nil { draw() }
+    }
+    /// `p` is seen instead of its pose, nil = the pose again.
+    func snaps(_ p: Pose?, isCalm: Bool) {
+        guard p != snap else { return }
+        snap = p; draw(); if p == .swallow { sendDown() }
+        guard let p, !isCalm else { return pop.jump(to: 1) }
+        let w = Self.way(p); pop.value = w.jump; pop.velocity = 0; pop.goal = w.tall
+    }
+    /// How it snaps: height at first, where that swings to, leaning, units pushed back.
+    private static func way(_ p: Pose) -> (jump: Double, tall: Double, lean: Double, shift: Double) {
+        switch p { case .gape: (0.9, 1.05, 0.03, 14); case .open: (1.12, 1.03, 0.045, 20); case .gulp: (0.62, 0.92, -0.03, -10); default: (1.24, 1.04, 0, 0) }
+    }
+    private func draw() {
+        let p = seen, s = Self.drawing(p); lip.isHidden = s != nil; face.node.isHidden = s != nil
         if let s { picture.show(s) } else { roll(to: frame) }
         if case .munch(let i) = p { face.node.isHidden = false; face.sit(thinking: i) }
     }
     /// The next of the six rolling drawings.
     func roll(to i: Int) {
-        frame = i; guard pose == .rolls else { return }
+        frame = i; guard seen == .rolls else { return }
         picture.show(Sprite.gulperRoll[i]); lip.show(Sprite.gulperLip[i]); face.sit(i)
     }
     /// Turns round on the spot in two drawings: flat, narrow, tall.
@@ -105,15 +123,15 @@ final class Gulper {
 
     static let turnTime = 0.16
     func update(_ dt: Double) {
-        time += dt; sniff += dt; lip.position.y = sniff < 0.44 ? 12 * abs(sin(sniff / 0.22 * .pi)) : 0; stretch.step(dt); lean.step(dt); shift.step(dt); hop.step(dt)
+        time += dt; sniff += dt; lip.position.y = sniff < 0.44 ? 12 * abs(sin(sniff / 0.22 * .pi)) : 0; stretch.step(dt); lean.step(dt); shift.step(dt); hop.step(dt); pop.step(dt)
         var broad = 1.0
         if let t = turning {
             let u = t / Self.turnTime; turning = t + dt; if u >= 0.5 { side = heading }
-            broad = max(0.2, abs(1 - 2 * Ease.clamp(u))); if u >= 1 { turning = nil; stretch.value = 1.16 }
+            broad = snap == nil ? max(0.2, abs(1 - 2 * Ease.clamp(u))) : 1; if u >= 1 { turning = nil; stretch.value = 1.16 }
         }
-        let tall = max(0.4, stretch.value), h = tall > room ? room + 0.1 * (tall - room) : tall, free = max(0, (room - h) * head.top), shake = tremble * sin(time * 71)
+        let way = snap.map(Self.way), tall = max(0.4, way == nil ? stretch.value : pop.value), h = tall > room ? room + 0.1 * (tall - room) : tall, free = max(0, (room - h) * head.top), shake = way == nil ? tremble * sin(time * 71) : 0
         node.yScale = h; node.xScale = side * broad * (1 + 0.6 * (1 - h)) * (1 + 0.012 * shake)
-        node.zRotation = side * lean.value + 0.008 * shake; node.position = CGPoint(x: -side * shift.value + 3 * shake, y: max(-20, min(hop.value, free + 0.1 * (hop.value - free))))
+        node.zRotation = side * (way?.lean ?? lean.value) + 0.008 * shake; node.position = CGPoint(x: -side * (way?.shift ?? shift.value) + 3 * shake, y: max(-20, min(hop.value, free + 0.1 * (hop.value - free))))
         face.update(dt, side: side)
         lumpAge += dt; let u = lumpAge / 0.55; lump.isHidden = u >= 1
         if u < 1 {

@@ -24,25 +24,28 @@ async function band(text, file) {
   await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: file }); await page.close()
 }
 const picture = (p) => p.page.evaluate(() => new Promise((r) => document.querySelector('canvas').toBlob((x) => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(x) }, 'image/jpeg', 0.93)))
+/** The clock of the whole film. Filmed or not, it runs in the same small steps: so the same plan always plays the same match, whatever of it is filmed. */
+let next, take = null
+w.run = async (s) => {
+  for (const end = w.server.t + s * 1000; w.server.t < end - 0.5;) {
+    next ??= w.server.t; await run((Math.min(end, next) - w.server.t) / 1000)
+    if (w.server.t < next - 0.5) continue
+    const shots = await Promise.all([A, B].map(async (p) => { if (!p.isAsleep) { await p.step(1 / 60); p.done++ } return take && picture(p) }))
+    take?.(shots); next += 1000 / fps
+  }
+}
 
 const t = {
   w, A, B,
   async scene(words, act) {
-    const from = await A.page.evaluate(() => game.time), began = w.server.t; let frames = 0, next = w.server.t
+    const from = await A.page.evaluate(() => game.time), began = w.server.t; let frames = 0
     if (isLook) { await act(); console.log(`${(began / 1000).toFixed(1)} s, ${((w.server.t - began) / 1000).toFixed(1)} s long: ${words}`); return }
     const n = parts.length, file = join(tmp, String(n)), size = (x) => 2 * Math.round(x * scale / 2)
     await band(words, file + '.png')
     const pipes = ['a', 'b'].map((k) => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-vf', `scale=${size(A.width)}:-2`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', `${file}${k}.mp4`], { stdio: ['pipe', 'inherit', 'inherit'] }))
     const ended = pipes.map((f) => new Promise((ok) => f.on('close', ok)))
-    w.run = async (s) => {
-      for (const end = w.server.t + s * 1000; w.server.t < end - 0.5;) {
-        await run((Math.min(end, next) - w.server.t) / 1000)
-        if (w.server.t < next - 0.5) continue
-        const shots = await Promise.all([A, B].map(async (p) => { if (!p.isAsleep) { await p.step(1 / 60); p.done++ } return picture(p) }))
-        shots.forEach((s, i) => pipes[i].stdin.write(Buffer.from(s, 'base64'))); frames++; next += 1000 / fps
-      }
-    }
-    try { await act() } finally { w.run = run }
+    take = (shots) => { shots.forEach((s, i) => pipes[i].stdin.write(Buffer.from(s, 'base64'))); frames++ }
+    try { await act() } finally { take = null }
     pipes.forEach((f) => f.stdin.end()); await Promise.all(ended)
     const seconds = frames / fps, wav = await A.page.evaluate(async ([from, seconds]) => { const { mix } = await import('/mix.js'), r = await mix(game.events, from, seconds), u = new Uint8Array(r.wav); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s) }, [from, seconds])
     writeFileSync(file + '.wav', Buffer.from(wav, 'base64'))

@@ -108,7 +108,7 @@ extension ResultScreen {
         guard let soaked, let dancer, let from = head(isMine: w.isMine) else { return }
         let figure = isLoser ? soaked.node : dancer.node, crown = isLoser ? soaked.crown : dancer.crown, k = isLoser ? soaked.size : plan.winnerScale
         if gull.isThere { from.wear(""); gull.poke(); services.play("gulp_1", volume: 0.8, rate: 1, pan: 0); return }
-        let n = BurgerHead(); n.isCalm = calm; n.wear(w.of); n.setScale(from.xScale * k / plan.gull)
+        let n = BurgerHead(); n.isCalm = calm; n.wear(w.of); n.setScale(from.xScale * k / gullSize)
         gull.grabbed = { [weak self] in
             from.wear(""); guard let self else { return }
             services.play("gull_steal", volume: 0.9, rate: 1, pan: isLoser ? Self.loser : Self.winner); services.feel(.soft); if isLoser { soaked.poke() }

@@ -17,6 +17,7 @@ final class SkySign {
     static let news = 1.5, notice = 2.0
     private static let read = 1.35
 
+    var isUp: Bool { !boards.isEmpty }
     func layout(_ p: HudPlan) { plan = p; boards.forEach { $0.node.removeFromParent(); $0.ropes.removeFromParent() }; boards = [] }
     /// `word` = a painted word, `text` = letters in its place when nobody has painted it. `note` = the small line below. `picture` = drawn for the place at the left end of the card. `shines` = golden rays turn behind it.
     func show(_ look: Look, word: Sprite? = nil, text: String = "", note: String, picture: SKNode, shines: Bool = false, for seconds: Double = SkySign.news) {

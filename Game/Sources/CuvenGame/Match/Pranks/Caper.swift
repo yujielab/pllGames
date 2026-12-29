@@ -88,6 +88,8 @@ struct Scenery {
 
     var fx: Effects { table.fx }
     var unit: CGFloat { table.fx.unit }
+    /// Points per unit of a wave that reaches from one edge of the window to the other.
+    var broad: CGFloat { max(unit, table.window.width / 1640) }
     var isCalm: Bool { table.isCalm }
     /// Seconds in the air. A fish gets faster with every throw.
     func flight(_ leg: Int = 0) -> Double { Double(Referee.flight(leg: leg, table.kitchen.rules)) / 1000 }

@@ -13,6 +13,8 @@ final class PlateDucks {
     /// So many shall come along.
     var chosen: @MainActor (Int) -> Void = { _ in }
     var quacked: @MainActor () -> Void = {}
+    /// The arrows lie on the ends of the plate: a finger hits the ducks only above them.
+    var isNarrow = false { didSet { fit() } }
     private let face = SKNode(), side: CGFloat
     private var ducks: [Duck] = [], worn = 0, clock = 0.0
 
@@ -26,8 +28,12 @@ final class PlateDucks {
         while ducks.count > all { let d = ducks.removeLast(); d.node.run(.sequence([.group([.moveBy(x: 0, y: -40, duration: 0.2), .fadeOut(withDuration: 0.2)]), .removeFromParent()])) }
         while ducks.count < all { let d = Duck(side * (64 - CGFloat(ducks.count) * 45), isUp: ducks.count < w); ducks.append(d); face.addChild(d.node) }
         for (i, d) in ducks.enumerated() { d.up.goal = i < w ? 1 : 0 }
-        let near = 64 - CGFloat(all - 1) * 45, from = min(side * 64, side * near) - 40, to = max(side * 64, side * near) + 40
-        button.isHidden = all == 0; button.isListening = all > 0; button.area = CGRect(x: from, y: -34, width: to - from, height: 116)
+        button.isHidden = all == 0; button.isListening = all > 0; fit()
+    }
+    /// From the outer end of the plate, with a gap to the arrow beside it, to a little behind the last duck.
+    private func fit() {
+        let width = max(104, 56 + CGFloat(ducks.count - 1) * 45), low: CGFloat = isNarrow ? 20 : -34
+        button.area = CGRect(x: side < 0 ? -80 : 80 - width, y: low, width: width, height: isNarrow ? 88 : 116)
     }
     private func tap() {
         guard let i = ducks.indices.min(by: { abs(ducks[$0].place - button.finger.x) < abs(ducks[$1].place - button.finger.x) }) else { return }

@@ -30,7 +30,8 @@ final class BayLight {
     private static let evening = 0.38
 
     init() {
-        for (i, n) in [night, deep, ember, rose, gold, path].enumerated() { n.zPosition = 0.1 * CGFloat(i); node.addChild(n) }
+        // less than 0.5 in all: the hills begin there, and no light may lie on their foot
+        for (i, n) in [night, deep, ember, rose, gold, path].enumerated() { n.zPosition = 0.05 * CGFloat(i); node.addChild(n) }
         rays.color = Palette.hex(0xFFE08A); rays.colorBlendFactor = 1; update(0, isGolden: false, isHighTide: false, isCalm: true)
     }
     /// A soft gradient without sides, from full at its anchor to nothing.

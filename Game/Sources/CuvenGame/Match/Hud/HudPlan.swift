@@ -46,7 +46,7 @@ struct HudPlan {
         let under = clock.at.y - 112 * clock.unit; news = CGRect(x: clock.at.x - w.width * 0.18, y: line + 4, width: w.width * 0.36, height: max(56, under - line - 8))
         let ding = KitchenPlan(l, w).bell, free = (left: w.safe.left + 4, right: w.width - w.safe.right - 4, low: w.height - ding.at.y - 15 * ding.unit - 3); bell = CGPoint(x: ding.at.x, y: w.height - free.low)
         praise = [(l.rival, 8, CGFloat(l.bar.maxY) + 34), (l.bar, 7, w.safe.top + 3)].map { b, gap, top in
-            let x0 = mirrored ? free.left : CGFloat(b.maxX) + gap, x1 = mirrored ? CGFloat(b.x) - gap : free.right; return CGRect(x: x0, y: w.height - free.low, width: max(40, x1 - x0), height: max(40, free.low - top))
+            let x0 = mirrored ? free.left : CGFloat(b.maxX) + gap, x1 = mirrored ? CGFloat(b.x) - gap : free.right; return CGRect(x: x0, y: w.height - free.low, width: max(0, x1 - x0), height: max(0, free.low - top))
         }
         bay = CGRect(x: w.safe.left + 10, y: line, width: w.width - w.safe.left - w.safe.right - 20, height: max(60, w.height - CGFloat(l.bar.maxY) - line))
     }

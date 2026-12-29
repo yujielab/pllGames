@@ -23,6 +23,8 @@ public final class ResultScreen: Screen {
     private(set) var dancer: Dancer?, soaked: Soaked?, duel: [DuelCook] = [], rows: [ScoreRow] = [], heads: ScoreHeads?
     /// Everything that plays on the painting. In a window that is higher than wide it is smaller than the painting, so that all of it has room side by side.
     let actors = SKNode()
+    /// Size of the gull: as planned, or a little smaller below a paper that hangs low.
+    private(set) var gullSize: CGFloat = 0.84
     let gull = FeastGull(), post = SKNode(), card = StoryCard(), choice = ToppingChoice(), glass = WetGlass()
     /// After a draw: the burger that nobody gets, and the one who eats it.
     let prize = Sprite.duelBurger.node(), nabs = DuelGull(), sparks = [Sprite.duelSpark[0].node(), Sprite.duelSpark[2].node()]
@@ -131,7 +133,7 @@ public final class ResultScreen: Screen {
     public override func layout() {
         plan = ResultPlan(window, story, isLatin: services.language == .en); let p = plan!, w = window
         backdrop.layout(w); actors.setScale(p.zoom); actors.position = CGPoint(x: 0, y: 540 * (p.zoom - 1)); fx.unit = max(0.4, p.unit); fx.layout(w); rain.unit = fx.unit; rain.layout(w)
-        dancer?.node.position = p.winner; dancer?.node.setScale(p.winnerScale); soaked?.node.position = p.wreck; post.position = p.post; post.setScale(p.boards); gull.node.setScale(p.gull / p.boards); ribbon.node.position = p.ribbon; ribbon.node.setScale(p.ribbonScale)
+        dancer?.node.position = p.winner; dancer?.node.setScale(p.winnerScale); soaked?.node.position = p.wreck; post.position = p.post; post.setScale(p.boards); ribbon.node.position = p.ribbon; ribbon.node.setScale(p.ribbonScale)
         prize.setScale(0.62 / p.boards)
         for (i, r) in rows.enumerated() { r.node.position.y = -p.rows[i] }; duel.forEach { $0.sink = p.sink; $0.zoom = p.bust }; for (i, s) in sparks.enumerated() { s.position = p.sparks[i]; s.setScale(0.42); s.xScale = i == 0 ? 0.42 : -0.42 }
         func set(_ k: String, _ at: CGPoint, from: CGPoint, scale: CGFloat = 1, tilt: CGFloat = 0) { guard let q = props[k] else { return }; q.home = at; q.outside = from; q.scale = scale; q.tilt = tilt }
@@ -143,11 +145,22 @@ public final class ResultScreen: Screen {
         home.resize(width: p.homeSize.width, height: p.homeSize.height); set("home", p.home, from: CGPoint(x: -p.homeSize.width, y: p.home.y))
         leave.resize(width: p.againSize.width, height: p.againSize.height); set("leave", p.leave, from: CGPoint(x: p.leave.x, y: low))
         set("ticket", p.ticket, from: CGPoint(x: w.width + 200 * p.grow, y: p.ticket.y), scale: p.ticketScale, tilt: -0.05)
-        card.write(headline: story.headline.map(services.say), face: story.hero, joke: (flow.advice ?? story.joke(number)).map(services.say), size: p.cardSize, width: p.cardWidth); ribbon.hang(card.node, at: p.card, scale: 1 / (p.unit * p.ribbonScale), z: 150)
+        writeCard(); gull.node.setScale(gullSize / p.boards); ribbon.hang(card.node, at: p.card, scale: 1 / (p.unit * p.ribbonScale), z: 150)
         choice.move(to: p.toppings, width: p.topping, ceiling: p.ceiling); placeDucks()
         writeNote(); if let c = call { call = nil; c.bubble.node.removeFromParent() }; showFriend()
         if clock > 1 { props.values.forEach { if $0.isIn { $0.settle() } } }
     }
+    /// The paper hangs above the gull. In a low window, where it would cover his tuft and his fries, it is flatter and wider, and if that is not enough he is a little smaller.
+    private func writeCard() {
+        let p = plan!, hang = (p.ribbon.y + p.card.y * p.ribbonScale - p.post.y) * p.unit, high = FeastGull.top * p.unit, head = story.headline.map(services.say), joke = (flow.advice ?? story.joke(number)).map(services.say)
+        gullSize = p.gull; card.write(headline: head, face: story.hero, joke: joke, size: p.cardSize, width: p.cardWidth)
+        // only in a window that has no room for him and the usual two lines
+        let crest = FeastGull.high * p.unit * p.gull; guard !story.outcome.isDraw, hang < crest + p.cardSize * 3.15, hang < crest + card.size.height else { return }
+        card.write(headline: head, face: story.hero, joke: joke, size: p.cardSize, width: p.cardMost, isFlat: true)
+        gullSize = min(p.gull, max(p.gull * 0.72, (hang - card.size.height - Self.air) / high))
+    }
+    /// Points between the paper and the gull.
+    private static let air: CGFloat = 5
     /// The friend has gone, or the line for good: what to do about it.
     private var goneWords: Phrase { switch state.line { case .closed(.offline): Say.Net.none; case .closed(.server): Say.Net.server; default: Say.Result.friendLeft } }
     private func writeNote() {
@@ -215,16 +228,26 @@ public final class ResultScreen: Screen {
     }
     /// A balloon that hangs from a chin. `width` = its longest line for a window of normal size; `voice` = what is heard with the punch line.
     func speak(_ p: Phrase, at chin: CGPoint, width: CGFloat, voice: (@MainActor () -> Void)? = nil) -> Bubble {
-        // his ducks wait for a finger: he speaks beside them, and where that leaves little room in smaller letters and shorter lines, in the middle of the gap
-        let g = plan.grow, left = duckEdge(right: chin.x), free = plan.right - left, isTight = free < (width + 40) * g
-        let size = isTight ? max(14, 12 * g) : max(13, 15 * g), wide = isTight ? max(size * 5.1, free - size * 2.2) : width * g
-        func make(_ wide: CGFloat) -> Bubble { let half = wide / 2; return Bubble(beats: services.beats(p), size: size, width: wide, up: false, shift: isTight ? -0.01 : min(max(0, left + half + 14 * g - chin.x), plan.right - half - 22 * g - chin.x)) }
-        var b = make(wide)
-        // it ends above the boards: a wider one needs a line less, and the last points it moves up
-        let ground = plan.second.y + plan.secondSize.height / 2 + 4, isAbove = chin.x + wide / 2 > plan.again.x - plan.againSize.width / 2
-        if isAbove, !isTight { for k in [1.25, 1.5] where chin.y - b.size.height < ground && width * k * g < free - 40 * g { let n = make(width * k * g); if n.size.height < b.size.height - 1 { b = n } } }
-        b.node.position = chin; if isAbove { b.node.position.y += min(12 * g, max(0, ground - chin.y + b.size.height)) }
-        if isTight { let k = min(size / 28, b.size.width / 236); b.node.position.x = (left + plan.right) / 2 + max(0, 56 * k - max(0, b.size.width / 2 - 108 * k)) }
+        // his ducks wait for a finger: he speaks beside them, and where that leaves little room in smaller letters and shorter lines
+        let g = plan.grow, left = duckEdge(right: chin.x) + 4, right = plan.right - 2, free = right - left, isTight = free < (width + 40) * g
+        /// All of its paper lies between the ducks and the edge of the window. The tail pushes a narrow one to its own side: then it turns to the other one, and the rest it moves over.
+        func make(_ size: CGFloat, _ wide: CGFloat) -> Bubble {
+            func bubble(_ shift: CGFloat) -> (Bubble, CGFloat) {
+                let b = Bubble(beats: services.beats(p), size: size, width: wide, up: false, shift: shift), half = b.size.width / 2, lies = chin.x + b.middle
+                // no room for all of it: in the middle of the gap, and its words end before the camera
+                return (b, left + half > right - half ? min((left + right) / 2, plan.right + 8 + size * 1.1 - half) - lies : max(left + half, min(lies, right - half)) - lies)
+            }
+            let half = wide / 2, wish = min(max(0, left + half + 14 * g - chin.x), right - half - 20 * g - chin.x); var (b, off) = bubble(wish)
+            if abs(off) > 0.5 { let other = bubble(wish < 0 ? 0 : -0.01); if abs(other.1) < abs(off) { (b, off) = other } }
+            b.node.position = CGPoint(x: chin.x + off, y: chin.y); return b
+        }
+        func beside(_ size: CGFloat) -> Bubble { make(size, max(size * 4.6, free - size * 2.2)) }
+        // it ends above the boards: a wider one needs a line less, small letters need less of everything, and the last points it moves up
+        let size = max(13, 15 * g), ground = plan.second.y + plan.secondSize.height / 2 + 6; var b = isTight ? beside(max(14, 12 * g)) : make(size, width * g)
+        let isAbove = chin.x + b.size.width / 2 > plan.again.x - plan.againSize.width / 2
+        if isTight { let n = beside(max(13, 11 * g)); if b.size.width > free || isAbove && chin.y + 8 * g - b.size.height < ground || n.size.height < b.size.height - 14 * g { b = n } }
+        if isAbove, !isTight { for k in [1.25, 1.5] where chin.y - b.size.height < ground && width * k * g < free - 40 * g { let n = make(size, width * k * g); if n.size.height < b.size.height - 1 { b = n } } }
+        if isAbove { b.node.position.y += min(12 * g, max(0, ground - chin.y + b.size.height)) }
         b.node.zPosition = 230; addChild(b.node); b.pop(calm: calm, punch: voice); return b
     }
     func burst(_ b: Bubble) { b.hide(calm: calm); b.node.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()])) }
@@ -282,4 +305,9 @@ public final class ResultScreen: Screen {
     /// The wave that changes the screens sets out: the gull is the only one who notices it, he gets away every time.
     public override func swept() { guard gull.isThere else { return }; gull.flee(isUp: false); services.play("gull_call_1", volume: 0.6, rate: 1.25, pan: 0) }
     public override func back() -> Bool { flow.leave(); return true }
+}
+
+extension Bubble {
+    /// How far the middle of its paper lies to the right of the mouth: the paper is the first thing in it.
+    var middle: CGFloat { node.children.first?.children.first?.position.x ?? 0 }
 }
