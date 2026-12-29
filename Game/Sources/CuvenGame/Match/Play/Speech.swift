@@ -7,14 +7,14 @@ final class Speech {
     private let table: Table, side: Side
     /// Where the balloon hangs in the window. The wave makes room for it.
     private(set) var frame: CGRect?
-    private var bubble: Bubble?, phrase: Phrase?, left = 0.0, sinceHush = 9.0, clear: Box?, isAside = false, isEarly = false
+    private var bubble: Bubble?, phrase: Phrase?, left = 0.0, sinceHush = 9.0, clear: () -> Box? = { nil }, isAside = false, isEarly = false
 
     init(_ t: Table, _ s: Side) { table = t; side = s }
     var isOpen: Bool { bubble != nil }
 
-    /// A new sentence pushes the last one back into the porthole. `seconds` = how long it stays, `clear` = what the teacher must not hide, because he talks about it.
+    /// A new sentence pushes the last one back into the porthole. `seconds` = how long it stays, `clear` = what the teacher must not hide, because he talks about it; asked again in another window.
     /// `isAside` = as far as possible out of the way of somebody who comes flying from the other shop. `isEarly` = the kitchen is not there yet and the camera still moves: the words hang on the bar.
-    func say(_ p: Phrase, for seconds: Double = .infinity, clear: Box? = nil, isAside: Bool = false, isEarly: Bool = false) {
+    func say(_ p: Phrase, for seconds: Double = .infinity, isAside: Bool = false, isEarly: Bool = false, clear: @escaping () -> Box? = { nil }) {
         hush(); phrase = p; left = seconds; self.clear = clear; self.isAside = isAside; self.isEarly = isEarly; let wait = max(0, 0.17 - sinceHush)              // the old balloon has gone before the new one comes
         let b = make(p), calm = table.isCalm; bubble = b; node.addChild(b.node)
         b.node.run(.sequence([.wait(forDuration: wait), .call { b.pop(calm: calm) }]))
@@ -78,7 +78,7 @@ final class Speech {
             let c = card(text, line: abs(end - tip.x) + 14), half = c.size.width / 2, x = side * min(side * tip.x + c.reach, side * end - half)
             b = balloon(c, at: tip, middle: x, below: c.tail)
         }
-        guard let clear, let f = frame, f.insetBy(dx: -4, dy: -4).intersects(CGRect(x: clear.x, y: Double(w.height) - clear.maxY, width: clear.w, height: clear.h)) else { return b }
+        guard let clear = clear(), let f = frame, f.insetBy(dx: -4, dy: -4).intersects(CGRect(x: clear.x, y: Double(w.height) - clear.maxY, width: clear.w, height: clear.h)) else { return b }
         let tip = CGPoint(x: face.x, y: face.y - 106 * u), c = card(text, line: 230), half = c.size.width / 2
         let x = side > 0 ? min(face.x, CGFloat(clear.x) - 6 - half) : max(face.x, CGFloat(clear.maxX) + 6 + half)
         b = balloon(c, at: tip, middle: x, below: max(14, c.tail)); return b

@@ -94,9 +94,9 @@ extension ResultScreen {
     /// After a draw the burger lands on the post, and Nabs stands on it.
     private func land() {
         prize.isHidden = false; if calm { return }
-        let s = prize.xScale; prize.position.y = 700; prize.run(.sequence([SKAction.moveTo(y: 0, duration: 0.3) { $0 * $0 }, .call { [weak self] in
+        prize.position.y = 700; prize.run(.sequence([SKAction.moveTo(y: 0, duration: 0.3) { $0 * $0 }, .call { [weak self] in
             guard let self else { return }
-            sound("land_1", 0.8, 1); services.feel(.thud); nabs.squeeze(1.1); prize.run(.squash(s, amount: 0.2)); fx.burst(.crumbs(.lettuce), at: convert(CGPoint(x: 0, y: 30), from: post), power: 0.8)
+            sound("land_1", 0.8, 1); services.feel(.thud); nabs.squeeze(1.1); prize.run(.squash(prize.xScale, amount: 0.2), withKey: "land"); fx.burst(.crumbs(.lettuce), at: convert(CGPoint(x: 0, y: 30), from: post), power: 0.8)
         }]))
     }
     private func nibble() {

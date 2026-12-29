@@ -138,7 +138,7 @@ public final class ResultScreen: Screen {
         for d in duel { if let old = stood, d.distance == old { d.distance = p.apart; d.moved(from: old) } }                   // after a draw: both stand where this window wants them, and do not walk
         backdrop.layout(w); actors.setScale(p.zoom); actors.position = CGPoint(x: 0, y: 540 * (p.zoom - 1)); fx.unit = max(0.4, p.unit); fx.layout(w); rain.unit = fx.unit; rain.layout(w)
         pier.position = p.pier; dancer?.node.position = p.winner; dancer?.node.setScale(p.winnerScale); soaked?.node.position = p.wreck; post.position = p.post; post.setScale(p.boards); if isCleared { post.removeAllActions(); post.isHidden = true }; ribbon.node.position = p.ribbon; ribbon.node.setScale(p.ribbonScale)
-        prize.setScale(0.62 / p.boards)
+        prize.removeAction(forKey: "land"); prize.setScale(0.62 / p.boards)
         for (i, r) in rows.enumerated() { r.node.position.y = -p.rows[i] }; duel.forEach { $0.sink = p.sink; $0.zoom = p.bust }; for (i, s) in sparks.enumerated() { s.position = p.sparks[i]; s.setScale(0.42); s.xScale = i == 0 ? 0.42 : -0.42 }
         func set(_ k: String, _ at: CGPoint, from: CGPoint, scale: CGFloat = 1, tilt: CGFloat = 0) { guard let q = props[k] else { return }; q.home = at; q.outside = from; q.scale = scale; q.tilt = tilt }
         let low = -90 * p.grow

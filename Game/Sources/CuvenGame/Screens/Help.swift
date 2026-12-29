@@ -58,7 +58,7 @@ public final class HelpSheet: Screen {
             k -= (tall - H) / (410 * rows)
         }
         sheet.layout(width: 3 * cell.width - gap + 2 * edge, height: tall)
-        pitch = window.width + 40; strip = -Double(page) * pitch
+        pitch = window.width + 40; strip = -Double(page) * pitch; panels.forEach { $0.settle(strip) }
         let top = sheet.size.height / 2 - 34 * g
         for (i, p) in panels.enumerated() {
             let row = CGFloat(i % perPage / 3), column = CGFloat(i % 3) - 1
@@ -66,7 +66,7 @@ public final class HelpSheet: Screen {
         }
         let y = -sheet.size.height / 2 + 20 * g + foot / 2, w = 210 * g
         back1.resize(48 * min(1.2, g)); back1.position = CGPoint(x: -sheet.size.width / 2 + edge + 22 * g, y: y)
-        for (i, d) in dots.enumerated() { d.position = CGPoint(x: (CGFloat(i) - 0.5) * 30 * g, y: y); d.setScale(0.62 * g); d.isHidden = perPage == 6 }
+        for (i, d) in dots.enumerated() { d.position = CGPoint(x: (CGFloat(i) - 0.5) * 30 * g, y: y); d.removeAllActions(); d.setScale(0.62 * g); d.isHidden = perPage == 6 }
         sign.resize(width: w, height: foot); sign.position = CGPoint(x: perPage == 6 ? 0 : sheet.size.width / 2 - edge - w / 2, y: y)
         marks()
     }
@@ -79,7 +79,7 @@ public final class HelpSheet: Screen {
     private func turn(to p: Int, isQuiet: Bool = false) {
         let old = page; page = max(0, min(pages - 1, p)); strip = -Double(page) * pitch
         guard page != old else { return }
-        marks(); dots[page].run(.squash(dots[page].xScale)); untilNod = 1.2; nodding = 0
+        marks(); dots[page].run(.squash(0.62 * window.grow), withKey: "hop"); untilNod = 1.2; nodding = 0
         services.play("ui_page", volume: 0.8, rate: page > old ? 1 : 0.92, pan: 0)
         if page == 1 { back1.setScale(0.001); back1.run(.pop()) }
     }

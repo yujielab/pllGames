@@ -90,6 +90,8 @@ final class LessonCourse: Course {
     private var isFlawed: Bool { table.kitchen.layers.last.map { table.kitchen.mark($0) == .flaw } ?? false }
     /// The house lights go up for a moment, she cheers.
     private func praise(at p: CGPoint) { match.say(.praised); table.fx.burst(.stars, at: p, inFront: true); view.shine() }
+    /// The teacher says it, and his words do not lie on what they are about.
+    private func tell(_ p: Phrase) { view.speech.say(p, isAside: step == .gull) { [weak self] in guard let self else { return nil }; return step == .bell ? sun : step == .prank ? table.layout.tokens[0] : nil } }
     /// Her burger, and the wave slaps over to me: that is what it is all about.
     private func splash() { hasSplashed = true; table.serves.rival = 1; table.tide = -0.3; match.say(.pushed(by: .rival, quality: 96, amount: 0.3, golden: false)) }
     /// The glove shows the first tap and the first hold early, later it waits whether the player finds out by himself.
@@ -98,7 +100,7 @@ final class LessonCourse: Course {
     func update(_ dt: Double) {
         if table.spot.isFree { _ = table.spot.take(.order, for: 60) }                   // the stage belongs to the teacher
         since += dt; sinceFace += dt; table.clock += table.clock < 0 && isHurried ? 3 * dt : dt
-        if let n = coming.first { if n.left > dt { coming[0].left -= dt } else { coming.removeFirst(); view.speech.say(n.phrase, clear: step == .bell ? sun : step == .prank ? table.layout.tokens[0] : nil, isAside: step == .gull) } }
+        if let n = coming.first { if n.left > dt { coming[0].left -= dt } else { coming.removeFirst(); tell(n.phrase) } }
         if let t = goesBack { goesBack = t > dt ? t - dt : nil; if goesBack == nil { table.kitchen.undo(); match.flush() } }
         switch step {
         case .hello:
@@ -187,7 +189,7 @@ final class LessonCourse: Course {
         if case .spot(let i) = p, table.kitchen.spots[i] != nil { return true }                      // meat obeys as in a match, also the one that lies there for the thief: he has just learnt to turn it
         if p == control { return true }
         view.nudge(); if coming.isEmpty { slips += 1 }                                          // what he is about to say comes first
-        if slips == 3, let words { slips = -3; idle = patience; view.speech.say(Say.Lesson.bright); coming = [(1.7, words)] }
+        if slips == 3, let words { slips = -3; idle = patience; tell(Say.Lesson.bright); coming = [(1.7, words)] }
         return false
     }
     /// Whoever only taps the crate gets the cheese back and sees how it is done.

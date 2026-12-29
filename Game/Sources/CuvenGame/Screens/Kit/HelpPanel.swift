@@ -8,7 +8,8 @@ final class HelpPanel {
     /// Half of the picture with its frame, for the finger.
     private(set) var half = CGSize.zero
     private let card = SKNode(), badge = SKNode(), text: String
-    private var words: Lettering?, deal: Deal
+    /// `rest` = the size of the number when it is still: a smaller picture does not make it too small to be read.
+    private var words: Lettering?, deal: Deal, rest: CGFloat = 1
     /// Where it belongs on the strip of all pages, and the strip as this card sees it: the cards of a page do not move in step.
     var home = CGPoint.zero
     private var strip = Spring(0, frequency: 6, damping: 0.72)
@@ -23,10 +24,12 @@ final class HelpPanel {
     }
     /// `k` = points per unit of the picture. Returns the height of the sentence.
     func layout(_ k: CGFloat, letters: CGFloat, line: CGFloat) -> CGFloat {
-        words?.node.removeFromParent(); card.setScale(k); badge.setScale(max(1, 14 / (34 * k))); half = CGSize(width: 253 * k, height: 205 * k)
+        words?.node.removeFromParent(); card.setScale(k); rest = max(1, 14 / (34 * k)); badge.removeAllActions(); badge.setScale(rest); half = CGSize(width: 253 * k, height: 205 * k)
         let w = Lettering(text, size: letters, color: Palette.navy, face: .text, wrap: line); w.node.position.y = -205 * k - letters * 0.45; node.addChild(w.node); words = w
         return w.height
     }
+    /// Another window: its page lies there at once.
+    func settle(_ s: Double) { strip.jump(to: s) }
     /// True in the frame in which it touches the paper.
     func update(_ dt: Double, strip s: Double, isHeld: Bool, column: Int, calm: Bool) -> Bool {
         let hit = deal.step(dt, calm: calm)
@@ -37,7 +40,7 @@ final class HelpPanel {
     }
     func press(_ on: Bool) { deal.size.goal = on ? 0.95 : 1; if on { deal.size.value = 0.955; deal.size.velocity = 0 } }
     /// The answer to a tap.
-    func hop(calm: Bool) { badge.run(.squash(badge.xScale)); if !calm { deal.hop() } }
+    func hop(calm: Bool) { badge.run(.squash(rest), withKey: "nod"); if !calm { deal.hop() } }
     /// Shows the way: one number after the other gives a small nod.
-    func nod() { let s = badge.xScale; badge.run(.sequence([SKAction.scale(to: 1.25 * s, duration: 0.12).eased(Ease.out), .pop(to: s, duration: 0.3)]), withKey: "nod") }
+    func nod() { badge.run(.sequence([SKAction.scale(to: 1.25 * rest, duration: 0.12).eased(Ease.out), .pop(to: rest, duration: 0.3)]), withKey: "nod") }
 }
