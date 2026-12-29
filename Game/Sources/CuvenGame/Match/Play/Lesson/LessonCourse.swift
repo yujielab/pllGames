@@ -8,6 +8,8 @@ final class LessonCourse: Course {
 
     static let watch = Phrase("看好了！", "Watch this!"), turn = Phrase("该你了，四十秒就会！", "Your turn! 40 seconds is all it takes!")
     static let stack = Phrase("看单子：从下往上叠", "See the ticket? Stack it from the bottom up"), payback = Phrase("摇铃，泼回去！", "Ring the bell. Payback time!")
+    // A friend is waiting in the room: the gull steals from his burger as well, over there on his phone.
+    static let bored = Phrase("朋友等急了，送只海鸥过去！", "Your friend is getting bored. Send a gull!"), gone = Phrase("朋友的汉堡也没了！来真的！", "Your friend’s burger is gone, too! Now for real!")
     // For players who tap twice instead of holding.
     static let tapCheese = Phrase("点一下芝士，吊车会送过去", "Tap the cheese: the crane takes it"), tapAgain = Phrase("晃到正中间，再点一下", "Tap again when it’s in the middle"), tapSauce = Phrase("点一下爪印瓶，挤满自己会停", "Tap the paw bottle. It stops by itself")
 
@@ -35,7 +37,8 @@ final class LessonCourse: Course {
     private var tapsTwice: Bool { match.flow.profile.tapsTwice }
     var isRunning: Bool { table.clock > 0 && step != .real }
     var cooks: [Chef] { [teacher] }
-    private var teacher: Chef { match.flow.profile.chef == .granny ? .keel : .granny }
+    private var teacher: Chef { match.flow.cook == .granny ? .keel : .granny }
+    private var isAwaited: Bool { match.flow.isFriendHere }
 
     // MARK: Beginning and end
 
@@ -67,13 +70,15 @@ final class LessonCourse: Course {
         case .bell: Self.payback
         case .tide: Say.Lesson.tide
         case .gull: Say.Lesson.gull
-        case .prank: Say.Lesson.prank
-        case .real: Say.Lesson.real
+        case .prank: isAwaited ? Self.bored : Say.Lesson.prank
+        case .real: isAwaited ? Self.gone : Say.Lesson.real
         }
     }
     /// The control works at once, the sentence follows a moment later, when the last thing has been seen.
     private func go(_ s: Step, after pause: Double = 0) {
-        step = s; since = 0; idle = 0; slips = 0; isHurried = false; view.hand.hide(); view.speech.hush(); coming = words.map { [(pause, $0)] } ?? []
+        step = s; since = 0; idle = 0; slips = 0; isHurried = false
+        for f in [table.kitchen.load?.food, table.kitchen.waiting?.food] { if let f, control != .crate(f) { table.kitchen.cancel(f) } }          // whoever has fetched a second cheese gets rid of it
+        view.hand.hide(); view.speech.hush(); coming = words.map { [(pause, $0)] } ?? []
         let all = Step.allCases; match.flow.client?.learn(true, step: all.firstIndex(of: s) ?? 0, of: all.count - 1)      // a friend who waits sees how far I am
     }
     /// The house lights go up for a moment, she cheers.
@@ -86,7 +91,7 @@ final class LessonCourse: Course {
     func update(_ dt: Double) {
         if table.spot.isFree { _ = table.spot.take(.order, for: 60) }                   // the stage belongs to the teacher
         since += dt; sinceFace += dt; table.clock += table.clock < 0 && isHurried ? 3 * dt : dt
-        if let n = coming.first { if n.left > dt { coming[0].left -= dt } else { coming.removeFirst(); view.speech.say(n.phrase) } }
+        if let n = coming.first { if n.left > dt { coming[0].left -= dt } else { coming.removeFirst(); view.speech.say(n.phrase, clear: step == .bell ? table.layout.bell : nil) } }
         switch step {
         case .hello:
             if table.clock > -2.9, !hasSplashed { splash() }
@@ -98,7 +103,7 @@ final class LessonCourse: Course {
             if table.kitchen.spots[spot] == nil, since > 1.4 || isHurried { table.kitchen.tap(spot: spot); match.flush() }           // something for the thief
             if since > (isHurried ? 0.8 : 4.4) { go(.gull); match.face(Defence(Wire.Flight(p: 1, k: Prank.gull.rawValue + 1, from: 1, hit: Int(table.clock * 1000) + Self.rules.pranks.flight, leg: 0), matchTime: table.clock, rules: Self.rules)) }
         case .trick: if since > Double(Self.rules.pranks.flight) / 1000, !isTricked { isTricked = true; match.say(.suffered(.gull, by: .rival)) }; if since > 3.6 { finish() }
-        case .real: if since > (isHurried ? 0.4 : 2.4) { end(isSkipped: false) }
+        case .real: if since > (isHurried ? 0.4 : isAwaited ? 3.2 : 2.4) { end(isSkipped: false) }
         default: break
         }
         let isDue = step == .flip || step == .lift ? table.kitchen.flag(spot) >= 1 : true
@@ -109,6 +114,7 @@ final class LessonCourse: Course {
     private var isTricked = false
     private func start() {
         if !hasSplashed { splash() }
+        table.services.music("music_win_loop", fade: 1, then: nil)                                   // the calm one: people read here
         let o = Order([.patty, .cheddar, .house]); go(.smash, after: 0.9); table.kitchen.begin(o); match.say(.order(o, golden: false))
     }
     /// For pictures: as if everything before this step had been done.
@@ -159,16 +165,17 @@ final class LessonCourse: Course {
     // MARK: What the player does
 
     func touched() { idle = 0; isHurried = true; view.hand.hide() }
-    /// Asked once for every touch of a control. The wrong one makes the light jump; after the third one the teacher says it in words and then once more what to do.
+    /// Asked once for every touch of a control. The wrong one makes the light jump; after the third one the teacher says it in words and then once more what to do; whoever hammers on still gets time to read it.
     func allows(_ p: Place) -> Bool {
+        if case .crate = p, table.kitchen.load?.stage == .falling { return false }                    // it is on its way already
         if p == control { return true }
         if step == .smash, case .spot(let i) = p { spot = i; return true }
         view.nudge(); slips += 1
-        if slips == 3, let words { slips = 0; idle = patience; view.speech.say(Say.Lesson.bright); coming = [(1.7, words)] }
+        if slips == 3, let words { slips = -3; idle = patience; view.speech.say(Say.Lesson.bright); coming = [(1.7, words)] }
         return false
     }
     /// Whoever only taps the crate gets the cheese back and sees how it is done.
-    func letsGo(_ f: Food) -> Bool { if step == .hold { idle = patience }; return step != .hold }
+    func letsGo(_ f: Food) -> Bool { if step == .hold { idle = patience }; return step != .hold && control == .crate(f) }
 
     func kitchen(_ e: Kitchen.Event) {
         switch e {

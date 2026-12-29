@@ -10,7 +10,7 @@ async function code() {
   const lib = here('../Server/node_modules/esbuild'); if (!existsSync(lib)) throw new Error('The packages of the server are missing: cd Server && npm ci')
   const names = ['Response', 'Request', 'WebSocket', 'WebSocketPair'], define = { __TEST__: 'true', 'Date.now': 'WORLD.now', setTimeout: 'WORLD.later', clearTimeout: 'WORLD.never', 'crypto.getRandomValues': 'WORLD.random', ...Object.fromEntries(names.map((n) => [n, 'WORLD.' + n])) }
   const cloud = { name: 'cloud', setup(b) { b.onResolve({ filter: /^cloudflare:/ }, (a) => ({ path: a.path, namespace: 'cloud' })); b.onLoad({ filter: /./, namespace: 'cloud' }, () => ({ contents: 'export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env } }' })) } }
-  const r = await createRequire(here('../Server/package.json'))('esbuild').build({ entryPoints: [here('../Server/src/worker.ts')], bundle: true, write: false, format: 'iife', globalName: 'SERVER', target: 'es2024', define, plugins: [cloud], logLevel: 'error' })
+  const r = await createRequire(here('../Server/package.json'))('esbuild').build({ loader: { '.png': 'binary', '.jpg': 'binary', '.woff2': 'binary' }, entryPoints: [here('../Server/src/worker.ts')], bundle: true, write: false, format: 'iife', globalName: 'SERVER', target: 'es2024', define, plugins: [cloud], logLevel: 'error' })
   return r.outputFiles[0].text + '\nreturn SERVER'
 }
 
@@ -20,12 +20,15 @@ class Response {
 }
 class Request { constructor(url, { method = 'GET', headers = {} } = {}) { this.url = String(url); this.method = method; this.headers = new Headers(headers) } }
 
+/** TRACE=1 node cases.mjs <case>: everything that goes over the lines, without the clock. */
+const trace = (way, line, text) => { if (process.env.TRACE && !/"p[io]ng"|"pose"/.test(text)) console.log(way, line.number ??= ++trace.count, text.slice(0, +process.env.TRACE > 1 ? +process.env.TRACE : 400)) }; trace.count = 0
+
 /** The server's end of a line. What it says before the phone has been told that the line is open waits. */
 class Socket {
   static OPEN = 1
   readyState = 1; early = []; attached = null; phone = null
   accept() {}
-  send(text) { this.tell({ k: 'text', text }) }
+  send(text) { trace('<-', this, text); this.tell({ k: 'text', text }) }
   close(code = 1005, reason = '') { if (this.readyState === 1) { this.readyState = 3; this.tell({ k: 'closed', code, reason }) } }
   tell(m) { this.phone ? this.phone(m) : this.early.push(m) }
   connect(phone) { this.phone = phone; for (const m of this.early.splice(0)) phone(m) }
@@ -84,7 +87,7 @@ export class RoomServer {
   /** The machine under a room is gone: all lines break, what was only in memory is lost. */
   crash(r) { r.live = null; for (const ws of r.sockets) if (ws.readyState === 1) { ws.readyState = 3; ws.tell({ k: 'closed', code: 1006, reason: '' }) }; r.sockets.clear() }
   /** From the phone. */
-  async hear(ws, text) { if (ws.readyState === 1 && ws.room) (await this.wake(ws.room)).webSocketMessage(ws, text) }
+  async hear(ws, text) { trace('->', ws, text); if (ws.readyState === 1 && ws.room) (await this.wake(ws.room)).webSocketMessage(ws, text) }
   /** The phone hangs up, or (1006) it is simply gone. */
   async hangUp(ws, code) { if (ws.readyState !== 1) return; ws.readyState = 3; if (ws.room) { ws.room.sockets.delete(ws); (await this.wake(ws.room)).webSocketClose(ws, code) } }
 }

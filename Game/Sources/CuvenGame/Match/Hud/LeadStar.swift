@@ -1,12 +1,13 @@
 import CuvenCore
 import SpriteKit
 
-/// The star of the leader. It sits on the ring of his porthole and flies over in a high arc when the lead changes hands.
+/// The star of the leader. It sits on the ring of his porthole and flies over in a high arc when the lead changes hands. That needs a clear lead: a few drops more or less change nothing.
 final class LeadStar {
     let node = SKNode()
     /// It has landed at this side.
     var lands: (Side) -> Void = { _ in }
     private let picture = Sprite.starLead.node()
+    private static let lead = 0.15
     private var side: Side?, flight = 1.0, from = CGPoint.zero, time = 0.0, bounce = Spring(1, frequency: 3.6, damping: 0.25)
 
     init() { node.addChild(picture); picture.isHidden = true }
@@ -14,7 +15,7 @@ final class LeadStar {
 
     /// `tide` = as far as the bar shows it: the star waits until the foam has crossed the middle.
     func update(_ dt: Double, tide: Double, middle: CGPoint, plan p: HudPlan, isCalm: Bool) {
-        time += dt; let now: Side? = tide > 0.004 ? .me : tide < -0.004 ? .rival : side
+        time += dt; let now: Side? = tide >= Self.lead ? .me : tide <= -Self.lead ? .rival : side
         if now != side, let now { from = side.map { seat($0, p) } ?? middle; side = now; flight = isCalm ? 1 : 0; if isCalm { lands(now) } }
         guard let side else { return }
         let before = flight; flight = min(1, flight + dt / 0.62); if before < 1, flight == 1 { bounce.value = 1.5; lands(side) }

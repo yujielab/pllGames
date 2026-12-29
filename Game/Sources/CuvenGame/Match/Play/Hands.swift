@@ -7,8 +7,6 @@ import SpriteKit
 final class Hands {
     private enum Grip: Equatable {
         case spot(Int), float(Int), food(Food), burger, bell, menu
-        /// Rests on a crate while the kitchen sees stars: the crane starts by itself as soon as it can.
-        case wish(Food)
         /// Has hit the gull or the fish.
         case intruder
         /// Rubs ink off the glass.
@@ -44,8 +42,6 @@ final class Hands {
     private var latched: Food?, sinceTap = 99.0
     /// Touches of the last half second of the countdown, they count from the opening bell.
     private var early: [(place: Place, id: Int)] = []
-    /// A tap in the last moment of the stars: carried out as soon as they are gone.
-    private var wish: Place?
     /// Where the thief was hit and for how long that place is dead. Seconds until the burger can be taken apart again after wave and fish.
     private var dead = (at: CGPoint.zero, kind: Prank.gull, left: 0.0), locked = 0.0
     /// False before the bell, in the lesson between two steps, and after the end.
@@ -74,11 +70,7 @@ final class Hands {
         sinceTap += dt; dead.left -= dt; locked = isRaided ? Self.echo : locked - dt
         for (id, t) in touches where t.grip == .unsure && match.stage.now - t.finger.time > Self.patience { press(at: t.finger.start, id: id, t.finger) }
         if latched != nil, table.kitchen.load == nil, table.kitchen.waiting == nil { press(crate: latched!, false); latched = nil }
-        for (id, t) in touches {
-            if case .food(let f) = t.grip, !isAtWork(f) { touches[id]?.grip = .idle; press(crate: f, false) }
-            if case .wish(let f) = t.grip, !table.kitchen.isStunned { touches[id]?.grip = .idle; press(crate: f, false); holdCrate(f, id) }
-        }
-        if let w = wish, !table.kitchen.isStunned { wish = nil; if case .spot(let i) = w { tap(i) } else { match.ring() } }
+        for (id, t) in touches { if case .food(let f) = t.grip, !isAtWork(f) { touches[id]?.grip = .idle; press(crate: f, false) } }
     }
 
     private func down(_ f: Finger) {
@@ -151,7 +143,6 @@ final class Hands {
         case .burger: match.say(.touch(.burgerTop, false))
         case .bell: match.say(.touch(.bell, false))
         case .menu: match.say(.touch(.menu, false))
-        case .wish(let f): press(crate: f, false)
         default: break
         }
     }
@@ -179,10 +170,10 @@ final class Hands {
     }
     private func act(_ place: Place, id: Int, _ f: Finger?) {
         switch place {
-        case .spot(let i): hold(.spot(i), place, id); guard_(); if isWoozy { wish = place } else { tap(i) }
+        case .spot(let i): hold(.spot(i), place, id); guard_(); tap(i)
         case .float(let i): hold(.float(i), place, id); if !table.floats[i].isFull { match.say(.refused(.notYet, place)) }
         case .crate(let food): match.flow.profile.tapsTwice ? tapCrate(food, id, f) : holdCrate(food, id)
-        case .bell: hold(.bell, .bell, id); if isWoozy { wish = place } else { match.ring() }
+        case .bell: hold(.bell, .bell, id); match.ring()
         case .burgerTop: hold(.burger, .burgerTop, id)
         default: break
         }
@@ -195,13 +186,9 @@ final class Hands {
         if k.isComplete, k.layers.allSatisfy(\.isRight) { match.say(.touch(.bell, true)); match.ring(); match.say(.touch(.bell, false)); return }
         if let r = table.kitchen.undo() { match.say(.refused(r, .burgerTop)) }; match.flush()
     }
-    /// The stars will be gone in a moment.
-    private var isWoozy: Bool { table.kitchen.isStunned && table.kitchen.stunnedUntil - table.kitchen.time < 0.3 }
-
     private func holdCrate(_ food: Food, _ id: Int) {
-        if touches.values.contains(where: { $0.grip == .food(food) || $0.grip == .wish(food) }) { return }          // a second finger on the same crate
+        if touches.values.contains(where: { $0.grip == .food(food) }) { return }          // a second finger on the same crate
         guard let r = table.kitchen.hold(food) else { touches[id]?.grip = .food(food); press(crate: food, true); return match.flush() }
-        if r == .stunned { touches[id]?.grip = .wish(food); press(crate: food, true) }
         match.say(.refused(r, .crate(food))); match.flush()
     }
     /// First tap: the crane or the bottle starts. Second tap, on whatever crate: it lets go; another crate starts right after it.
@@ -272,6 +259,6 @@ final class Hands {
             if case .food(let f) = t.grip { table.kitchen.cancel(f); press(crate: f, false) } else { release(t.grip) }
         }
         if let l = latched { table.kitchen.cancel(l); press(crate: l, false); latched = nil }
-        table.guarded = []; wish = nil; match.flush()
+        table.guarded = []; match.flush()
     }
 }

@@ -93,7 +93,6 @@ struct PracticeReferee {
         case .tease(let k):
             guard phase != .play, now - teasedAt[seat] >= 500 else { return }
             teasedAt[seat] = now; mail.append((1 - seat, .tease(k)))
-        default: break
         }
     }
     /// Each action counts exactly once. `action` returns why it does not count, or nil; what it has to tell goes out after the confirmation.

@@ -77,7 +77,7 @@ public enum Moment {
     /// Right after `zero`, first for me, then for the friend: the wave eats what lies on this board, finished or not. It flies as it is, with or without a lid; no layers = only the plate flies.
     /// Of the friend's layers only the food is known. The room counts both burgers, but until the water falls nothing shows it: no `pushed`, no `lead`, `Table.tide` and `Table.serves` stand still.
     case lastBite(Side, [Kitchen.Layer])
-    /// The wave thinks it over, looks from one to the other and falls after `RoomCourse.fall` seconds: in that frame `Table.tide` jumps to its last place.
+    /// The wave thinks it over, looks from one to the other and falls on the loser `Table.falls` seconds from now: in that frame `Table.tide` jumps to its last place.
     case timeUp(winner: Side?)
 }
 
@@ -152,6 +152,8 @@ public final class Table {
     public var parcels = 0
     /// Milliseconds there and back, when known.
     public var ping: Double?
+    /// Two phones on one table: the bells of the second seat sound three half tones lower, so that everybody knows which ting is his own.
+    public var pitch = 1.0
     /// The prank that is coming at me or has arrived. `age` < 0 = still in the air.
     public var defence: Defence?
     /// What the gull has just got from me, nil = he found nothing. Valid in the moment `suffered(.gull, by: .me)`.
@@ -166,6 +168,8 @@ public final class Table {
     /// The water stands at somebody's edge: this side is eaten in a moment if no burger saves it. nil = nobody is in danger.
     /// It is right already when `.pushed` is told. A burger that comes now makes no joke: no burp, no ring, no letters, no swell; the wave has made up its mind.
     public var brink: Side? { tide >= 0.999 ? .rival : tide <= -0.999 ? .me : nil }
+    /// Told with `timeUp`: seconds from then until the wave falls. More than usual when the swell of a burger still has to arrive.
+    public internal(set) var falls = 1.65
     /// True only while the one `.pushed` is told that has pulled somebody back from the edge.
     public internal(set) var isSaved = false
     /// A good moment for this prank, it would hurt him most right now. Gull: meat lies on his griddle. Wave: his burger is high. Ink: he still has to read a new ticket. Fish: both of his hands are busy.

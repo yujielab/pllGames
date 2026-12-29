@@ -4,17 +4,22 @@ import SpriteKit
 /// The way through the game: who I am, which room I am in, which screen comes next.
 /// Screens call the functions below; they never change the screen themselves. What rooms and matches report: `Flow/Flow+Room.swift`.
 public final class Flow {
-    /// The address of our server, the only one the app knows. `/r/<code>` is a room, `/get` leads to the App Store.
-    public static let home = "https://burger.cuven.us"
+    /// The address of our server, the only one the game knows; the app sets it when it starts. `/r/<code>` is a room, `/get` leads to the App Store.
+    public static var home = "https://burger.cuven.us"
     unowned let stage: Stage
     /// Debug command `server`: another address for tests.
     var server = Flow.home
     public var profile: Profile { didSet { if profile != oldValue { stage.comfort.profile = profile; stage.services.save("profile", profile.text) } } }
     /// The room with my friend. It lives longer than one screen: room, match, result, rematch.
     public internal(set) var client: RoomClient?
+    /// The cook I am: the one the room has given me, else the one I have chosen.
+    public var cook: Chef { client?.room.flatMap { r in r.seats[r.you].flatMap { $0.ch < 0 ? nil : Chef(wire: $0.ch) } } ?? profile.chef }
     /// The room inside the phone where the computer plays, from the choice of the strength until I leave.
     public private(set) var practice: PracticeRoom?
     var isLearning = false
+    /// After practice: the one thing that would have helped me most, one line for the result. nil after a match with a friend, or when I have not served anything.
+    public private(set) var advice: Phrase?
+    private var told: [Phrase] = []
     /// The room of the match that is running or has just ended: the computer's or my friend's.
     public var arena: RoomClient? { practice?.client ?? client }
     /// Matches won since the two of us have been playing with each other. The room counts them.
@@ -34,7 +39,7 @@ public final class Flow {
     var hasGivenUp = false
     /// Seconds both of us have been standing in the room, and seconds until the server hears from this phone for the first time.
     var together = 0.0, hello = 2.5
-    var attention = Attention.relaxed
+    var attention = Attention.relaxed, isLively = true
 
     init(_ s: Stage) {
         stage = s; profile = .read(s.comfort.load("profile")); s.comfort.profile = profile
@@ -63,9 +68,10 @@ public final class Flow {
             endPractice(); ready(true); soon = (3, { [weak self] in self?.backToRoom() })
         } else { isWilling = true; backToRoom() }
     }
-    public func practise(_ skill: PracticeNetwork.Skill, rival: Chef? = nil) { endPractice(); practice = PracticeRoom(skill, me: profile.chef, rival: rival) }
+    public func practise(_ skill: PracticeNetwork.Skill, rival: Chef? = nil) { endPractice(); practice = PracticeRoom(skill, me: cook, rival: rival) }
     /// While the friend is on his way: plays the computer until he comes. Newcomers learn first.
     public func warmUp() { if profile.hasLearnt || profile.hasPlayed { practise(.normal) } else { lesson() } }
+    func advise(_ c: Coach) { advice = practice.flatMap { c.advice(after: told, isHard: $0.skill == .hard) }; if let advice { told = told.suffix(1) + [advice] } }
     func endPractice() { practice?.end(); practice = nil; if isLearning { isLearning = false; client?.learn(false) } }
 
     // MARK: The room with my friend
@@ -147,9 +153,10 @@ public final class Flow {
         if let p = practice { p.tick(dt); for e in p.client.takeEvents() { computer(e) } }
         if let c = client { c.tick(stage.now); for e in c.takeEvents() where client === c { friend(e) }; agree(dt) }
         greetServer(dt)
-        // After ten minutes without a finger the phone may go to sleep, also in an open room.
-        let a: Attention = stage.screen is MatchScreen ? .playing : client == nil || stage.idle > 600 ? .relaxed : .waiting
+        // Without a finger the phone may go to sleep: after ten minutes in an open room, after two when I play alone.
+        let a: Attention = stage.idle > (client == nil ? 120 : 600) ? .relaxed : stage.screen is MatchScreen ? .playing : client == nil ? .relaxed : .waiting
         if a != attention { attention = a; stage.services.attention(a) }
+        let lively = a == .playing || stage.idle < 10; if lively != isLively { isLively = lively; stage.services.pace(lively) }
     }
     /// The first request of this phone goes out from the title: iPhones sold in mainland China ask then whether the game may use mobile data, and that question must not come while somebody joins a room.
     private func greetServer(_ dt: Double) {

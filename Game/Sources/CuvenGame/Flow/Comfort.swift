@@ -17,12 +17,16 @@ final class Comfort: Services {
     func play(_ sound: String, volume: Double, rate: Double, pan: Double) { device.play(sound, volume: volume, rate: rate, pan: pan) }
     func loop(_ sound: String, volume: Double, rate: Double) { device.loop(sound, volume: volume, rate: rate) }
     func music(_ track: String?, fade: Double, then next: String?) { device.music(track, fade: fade, then: next) }
+    func music(_ track: String?, fade: Double, then next: String?, at time: Double?) { device.music(track, fade: fade, then: next, at: time) }
+    func hush(_ seconds: Double) { device.hush(seconds) }
     func setVolumes(sound: Double, music: Double) { device.setVolumes(sound: sound, music: music) }
     func attention(_ a: Attention) { device.attention(a) }
+    func pace(_ isLively: Bool) { device.pace(isLively) }
     func load(_ key: String) -> String? { device.load(key) }
     func save(_ key: String, _ value: String?) { device.save(key, value) }
     func share(_ text: String, link: String, from: CGRect) { device.share(text, link: link, from: from) }
     func copy(_ text: String) { device.copy(text) }
+    func pasted() -> String? { device.pasted() }
     func openLink(_ link: String) { device.openLink(link) }
     func announce(_ text: String) { device.announce(text) }
     func post(_ url: String, token: String, answer: @escaping @MainActor (Int, String) -> Void) { device.post(url, token: token, answer: answer) }

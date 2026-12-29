@@ -325,6 +325,6 @@ public enum Say {
     }
     public enum Share {
         /// share sheet and copy; the link stands alone on the last line
-        public static let text = Phrase("码头对决，敢来吗？房间号 {code}\n点链接直接进房间。打不开的话，在游戏里点「进房间」输这六个数字。\n{link}", "Burger duel on the pier. Are you in? Room code {code}\nThe link takes you straight in. If it does not open, tap \"Join a room\" in the game and type the six digits.\n{link}")
+        public static let text = Phrase("码头对决，敢来吗？房间号 {code}\n点链接直接进房间。打不开的话，在游戏里点「进房间」输这六个数字。\n{link}", "Burger duel on the pier. Are you in? Room code {code}\nThe link takes you straight in. If it does not open, tap “Join a room” in the game and type the six digits.\n{link}")
     }
 }

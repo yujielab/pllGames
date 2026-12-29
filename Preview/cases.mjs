@@ -63,6 +63,23 @@ const cases = {
     for (const p of [A, B]) { t.ok((await p.played()).includes('air_crash'), `${p.name} hears no crash`); const m = (await p.state()).match; t.ok(!m.defence, `${p.name} still has to defend himself against ${JSON.stringify(m.defence)}`) }
     await t.run(2.5); const a = await A.state(), b = await B.state(); t.ok(a.match.floats[0].fill < 0.5 && b.match.floats[0].fill < 0.5, 'a float is still full'); await t.same(A, B)
   },
+  /** The golden order comes to both boards in the same moment, and what lay there is set aside with everything on it. Whoever does not win it goes on where he was. */
+  async golden(t) {
+    const { A, B } = await t.pair({ length: 60, rules: { golden: { from: 8000, to: 8000, notice: 3000 } } }), board = async (p) => (await p.state()).match, sees = (s) => !!s.match?.golden
+    await A.command('lay 2'); await t.run(1.2); const before = await board(A); t.ok(before.layers.length === 2, `A should have two layers, he has ${before.layers.length}`); await B.command('bot 1 3')
+    const a = await A.until('the golden order', sees, 10), b = await B.state(); t.ok(sees(b), 'the golden order is not on both boards at once'); t.ok(!a.match.layers.length, 'the golden order begins on a full board'); await t.run(0.2); await A.shoot('golden'); await B.shoot('golden'); await t.run(1.5); await A.shoot('set_aside')
+    await A.until('the end of the golden order', (s) => !sees(s), 25); await t.run(0.3); await A.shoot('taken'); await B.shoot('won'); const after = await board(A)
+    t.ok(after.golden === null, 'the lost golden order stays'); await A.command('lay 9'); await t.run(0.5)
+    const [x, y, w, h] = after.boxes.bell, f = await A.down(x + w / 2, y + h / 2); await t.run(0.06); await A.up(f, x + w / 2, y + h / 2); await t.run(0.4); await A.shoot('back'); const back = await board(A)
+    t.ok(back.order === before.order && back.layers.length === 2, `what A had begun does not come back: ${before.order} with 2 layers before, ${back.order} with ${back.layers.length} after`); await t.run(1); await t.same(A, B)
+  },
+  /** Time is up while both have something on the board: the wave eats it, both hear the whistle together, and both see the same winner. */
+  async last(t) {
+    const { A, B } = await t.pair({ length: 14 }); await A.command('lay 3'); await B.command('lay 1'); await t.run(1); await A.until('the last second', (s) => s.match?.left < 0.6, 16); const tide = (await A.state()).match.tide; await A.played(); await B.played()
+    await t.run(0.75); const w = [(await A.played()), (await B.played())].map((l) => l.some((s) => /whistle_end/.test(s))); t.ok(w[0] && w[1], `the whistle: A ${w[0]}, B ${w[1]}`); await A.shoot('zero'); await B.shoot('zero')
+    for (let i = 1; i < 6; i++) { await t.run(0.55); await A.shoot('end' + i); await B.shoot('end' + i) } const end = (await A.state()).match; if (end) t.ok(end.tide > tide, `the last bite of A has moved nothing: ${tide} before, ${end.tide} after`)
+    await A.until('the result', isOver, 6); await B.until('the result', isOver, 2); await t.run(2.5); await A.shoot('result'); await B.shoot('result'); await t.said(A, '你赢了')
+  },
   /** B drives through a tunnel for eight seconds and goes on cooking, then for half a minute: the match does not count, the room stays. */
   async tunnel(t) {
     const { A, B } = await t.pair({ length: 90 }); await A.command('bot 0.7 1'); await B.command('bot 0.6 2'); await t.run(4)

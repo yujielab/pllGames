@@ -6,7 +6,7 @@ import SpriteKit
 public final class MatchScreen: Screen {
     private(set) var table: Table!
     let course: any Course
-    private(set) var kitchen: KitchenView!, pranks: PrankView!
+    private(set) var kitchen: KitchenView!, pranks: PrankView!, laughs: LastLaughs!
     private(set) lazy var hands = Hands(self)
     private var world: World!, hud: Hud!, director: Director!
     private let rig = CameraRig()
@@ -21,13 +21,13 @@ public final class MatchScreen: Screen {
     // MARK: Building
 
     public override func build() {
-        let me = flow.profile.chef
+        let me = flow.cook
         table = Table(services: services, window: window, layout: Self.measure(window, mirrored: flow.profile.isLeftHanded), me: me, rival: Chef.allCases.first { $0 != me } ?? .keel)
         table.tell = { [weak self] in self?.say($0) }; course.build()
-        world = World(table); kitchen = KitchenView(table); hud = Hud(table); pranks = PrankView(table); director = Director(table, rig: rig, counter: kitchen.node)
-        table.parts = [world, kitchen, pranks, hud, director]
+        world = World(table); kitchen = KitchenView(table); hud = Hud(table); pranks = PrankView(table); laughs = LastLaughs(table); director = Director(table, rig: rig, counter: kitchen.node)
+        table.parts = [world, kitchen, pranks, hud, director, laughs]
         world.mount(on: rig)
-        for (i, n) in [rig.node, pranks.behind, kitchen.node, table.fx.back, hud.node, pranks.node, table.fx.front, director.node].enumerated() { n.zPosition = CGFloat(i) * 100; addChild(n) }
+        for (i, n) in [rig.node, pranks.behind, laughs.behind, kitchen.node, table.fx.back, hud.node, pranks.node, laughs.node, table.fx.front, director.node].enumerated() { n.zPosition = CGFloat(i) * 100; addChild(n) }
     }
     static func measure(_ w: Window, mirrored: Bool) -> MatchLayout { MatchLayout(width: w.width, height: w.height, top: w.safe.top, left: w.safe.left, bottom: w.safe.bottom, right: w.safe.right, mirrored: mirrored) }
     public override func layout() {
@@ -48,7 +48,7 @@ public final class MatchScreen: Screen {
         let dt = table.isPaused ? 0 : real
         course.update(dt)
         hands.isOpen = course.isRunning
-        if course.isRunning { table.kitchen.step(min(dt, table.clock)) }
+        if course.isRunning { table.kitchen.step(min(dt, table.clock)); if table.kitchen.isRingDue { ring() } }                        // rung in the last moment of the stars
         hands.update(dt); defend(dt); flush(); table.spot.update(CGFloat(dt))
         table.parts.forEach { $0.update(dt) }; rig.update(dt); table.fx.update(dt)
     }
@@ -69,6 +69,7 @@ public final class MatchScreen: Screen {
         case .served(let s): table.count(s.quality, of: .me); say(.served(s)); course.served(s)
         case .missing(let row): say(.missing(row: row))
         case .empty: say(.refused(.nothing, .bell))
+        case .refused(.busy) where table.kitchen.isStunned: break                                 // it rings by itself when the stars are gone
         case .refused(let why): say(.refused(why, .bell))
         }
     }
@@ -81,7 +82,7 @@ public final class MatchScreen: Screen {
         if let thing = thing(at: p) { say(.poked(thing)); if thing == .rivalChef { course.tease() } }
         let l = table.layout, y = Double(window.height - p.y), isOnWood = y >= l.counterTop, isWet = !isOnWood && y > l.rival.maxY - l.rival.h * 0.12
         table.fx.burst(isOnWood ? .dust : isWet ? .water : .puff, at: p, power: 0.35, inFront: true)
-        services.play(isOnWood ? "press_0" : isWet ? "drop_wet" : "puff", volume: 0.25, rate: 1.4, pan: 0)
+        services.play(isOnWood ? "tock" : isWet ? "drop_wet" : "puff", volume: isOnWood ? 0.6 : 0.25, rate: isOnWood ? 0.7 : 1.4, pan: 0)
     }
     private func thing(at p: CGPoint) -> Place? {
         let l = table.layout, x = Double(p.x), y = Double(window.height - p.y), wave = table.point(.bigWave)
@@ -137,6 +138,6 @@ public final class MatchScreen: Screen {
     public override func command(_ words: [String]) { debug(words) }
     /// The drawn words of the other language stay on the disk.
     public override var pictures: [String] {
-        ["bay", "bay_far", "sea_high", "food", "hud", "kitchen", "pranks", "spin", "fx", "lesson", "faces", "burger", "animals", "title_gags", "gull", "splash", "gullet", "words", services.language == .zh ? "wordszh" : "wordsen"] + (course.cooks + [flow.profile.chef]).map { "\($0)" }
+        ["bay", "bay_far", "sea_high", "food", "hud", "kitchen", "pranks", "spin", "fx", "lesson", "faces", "burger", "animals", "title_gags", "gull", "splash", "gullet", "words", services.language == .zh ? "wordszh" : "wordsen"] + (course.cooks + [flow.cook]).map { "\($0)" }
     }
 }

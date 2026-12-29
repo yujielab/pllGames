@@ -14,13 +14,13 @@ final class RoomCourse: Course {
         case silent
         /// It has been announced, in ten seconds it is here.
         case near
-        /// My next order.
-        case called
         /// On my board, whoever has won it.
         case cooking
         case over
     }
     private var gold: (order: Order, state: Gold)?
+    /// Place of the order that has made room for the golden one. The burger I had begun waits in `Kitchen.parked` with everything on it.
+    private var aside: Int?
     private var count = 4, second = 11, hasTurned = false, hasMusic = false, leader: Side?
     /// What the room has reported and nobody has been told yet; after a break the parcels leave one after the other.
     private var news: [RoomClient.Event] = [], rest = 0.0
@@ -29,7 +29,7 @@ final class RoomCourse: Course {
     /// Two pranks that have met in the air, until both have been reported.
     private var met: (his: Prank?, mine: Prank?, isLate: Bool) = (nil, nil, false)
     /// The order on my friend's board: he works through the same list as I do, and the golden one comes between.
-    private var his = (place: -1, isGoldNext: false, isGold: false)
+    private var his = (place: -1, isGold: false)
     private(set) var hints: Hints!
     /// Seconds since I have made my last face, and whether my friend is making one right now.
     private var sinceFace = 99.0, isTeased = false
@@ -38,7 +38,12 @@ final class RoomCourse: Course {
     private var finale = 4.0
     private static let enough = 2.0
     /// The bell at zero is heard before the verdict, also when the room is quick. Then the wave looks from one to the other for so long before it falls.
-    private static let breath = 0.45, fall = 1.65
+    private static let breath = 0.45, weighs = 1.65
+    /// Match time at which the swell of the last burger reaches the other shop, at the latest.
+    private var impact = -99.0
+    /// Nobody leads before the water has moved so far, and a small swell does not take the lead away again.
+    private static let clear = 0.15
+    private var coach = Coach()
     /// Seconds until it falls and everybody may see what the last burgers have done to the water. nil = it is seen.
     private var secret: Double?
 
@@ -60,12 +65,12 @@ final class RoomCourse: Course {
         table.isPractice = practice != nil; table.matchNumber = max(1, r.m); seat = r.you; length = Double(g.dur) / 1000; orders = g.orders.compactMap(Order.init); gold = Order(g.gold.o).map { ($0, g.gold.w < 0 ? .silent : .over) }
         if let p = r.seats[seat] { table.me = Chef(wire: p.ch); table.kitchen = Kitchen(rules: Rules.standard.with(ducks: p.aid)) }
         if let p = r.seats[1 - seat], p.ch >= 0 { table.rival = Chef(wire: p.ch) } else if table.rival == table.me { table.rival = Chef.allCases.first { $0 != table.me } ?? .keel }
-        readClock(0)
-        if table.clock < 0 { table.kitchen.warmUp(); play(nil) } else { following = client.nextOrder; count = -1 }          // back after the app was closed: the griddle is cold
+        readClock(0); table.pitch = seat == 1 && practice == nil ? 0.841 : 1
+        if table.clock < 0 { table.kitchen.warmUp(patient: !flow.profile.hasPlayed); play(nil) } else { following = client.nextOrder; count = -1 }          // back after the app was closed: the griddle is cold
         flights = g.air.filter { $0.from != seat }; table.ducks = (r.seats[seat]?.aid ?? 0, r.seats[1 - seat]?.aid ?? 0); table.pile = r.pile.map { (side($0.seat), $0.of) }
         table.isRivalAway = isFriendAway; watchPatience()
         hints = Hints(table, flow); for n in [hints.hand.node, hints.speech.node] { match.addChild(n); n.zPosition = MatchScreen.overAll }
-        readRoom(g, isFirst: true); leader = table.tide > 0 ? .me : table.tide < 0 ? .rival : nil
+        readRoom(g, isFirst: true); leader = abs(table.tide) < Self.clear ? nil : table.tide > 0 ? .me : .rival
     }
 
     func layout() { hints?.speech.layout() }
@@ -79,6 +84,7 @@ final class RoomCourse: Course {
         readClock(dt); tellTime()
         rest -= dt; while rest <= 0, !news.isEmpty, result == nil { hear(news.removeFirst()) }
         guard result == nil, let g = client.room?.g else { return }
+        if isRunning { coach.watch(table.kitchen, dt) }
         watchLines(); callGold(g); readRoom(g); startFlight(); guide()
         sinceFace += dt; client.pose(act: sinceFace < Table.tease ? Act.teases.rawValue : act.rawValue, layers: table.kitchen.layers.count, patties: table.kitchen.spots.count { $0 != nil })
         if table.clock >= length { settle(dt) }
@@ -96,13 +102,15 @@ final class RoomCourse: Course {
         let c = Int((-table.clock).rounded(.up))
         if c < count { if table.clock < 0.6 { match.say(.count(max(0, c))) }; count = c }
         if place < 0, table.clock > -3.05 { next() }
-        if table.clock >= 0, !hasMusic { hasMusic = true; play(table.clock * 1000 < Double(rules.match.highTide) ? "music_match" : "music_rush") }
-        if !hasTurned, now >= rules.match.highTide { hasTurned = true; table.next = coming; if table.left > 5 { match.say(.highTide); play("music_rush") } }
+        if table.clock > -0.4, !hasMusic { hasMusic = true; if table.clock < tide { play("music_match", then: "music_rush", at: table.clock) } else { play("music_rush", at: table.clock - tide) } }
+        if !hasTurned, now >= rules.match.highTide { hasTurned = true; table.next = coming; if table.left > 5 { match.say(.highTide); play("music_rush", at: table.clock - tide) } }
         if !table.arePranksOver, now > 0, client.arePranksOver { table.arePranksOver = true; match.say(.pranksOver) }
         let s = Int(table.left.rounded(.up)); if s < second, s > 0 { second = s; match.say(.seconds(s)) }
     }
-    /// The music is as long as the match and changes together with the tide. nil = silence: the countdown and the end of the match belong to the bells.
-    private func play(_ track: String?) { table.services.music(track, fade: track == nil ? 0.5 : table.clock < 1 ? 0.02 : 0.15, then: nil) }
+    /// Seconds from the opening bell to the high tide.
+    private var tide: Double { Double(rules.match.highTide) / 1000 }
+    /// The music is as long as the match and changes together with the tide; both phones play the same bar (`at`). nil = silence: the countdown and the end of the match belong to the bells.
+    private func play(_ track: String?, then next: String? = nil, at time: Double? = nil) { table.services.music(track, fade: track == nil ? 0.5 : table.clock < 1 ? 0.02 : 0.15, then: next, at: time) }
 
     /// Values that are simply there. Tide and burgers wait while reports about them wait.
     private func readRoom(_ g: Wire.Game, isFirst: Bool = false) {
@@ -123,43 +131,39 @@ final class RoomCourse: Course {
     /// An order of the list as it would come to the board now: short in the high tide.
     private func order(_ i: Int) -> Order? { orders.isEmpty ? nil : Referee.ticket(orders[i % orders.count], begunAt: now, rules) }
     /// What comes after the order on my board.
-    private var coming: Order? { gold?.state == .called ? gold?.order : order(following) }
-    /// The next order comes to my board: the golden one if it has been called, else the next of the list.
+    private var coming: Order? { aside == nil ? order(following) : table.kitchen.parked?.order }
+    /// The next order of the list comes to my board.
     private func next() {
-        let isGold = gold?.state == .called
-        if isGold { place = Referee.golden; gold?.state = .cooking } else { place = following; following += 1 }
-        guard let o = isGold ? gold?.order : order(place) else { return }
-        table.number = following; table.next = coming
-        if isGold, let g = table.golden { table.golden = (g.order, true) }
-        table.kitchen.begin(o); match.say(.order(o, golden: isGold))
+        place = following; following += 1
+        guard let o = order(place) else { return }
+        table.number = following; table.next = coming; table.kitchen.begin(o); match.say(.order(o, golden: false))
     }
-    /// The golden order lies at once on an empty board, else it is the next one.
+    /// After the golden burger: what I had begun before it comes back as it was.
+    private func takeUp() {
+        guard let p = aside, let o = table.kitchen.parked?.order, table.kitchen.unpark() else { aside = nil; return next() }
+        aside = nil; place = p; table.next = coming; match.say(.order(o, golden: false)); match.flush()
+    }
+    /// The golden order lies on both boards at once: what I have begun is set aside with everything on it.
     private func callGold(_ g: Wire.Game) {
         guard isRunning, let call = gold, call.state == .silent || call.state == .near else { return }
         if call.state == .silent, now >= g.gold.at - rules.golden.notice, now < g.gold.at { gold?.state = .near; match.say(.goldenSoon) }
         guard now >= g.gold.at else { return }
         guard g.gold.w < 0 else { gold?.state = .over; return }
-        gold?.state = .called; if table.pose.b == 0 { his.isGold = true; table.rivalOrder = call.order } else { his.isGoldNext = true }
-        table.golden = (call.order, false); table.next = coming; match.say(.goldenCalls(call.order))
-        // An empty board, or a burger that has only just begun: that makes room, its patty hops back, and its order comes again after the gold.
-        let k = table.kitchen
-        guard k.layers.count < 2, k.load.map({ !$0.isReleased && $0.stage != .squeezing }) ?? true else { return }
-        for f in [k.load?.food, k.waiting?.food] { if let f { table.kitchen.cancel(f) } }
-        if !k.layers.isEmpty, table.kitchen.undo() != nil { return match.flush() }
-        match.flush(); following = place; next()
+        gold?.state = .cooking; his.isGold = true; table.rivalOrder = call.order; table.golden = (call.order, true)
+        match.say(.goldenCalls(call.order)); aside = place; place = Referee.golden; table.kitchen.park(); match.flush()
+        table.next = coming; table.kitchen.begin(call.order); match.say(.order(call.order, golden: true))
     }
     private func winGold(_ s: Side) {
         guard table.golden != nil || gold?.state == .over else { return }
-        if gold?.state == .called { gold?.state = .over; table.next = coming }
         table.golden = nil; match.say(.goldenWon(s))
     }
     func kitchen(_ e: Kitchen.Event) { hints?.hears(e) }
     func served(_ s: Kitchen.Served) {
-        hints?.knows(.bell)
+        hints?.knows(.bell); coach.served(s)
         client.serve(order: place, quality: s.quality)
         if place == Referee.golden { gold?.state = .over; table.golden = nil }
         if client.state != .online { table.parcels += 1; match.say(.parked) }
-        next()
+        takeUp()
     }
 
     /// Whoever swims with two ducks or more is shown the crate he needs next, and a beginner whatever he does not find by himself.
@@ -190,16 +194,14 @@ final class RoomCourse: Course {
         guard !isDone else { return rest = 0 }                                            // the water tells it when it falls
         let edge = table.brink; table.serves = (t.serves[seat], t.serves[1 - seat]); table.tide = mine(t.tide)
         if t.gold == 1 { winGold(s) }
-        if s == .rival { table.count(t.q, of: .rival); follow(t) } else if t.gold == 1 { his.isGoldNext = false }
+        if s == .rival {
+            table.count(t.q, of: .rival); his.place = t.next[1 - seat]; if t.o == Referee.golden { his.isGold = false }          // one he rang just before the golden call changes nothing on his board
+            table.rivalOrder = his.isGold ? gold?.order : order(his.place)
+        }
         table.isSaved = edge != nil && table.brink == nil; match.say(.pushed(by: s, quality: t.q, amount: Double(t.push) / Double(Referee.full), golden: t.gold == 1)); table.isSaved = false
-        guard table.tide != 0 else { return }
+        impact = table.clock + KitchenView.toWater + 1.1
+        guard abs(table.tide) >= Self.clear else { return }
         let l: Side = table.tide > 0 ? .me : .rival; if l != leader { if leader != nil { match.say(.lead(l)) }; leader = l }
-    }
-
-    /// My friend has served: what comes to his board now?
-    private func follow(_ t: Wire.Tide) {
-        his.isGold = his.isGoldNext; his.isGoldNext = false; his.place = t.next[1 - seat]
-        table.rivalOrder = his.isGold ? gold?.order : order(his.place)
     }
 
     // MARK: Pranks
@@ -266,17 +268,17 @@ final class RoomCourse: Course {
     /// The whistle. The wave takes what lies on both boards, and my burger counts for what it is.
     private func ring() {
         isDone = true
-        let mine = table.kitchen.layers, his = table.rivalOrder?.layers.prefix(table.pose.b).map(Kitchen.Layer.seen) ?? []
-        if !mine.isEmpty { client.serve(order: place, quality: table.kitchen.judge().quality) }
-        client.done(); play(nil); match.say(.zero); match.say(.lastBite(.me, mine)); match.say(.lastBite(.rival, his)); table.pose.b = 0
+        let mine = table.kitchen.lastBite(), his = table.rivalOrder?.layers.prefix(table.pose.b).map(Kitchen.Layer.seen) ?? []
+        if let mine { client.serve(order: place, quality: mine.quality) }
+        client.done(); play(nil); match.flush(); match.say(.zero); match.say(.lastBite(.me, mine?.layers ?? [])); match.say(.lastBite(.rival, his)); table.pose.b = 0
     }
     private func show(_ r: Wire.Result) { table.tide = mine(r.tide); table.serves = (r.serves[seat], r.serves[1 - seat]) }
     private func finish(_ r: Wire.Result) {
         guard result == nil else { return }
-        result = r; table.defence = nil; table.spot.clear(); table.help = nil; hints?.speech.hush(); hints?.hand.hide(); play(nil); match.stage.retireSheets()
+        result = r; flow.advise(coach); table.defence = nil; table.spot.clear(); table.help = nil; hints?.speech.hush(); hints?.hand.hide(); play(nil); match.stage.retireSheets()
         switch r.why {
         case .tide where !isDone: show(r); match.say(.knockOut(winner: side(r.w)))
-        case .tide, .time: secret = Self.fall; finale = Self.fall + 1.4; match.say(.timeUp(winner: r.w < 0 ? nil : side(r.w)))
+        case .tide, .time: table.falls = max(Self.weighs, impact + 0.6 - table.clock); secret = table.falls; finale = table.falls + 1.4; match.say(.timeUp(winner: r.w < 0 ? nil : side(r.w)))
         case .left: show(r); table.tide = side(r.w) == .me ? 1 : -1; match.say(.knockOut(winner: side(r.w)))                // whoever gives up goes under
         case .away: isGone = true; flow.lostMatch(gone: r.gone, seat: client.me)
         }

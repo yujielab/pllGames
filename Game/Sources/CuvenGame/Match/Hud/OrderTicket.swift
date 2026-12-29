@@ -13,10 +13,10 @@ final class OrderTicket {
     private var bite = [Spring(1, frequency: 4, damping: 0.3), Spring(0, frequency: 4, damping: 0.3)], isFree = false, cheer: Double?, turning: Double?
 
     init(_ o: Order, gold: Bool) {
-        let low: [(Sprite, Sprite)] = [(.miniBunBottom, .doneBunBottom)], top: [(Sprite, Sprite)] = [(.miniBunTop, .doneBunTop)]
-        order = o; isGold = gold; rows = (low + o.layers.map { ($0.mini, $0.done) } + top).enumerated().map { OrderRow($1.0, $1.1, $0) }
+        let low = OrderRow(.miniBunBottom, .doneBunBottom, 0), top = OrderRow(.miniBunTop, .doneBunTop, o.size + 1)
+        order = o; isGold = gold; rows = [low] + o.layers.enumerated().map { OrderRow($1.mini, $1.done, $0 + 1, label: $1.label) } + [top]
         sheet.anchorPoint = .zero; shadow.anchorPoint = .zero; shadow.color = Shade.day; shadow.colorBlendFactor = 1; shadow.alpha = Shade.alpha; shadow.zPosition = -0.5; node.addChild(swing); swing.addChild(paper); paper.addChild(shadow); paper.addChild(sheet); show()
-        band.isHidden = true; arrow.isHidden = true; for n in [band, arrow] + pegs + rows.flatMap({ [$0.food, $0.mark] }) { swing.addChild(n) }
+        band.isHidden = true; arrow.isHidden = true; for n in [band, arrow] + pegs + rows.flatMap(\.nodes) { swing.addChild(n) }
     }
     private var sprite: Sprite { isGold ? .ticketGold : .ticket }
     private func show() { for (n, t) in [(sheet, sprite), (shadow, sprite.cast ?? sprite)] { n.setScale(1); n.texture = t.texture; n.size = sprite.size } }
@@ -37,7 +37,11 @@ final class OrderTicket {
         step = (s.height - e.head - e.foot) / CGFloat(rows.count); paper.setScale(k); stretch(236, s.height / k)
         let tall = pic * max(0.62, min(1.14, step / (pic * 37))); markX = s.width * 0.37; markSize = min(s.width * 0.21, step * 1.1) / 60; bandAt = s.width * 0.03
         heights = rows.indices.map { -s.height + e.foot + step * (CGFloat($0) + 0.5) }; band.xScale = s.width * 0.93 / 240; band.yScale = min(step * 1.5, s.width * 0.3) / 62
-        for (i, r) in rows.enumerated() { r.place(CGPoint(x: aside + s.width * (0.025 - 0.105 * o), y: heights[i]), wide: pic, tall: tall, markAt: CGPoint(x: markX, y: heights[i]), markSize: markSize) }
+        for (i, r) in rows.enumerated() {
+            // a sauce makes room for the label of its bottle
+            let y = heights[i], x = aside + s.width * (0.025 - 0.105 * o), hasLabel = r.label != nil
+            r.place(CGPoint(x: hasLabel ? x + s.width * 0.06 : x, y: y), wide: hasLabel ? pic * 0.82 : pic, tall: tall, markAt: CGPoint(x: markX, y: y), labelAt: CGPoint(x: aside * 1.2 - s.width * 0.355, y: y), markSize: markSize)
+        }
         for (i, p) in pegs.enumerated() { p.position = CGPoint(x: i == 0 ? aside * 0.8 - 0.25 * s.width * o : 0.25 * s.width * o, y: 4 * k * 2.4) }
         if !isPointing { pointer.jump(to: Double(heights[min(1, heights.count - 1)])) }
     }
@@ -61,6 +65,8 @@ final class OrderTicket {
     func snap() { for i in bite.indices { bite[i].value = i == 0 ? 0.6 : 0; bite[i].velocity = 10 } }
     /// The pegs fly open. The ticket is free now.
     func unclip() { isFree = true; pegs.forEach { $0.isHidden = true } }
+    /// The line that comes next hops: here it goes on.
+    func hint() { rows.first { $0.isNext }?.hop() }
     func miss(_ i: Int) { guard rows.indices.contains(i) else { return }; rows[i].miss(); hop.velocity += 6 }
     /// Somebody else has got the gold: the ticket turns round and is plain paper.
     func lose() { if isGold { turning = 0 } }

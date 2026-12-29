@@ -20,8 +20,10 @@ struct HudPlan {
     let ticket: CGRect, coming: CGRect, hidden: CGFloat
     /// Height of the middle of that rope.
     let rope: CGFloat
-    /// The sky above the tickets, below the name and beside the clock: here the big news of a match hang for a moment.
-    let sky: CGRect
+    /// The one place for the news of a match: the middle of the window, between the clock and that rope.
+    let news: CGRect
+    /// Where a burger gets its word: right above the bell, in one of the two free places there, beside the shop of the friend or beside the bar.
+    let bell: CGPoint, praise: [CGRect]
     /// The bay between the bar and my counter: room for a big word that leaves the kitchen free.
     let bay: CGRect
 
@@ -41,9 +43,11 @@ struct HudPlan {
         hooks = zip(floats, hang).map { CGPoint(x: $0.at.x, y: $1 ? line : w.height + 8) }; isLong = !(hang.first ?? true)
         ticket = up(l.ticket); coming = up(l.nextTicket); hidden = max(0, mirrored ? ticket.maxX - coming.minX : coming.maxX - ticket.minX)
 
-        let tag = w.height - portholes[0].at.y + 98 * face, near = CGFloat(l.bar.midX) - 80 * clock.unit, edge = isLong ? 8 + (floats.map { $0.at.x + 74 * $0.unit }.max() ?? 0) : w.free.minX + 4, far = isLong ? (floats.map { $0.at.x - 74 * $0.unit }.min() ?? 0) - 8 : w.free.maxX - 4
-        let x0 = mirrored ? w.width - near : edge, x1 = mirrored ? far : near
-        sky = CGRect(x: x0, y: line + 14, width: max(120, x1 - x0), height: max(60, w.height - tag - line - 14))
+        let under = clock.at.y - 112 * clock.unit; news = CGRect(x: w.width * 0.32, y: line + 4, width: w.width * 0.36, height: max(56, under - line - 8))
+        let free = (left: w.safe.left + 4, right: w.width - w.safe.right - 4, low: CGFloat(l.bell.y) - 6); bell = w.point(CGFloat(l.bell.midX), CGFloat(l.bell.y))
+        praise = [(l.rival, 8, CGFloat(l.bar.maxY) + 34), (l.bar, 10, w.safe.top + 4)].map { b, gap, top in
+            let x0 = mirrored ? free.left : CGFloat(b.maxX) + gap, x1 = mirrored ? CGFloat(b.x) - gap : free.right; return CGRect(x: x0, y: w.height - free.low, width: max(40, x1 - x0), height: max(40, free.low - top))
+        }
         bay = CGRect(x: w.safe.left + 10, y: line, width: w.width - w.safe.left - w.safe.right - 20, height: max(60, w.height - CGFloat(l.bar.maxY) - line))
     }
     /// The last beat of the opening: floats and tickets drop onto the rope one after the other, the order I shall cook comes last. 0 = still up there, 1 = it hangs.

@@ -1,37 +1,44 @@
 import CuvenCore
 import SpriteKit
 
-/// The end of a match: one big painted word over the bay, 淹了！ when a shop is under water and 时间到！ at zero. It slams on, and is gone before the wave has its say.
+/// The end of a match: one big painted word. 时间到！ stands under the ringing clock for half a second. 淹了！ waits until the mouth of the wave is shut and it has been quiet for a moment, and the burp blows it out of the picture.
 final class LastBell {
     let node = SKNode()
     /// The word has hit the picture, at this place.
     var slams: (CGPoint) -> Void = { _ in }
-    /// Seconds since the bell. nil = the match still runs.
+    /// Seconds since the end. nil = the match still runs.
     private(set) var time: Double?
     private(set) var isKnockOut = false
-    /// When the word stands there. The jaws of the wave shut over the whole window when my shop goes down: it comes back when they have opened again.
-    private var shows: [(from: Double, to: Double)] = []
-    private var word: SKNode?, isDown = false, squash = Spring(0, frequency: 3.4, damping: 0.26), plan: HudPlan?
+    private var word: SKNode?, winner: Side?, isDown = false, squash = Spring(0, frequency: 3.4, damping: 0.26), plan: HudPlan?, drops: [(node: SKSpriteNode, at: Double, speed: Double)] = []
+    /// Counted from the knock-out, the same on both phones, see `World`: the bite is at 1.25, the burp at 2.1.
+    private static let drowned = (from: 1.55, to: 2.1), over = (from: 0.05, to: 0.42)
 
-    /// The bar and the portraits have left the picture, 0...1. After a full match they stay: they are the audience of the wave.
-    func gone(_ isCalm: Bool) -> Double { guard let time, isKnockOut else { return 0 }; return Ease.ramp(time, 0.42, isCalm ? 0.6 : 0.72) }
+    /// Bar, portraits and clock have left the picture, 0...1. After a full match they stay: they are the audience of the wave.
+    func gone(_ isCalm: Bool) -> Double { guard let time, isKnockOut else { return 0 }; return Ease.ramp(time, 0.15, 0.5) }
 
     func layout(_ p: HudPlan) { plan = p; if let w = word { w.position = place(p) } }
-    private func place(_ p: HudPlan) -> CGPoint { let w = p.window; return isKnockOut ? CGPoint(x: w.width / 2, y: w.height * 0.72) : CGPoint(x: p.clock.at.x, y: p.clock.at.y - 170 * p.clock.unit - w.height * 0.1) }
-
-    func strike(isKnockOut k: Bool, winner: Side?, word s: Sprite) {
+    /// Whoever has won reads it in the free sky on his own side, away from the sinking shop. For the other one the mouth is shut round everything: it stands in the dark, above the two eyes.
+    private func place(_ p: HudPlan) -> CGPoint {
+        let w = p.window; guard isKnockOut else { return CGPoint(x: p.clock.at.x, y: p.clock.at.y - 170 * p.clock.unit - w.height * 0.1) }
+        guard winner == .me else { return CGPoint(x: w.width / 2, y: w.height * 0.67) }
+        let wide = min(0.31 * w.width, 0.54 * w.height), x = w.safe.left + 0.012 * w.width + wide / 2; return CGPoint(x: p.side > 0 ? x : w.width - x, y: w.height * 0.97 - 0.26 * wide)
+    }
+    func strike(isKnockOut k: Bool, winner v: Side?, word s: Sprite, isWide: Bool) {
         guard time == nil, let p = plan else { return }
-        time = 0; isKnockOut = k; shows = !k ? [(0.05, 0.5)] : winner == .me ? [(0.4, 1.85)] : [(0.34, 0.64), (2.5, 9)]
-        let w = p.window, n = SKNode(); n.addChild(s.node(scale: min(w.width * (k ? 0.52 : 0.36) / s.width, w.height * (k ? 0.42 : 0.24) / s.height))); n.isHidden = true; n.position = place(p); node.addChild(n); word = n
+        time = 0; isKnockOut = k; winner = v; let w = p.window, wide = !k ? min(w.width * 0.36, w.height * 0.24 * s.width / s.height) : isWide ? w.width * 0.33 : min(0.31 * w.width, 0.54 * w.height)
+        let n = SKNode(), size = wide / s.width; n.addChild(s.node(scale: size)); n.isHidden = true; n.position = place(p); node.addChild(n); word = n; guard k else { return }
+        for (i, d) in Sprite.wordDrop.enumerated() { let o = d.node(at: CGPoint(x: (CGFloat(i) - 1) * wide * 0.3, y: -s.height * size * 0.42), scale: size, z: -1); o.isHidden = true; n.addChild(o); drops.append((o, 0.06 + 0.09 * Double(i), 0)) }
     }
     func update(_ dt: Double, isCalm: Bool) {
         guard let t0 = time else { return }
-        time = t0 + dt; guard let n = word else { return }
-        guard let show = shows.first(where: { t0 + dt < $0.to + 0.13 }) else { n.removeFromParent(); word = nil; return }
-        let t = t0 + dt - show.from, out = Ease.ramp(t0 + dt, show.to, show.to + 0.13); n.isHidden = t < -0.1 || out >= 1; guard !n.isHidden else { isDown = false; return }
+        time = t0 + dt; guard let n = word, let p = plan else { return }
+        let show = isKnockOut ? Self.drowned : Self.over, t = t0 + dt - show.from, out = Ease.ramp(t0 + dt, show.to, show.to + (isKnockOut ? 0.15 : 0.1)); if out >= 1 { n.removeFromParent(); word = nil; drops = []; return }
+        n.isHidden = t < -0.16; guard !n.isHidden else { return }
+        if t >= 0, !isDown { isDown = true; squash.velocity = 15; slams(n.position) }
         if isCalm { n.alpha = CGFloat(min(Ease.ramp(t, 0, 0.12), 1 - out)); return }
-        if t < 0 { let a = 1 + t / 0.1; n.setScale(CGFloat(1.8 - 0.8 * a * a)); n.zRotation = CGFloat(0.12 - 0.1 * a); return }
-        if !isDown { isDown = true; squash.velocity = 15; slams(n.position) }
-        let q = CGFloat(squash.step(dt)), s = CGFloat(max(0.02, 1 - Ease.windUp(out, 2))); n.xScale = (1 + 0.2 * q) * s; n.yScale = (1 - 0.2 * q) * s; n.zRotation = CGFloat(0.02 + 0.014 * sin(t * 8))
+        let tilt: CGFloat = isKnockOut ? 0.07 : 0.02; if t < 0 { let a = 1 + t / 0.16; n.setScale(CGFloat(1.6 - 0.6 * a * a)); n.zRotation = tilt + CGFloat(0.1 - 0.1 * a); return }
+        let q = CGFloat(squash.step(dt)); n.xScale = 1 + 0.2 * q; n.yScale = 1 - 0.2 * q; n.zRotation = tilt + CGFloat(0.014 * sin(t * 8)); fall(t, dt); guard out > 0 else { return }
+        if isKnockOut { let home = place(p), o = CGFloat(Ease.into(out)); n.position = CGPoint(x: home.x - p.side * p.window.width * 0.8 * o, y: home.y + 30 * o); n.xScale *= 1 + 0.5 * o; n.zRotation += p.side * 0.5 * o } else { n.setScale(CGFloat(max(0.02, 1 - Ease.windUp(out, 2)))) }
     }
+    private func fall(_ t: Double, _ dt: Double) { for i in drops.indices where t > drops[i].at { let d = drops[i]; d.node.isHidden = false; drops[i].speed += 1500 * dt; d.node.position.y -= CGFloat(drops[i].speed * dt) } }
 }

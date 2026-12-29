@@ -74,7 +74,7 @@ final class Hints {
     /// Two pranks have met: nobody would guess that it can be done on purpose.
     func crashed() { strikes(); show(.shield) }
     func hears(_ e: Kitchen.Event) {
-        stuck = 0; hasAsked = false; hand.hide()
+        switch e { case .star, .smoking, .burnt, .cleared, .hopped, .stolen, .slipped: return; default: stuck = 0; hasAsked = false; hand.hide() }          // no finger has done these
         switch e {
         case .pressed: knows(.smash)
         case .flipped: knows(.flip)
@@ -100,7 +100,7 @@ final class Hints {
         watch(.lift, for: 0.1, all.contains { k.spots[$0]?.stage == .second && k.flag($0) > 0.6 })
         watch(.drop, for: 0.1, k.load?.stage == .hanging && k.load?.food.isSauce == false)
         watch(.hold, for: 2.5, k.wanted != nil && k.wanted != .patty && k.load == nil && k.waiting == nil)
-        watch(.smash, for: 2.5, all.allSatisfy { k.spots[$0] == nil } && k.tray.isEmpty)
+        watch(.smash, for: 2.5, all.allSatisfy { k.spots[$0] == nil } && k.tray.isEmpty && (asked == nil || asked == .spot(0)))          // never while the glove points at a crate
         watch(.bell, for: 2, k.isComplete)
         watch(.send, for: 4, table.floats.contains(where: \.isFull))
     }
@@ -111,6 +111,7 @@ final class Hints {
     private var missing: Place? {
         let k = table.kitchen
         guard table.defence == nil, k.load == nil, k.waiting == nil, !k.isStunned, !k.isComplete else { return k.isComplete && table.defence == nil ? .bell : nil }
+        if k.isPatient, let i = k.spots.indices.first(where: { k.spots[$0]?.stage == .first && k.flag($0) >= 1 }) { return .spot(i) }                       // they wait for him
         guard let f = k.wanted else { return nil }
         return f != .patty ? .crate(f) : k.tray.isEmpty && k.spots.allSatisfy({ $0 == nil }) ? .spot(0) : nil
     }
@@ -131,6 +132,7 @@ final class Hints {
         case .crate(.house): twice ? Self.pinkTap : Self.pink
         case .crate: twice ? Self.nextTap : Self.next
         case .bell: Say.Lesson.bell
+        case .spot(let i) where table.kitchen.spots[i] != nil: Say.Lesson.flip
         default: Self.meat
         }
     }

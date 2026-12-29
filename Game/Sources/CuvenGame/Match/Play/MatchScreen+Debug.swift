@@ -19,7 +19,7 @@ extension MatchScreen {
         case "rivalfloats": table.rivalFloats = Int(number(1))
         case "ping": table.ping = number(1)
         case "streak": table.streak = (Int(number(1)), Int(number(2)))
-        case "match": table.matchNumber = Int(number(1))
+        case "number": table.matchNumber = Int(number(1))
         case "ducks": table.ducks = (Int(number(1)), Int(number(2)))
         case "pile": table.pile = w.count > 2 ? (w[1] == "me" ? .me : .rival, w[2]) : nil
         case "rivalorder": table.rivalOrder = w.count > 1 ? Order(w[1]) : nil; table.pose.b = Int(number(2))
@@ -35,6 +35,7 @@ extension MatchScreen {
         case "step": (course as? LessonCourse)?.debug(w.last ?? "")
         case "tip": (course as? RoomCourse)?.hints.debug(w.last ?? "")
         case "fx": table.fx.debug(Array(w.dropFirst()))
+        case "gag": laughs.debug(Array(w.dropFirst()))
         default: break
         }
     }
