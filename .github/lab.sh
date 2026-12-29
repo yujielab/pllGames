@@ -92,20 +92,32 @@ friends() {
   shot() { (limit 60 xcrun simctl io "${!1}" screenshot "lab/$2-$1.png" >/dev/null 2>&1) & }           # made small at the end: now the Mac has better things to do
   both() { shot pad "$1"; shot phone "$1"; wait; }
   for w in pad phone; do : > lab/$w-orders.txt; : > lab/$w.txt; done; mark
-  begin() {                                                              # who, language; right after its first start a simulator is so busy that a launch may take minutes
-    for _ in 1 2 3; do limit 150 xcrun simctl launch --terminate-running-process --stdout="$PWD/lab/$1.txt" "${!1}" $bundle -AppleLanguages "($2)" -fresh -net -frames -orders "$PWD/lab/$1-orders.txt" -debug played && hear "$1" "^SCENE TitleScreen" 60 && return 0; sleep 5; done
-    echo "the $1 does not start the game"; exit 1
+  game() { pgrep -f "${!1}/.*CuvenHamburger.app/CuvenHamburger" | head -1; }   # its process on this simulator
+  # One after the other. Nobody trusts the tool that starts the game: it may hang for minutes although the game has long begun. The game itself says when it stands on its title.
+  begin() {                                                              # who, language
+    local n
+    for n in 1 2 3; do
+      if [ $n = 3 ]; then echo "the $1 is switched off and on again"; limit 120 xcrun simctl shutdown "${!1}"; limit 120 xcrun simctl boot "${!1}"; limit 400 xcrun simctl bootstatus "${!1}" >/dev/null 2>&1; sleep 10; fi
+      : > "lab/$1.txt"; mark
+      limit 180 xcrun simctl launch --terminate-running-process --stdout="$PWD/lab/$1.txt" "${!1}" $bundle -AppleLanguages "($2)" -fresh -net -frames -orders "$PWD/lab/$1-orders.txt" -debug played >/dev/null 2>&1 </dev/null & disown
+      if hear "$1" "^SCENE TitleScreen" 180 >/dev/null; then echo "the $1 stands on its title after $SECONDS s, at try $n"; return 0; fi
+      echo "try $n, $SECONDS s: the $1 does not say that it stands on its title. Its process: $(game "$1" | grep . || echo none). Its last words: $(tail -1 "lab/$1.txt" | cut -c1-120)"
+    done
+    echo "NO MATCH OVER THE LINE: the $1 does not start the game in three tries"; exit 1
   }
-  begin pad zh-Hans; begin phone en; wrong=0; sleep 5; grep -ahE "^SERVER" lab/pad.txt lab/phone.txt
+  begin phone en; p=$(game phone); [ -n "$p" ] && kill -STOP "$p"        # it holds its breath while the iPad begins: both at once are too much for this Mac
+  begin pad zh-Hans; [ -n "$p" ] && { kill -CONT "$p"; sleep 3; kill -0 "$p" 2>/dev/null || begin phone en; }
+  wrong=0; sleep 5; grep -ahE "^SERVER" lab/pad.txt lab/phone.txt
 
   mark; tell pad open; hear pad "^ROOM .* online [1-9][0-9]{5}" 60; code=$(grep -aoE "online [1-9][0-9]{5}" lab/pad.txt | tail -1 | cut -d' ' -f2); sleep 2
   tell phone "code $code"; for w in phone pad; do hear $w "^ROOM .* here[^/ ]*/here" 60; done; sleep 3
   tell pad ready; sleep 4; hear phone "^ROOM .* play " 1 || tell phone ready
   # No picture while they play: with two games on one Mac it takes up to a minute, and by then the match is over
   for w in pad phone; do hear $w "^SCENE cooking" 60; done; tell phone "bot .7 3"; tell pad "bot .7 4"; sleep 15
-  mark; tell phone home; hear pad "^ROOM .*(away|elsewhere)" 20; sleep 4
-  limit 120 xcrun simctl launch "$phone" $bundle >/dev/null; hear pad "^ROOM .* online .* here[^/ ]*/here" 40; hear phone "^TIDE" 40; sleep 10
-  echo "THE PHONE GOES HOME AND COMES BACK"; tail -n +$((seen_phone + 1)) lab/phone.txt | grep -aE "^(PHASE|STILL)" | cut -c1-160
+  mark; tell phone home; hear phone "^PHASE .* asleep" 20; hear pad "^ROOM .*(away|elsewhere)" 20; sleep 2
+  limit 180 xcrun simctl launch "$phone" $bundle >/dev/null 2>&1 </dev/null & disown
+  hear phone "^PHASE .* awake" 90; hear pad "^ROOM .* online .* play .* here[^/ ]*/here" 20; mark; for w in phone pad; do hear $w "^TIDE" 20; done; sleep 8
+  echo "THE PHONE GOES HOME AND COMES BACK"; awk '/^PHASE .* asleep/ { a = $2 } /^PHASE .* awake/ && a { printf "away for %.1f s (after 25 s the match is called off, that is a rule of the game)\n", ($2 - a) / 1000; a = 0 }' lab/phone.txt
   mark; tell pad quit; for w in pad phone; do hear $w "^ROOM .* result " 30; done; for w in pad phone; do hear $w "^SCENE ResultScreen" 40; done; sleep 4; both 1-given-up
   mark; tell pad to-room; tell phone to-room; for w in pad phone; do hear $w "^SCENE RoomScreen" 40; done; sleep 4; both 2-room-again
   mark; tell phone leave; hear pad "^ROOM .* (here[^/ ]*/empty|empty/here)" 40; hear phone "^SCENE TitleScreen" 40; sleep 3; shot pad 3-alone; wait; tell pad leave; sleep 3
@@ -119,7 +131,9 @@ friends() {
   echo "THE TIDE AT THE SAME SECOND OF THE ROOM"                         # TIDE epoch, room time in ms, "tide", tide, "serves", a/b, "trip", ms
   awk '$1 != "TIDE" { next } { s = int($3 / 1000) } FNR == NR { t[s] = $5; v[s] = $7; o[s] = $2 - $3; r[s] = $9; next } s in t { n++; d = $2 - $3 - o[s]; a = d < 0 ? -d : d; sum += a; if (a > max) max = a; same = t[s] == $5 && v[s] == $7; if (!same) odd++
     if (!same || n % 5 == 1) printf "%s: iPad tide %s serves %s trip %s ms, iPhone tide %s serves %s trip %s ms, clocks apart %d ms%s\n", s, t[s], v[s], r[s], $5, $7, $9, d, (same ? "" : "  DIFFERENT") }
-    END { printf "%d seconds seen by both, %d different, clocks apart %.0f ms on average, %d at most\n", n, odd, (n ? sum / n : -1), max }' lab/pad.txt lab/phone.txt
+    END { printf "%d seconds seen by both, %d different, clocks apart %.0f ms on average, %d at most\n", n, odd, (n ? sum / n : -1), max }' lab/pad.txt lab/phone.txt | tee lab/friends-tide.txt
+  read -r n _ < <(tail -1 lab/friends-tide.txt); odd=$(grep -c DIFFERENT lab/friends-tide.txt)         # a burger that is served between two looks may be one second apart
+  [ "${n:-0}" -ge 20 ] && [ "$odd" -le 2 ] || { echo "NO MATCH OVER THE LINE: $n seconds seen by both, $odd of them different"; wrong=1; }
   echo "NO SERVER"; grep -aE "^SAYS" lab/pad.txt | tail -30 | cut -c1-200
   for w in pad phone; do grep -aE "^(LATE|HITCH)" lab/$w.txt | sed "s/^/$w /" | head -20; done; crashes; echo "done after $SECONDS s"
   grep -aq "^LATE" lab/pad.txt lab/phone.txt && wrong=1; [ $wrong = 0 ] || exit 1

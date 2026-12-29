@@ -25,11 +25,11 @@ jobs:
     name: ${{ matrix.question }}
     needs: build
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        question: [friends, flow, flow17e, smooth, click]   # film: a match on the folding phone as a film, when somebody wants to see it
+        question: [friends]   # answered and only asked again when their part changes: flow, flow17e, smooth, click; film: a match on the folding phone as a film
     steps:
       - uses: actions/checkout@v5
         with: { sparse-checkout: .github }
@@ -46,16 +46,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'lab-${{ matrix.question }}', path: lab }
-  # Questions that build something of their own. They are answered, so they only run again when the message of the commit says "lab alone".
+  # Questions that build something of their own.
   alone:
     name: ${{ matrix.question }}
-    if: contains(github.event.head_commit.message, 'lab alone')
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        question: [sound]   # release: is the finished game clean, how large is it, whom does it talk to (the workflow IPA builds it anyway)
+        question: [release]   # is the finished game clean, how large is it, whom does it talk to; answered: sound
     steps:
       - uses: actions/checkout@v5
       - run: .github/lab.sh ${{ matrix.question }}
