@@ -1,5 +1,6 @@
 // The web pages: what a friend sees who taps the link without having the game, and the pages that the App Store asks for.
 // No cookies, nothing from other servers, nothing is counted. Pictures and fonts lie in public/ (see pictures.py).
+import { SIGNS } from "./signs.ts";
 import { SCRIPT, STYLE } from "./look.ts";
 import { CODE } from "./protocol.ts";
 import type { Env } from "./worker.ts";
@@ -114,7 +115,7 @@ function html(v: Visit, s: Sheet): Response {
 <meta name="theme-color" content="#2F86D6">${s.isPrivate ? `<meta name="robots" content="noindex">` : ""}
 <meta property="og:title" content="${title}"><meta property="og:description" content="${about}"><meta property="og:type" content="website"><meta property="og:site_name" content="Cuven Hamburger">
 <meta property="og:url" content="${safe(v.origin + v.path)}"><meta property="og:image" content="${picture}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><link rel="preload" href="/p/latin.woff2" as="font" type="font/woff2" crossorigin>${v.lang === "zh" ? `<link rel="preload" href="/p/signs.woff2" as="font" type="font/woff2" crossorigin>` : ""}
+<link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><link rel="preload" href="/p/latin.woff2" as="font" type="font/woff2" crossorigin>${v.lang === "zh" ? `<link rel="preload" href="${SIGNS}" as="font" type="font/woff2" crossorigin>` : ""}
 ${s.head ?? ""}<style nonce="${nonce}">${STYLE}</style></head>
 ${s.body}<script nonce="${nonce}">${SCRIPT}</script></html>`;
   return new Response(text, {

@@ -86,22 +86,23 @@ friends() {
   shot() { (limit 60 xcrun simctl io "${!1}" screenshot "lab/$2-$1.png" >/dev/null 2>&1) & }           # made small at the end: now the Mac has better things to do
   both() { shot pad "$1"; shot phone "$1"; wait; }
   for w in pad phone; do : > lab/$w-orders.txt; : > lab/$w.txt; done; mark
-  limit 90 xcrun simctl launch "$phone" com.apple.Preferences >/dev/null                                 # the first start of an app takes long: later it only has to come to the front
   begin() {                                                              # who, language; right after its first start a simulator is so busy that a launch may take minutes
     for _ in 1 2 3; do limit 150 xcrun simctl launch --terminate-running-process --stdout="$PWD/lab/$1.txt" "${!1}" $bundle -AppleLanguages "($2)" -fresh -net -frames -orders "$PWD/lab/$1-orders.txt" -debug played && hear "$1" "^SCENE TitleScreen" 60 && return 0; sleep 5; done
     echo "the $1 does not start the game"; exit 1
   }
   begin pad zh-Hans; begin phone en; wrong=0; sleep 5; grep -ahE "^SERVER" lab/pad.txt lab/phone.txt
 
-  mark; tell pad open; hear pad "^ROOM .* online [1-9][0-9]{5}" 30; code=$(grep -aoE "online [1-9][0-9]{5}" lab/pad.txt | tail -1 | cut -d' ' -f2); sleep 2; shot pad 1-open
-  tell phone "code $code"; hear phone "^ROOM .* here[^/ ]*/here" 30; hear pad "^ROOM .* here[^/ ]*/here" 30; sleep 2; both 2-together
-  mark; tell pad ready; sleep 4; hear phone "^ROOM .* play " 1 || tell phone ready
-  for w in pad phone; do hear $w "^SCENE cooking" 30; done; tell phone "bot .7 3"; sleep 25; both 3-match
-  mark; limit 60 xcrun simctl launch "$phone" com.apple.Preferences >/dev/null; hear pad "^ROOM .*(away|elsewhere)" 15; shot pad 4-friend-away; sleep 1
-  mark; limit 60 xcrun simctl launch "$phone" $bundle >/dev/null; hear pad "^ROOM .* online .* here[^/ ]*/here" 20; hear phone "^TIDE" 15; wait; sleep 2; both 5-back; wait; sleep 10; tail -n +$((seen_phone + 1)) lab/phone.txt | grep -aE "^(PHASE|STILL)" | cut -c1-160
-  mark; tell pad quit; for w in pad phone; do hear $w "^ROOM .* result " 15; done; sleep 2; both 6-given-up; for w in pad phone; do hear $w "^SCENE ResultScreen" 30; done; sleep 8; both 7-result
-  mark; tell pad to-room; tell phone to-room; for w in pad phone; do hear $w "^SCENE RoomScreen" 20; done; sleep 4; both 8-room-again
-  mark; tell phone leave; hear pad "^ROOM .* (here[^/ ]*/empty|empty/here)" 15; hear phone "^SCENE TitleScreen" 15; sleep 3; both 9-left; tell pad leave; sleep 3
+  mark; tell pad open; hear pad "^ROOM .* online [1-9][0-9]{5}" 60; code=$(grep -aoE "online [1-9][0-9]{5}" lab/pad.txt | tail -1 | cut -d' ' -f2); sleep 2
+  tell phone "code $code"; for w in phone pad; do hear $w "^ROOM .* here[^/ ]*/here" 60; done; sleep 3
+  tell pad ready; sleep 4; hear phone "^ROOM .* play " 1 || tell phone ready
+  # No picture while they play: with two games on one Mac it takes up to a minute, and by then the match is over
+  for w in pad phone; do hear $w "^SCENE cooking" 60; done; tell phone "bot .7 3"; tell pad "bot .7 4"; sleep 15
+  mark; tell phone home; hear pad "^ROOM .*(away|elsewhere)" 20; sleep 4
+  limit 120 xcrun simctl launch "$phone" $bundle >/dev/null; hear pad "^ROOM .* online .* here[^/ ]*/here" 40; hear phone "^TIDE" 40; sleep 10
+  echo "THE PHONE GOES HOME AND COMES BACK"; tail -n +$((seen_phone + 1)) lab/phone.txt | grep -aE "^(PHASE|STILL)" | cut -c1-160
+  mark; tell pad quit; for w in pad phone; do hear $w "^ROOM .* result " 30; done; for w in pad phone; do hear $w "^SCENE ResultScreen" 40; done; sleep 4; both 1-given-up
+  mark; tell pad to-room; tell phone to-room; for w in pad phone; do hear $w "^SCENE RoomScreen" 40; done; sleep 4; both 2-room-again
+  mark; tell phone leave; hear pad "^ROOM .* (here[^/ ]*/empty|empty/here)" 40; hear phone "^SCENE TitleScreen" 40; sleep 3; shot pad 3-alone; wait; tell pad leave; sleep 3
 
   for s in nowhere.invalid 10.255.255.1; do
     mark; tell pad "server https://$s"; tell pad open; hear pad "^ROOM .* closed" 60; sleep 3; tell pad spoken; shot pad "no-server-$s"; wait; tell pad leave; sleep 3

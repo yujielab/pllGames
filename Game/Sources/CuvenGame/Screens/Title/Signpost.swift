@@ -57,7 +57,17 @@ final class ArrowSign: Button {
 final class Signpost {
     let node = SKNode()
     let signs: [ArrowSign], note: FirstNote?
-    private let pole = SKNode(), services: any Services
+    private let pole = SKNode(), post = Sprite.post.node(), services: any Services
+    /// Where the boards hang, from above, and the yellow one.
+    private static let nails = [CGPoint(x: -14, y: 484), CGPoint(x: -2, y: 340), CGPoint(x: -14, y: 212)], lowest = CGPoint(x: -4, y: 95)
+    /// So much longer than drawn is the pole, and so much higher hang the boards. Only plain wood is stretched, the golden ball and the rope at the foot keep their size.
+    var extra = 0.0 {
+        didSet {
+            guard extra != oldValue else { return }
+            post.yScale = 1 + extra / Sprite.post.height; note?.sign.position.y = Self.lowest.y + extra
+            for (s, p) in zip(signs, Self.nails) { s.position.y = p.y + extra }
+        }
+    }
     private var fall = 1.0, tremble = Spring(0, frequency: 4.2, damping: 0.12), wait = 0.0, next = 0, clock = 0.0
     private var calm: Bool { services.reduceMotion }
     /// Tells when the post hits the planks.
@@ -77,9 +87,10 @@ final class Signpost {
             Phrase("练习。跟电脑打一局。", "Practice. A match against the computer."),
         ]
         for (b, t) in zip(signs, spoken) { b.label = s.say(t) }
-        let post = Sprite.post.node(); pole.addChild(post); node.addChild(pole)
-        for (i, p) in [CGPoint(x: -14, y: 484), CGPoint(x: -2, y: 340), CGPoint(x: -14, y: 212)].enumerated() { signs[i].position = p; signs[i].zPosition = CGFloat(3 - i); screen.add(signs[i], to: pole) }
-        if let note { note.sign.position = CGPoint(x: -4, y: 95); note.sign.zPosition = 4; screen.add(note.sign, to: pole); note.hopped = { [weak self] in self?.signs[2].shove(1.6) } }
+        let own = Sprite.post; post.anchorPoint = .zero; post.position = CGPoint(x: -own.anchor.x * own.width, y: -own.anchor.y * own.height); post.centerRect = CGRect(x: 0, y: 0.36, width: 1, height: 0.26)
+        pole.addChild(post); node.addChild(pole)
+        for (i, p) in Self.nails.enumerated() { signs[i].position = p; signs[i].zPosition = CGFloat(3 - i); screen.add(signs[i], to: pole) }
+        if let note { note.sign.position = Self.lowest; note.sign.zPosition = 4; screen.add(note.sign, to: pole); note.hopped = { [weak self] in self?.signs[2].shove(1.6) } }
         node.isHidden = true
     }
     func enter(after s: Double) { wait = s }

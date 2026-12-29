@@ -49,7 +49,8 @@ public final class RoomScreen: Screen {
     /// Seconds without a friend, and seconds for which his phone has not answered.
     private(set) var alone = 0.0, absent = 0.0
     /// Nobody stands nose to nose with me: he is not here yet, or he has been away for a while. The middle is free for the ticket and for everything that brings him here.
-    var isApart: Bool { state.friend == nil || absent > Self.patience }
+    /// Also when the room is closed to me while he is in it, for example because I play on another device now: the card must not lie on two faces.
+    var isApart: Bool { state.friend == nil || absent > Self.patience || notice != nil }
     private static let patience = 3.0
     /// Seconds since both are ready. The boards leave, and the camera pushes into the noses until the wave comes.
     private var going = -1.0
@@ -150,20 +151,23 @@ public final class RoomScreen: Screen {
         set("ticket", isSmall ? p.corner : p.ticket, from: CGPoint(x: p.middle, y: window.height + 200), scale: isSmall ? p.cornerScale : p.ticketScale, tilt: isSmall ? -0.05 : ticket.tilt)
     }
     /// As soon as one of us has won a match, the ticket in the corner tells the score of this evening instead of the code. The code comes back when he has gone.
-    private var isCounting: Bool { !isApart && notice == nil && arrival == nil && state.wins.contains { $0 > 0 } }
+    private var isCounting: Bool { !isApart && arrival == nil && state.wins.contains { $0 > 0 } }
     private func count() {
         guard isCounting, let f = state.friend else { return }
         let now = state.wins + [state.me.chef.rawValue, f.chef.rawValue]; guard now != counted else { return }
         counted = now; score.removeAllChildren(); score.addChild(TallyTicket(services, cooks: [state.me.chef, f.chef], before: state.wins, after: state.wins, mine: 0).node)
     }
-    /// The card and the boards of a closed room.
+    /// The card and the boards of a closed room. They have their waiting places outside the window before there is anything to say.
     private func writeNotice() {
-        guard let n = notice, let p = plan else { return }
+        guard let p = plan else { return }
+        let above = CGPoint(x: p.middle, y: window.height + 200 * p.grow), below = CGPoint(x: p.middle, y: -160 * p.grow)
+        for (k, at) in [("card", above), ("way0", below), ("way1", below), ("way2", below)] { props[k]?.outside = at }
+        guard let n = notice else { return }
         if case .closed(.slow(let s)) = state.line { lastCount = max(0, Int((Double(s) - closedFor).rounded(.up))) }
         card.write(services.say(n.text.with(["n": String(lastCount)])), detail: n.detail.map(services.say), size: 16 * p.grow, width: p.cardWidth)
         let at = p.closed(card: card.size.height, ways: n.ways.count)
-        set("card", at.card, from: CGPoint(x: p.middle, y: window.height + 200 * p.grow), tilt: 0.014)
-        for (i, w) in ways.enumerated() { w.resize(width: p.waySize.width, height: p.waySize.height); if i < n.ways.count { w.set(services.say(n.ways[i].word)); set("way\(i)", at.ways[i], from: CGPoint(x: p.middle, y: -160 * p.grow)) } }
+        set("card", at.card, from: above, tilt: 0.014)
+        for (i, w) in ways.enumerated() { w.resize(width: p.waySize.width, height: p.waySize.height); if i < n.ways.count { w.set(services.say(n.ways[i].word)); set("way\(i)", at.ways[i], from: below) } }
     }
 
     // MARK: What is on the screen in which state
@@ -175,7 +179,7 @@ public final class RoomScreen: Screen {
         show("head", true, t); show("leave", !isLeaving, t + 0.1); count(); show("score", isCounting && !isLeaving, t + 0.2); show("ticket", !isCounting && !isLeaving && (notice == nil || state.door == .mineIsOld), t + 0.1); show("card", notice != nil, t + 0.15)
         show("hint", !two && isOpen && notice == nil, t + 0.3); show("share", !two && isOpen && notice == nil, t + 0.25); show("warm", !two && notice == nil, t + 0.35)
         for i in 0 ..< 3 { show("way\(i)", i < notice?.ways.count ?? 0, t + 0.25 + Double(i) * 0.07) }
-        show("who", state.friend == nil && notice == nil, t + 0.7); for (i, k) in ["plate0", "tag0", "plate1", "tag1"].enumerated() { show(k, !isLeaving, t + 0.2 + Double(i) * 0.05) }
+        show("who", state.friend == nil && notice == nil, t + 0.7); for (i, k) in ["plate0", "tag0", "plate1", "tag1"].enumerated() { show(k, !isLeaving && (i < 3 || state.line != .closed(.full)), t + 0.2 + Double(i) * 0.05) }      // a full house: my friend may well be one of the two
         let isAsked = two && arrival == nil && !isSettled && !state.isStarting && state.friend?.isHere == true && state.line == .fine
         show("ready", isAsked && !state.me.isReady, t + (dropWait > 0 ? 0.9 : 0.2)); show("other", isAsked && state.me.isReady, t + 0.12)
         for (i, k) in ["left", "right"].enumerated() { show(k, notice == nil && (isApart || !state.me.isReady), t + 0.3 + Double(i) * 0.05) }

@@ -50,16 +50,19 @@ public final class TitleScreen: Screen {
         let u = window.cover, g = window.grow, f = window.free, middle = CGPoint(x: window.width / 2, y: window.height / 2)
         front.position = middle; front.setScale(u)
         let left = Double(f.minX - middle.x) / u, right = Double(f.maxX - middle.x) / u, top = Double(middle.y) / u
-        // An upright window has height to spare but no width: there the post stands at the far edge of the pier, and the two run past in front of it, right across the window.
+        // An upright window has height to spare but no width: there the post stands at the far edge of the pier and is longer, and the two run in front, from the left edge to the pole.
         let isTall = window.width < 0.86 * window.height
-        // The smallest board is 118 units high and must be 52 points on the glass.
-        let k = max(isTall ? 0.82 : 1, min(1.5, 53 / (118 * u))), x = right - 152 * k - 8 / u, boards = x - 146 * k
-        post.node.setScale(k); post.node.position = CGPoint(x: x + 14 * k, y: isTall ? -278 : -452 - 110 * (k - 1))
-        chase.layout(zone: left ... (isTall ? right : x - 122 * k), edge: Double(-middle.x) / u ... Double(middle.x) / u, isTall: isTall); chase.node.zPosition = isTall ? 40 : 2
-        // In a narrow window the lettering grows smaller, until its C stands free of the edge. In an upright one nothing stands beside it but the wheel, and the ticket if there is one.
+        // The smallest board is 118 units high and must be 52 points on the glass. Where no camera keeps the red one off the edge, on an iPad, it keeps its distance by itself.
+        let k = max(isTall ? 0.82 : 1, min(1.5, 53 / (118 * u))), x = right - 152 * k - (window.safe.right > 0 || window.height < 500 ? 8 : 18) / u, boards = x - 146 * k, pole = x + 14 * k
+        // So much higher hang the boards in an upright window; below a ticket the golden ball stays clear of its label.
+        let lift = !isTall ? 0 : ticket == nil ? 60 : max(0, min(60, 293 - Double(max(12 * g, window.safe.top + 6) + 153 * g + 14) / u))
+        post.node.setScale(k); post.node.position = CGPoint(x: pole, y: isTall ? -278 : -452 - 110 * (k - 1)); post.extra = lift / k
+        // The wall of the shop ends at -228, the lower boards begin 118 units to the left of the pole.
+        chase.layout(zone: left ... (isTall ? pole : x - 122 * k), edge: Double(-middle.x) / u ... Double(middle.x) / u, sea: isTall ? (pole - 118 * k - 228) / 2 : nil); chase.node.zPosition = isTall ? 40 : 2
+        // In a narrow window the lettering grows smaller, until its C stands free of the edge. In an upright one its ribbon ends above the tip of the red board, and beside it are only the wheel and the ticket if there is one.
         let edge = left + (isTall ? 24 : 14) / u, end = ticket == nil ? right - 24 / u : (Double(f.maxX - middle.x) - 66 * g - 124) / u
-        let fit = isTall ? min(0.74, (end - edge) / 763) : min(0.93, (boards + 52 - edge) / 748)
-        let logoX = max(isTall ? (ticket == nil ? min(-30, boards - 152 * fit - 25) : left) : min(24, max((left + boards) / 2 * 0.4, left + 400), boards + 92 - 384), edge + 378 * fit)
+        let fit = isTall ? min(0.74, (end - edge) / 763, (boards + 12 - edge) / 694) : min(0.93, (boards + 52 - edge) / 748)
+        let logoX = max(isTall ? (ticket == nil ? min(-30, boards + 12 - 316 * fit) : left) : min(24, max((left + boards) / 2 * 0.4, left + 400), boards + 92 - 384), edge + 378 * fit)
         logo.node.setScale(fit)
         // The paper boat keeps its distance from the edge of the window, a cat's ear in the middle of the picture may not hide it either.
         logo.node.position = CGPoint(x: logoX, y: top - Double(max(14 * g, window.safe.top + 6)) / u - Logo.top * fit)

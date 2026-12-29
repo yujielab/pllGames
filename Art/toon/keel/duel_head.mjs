@@ -1,6 +1,6 @@
 // Captain Keel's big head for the room, three quarters to the LEFT, on the construction of the window head (rivals/keel_head.mjs), turned a little further.
 // Origin between nose and eyes, about 400 tall with cap.   duelHead(mood, change)   moods: see MOODS; change = the same keys for one frame.
-import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, uid, at, sw, clip } from './ink.mjs';
+import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, uid, at, sw, clip, sample } from './ink.mjs';
 import { bend } from '../rivals/cuven_head.mjs';
 export const FUR = '#F79B3E', FS = '#C9521A', FG = '#FFCB7E', STR = '#D9611F', CRE = '#FFF3DA', CS = '#DFA76A', FLID = '#EE8630';
 export const NAVY = '#27508F', NS = '#101F4A', NG = '#6D9BE0', WH = '#FFFDF6', WS = '#93AFD0', GOLD = '#FFC93C', GS = '#C97A12', NOSE = '#F0705A';
@@ -59,9 +59,9 @@ const MOUTHS = {
   grin: () => ({ lip: LIP, jaw: JAW, in: cel(C([...LIP, [-134, 96], [-98, 117], [-48, 125], [6, 114], [42, 84]]), { fill: WH, w: 5.5, over: soft(`<path d="${C([[-140, 108], [-98, 124], [-46, 132], [8, 121], [50, 86]], false)}" fill="none" stroke="${TS}" stroke-width="13" opacity=".8"/>`, 5) + row([[-138, 78], [-106, 104], [-50, 111], [0, 102], [36, 80], [50, 54]]) }) +
     cel(C([[-14, 90, 'c'], [-4, 113, 's'], [11, 85, 'c']]), { fill: WH, w: 4.4 }), crease: [[40, 30], [61, 33], [69, 49]] }),
   clench: () => { const lip = [[66, 28, 'c'], [42, 62], [0, 84], [-44, 84], [-74, 70, 's'], [-102, 86], [-132, 78], [-149, 54, 'c']];
-    return { lip, jaw: mv(JAW, 0, 4), in: cel(C([...lip, [-142, 102], [-104, 126], [-48, 134], [12, 120], [54, 84]]), { fill: WH, w: 5.5, over: soft(`<path d="${C([[-150, 116], [-104, 134], [-46, 142], [14, 128], [64, 84]], false)}" fill="none" stroke="${TS}" stroke-width="14" opacity=".8"/>`, 5) + line([[-146, 82], [-106, 106], [-50, 110], [6, 100], [44, 72], [62, 40]], 5, { taper: [.6, .6] }) }) + cel(C([[-10, 84, 'c'], [2, 110, 's'], [18, 77, 'c']]), { fill: WH, w: 4.4 }), crease: [[48, 14], [73, 18], [82, 38]] }; },
+    return { lip, top: [[-66, 9], [-34, 2], [4, 4], [38, 14]], jaw: mv(JAW, 0, 4), in: cel(C([...lip, [-142, 102], [-104, 126], [-48, 134], [12, 120], [54, 84]]), { fill: WH, w: 5.5, over: soft(`<path d="${C([[-150, 116], [-104, 134], [-46, 142], [14, 128], [64, 84]], false)}" fill="none" stroke="${TS}" stroke-width="14" opacity=".8"/>`, 5) + line([[-146, 82], [-106, 106], [-50, 110], [6, 100], [44, 72], [62, 40]], 5, { taper: [.6, .6] }) }) + cel(C([[-10, 84, 'c'], [2, 110, 's'], [18, 77, 'c']]), { fill: WH, w: 4.4 }), crease: [[48, 14], [73, 18], [82, 38]] }; },
   aside: () => { const lip = [[92, 96], [70, 87], [34, 88], [-6, 83], [-40, 68, 's'], [-72, 86], [-108, 84], [-132, 60]];
-    return { lip, jaw: [[66, 130], [28, 141], [-18, 146], [-62, 140], [-96, 120], [-118, 88]], px: 24, py: -3, nose: [-74, 15, -10, 1], in: '', over: line([[92, 97], [70, 87], [34, 89], [-6, 84], [-40, 68]], 9, { taper: [.7, .7], peak: .3 }) + crease([[84, 66], [104, 84], [99, 112]], 8) + line([[16, 116], [38, 111], [56, 116]], 5, { color: '#B9743C' }) }; },
+    return { lip, top: [[-66, 9], [-32, 3], [8, 7], [28, 22]], jaw: [[66, 130], [28, 141], [-18, 146], [-62, 140], [-96, 120], [-118, 88]], px: 24, py: -3, nose: [-74, 15, -10, 1], in: '', over: line([[92, 97], [70, 87], [34, 89], [-6, 84], [-40, 68]], 9, { taper: [.7, .7], peak: .3 }) + crease([[84, 66], [104, 84], [99, 112]], 8) + line([[16, 116], [38, 111], [56, 116]], 5, { color: '#B9743C' }) }; },
   yawn: c => { const lip = [[48, 34, 'c'], [30, 54], [-10, 62], [-48, 54], [-78, 38, 's'], [-106, 52], [-134, 46], [-150, 26, 'c']], m = C([...lip, [-158, 90], [-152, 152], [-120, 196], [-66, 214], [-12, 200], [30, 160], [48, 100]]);
     return { lip, jaw: [[66, 108], [58, 168], [14, 222], [-56, 246], [-122, 232], [-164, 186], [-176, 120]], py: -26, nose: [-102, -8, 4, 1], in: cel(m, { fill: WINE, w: 5.5, detail: soft(`<ellipse cx="-52" cy="96" rx="66" ry="44" fill="${DEEP}"/>`, 10) + dab(C([[-60, 70, 's'], [-46, 74], [-44, 92], [-54, 104], [-64, 92], [-62, 76]]), '#D9506A') +
         tongue([[34, 230], [38, 168], [16, 136], [-28, 124], [-76, 128], [-112, 146], [-134, 138], [-140, 156], [-126, 176], [-116, 240]], [[-96, 154], [-52, 146], [-8, 158]]) + dab(C([[-170, 20, 'c'], [-104, 46], [-40, 48], [66, 20, 'c'], [50, 66], [26, 72], [-10, 80], [-48, 72], [-78, 56], [-106, 70], [-136, 66]]), WH) }) +
@@ -79,10 +79,12 @@ const MOUTHS = {
         dab(C([[-164, 34, 'c'], [-104, 64], [-44, 66], [84, 8, 'c'], [80, 56], [54, 84], [4, 104], [-44, 103], [-78, 92], [-108, 102], [-150, 92]]), WH) + line([[-156, 84], [-108, 102], [-78, 92], [-44, 103], [4, 104], [54, 84], [78, 56]], 3.6, { taper: [1, 1] }) +
         dab(C([[-160, 140, 'c'], [-126, 168], [-46, 180], [28, 160], [70, 118, 'c'], [60, 180], [-20, 216], [-110, 210]]), WH) + line([[-150, 146], [-122, 168], [-46, 180], [28, 160], [66, 122]], 3.6, { taper: [1, 1] }) }), crease: [[54, 6], [80, 12], [89, 34]] }; },
   smug: () => { const lip = [[52, 50], [36, 74], [-2, 92], [-44, 90], [-74, 76, 's'], [-100, 89], [-128, 82], [-146, 60]];
-    return { lip, jaw: mv(JAW, 0, -2), py: -2, in: cel(C([[-22, 86, 'c'], [-3, 129, 's'], [24, 78, 'c']]), { fill: WH, w: 4.8 }), over: line([[-74, 76], [-46, 90], [-2, 93], [36, 75], [58, 40]], 9, { taper: [.7, .6], peak: .7 }) + crease([[42, 28], [66, 34], [72, 54]]) + line([[-56, 122], [-34, 118], [-12, 121]], 5, { color: '#B9743C' }), star: [22, 122] }; },
+    return { lip, top: [[-66, 8], [-32, 7], [6, 12], [34, 25]], jaw: mv(JAW, 0, -2), py: -2, in: cel(C([[-22, 86, 'c'], [-3, 129, 's'], [24, 78, 'c']]), { fill: WH, w: 4.8 }), over: line([[-74, 76], [-46, 90], [-2, 93], [36, 75], [58, 40]], 9, { taper: [.7, .6], peak: .7 }) + crease([[42, 28], [66, 34], [72, 54]]) + line([[-56, 122], [-34, 118], [-12, 121]], 5, { color: '#B9743C' }), star: [22, 122] }; },
   poke: () => { const lip = [[14, 76], [-14, 90], [-48, 86], [-80, 70, 's'], [-106, 86], [-134, 78], [-152, 56]];
-    return { lip, jaw: [[30, 130], [2, 146], [-36, 156], [-84, 156], [-124, 140], [-146, 108]], px: -8, py: -6, in: cel(C([[18, 84, 's'], [-2, 96], [-26, 84], [-52, 98], [-80, 82], [-106, 98], [-134, 86, 's'], [-140, 108], [-118, 128], [-88, 122], [-60, 136], [-30, 122], [-4, 130], [20, 112]]), { fill: WH, w: 5.5, shade: TS, sx: 3, sy: 7, blur: 4, over: line([[-136, 104], [-108, 114], [-84, 104], [-56, 118], [-28, 104], [-2, 114], [18, 98]], 5, { taper: [1, 1] }) }) }; },
+    return { lip, top: [[-70, 12], [-32, -6], [8, 3], [27, 30]], jaw: [[30, 130], [2, 146], [-36, 156], [-84, 156], [-124, 140], [-146, 108]], px: -8, py: -6, in: cel(C([[18, 84, 's'], [-2, 96], [-26, 84], [-52, 98], [-80, 82], [-106, 98], [-134, 86, 's'], [-140, 108], [-118, 128], [-88, 122], [-60, 136], [-30, 122], [-4, 130], [20, 112]]), { fill: WH, w: 5.5, shade: TS, sx: 3, sy: 7, blur: 4, over: line([[-136, 104], [-108, 114], [-84, 104], [-56, 118], [-28, 104], [-2, 114], [18, 98]], 5, { taper: [1, 1] }) }) }; },
 };
+// upper edge of the near lip pad, from the nose outwards: a DOME in front of open eyes; FLAT where the lids end above it
+const DOME = [[-66, 10], [-34, 6], [4, 9], [34, 21]], FLAT = [[-66, 8], [-28, 10], [16, 18]];
 // far first: [x, y, w, h, rot]
 const EYES = [[-86, -24, 58, 104, 3], [2, -20, 92, 114, -3]];
 export const MOODS = {
@@ -122,10 +124,16 @@ export function duelHead(mood = 'grin', A = {}) {
   F.part(C([[lip[0][0], lip[0][1] - 6], ...jaw, [last[0] + 6, last[1]], [-90, 30], [0, 30]]), { ...cream, sx: 12, sy: 14, blur: 9, w: 0, contour: 0 });
   const rim = [...jaw, [last[0] + 1, last[1] + 2]]; F.edge(C([...rim, [-60, 60]])); F.raw(cel(C([[lip[0][0] - 8, lip[0][1] - 8], [lip[0][0] + (jaw[0][0] - lip[0][0]) * .35 + 9, lip[0][1] + (jaw[0][1] - lip[0][1]) * .3], ...jaw, [last[0] + 6, last[1]], [-90, 30], [0, 30]]), { ...cream, sx: 12, sy: 14, blur: 9, w: 0 }), line(rim, 6, { taper: [.15, 1], peak: .3 }));
   F.raw(m.in);
-  const T = mv([[-66, 8], [-28, 10], [16, 18]], px, py), fr = mv([[-124, 14], [-96, 6]], px, py), L = lip.map(p => p[2] === 'c' ? [p[0], p[1]] : p), nr = L.slice(0, cut + 1), fa = L.slice(cut);
+  const open = !/laugh|tight/.test(M.shut), T = mv(m.top || (open ? DOME : FLAT), px, py), fr = mv([[-124, 14], [-96, 6]], px, py), L = lip.map(p => p[2] === 'c' ? [p[0], p[1]] : p), nr = L.slice(0, cut + 1), fa = L.slice(cut);
   const fd = C([...fa.map(p => [p[0], p[1]]), [last[0] - 1, last[1] - 26 ], ...fr, [-70 + px, 30 + py]]), nd = C([[nr[0][0], nr[0][1]], ...nr.slice(1).map(p => [p[0], p[1]]), [-88 + px, 40 + py], ...T, [nr[0][0] - 8, nr[0][1] - 14]]);
   F.edge(fd); F.edge(nd);
   F.raw(cel(fd, { ...cream, sx: 5, sy: 9, blur: 6, w: 0 }), cel(nd, { ...cream, sx: 9, sy: 12, blur: 8, w: 0 }));
+  // the near pad lies IN FRONT of the open eyes: its upper edge is inked from the nose to a little beyond the outline of the near eye
+  if (open) {
+    const [ex, ey, ew, eh] = EYES[1], g = M.big, inEye = p => ((p[0] - ex - (g - 1) * 40) / ew / g) ** 2 + ((p[1] - ey + (g - 1) * 60) / eh / g) ** 2 < .295;
+    const e = sample([[-88 + px, 40 + py], ...T, [nr[0][0] - 8, nr[0][1] - 14], [nr[0][0], nr[0][1]]], false, 3);
+    F.raw(line(e.slice(0, e.findLastIndex(inEye) + 1), 5.5, { taper: [1, .12], peak: .66 }));
+  }
   if (!m.soft) F.raw(`<path d="${C([...L, [last[0] - 1, last[1] - 26], fr[0]], false)}" fill="none" stroke="${INK}" stroke-width="${sw(5.5)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   else F.raw(`<path d="${C([last, [last[0] - 6, last[1] - 28], fr[0]], false)}" fill="none" stroke="${INK}" stroke-width="${sw(5.5)}" stroke-linecap="round"/>`);
   const N = m.nose || [-99 + px, 20 + py, -4, 1], nt = L[cut];

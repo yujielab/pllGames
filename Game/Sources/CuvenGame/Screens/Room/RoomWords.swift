@@ -19,7 +19,7 @@ enum RoomWords {
     static let elsewhere = Phrase("朋友切到别的 App 了，马上回来", "Your friend is in another app. Back any second."), noSignal = Phrase("朋友没信号，房间给你们留着", "No signal over there. The room stays open.")
     static let left = Phrase("朋友走了，可以再发一次", "Your friend left. Invite again?"), hisOld = Phrase("朋友要先更新，房间给你们留着", "Friend must update. Room stays open.")
     /// The coral board while he is away, and the message it sends: he is in the chat, so it finds him, and the link brings him back.
-    static let call = Phrase("喊朋友回来", "Ping your friend")
+    static let call = Phrase("叫朋友回来", "Ping your friend")
     static let calling = Phrase("我到码头了，就差你！快回来开打，房间号 {code}\n{link}", "I’m on the pier. Where are you? Come back and cook. Room code {code}\n{link}")
     /// The noses meet because I have come in, not my friend.
     static let met = Phrase("碰头了！", "Head to head!")

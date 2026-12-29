@@ -18,6 +18,7 @@ final class Prop {
     /// Comes in or goes out after a moment.
     func show(_ on: Bool, after: Double = 0) {
         guard on != isIn else { return }
+        if on, node.isHidden { isPlaced = false }
         isIn = on; wait = after
     }
     /// Puts it at once where it belongs, for a new window.
@@ -26,7 +27,8 @@ final class Prop {
     func kick(_ dx: Double, _ dy: Double) { x.velocity += dx; y.velocity += dy }
 
     func step(_ dt: Double, calm: Bool = false) {
-        if !isPlaced { let p = outside; x.jump(to: p.x); y.jump(to: p.y); size.jump(to: scale); isPlaced = true }
+        // as long as nobody sees it, it stands exactly at its waiting place, also when that has moved with the window
+        if !isPlaced || !isIn && node.isHidden { let p = outside; x.jump(to: p.x); y.jump(to: p.y); size.jump(to: scale); node.alpha = calm ? 0 : 1; isPlaced = true }
         if wait > 0 { wait -= dt } else { let p = isIn ? home : outside; x.goal = p.x; y.goal = p.y }
         if calm {
             // no flights: it fades in where it belongs

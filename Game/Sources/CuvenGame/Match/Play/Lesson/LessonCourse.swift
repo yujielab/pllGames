@@ -54,7 +54,7 @@ final class LessonCourse: Course {
         match.add(skip, to: view.front)
     }
     private static let start = -3.9
-    func opened() { view.speech.say(Self.watch) }
+    func opened() { view.speech.say(Self.watch, isEarly: true) }
     func layout() {
         let w = table.window, g: CGFloat = table.layout.isRegular ? 1.2 : 1; skip.resize(width: 84 * g, height: 44 * g)
         skip.position = w.point(table.layout.isMirrored ? w.free.minX + 48 * g : w.free.maxX - 48 * g, w.free.minY + 27 * g); view.layout()
@@ -96,12 +96,13 @@ final class LessonCourse: Course {
     func update(_ dt: Double) {
         if table.spot.isFree { _ = table.spot.take(.order, for: 60) }                   // the stage belongs to the teacher
         since += dt; sinceFace += dt; table.clock += table.clock < 0 && isHurried ? 3 * dt : dt
-        if let n = coming.first { if n.left > dt { coming[0].left -= dt } else { coming.removeFirst(); view.speech.say(n.phrase, clear: step == .bell ? table.layout.bell : step == .prank ? table.layout.tokens[0] : nil) } }
+        if let n = coming.first { if n.left > dt { coming[0].left -= dt } else { coming.removeFirst(); view.speech.say(n.phrase, clear: step == .bell ? sun : step == .prank ? table.layout.tokens[0] : nil, isAside: step == .gull) } }
         if let t = goesBack { goesBack = t > dt ? t - dt : nil; if goesBack == nil { table.kitchen.undo(); match.flush() } }
         switch step {
         case .hello:
             if table.clock > -2.9, !hasSplashed { splash() }
-            if table.clock > -1.4, !isMyTurn { isMyTurn = true; view.speech.say(Self.turn) }
+            if table.clock > -2.1, table.clock < -1, view.speech.isOpen { view.speech.hush() }                       // the camera comes close now: her face belongs to her
+            if table.clock > -0.55, !isMyTurn { isMyTurn = true; view.speech.say(Self.turn) }                        // the kitchen is there
             if table.clock >= 0 { start() }
         case .lift: if table.kitchen.flag(spot) < 1 { table.kitchen.step(dt * 0.6) }                                // the second side is only waiting
         case .hold: if table.kitchen.load?.stage == .hanging { go(.drop) }
@@ -115,13 +116,14 @@ final class LessonCourse: Course {
         let isDue = step == .flip || step == .lift ? table.kitchen.flag(spot) >= 1 : true
         if isDue, control != nil { idle += dt }
         if idle > patience, coming.isEmpty { view.hand.show(step == .hold || step == .sauce ? tapsTwice ? .tap : .hold : .tap) }
-        table.help = control; match.kitchen.hint = isDue ? control : nil; view.update(dt, light: light, finger: finger)
+        table.help = control; let hint = isDue ? control : nil; if match.kitchen.hint != hint { match.kitchen.hint = hint }                       // said once: every time the bell gives a start
+        view.update(dt, light: light, finger: finger)
     }
     private var isTricked = false
     private func start() {
         if !hasSplashed { splash() }
         table.services.music("music_win_loop", fade: 1, then: nil)                                   // the calm one: people read here
-        let o = Order([.patty, .cheddar, .house]); go(.smash, after: 0.9, keeps: true); table.kitchen.begin(o); match.say(.order(o, golden: false))
+        let o = Order([.patty, .cheddar, .house]); go(.smash, after: 1.6, keeps: true); table.kitchen.begin(o); match.say(.order(o, golden: false))
     }
     /// For pictures: as if everything before this step had been done.
     func debug(_ name: String) {
@@ -151,6 +153,10 @@ final class LessonCourse: Course {
         let x = boxes.map(\.x).min()!, y = boxes.map(\.y).min()!, all = Box(x, y, boxes.map(\.maxX).max()! - x, boxes.map(\.maxY).max()! - y)
         return .init(at: table.middle(all), width: CGFloat(all.w) * k, height: CGFloat(all.h) * k)
     }
+    /// The bell with the paper sun behind it, which begins to shine as soon as the burger is done.
+    private var sun: Box {
+        let b = match.kitchen.plan.bell, r = Double(Sprite.glowSun.width * 0.55 * b.unit); return Box(Double(b.at.x) - r, Double(table.window.height - b.at.y + 66 * b.unit) - r, 2 * r, 2 * r)
+    }
     private var light: LessonView.Spot? {
         let l = table.layout
         if since < 0.75, step == .hold || step == .bell { return light(on: [l.burger], by: 1.5) }      // first watch it land
@@ -162,7 +168,7 @@ final class LessonCourse: Course {
         case .hold: return light(on: [l.crates[4]], by: 1.5)
         case .drop: return light(on: [Box(l.burger.x, l.craneY, l.burger.w, l.burger.maxY - l.craneY)], by: 1.15)
         case .sauce: return light(on: [l.burger, l.crates[7]], by: 1.1)
-        case .bell: return light(on: [l.bell], by: 1.3)
+        case .bell: return light(on: [sun], by: 1.1)
         case .tide, .trick: return light(on: [Box(l.bar.x, 0, l.bar.w, l.counterTop)], by: 1.3)
         case .gull: let b = l.spots[spot]; return light(on: [Box(b.x, b.y - b.h, b.w, 2 * b.h)], by: 1.4)
         case .prank: return light(on: [l.tokens[0]], by: 1.4)

@@ -199,7 +199,7 @@ final class RoomCourse: Course {
     /// Whoever swims with two ducks or more is shown the crate he needs next, and a beginner whatever he does not find by himself.
     private func guide() {
         let k = table.kitchen, isFree = k.load == nil && k.waiting == nil && table.ducks.me >= rules.ducks.hints
-        match.kitchen.hint = table.help ?? k.wanted.flatMap { isFree && $0 != .patty ? .crate($0) : nil }
+        let hint = table.help ?? k.wanted.flatMap { isFree && $0 != .patty ? .crate($0) : nil }; if match.kitchen.hint != hint { match.kitchen.hint = hint }
     }
 
     // MARK: Reports of the room

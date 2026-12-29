@@ -6,7 +6,7 @@
 The Chinese letters are those of the signs in the game (KuaiLeFat, made by Art/fonts.py), cut down to the characters of the table TEXT in src/pages.ts.
 Lilita One is only packed, not changed: its licence reserves the name.
 """
-import pathlib, shutil
+import hashlib, pathlib, shutil
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from PIL import Image
@@ -34,6 +34,9 @@ fonts = {}
 exec((root / "Art/fonts.py").read_text("utf8").split("\nroot = ")[0], fonts)  # the upper part of that file: how the strokes get thicker
 fonts["fatten"](font, str(root / "Art/fonts/ZCOOLKuaiLe.ttf"))
 subset.save_font(font, str(out / "signs.woff2"), o)
+# A browser keeps a font for a week, and one from last week lacks the new characters: the address changes with the letters.
+mark = hashlib.sha256((out / "signs.woff2").read_bytes()).hexdigest()[:8]
+(here / "src/signs.ts").write_text(f'// Written by pictures.py: the Chinese letters of the signs, under an address that changes with them.\nexport const SIGNS = "/p/signs.woff2?{mark}";\n', "utf8")
 for n in ("LilitaOne", "ZCOOLKuaiLe"):
     shutil.copyfile(root / f"Art/fonts/{n}-OFL.txt", out / f"{n}-OFL.txt")
 for f in sorted((here / "public").rglob("*")):

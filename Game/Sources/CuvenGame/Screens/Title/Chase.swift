@@ -17,6 +17,8 @@ final class Chase {
     private(set) var calm: Bool
     /// Where the two belong, how far they may roam, and where they are out of sight.
     private(set) var cuvenHome = -434.0, gullHome = 98.0, room = 40.0, leftExit = -1200.0, rightExit = 1200.0
+    /// Where Cuven runs while the big wave comes up, and where he ends when he shies from it, both seen from his home.
+    private(set) var shy = (from: -20.0, to: -80.0)
     /// Little things in the air and on the ground.
     let bits = Bits()
     let brawl: Brawl, fish = Sprite.fishFly[0].node(scale: 2.1)
@@ -40,14 +42,15 @@ final class Chase {
         pace()
     }
     private func pace() { cuven.speed = calm ? 7 : 11; gull.speed = calm ? 7 : 11 }
-    /// `zone` = from the left edge of the window to the signpost; `edge` = both edges of the window, in stage units. In an upright window they run along the front edge of the pier, below the signpost.
-    func layout(zone: ClosedRange<Double>, edge: ClosedRange<Double>, isTall tall: Bool) {
-        isTall = tall
-        let wide = zone.upperBound - zone.lowerBound, k = isTall ? min(0.62, (wide - 64) / 1070) : min(1.04, (wide - 90) / 1070), slack = wide / k - 1070, middle = (zone.lowerBound + zone.upperBound) / 2 / k
+    /// `zone` = from the left edge of the window to the signpost; `edge` = both edges of the window, in stage units.
+    /// `sea` = only in an upright window: the middle of the free water, where the big wave comes up. There the two run along the front edge of the pier, so small that nobody hides the foot of the signpost.
+    func layout(zone: ClosedRange<Double>, edge: ClosedRange<Double>, sea: Double?) {
+        let isTall = sea != nil, wide = zone.upperBound - zone.lowerBound, k = isTall ? min(0.62, (wide - 64) / 1070) : min(1.04, (wide - 90) / 1070), slack = wide / k - 1070, middle = (zone.lowerBound + zone.upperBound) / 2 / k
         room = min(130, slack * 0.45); cuvenHome = middle + 220 - 434 - min(60, slack * 0.12); gullHome = middle + 220 + 98 + min(90, slack * 0.12)
         node.setScale(k); node.position.y = (k - 1) * 464 - (isTall ? 42 : 0)
-        guest.node.position = CGPoint(x: k * (gullHome + 58), y: -240); guest.node.setScale(1.04 * k)
-        leftExit = edge.lowerBound / k - 420; rightExit = edge.upperBound / k + 420
+        guest.node.position = CGPoint(x: sea ?? k * (gullHome + 58), y: -240); guest.node.setScale((isTall ? 1.2 : 1.04) * k)
+        // In an upright window there is hardly any room behind Cuven.
+        shy = isTall ? (30, -5) : (-20, -80); leftExit = edge.lowerBound / k - 420; rightExit = edge.upperBound / k + 420
         // The window has changed: whatever was going on is over.
         let new = [zone.lowerBound, zone.upperBound, edge.lowerBound, edge.upperBound]; guard new != measures else { return }
         let isFirst = measures.isEmpty; measures = new; guard hasEntered else { return }
@@ -55,8 +58,6 @@ final class Chase {
         if isFirst, !calm { cuven.x = leftExit; gull.x = leftExit } else { settle() }
     }
     private var measures: [Double] = []
-    /// Upright: the boards hang where the big wave would open its mouth, so it stays away.
-    private var isTall = false
     /// Nobody has seen a gag since the app was started.
     private static var isNew = true
     /// Ends whatever is going on and takes up the ordinary chase.
@@ -154,7 +155,7 @@ final class Chase {
         untilGag -= dt
         if untilGag <= 0 {
             // The very first one is the hero of the match, after that whatever comes.
-            let count = Self.gags.count - (isTall ? 1 : 0); var i = Self.isNew ? count - 1 : Int.random(in: 0 ..< count); if i == last { i = (i + 1) % count }
+            let count = Self.gags.count; var i = Self.isNew ? count - 1 : Int.random(in: 0 ..< count); if i == last { i = (i + 1) % count }
             Self.isNew = false; last = i; begin(gag: Self.gags[i])
         }
     }

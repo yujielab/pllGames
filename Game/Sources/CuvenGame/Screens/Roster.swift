@@ -43,12 +43,12 @@ public final class RosterScreen: Screen {
         let k = max(1, 53 / (118 * u)), y = -540 + max(window.safe.bottom / u, 34) + 66 * k
         // Reckoned with the chosen poster, the largest one, and its shadow: it touches neither the headline nor the board below. The row fits whoever is chosen.
         let top = 346.0, half = Double(f.width) / 2 / u - 8, need = Self.order.map { row($0.0).half }.max() ?? 1
-        size = min(1, half / need, (top - (y + 59 * k) - 4) / 762); spare = max(0, min(95, (half - need * size) / 2))
-        // It hangs in the middle of the window, also when only one side has a camera in it. There a bare edge of paper may reach a little way under it, more does not fit: then the row moves aside.
+        size = min(1, half / need, (top - (y + 59 * k) - 4) / 762); spare = max(0, min(80, (half - need * size) / 3))
+        // It hangs in the middle of the window, also when only one side has a camera in it. There a bare edge of paper may reach a little way under it, more does not fit: then the row moves aside, and the headline and the board below with it.
         let wide = (need * size + 1.5 * spare) * u, from = Double(window.width) / 2 - wide, to = from + 2 * wide
         middle = (max(0, Double(f.minX) - 14 - from) - max(0, to - Double(f.maxX) - 14)) / u
         // In an upright window the width decides: what is left of the height is shared out above the posters, below them and below the board.
-        let rest = max(0, top - (y + 59 * k) - 4 - 762 * size) / 3; done.zoom = k; done.position = CGPoint(x: 0, y: y + rest)
+        let rest = max(0, top - (y + 59 * k) - 4 - 762 * size) / 3; done.zoom = k; done.position = CGPoint(x: middle, y: y + rest); head.position.x = middle
         stack(); arrange(); for (i, p) in posters.enumerated() { places[i].jump(to: places[i].goal); p.setScale(size); p.position = CGPoint(x: places[i].value, y: top - rest + [5, -7, -1, -9][i]) }
         home.resize(50 * min(1.25, window.grow)); home.position = window.point(f.minX + 36 * min(1.3, window.grow), f.minY + 36 * min(1.3, window.grow))
         bubble?.node.removeFromParent(); bubble = nil

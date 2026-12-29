@@ -1,4 +1,5 @@
 // How the web pages look: the colours, signs and tickets of the game. One style and one small script for all pages.
+import { SIGNS } from "./signs.ts";
 
 const picture = (w: number, h: number, body: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`)}")`;
 /** One wave of the water line, repeated sideways or downwards. The line goes on beyond both edges, so that no joint can be seen. */
@@ -17,7 +18,7 @@ const outline = (w: number, colour = "var(--ink)") => {
 
 export const STYLE = `
 @font-face{font-family:Latin;src:url(/p/latin.woff2) format("woff2");font-display:swap}
-@font-face{font-family:Signs;src:url(/p/signs.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Signs;src:url(${SIGNS}) format("woff2");font-display:swap}
 :root{color-scheme:light dark;--ink:#211A2C;--navy:#17355E;--cream:#FFF3D6;--leaf:#3E9A3A;--paper:#FFF3D6;--text:#211A2C;--line:#211A2C;--link:#1C5C9E;--top:#2F86D6;--deep:#1C5C9E;--w:min(92vw,max(430px,60vw))}
 @media(prefers-color-scheme:dark){:root{--paper:#1B2A45;--text:#FFF3D6;--line:#4C6D9B;--link:#9CD0F5;--deep:#0F2340}.scene,.ticket,.sign{filter:brightness(.9)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}

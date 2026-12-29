@@ -10,11 +10,11 @@ extension Chase {
     /// The big wave of the match has smelt the burger. It swallows the gull, gets him down the wrong way and burps him out again, straight at Cuven.
     static func hungry(_ c: Chase) {
         c.play([
-            Cue(0) { $0.guest.rise(); $0.services.play("tide_0", volume: 0.5, rate: 1.1, pan: 0.2); $0.cuven.lean.goal = 0; $0.cuven.go(to: $0.cuvenHome - 20, 0.9); $0.gull.go(to: $0.gullHome, 0.9) },
+            Cue(0) { $0.guest.rise(); $0.services.play("tide_0", volume: 0.5, rate: 1.1, pan: 0.2); $0.cuven.lean.goal = 0; $0.cuven.go(to: $0.cuvenHome + $0.shy.from, 0.9); $0.gull.go(to: $0.gullHome, 0.9) },
             Cue(0.85) { $0.guest.show(.right); $0.services.play("sniff", volume: 0.6, rate: 0.8, pan: 0.2) },
             Cue(0.6) { $0.guest.show(.lick, push: 2.2); $0.services.play("slurp", volume: 0.55, rate: 0.85, pan: 0.2) },
             // Cuven is the first who sees it.
-            Cue(0.6) { $0.guest.show(.right, push: 0.8); $0.cuven.isUpset = true; $0.cuven.speed = 0; $0.cuven.lean.goal = 0.14; $0.cuven.go(to: $0.cuvenHome - 80, 0.45, Ease.out); $0.bits.puff(CGPoint(x: $0.cuven.x + 150, y: -455), 1.3, drift: 260); $0.services.play("slip", volume: 0.35, rate: 1, pan: -0.3); $0.services.play("voice_cuven_3", volume: 0.6, rate: 1, pan: -0.3) },
+            Cue(0.6) { $0.guest.show(.right, push: 0.8); $0.cuven.isUpset = true; $0.cuven.speed = 0; $0.cuven.lean.goal = 0.14; $0.cuven.go(to: $0.cuvenHome + $0.shy.to, 0.45, Ease.out); $0.bits.puff(CGPoint(x: $0.cuven.x + 150, y: -455), 1.3, drift: 260); $0.services.play("slip", volume: 0.35, rate: 1, pan: -0.3); $0.services.play("voice_cuven_3", volume: 0.6, rate: 1, pan: -0.3) },
             // The gull wonders why nobody follows him.
             Cue(0.5) { $0.gull.stretch.goal = -0.12; $0.gull.lean.goal = 0.1; $0.gull.speed = 0; $0.gull.face(-1); $0.services.play("gull_call_0", volume: 0.4, rate: 0.85, pan: 0.1) },
             Cue(0.42) { $0.guest.show(.open, push: -2.6); $0.services.play("tide_2", volume: 0.4, rate: 1.2, pan: 0.2) },

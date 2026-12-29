@@ -38,11 +38,12 @@ public final class SettingsSheet: Screen {
     }
 
     public override func layout() {
-        let g = window.grow
-        sheet.layout(width: 640 * g, height: 326 * g)
+        // A telephone has no height to spare, everywhere else the small print keeps its distance from the golden line of the paper.
+        let g = window.grow, air = window.height > 440 ? 12 * g : 0
+        sheet.layout(width: 640 * g, height: 326 * g + air)
         let w = sheet.size.width, h = sheet.size.height, edge = 24 * g, foot = 50 * g, print = max(44, 40 * g)
         // From below: the small print, the board, and what is left is shared out evenly between the lines of switches. The last one stands in the middle if it is alone.
-        let small = -h / 2 + 9 * g + print / 2, board = small + print / 2 + 1 * g + foot / 2
+        let small = -h / 2 + 9 * g + air + print / 2, board = small + print / 2 + 1 * g + foot / 2
         let top = h / 2 - 26 * g, bottom = board + foot / 2 + 6 * g, lines = (rows.count + 1) / 2, step = (top - bottom) / Double(lines), column = (w - 2 * edge - 26 * g) / 2
         for (i, r) in rows.enumerated() {
             let isAlone = i % 2 == 0 && i == rows.count - 1

@@ -29,11 +29,11 @@ final class Poster: Button {
     private static let half = 165.0, depth = 704.0
     /// Half the width when `c` is chosen.
     func reach(_ c: Chef) -> Double { Self.half * (c == chef ? Self.near : Self.far) }
-    /// How far from this one its neighbour on the right hangs when `c` is chosen: wherever the two lean towards each other, no edge comes to lie on the other.
-    /// The shadow of the chosen one falls to the right and needs room, too.
+    /// How far from this one its neighbour on the right hangs when `c` is chosen: where the two lean towards each other, the same strip of wall stays free between all of them.
+    /// The shadow falls to the right and needs room, too; the chosen one throws the longer shadow and swings more.
     func distance(to next: Poster, chosen c: Chef) -> Double {
         let lean = (reach(c) * tilt - next.reach(c) * next.tilt) / Self.half
-        return reach(c) + next.reach(c) + max(lean * Self.depth, -lean * 22) + (c == chef ? 21 : c == next.chef ? 10 : 7)
+        return reach(c) + next.reach(c) + max(lean * Self.depth, -lean * 22) + (c == chef ? 34 : c == next.chef ? 30 : 24)
     }
 
     init(_ c: Chef, tilt: Double, services: any Services, action: @escaping @MainActor () -> Void) {

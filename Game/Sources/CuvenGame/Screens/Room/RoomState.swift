@@ -108,7 +108,7 @@ public struct RoomState: Equatable, Sendable {
         case "server": s = RoomState(line: .closed(.server), me: Cook(chef: me))
         case "slow": s = RoomState(line: .closed(.slow(60)), me: Cook(chef: me))
         case "expired": s = RoomState(line: .closed(.expired), me: Cook(chef: me))
-        case "replaced": s.friend = nil; s.line = .closed(.replaced)
+        case "replaced": s.line = .closed(.replaced)
         default: break
         }
         return s
