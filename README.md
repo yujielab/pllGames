@@ -23,10 +23,24 @@ iPhone / iPad 上的双人对战游戏。两家汉堡店隔着海湾做同样的
 两台手机各装一次就能对战：一边点「约朋友」，另一边点「进房间」输入六位数字。
 这样装上的和上架的是同一个游戏，只差一处：点房间链接会先打开网页，再按网页上的「打开游戏」进来。
 
-### 不用 Mac：IPA 和 TestFlight
+### 没有 Mac：用 IPA 安装
 
-GitHub 上的编译机会打出 `.ipa`：仓库页面 → Actions → IPA → Run workflow，跑完在页面底部的 Artifacts 里下载 `CuvenHamburger-unsigned`。
-这个包没有签名，iPhone 不会直接接受。有付费的 Apple Developer 账号时，同一个流程还能签名并送上 TestFlight，要准备什么写在 [docs/release.md](docs/release.md)。
+`.ipa` 在 GitHub 上打：仓库页面 → Actions → IPA → Run workflow，跑完登录 GitHub，在那一页底部的 Artifacts 里下载 `CuvenHamburger-unsigned`，解压得到 `.ipa`。
+这个包没有签名，要用自己的 Apple 账号签一次才能装，免费账号就行。它的包名是 `com.cuven.hamburger.dev`，怎么签都不会占住上架要用的名字。
+
+用 [Sideloadly](https://sideloadly.io)（Windows 7 以上，或 macOS 10.12 以上）：
+
+1. 装好 Sideloadly。Windows 上还要装苹果网站上的 iTunes 和 iCloud，微软商店里的版本不行（[说明](https://sideloadly.io/faq)）。
+2. 用线连上手机，解锁，在手机上点「信任」。
+3. 把 `.ipa` 拖进 Sideloadly，填自己的 Apple 账号，按 Start。
+4. 手机上打开「设置 → 隐私与安全性 → 开发者模式」，再到「设置 → 通用 → VPN 与设备管理」里信任自己的账号。
+
+也可以用爱思助手：工具箱 → IPA 签名 → 添加 IPA 文件 → 使用 Apple ID 签名 → 开始签名 → 打开已签名 IPA 位置 → 使用爱思助手安装（[图文步骤](https://lzw.me/a/ios-i4-ipa-appleid-sign.html)）。
+免费账号签的 7 天后打不开，用同一个账号再装一次就行；一台手机最多同时装 3 个这样的 App。这些工具会要你的 Apple 账号密码，不放心就另外注册一个账号专门用来签名。
+
+### 让朋友从 TestFlight 装
+
+有付费的 Apple Developer 账号时，同一个流程还能签名并送上 TestFlight，要准备什么写在 [docs/release.md](docs/release.md)。
 
 ## 仓库里有什么
 

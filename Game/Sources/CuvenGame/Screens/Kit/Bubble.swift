@@ -49,6 +49,11 @@ public final class Bubble {
         guard isOpen, !isComplete else { return }
         isComplete = true; node.removeAction(forKey: "breath"); words.show(lines: words.lineCount, jolt: 1.08); let p = punch; punch = nil; p?()
     }
+    /// The same words in another window: they stand there at once, and a punch line that was still to come still comes.
+    func follow(_ old: Bubble) {
+        let p = old.isComplete ? nil : old.punch; old.node.removeAllActions(); old.node.removeFromParent()
+        pop(calm: true, punch: p); if old.isComplete { finish() }
+    }
     public func hide(calm: Bool = false) {
         guard isOpen else { return }; isOpen = false; node.removeAction(forKey: "breath"); punch = nil
         body.run(.sequence([calm ? .fadeOut(withDuration: 0.2) : SKAction.scale(to: 0.001, duration: 0.17) { Ease.windUp($0, 2) }, .hide()]), withKey: "pop")

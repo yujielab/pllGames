@@ -33,10 +33,10 @@ public final class ResultScreen: Screen {
     private(set) var props: [String: Prop] = [:]
     /// The ducks of the loser, on my phone or on that of my friend. `sag` = how far the big board hangs askew under their weight.
     var ducks: RaftDucks?, isDuckProud = false, sag = Spring(0, frequency: 2.6, damping: 0.3)
-    /// What the friend says who wants to go on, what the winner says while he chooses, and what the loser mumbles.
-    private var call: (bubble: Bubble, words: Phrase)?
-    var boast: Bubble?, hasAsked = false
-    var excuse: (bubble: Bubble, left: Double)?, mumbled = 0, excuseAt: Double?
+    /// What the friend says who wants to go on, what the winner says while he chooses, and what the loser mumbles. `remarks` = everything that is being said.
+    private var call: Remark?, remarks: [Remark] = []
+    var boast: Remark?, hasAsked = false
+    var excuse: (remark: Remark, left: Double)?, mumbled = 0, excuseAt: Double?
     /// The first ducks of his life: the loser says what they are for, `explained` = seconds for which it has stood there. `isNovice` = in pictures.
     var isExplaining = false, explained = 0.0, isNovice = false, hasTakenDucks = false
     /// The friend is in the room already and may be another cook by now: he has left this picture. `deadline` = for pictures, the end of the choice.
@@ -147,7 +147,7 @@ public final class ResultScreen: Screen {
         set("ticket", p.ticket, from: CGPoint(x: w.width + 200 * p.grow, y: p.ticket.y), scale: p.ticketScale, tilt: -0.05)
         writeCard(); gull.node.setScale(gullSize / p.boards); ribbon.hang(card.node, at: p.card, scale: 1 / (p.unit * p.ribbonScale), z: 150)
         choice.move(to: p.toppings, width: p.topping, ceiling: p.ceiling); placeDucks()
-        writeNote(); if let c = call { call = nil; c.bubble.node.removeFromParent() }; showFriend()
+        writeNote(); showFriend(); remarks.forEach(sayAgain)
         if clock > 1 { props.values.forEach { if $0.isIn { $0.settle() } } }
     }
     /// The paper hangs above the gull. In a low window, where it would cover his tuft and his fries, it is flatter and wider, and if that is not enough he is a little smaller.
@@ -221,13 +221,24 @@ public final class ResultScreen: Screen {
         props["tag"]?.show(strip != nil)
         let next = isOver && wants(state) && !hasWon && !isNextDoor ? story.call : nil
         guard next != call?.words else { return }
-        if let c = call { call = nil; burst(c.bubble) }
+        if let c = call { call = nil; burst(c) }
         guard let next else { return }
         // he has one mouth only
-        closeBoast(); call = (speak(next, at: plan.chin, width: 104), next)
+        closeBoast(); call = speak(next, at: { $0.plan.chin }, width: 104)
     }
-    /// A balloon that hangs from a chin. `width` = its longest line for a window of normal size; `voice` = what is heard with the punch line.
-    func speak(_ p: Phrase, at chin: CGPoint, width: CGFloat, voice: (@MainActor () -> Void)? = nil) -> Bubble {
+    /// Somebody says something: the words, where his chin is in the window of the moment, and the longest line for a window of normal size.
+    final class Remark {
+        let words: Phrase, chin: @MainActor (ResultScreen) -> CGPoint, width: CGFloat; fileprivate(set) var bubble: Bubble
+        fileprivate init(_ p: Phrase, _ c: @escaping @MainActor (ResultScreen) -> CGPoint, _ w: CGFloat, _ b: Bubble) { words = p; chin = c; width = w; bubble = b }
+    }
+    /// `voice` = what is heard with the punch line.
+    func speak(_ p: Phrase, at chin: @escaping @MainActor (ResultScreen) -> CGPoint, width: CGFloat, voice: (@MainActor () -> Void)? = nil) -> Remark {
+        let r = Remark(p, chin, width, balloon(p, at: chin(self), width: width)); addChild(r.bubble.node); r.bubble.pop(calm: calm, punch: voice); remarks.append(r); return r
+    }
+    /// The window has changed, for example because the phone has been folded: the same words hang from the same chin.
+    private func sayAgain(_ r: Remark) { let old = r.bubble; r.bubble = balloon(r.words, at: r.chin(self), width: r.width); addChild(r.bubble.node); r.bubble.follow(old) }
+    /// A balloon that hangs from a chin. `width` = its longest line for a window of normal size.
+    private func balloon(_ p: Phrase, at chin: CGPoint, width: CGFloat) -> Bubble {
         // his ducks wait for a finger: he speaks beside them, and where that leaves little room in smaller letters and shorter lines
         let g = plan.grow, left = duckEdge(right: chin.x) + 4, right = plan.right - 2, free = right - left, isTight = free < (width + 40) * g
         /// All of its paper lies between the ducks and the edge of the window. The tail pushes a narrow one to its own side: then it turns to the other one, and the rest it moves over.
@@ -248,9 +259,9 @@ public final class ResultScreen: Screen {
         if isTight { let n = beside(max(13, 11 * g)); if b.size.width > free || isAbove && chin.y + 8 * g - b.size.height < ground || n.size.height < b.size.height - 14 * g { b = n } }
         if isAbove, !isTight { for k in [1.25, 1.5] where chin.y - b.size.height < ground && width * k * g < free - 40 * g { let n = make(size, width * k * g); if n.size.height < b.size.height - 1 { b = n } } }
         if isAbove { b.node.position.y += min(12 * g, max(0, ground - chin.y + b.size.height)) }
-        b.node.zPosition = 230; addChild(b.node); b.pop(calm: calm, punch: voice); return b
+        b.node.zPosition = 230; return b
     }
-    func burst(_ b: Bubble) { b.hide(calm: calm); b.node.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()])) }
+    func burst(_ r: Remark) { remarks.removeAll { $0 === r }; r.bubble.hide(calm: calm); r.bubble.node.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()])) }
     private func change(from old: RoomState, to new: RoomState) {
         state = new; if isFriendGone { writeNote() }; if let a = old.friend, let b = new.friend, b.ducks > a.ducks { hasTakenDucks = true }
         refresh()

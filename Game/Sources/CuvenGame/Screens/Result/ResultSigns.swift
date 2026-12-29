@@ -73,24 +73,26 @@ final class RematchSign {
 /// The ferry ticket of this room, now with the matches we have won in it. The newest one is punched in before the eyes of the players.
 final class TallyTicket {
     let node = SKNode()
+    /// The window decides how large the ticket is, the stamp only shakes the paper.
+    private let paper = SKNode()
     private let digits: [Lettering], new: [Int]
 
     /// `cooks`, `before`, `after`: left and right as they stand in the picture. `mine` = my place among them.
     init(_ services: any Services, cooks: [Chef], before: [Int], after: [Int], mine: Int) {
-        new = after; node.addChild(Sprite.ferryTicket.node())
-        let title = Lettering(services.say(Phrase("这间房", "This room")), size: 42, color: Palette.navy, face: .hand, maxWidth: 230); title.node.position = CGPoint(x: -44, y: 62); node.addChild(title.node)
+        new = after; node.addChild(paper); paper.addChild(Sprite.ferryTicket.node())
+        let title = Lettering(services.say(Phrase("这间房", "This room")), size: 42, color: Palette.navy, face: .hand, maxWidth: 230); title.node.position = CGPoint(x: -44, y: 62); paper.addChild(title.node)
         digits = before.enumerated().map { Lettering(String($1), size: 88, color: $0 == mine ? ScoreRow.mine : ScoreRow.his, face: .digit, outline: ($0 == mine ? Palette.tealDeep : Palette.seaDeep, 5), maxWidth: 58) }
         let colon = Lettering(":", size: 66, color: Palette.navy, face: .digit)
-        for (l, x) in [(digits[0], -86.0), (colon, -44), (digits[1], -2)] { l.node.position = CGPoint(x: x, y: l === colon ? -8 : -20); node.addChild(l.node) }
+        for (l, x) in [(digits[0], -86.0), (colon, -44), (digits[1], -2)] { l.node.position = CGPoint(x: x, y: l === colon ? -8 : -20); paper.addChild(l.node) }
         // our two heads, looking at each other
-        for (c, side) in zip(cooks, [-1.0, 1]) { let n = c.badge.happy.node(at: CGPoint(x: -44 + side * 113, y: -28), scale: 0.72); if c.looks.looksRight == (side > 0) { n.xScale *= -1 }; node.addChild(n) }
-        node.children.dropFirst().forEach { $0.zPosition = 1 }
+        for (c, side) in zip(cooks, [-1.0, 1]) { let n = c.badge.happy.node(at: CGPoint(x: -44 + side * 113, y: -28), scale: 0.72); if c.looks.looksRight == (side > 0) { n.xScale *= -1 }; paper.addChild(n) }
+        paper.children.dropFirst().forEach { $0.zPosition = 1 }
     }
     /// The new number is stamped on.
     func punch(calm: Bool) {
         for (i, d) in digits.enumerated() where d.text != String(new[i]) {
             d.set(String(new[i])); if calm { continue }
-            let s = d.node.xScale; d.node.setScale(3 * s); d.node.run(SKAction.scale(to: s, duration: 0.2).eased(Ease.into)); node.run(.sequence([.wait(forDuration: 0.18), .squash(node.xScale, amount: 0.12)]))
+            let s = d.node.xScale; d.node.setScale(3 * s); d.node.run(SKAction.scale(to: s, duration: 0.2).eased(Ease.into)); paper.run(.sequence([.wait(forDuration: 0.18), .squash(amount: 0.12)]))
         }
     }
 }

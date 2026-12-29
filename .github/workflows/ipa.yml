@@ -1,5 +1,6 @@
 name: IPA
-# The finished game as an .ipa file, under "Artifacts" of the run. Without keys it carries no signature: an iPhone takes it only after somebody has signed it.
+# The finished game as an .ipa file, under "Artifacts" of the run. It carries no signature: an iPhone takes it only after somebody has signed it, for example with a free account.
+# Therefore it is called com.cuven.hamburger.dev: whoever signs a name owns it, and the name for the App Store has to stay free (configuration MyPhone, see README.md).
 # With four secrets (Settings, Secrets and variables, Actions) it is also signed and sent to TestFlight:
 #   APPLE_TEAM_ID   the ten characters of the team          ASC_KEY_ID      name of an App Store Connect API key with the role Admin
 #   ASC_ISSUER_ID   stands above the list of keys           ASC_KEY_P8      the whole text of the key file that Apple lets you download once
@@ -27,12 +28,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Build for a real device
-        run: xcodebuild archive -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration Release -destination 'generic/platform=iOS' -archivePath build/game.xcarchive CODE_SIGNING_ALLOWED=NO "CURRENT_PROJECT_VERSION=$BUILD"
+        run: |
+          xcodebuild archive -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration MyPhone -destination 'generic/platform=iOS' -archivePath build/game.xcarchive CODE_SIGNING_ALLOWED=NO "CURRENT_PROJECT_VERSION=$BUILD" > build.txt 2>&1 || { grep -E "error:|FAILED" build.txt | sort -u | head -30; exit 1; }
+          # it has to be the fast game, not the one for debugging
+          grep -oE -- "-module-name (CuvenCore|CuvenGame|CuvenHamburger) -O[a-z]*" build.txt | sort | uniq -c; slow=$(grep -c -- "-Onone" build.txt || true); echo "compiled without optimization: $slow times"; [ "$slow" = 0 ]
       - name: Pack it without a signature
         run: |
           mkdir -p ipa/Payload; app=ipa/Payload/CuvenHamburger.app; ditto build/game.xcarchive/Products/Applications/CuvenHamburger.app $app
           for k in CFBundleDisplayName CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion CuvenHost; do echo "$k: $(plutil -extract $k raw $app/Info.plist)"; done
-          echo "made for: $(lipo -archs $app/CuvenHamburger), unpacked $(du -sm $app | cut -f1) MB"; test -f $app/PrivacyInfo.xcprivacy; test -f $app/Assets.car
+          echo "made for: $(lipo -archs $app/CuvenHamburger), unpacked $(du -sm $app | cut -f1) MB, program $(stat -f %z $app/CuvenHamburger) bytes"; test -f $app/PrivacyInfo.xcprivacy; test -f $app/Assets.car; test "$(plutil -extract CFBundleIdentifier raw $app/Info.plist)" = com.cuven.hamburger.dev
           cd ipa; zip -qry CuvenHamburger-unsigned.ipa Payload; rm -rf Payload; ls -la
       - uses: actions/upload-artifact@v4
         with: { name: CuvenHamburger-unsigned, path: ipa/CuvenHamburger-unsigned.ipa, compression-level: 0, retention-days: 30 }

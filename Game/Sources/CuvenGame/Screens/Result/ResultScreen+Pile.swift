@@ -88,7 +88,7 @@ extension ResultScreen {
         gull.crowned = { [weak self] in
             guard let self else { return }
             gull.crowned = {}; services.play("hat_on", volume: 0.9, rate: 1, pan: 0); services.play("gull_call_0", volume: 0.8, rate: 1.1, pan: 0); services.feel(.thud); let words = services.say(Self.mine)
-            let b = speak(Self.mine, at: convert(CGPoint(x: -20, y: 140), from: gull.node), width: 110); run(.sequence([.wait(forDuration: 1.7), .call { [weak self] in self?.burst(b) }])); fx.burst(.bun, at: convert(CGPoint(x: -72, y: 230), from: gull.node), power: 0.8); services.announce(words)
+            let b = speak(Self.mine, at: { $0.convert(CGPoint(x: -20, y: 140), from: $0.gull.node) }, width: 110); run(.sequence([.wait(forDuration: 1.7), .call { [weak self] in self?.burst(b) }])); fx.burst(.bun, at: convert(CGPoint(x: -72, y: 230), from: gull.node), power: 0.8); services.announce(words)
         }
         gull.crown(calm: calm)
     }
@@ -157,7 +157,7 @@ extension ResultScreen {
         if explained >= 3 { isNovice = false; flow.profile.hints.insert("ducks"); return }
         guard isAsked || excuse == nil && clock >= 3.2, let d = ducks, !state.isStarting, isLoserMe || canFriendTalk else { return }
         let who = story.loser; hush(); isExplaining = true; if !isAsked { d.quack(); services.announce(services.say(duckWords)) }
-        excuse = (speak(duckWords, at: plan.mumble, width: 136) { [weak self] in self?.services.play("voice_\(who)_2", volume: 0.5, rate: 0.95, pan: Self.loser) }, 6)
+        excuse = (speak(duckWords, at: { $0.plan.mumble }, width: 136) { [weak self] in self?.services.play("voice_\(who)_2", volume: 0.5, rate: 0.95, pan: Self.loser) }, 6)
     }
     /// What they are for. On the winner's phone his friend says it: they help nobody but him.
     private var duckWords: Phrase { isLoserMe ? Self.myDucks : Self.hisDucks }

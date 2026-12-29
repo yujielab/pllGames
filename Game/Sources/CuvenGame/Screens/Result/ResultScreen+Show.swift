@@ -180,7 +180,7 @@ extension ResultScreen {
     /// The winner holds his burger up: he asks me, or he makes his friend wait for it.
     private func askForTopping() {
         guard !(story.outcome != .win && wants(state)) else { return }
-        let who = story.winner; boast = speak(choice.isMine ? Self.pick : Self.hePicks, at: plan.boast, width: 128) { [weak self] in self?.services.play("voice_\(who)_1", volume: 0.6, rate: 1, pan: Self.winner) }
+        let who = story.winner; boast = speak(choice.isMine ? Self.pick : Self.hePicks, at: { $0.plan.boast }, width: 128) { [weak self] in self?.services.play("voice_\(who)_1", volume: 0.6, rate: 1, pan: Self.winner) }
     }
     static let pick = Phrase("挑一样，|给输家戴上！", "Pick a topping|for the loser!"), hePicks = Phrase("嗯……|哪个配你？", "Hmm…|Which one suits you?")
     func closeBoast() { if let b = boast { boast = nil; burst(b) } }
@@ -189,9 +189,9 @@ extension ResultScreen {
     func mumble(first: Bool = false) {
         guard !story.outcome.isDraw, !state.isStarting, story.outcome != .win || canFriendTalk, let p = isChampion && mumbled == 0 ? story.farewell : story.excuse(number + mumbled) else { return }
         hush(); mumbled += 1; excuseAt = nil; if !first { services.announce(services.say(p)) }
-        let who = story.loser; excuse = (speak(p, at: plan.mumble, width: 124) { [weak self] in self?.services.play("voice_\(who)_2", volume: 0.5, rate: 0.86, pan: Self.loser) }, 5)
+        let who = story.loser; excuse = (speak(p, at: { $0.plan.mumble }, width: 124) { [weak self] in self?.services.play("voice_\(who)_2", volume: 0.5, rate: 0.86, pan: Self.loser) }, 5)
     }
-    func hush() { isExplaining = false; if let e = excuse { excuse = nil; burst(e.bubble) } }
+    func hush() { isExplaining = false; if let e = excuse { excuse = nil; burst(e.remark) } }
     /// His cook opens his mouth as long as my friend is here and wants nothing.
     var canFriendTalk: Bool { state.friend?.isHere == true && !isNextDoor && !wants(state) }
 
@@ -211,7 +211,7 @@ extension ResultScreen {
         if let q = props["again"], q.isIn, abs(f.point.x - q.home.x) < plan.againSize.width / 2, abs(f.point.y - q.home.y) < plan.againSize.height / 2 { return askEarly() }
         let isLoser = spot(soaked?.node, CGRect(x: -240, y: -80, width: 480, height: 560)), isMe = isLoser && isLoserMe
         if clock < Self.stops[1] { skip(isAll: isMe); if !isMe { return } }
-        services.feel(.tap); excuse?.bubble.finish(); boast?.finish()
+        services.feel(.tap); excuse?.remark.bubble.finish(); boast?.bubble.finish()
         if let r = rows.first(where: { spot($0.node, CGRect(x: -220, y: -42, width: 440, height: 84)) }) { r.poke(); services.play("ui_page", volume: 0.6, rate: .random(in: 0.95 ... 1.1), pan: 0) }
         else if !duel.isEmpty, spot(nabs.node, CGRect(x: -150, y: -230, width: 300, height: 480)) { nabs.squeeze(0.7); services.play("gull_call_\(Int.random(in: 0 ... 1))", volume: 0.8, rate: .random(in: 0.95 ... 1.1), pan: 0) }
         else if gull.isAtRest, spot(gull.node, CGRect(x: -200, y: 0, width: 430, height: 250)) { gull.poke(); services.play("gull_call_\(Int.random(in: 0 ... 1))", volume: 0.8, rate: .random(in: 0.95 ... 1.1), pan: 0); fx.burst(.feathers, at: f.point, power: 0.7) }
