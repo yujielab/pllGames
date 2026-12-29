@@ -107,8 +107,8 @@ nonisolated final class FlowTests: XCTestCase {
         }
     }
 
-    /// An iPad turns the game with itself, a phone gives it the other side. Not while somebody plays: whoever leans back in the middle of a match keeps his griddle where it is.
-    /// But whoever takes his fingers off the glass and turns the device has the picture with him at once, also in a match. (The turns of the test tool never reach the folding phone.)
+    /// The picture goes with the device at once: an iPad turns the game with itself, a phone gives it the other side. Also in the middle of a match, where the finger still finds what it sees; and whoever
+    /// has turned his device during the match finds the title the right way up behind it. (The turns of the test tool never reach the folding phone.)
     @MainActor func test6Turn() {
         guard Player.canTurn else { return }
         let p = Player("turn"); p.start(["-fresh"], debug: "played")                           // fresh: a room that an earlier test did not leave would call the player back into it
@@ -118,18 +118,19 @@ nonisolated final class FlowTests: XCTestCase {
         p.step("title-turned", after: 2.5); p.turn(true); if !p.faces(true) { p.fail("the title does not turn back with the device") }
 
         guard again(p) else { return p.end() }
-        p.pause(2); p.order("hands 90"); p.pause(0.5); p.turn(false); if p.faces(false, 4) { p.fail("the picture turns while somebody plays") }
-        p.step("held", after: 0, names: false); goesOn(p, after: p.match?.clock ?? 0)
-        p.order("hands 0"); p.pause(0.5); p.turn(true); if !p.faces(true, 1) { p.fail("the picture is lost when the device comes back") }
-
-        guard runs(p) else { return p.end() }
-        p.turn(false); if !p.faces(false) { p.fail("nobody touches the glass, and in the match the picture does not turn with the device") }
-        p.step("followed", after: 1.5, names: false); goesOn(p, after: p.match?.clock ?? 0)
-        if runs(p), let i = p.match?.spots.firstIndex(where: { $0 == nil }), let b = p.match?.boxes.spots[i] { p.touch(b); p.wait("a patty where the finger was", 6) { p.match?.spots[i] != nil } }
-        p.step("cooks-on", after: 0.5, names: false)
+        p.pause(4); p.turn(false); if !p.faces(false) { p.fail("in the match the picture does not turn with the device") }
+        p.step("match-turned", after: 1.5, names: false); goesOn(p, after: p.match?.clock ?? 0); cooks(p, "cooks-turned")
         p.turn(true); if !p.faces(true) { p.fail("in the match the picture does not turn back with the device") }
-        home(p); if !p.faces(true, 1) { p.fail("after the match the picture lies in another way than the device") }
+        cooks(p, "cooks-back")
+        p.turn(false); if !p.faces(false) { p.fail("in the match the picture turns only once") }
+        home(p); if !p.faces(false) { p.fail("after the match the picture lies in another way than the device") }
+        p.turn(true); if !p.faces(true) { p.fail("after the match the title does not turn with the device") }
         p.end()
+    }
+    /// A finger on a free place of the griddle: there lies a patty now.
+    @MainActor private func cooks(_ p: Player, _ name: String) {
+        if runs(p), let i = p.match?.spots.firstIndex(where: { $0 == nil }), let b = p.match?.boxes.spots[i] { p.touch(b); p.wait("a patty where the finger was", 6) { p.match?.spots[i] != nil } }
+        p.step(name, after: 0.5, names: false)
     }
 
     /// The button "Skip" is only there in the lesson.
@@ -171,24 +172,5 @@ nonisolated final class FlowTests: XCTestCase {
         }
         pause(1.5); if isSharing { note("still there: pulls it down"); app.swipeDown(velocity: .fast); pause(1.5) }
         if isSharing { fail("the share sheet does not go away"); tree() }
-    }
-}
-
-/// An experiment: the lock ends at the moment of the turn, and the simulator remembers the turn, but does not carry it out. What makes it do so? `-push 1`, see `GameController.push`.
-nonisolated final class TurnTests: XCTestCase {
-    override func setUp() { continueAfterFailure = true }
-    @MainActor func testPush() {
-        for push in 0 ... 5 {
-            let p = Player("push\(push)"); p.start(["-fresh", "-push", "\(push)"], debug: "played")
-            guard p.arrives("TitleScreen", 60) else { p.end(); continue }
-            p.pause(2); p.order("practise easy"); p.wait("the match", 25) { p.match?.running == true }; p.pause(3.5)
-            p.turn(false); let atOnce = p.faces(false, 5)
-            XCUIDevice.shared.orientation = .faceUp; let flat = p.faces(false, 3); XCUIDevice.shared.orientation = Player.isPad ? .portrait : .landscapeRight; let again = p.faces(false, 3); p.picture("turned")
-            p.turn(true); p.pause(7)                                                           // the lock is on again
-            // turned while somebody plays: does the picture follow when the match is over?
-            p.order("hands 60"); p.pause(0.5); p.turn(false); let held = !p.faces(false, 3); p.order("title"); let after = p.faces(false, 5)
-            XCUIDevice.shared.orientation = .faceUp; let afterFlat = p.faces(false, 3); p.turn(true)
-            p.note("PUSH \(push): follows at once \(atOnce), when it lies flat \(flat), when it is told once more \(again); held \(held), follows after the match \(after), then flat \(afterFlat); at the end the picture is \(p.glass?.facing ?? 0)"); p.end()
-        }
     }
 }

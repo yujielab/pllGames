@@ -60,9 +60,8 @@ while IFS='|' read -r shot args wait most; do
   fi
   # Which groups of pictures were loaded, with the milliseconds since the start; LATE = asked for in the middle of the game although no list names them.
   echo "  loaded: $(grep -a '^LOAD' "$said" 2>/dev/null | cut -d' ' -f2- | tr '\r\n' '  ')"; grep -a '^LATE' "$said" 2>/dev/null | sed 's/^/  /'
-  # Where the upper row begins below the window buttons of an iPad, as the system said it when the window had come to rest; and whether the picture is held during a match.
+  # Where the upper row begins below the window buttons of an iPad, as the system said it when the window had come to rest.
   grep -a '^ROW the system' "$said" 2>/dev/null | head -3 | sed 's/^/  /'; row=$(grep -a '^ROW.*begins at' "$said" 2>/dev/null | tail -1 | tr -d '\r'); [ "$short" = ipad ] && { echo "  ${row:-ROW never told}"; echo "$shot: $(echo "$row" | sed -E 's/.*(begins at [0-9.]+).*/\1/')" >> "shots/rows$1.txt"; }
-  grep -a '^HOLD' "$said" 2>/dev/null | uniq | head -4 | sed 's/^/  /'
   [ "${now:-0}" -gt "${most:-9999}" ] && heavy+="$line, allowed are $most"$'\n'
   [ "$top" -gt "$PEAK" ] && heavy+="$shot: highest $top MB, allowed are $PEAK"$'\n'
 done

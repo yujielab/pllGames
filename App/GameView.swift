@@ -35,8 +35,6 @@ final class GameController: UIViewController {
         view = v; run()
         // The phone has become hot, or cool again. The system says it on a thread of its own.
         NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.run() } }
-        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
-        NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.turned() } }
     }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -120,64 +118,11 @@ final class GameController: UIViewController {
 
     // MARK: Orientation
 
+    /// An iPad every way up, a phone on either of its long sides: the picture goes with the device at once, also in the middle of a match. Nothing holds it there (`prefersInterfaceOrientationLocked`):
+    /// when such a hold ends, the system does not look again how the device lies, and whoever had turned it would see the end of the match and the title on their side. Whoever wants no turning at all has the switch
+    /// in the Control Center.
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { traitCollection.userInterfaceIdiom == .pad ? .all : .landscape }
-    /// During a match the picture does not turn when somebody tilts the device: whoever goes on playing sees it the right way up. But whoever turns it with all fingers off the glass, or folds or unfolds
-    /// his phone, takes it into his hands anew: for a few seconds the picture may follow him, otherwise it would stand on its head until the end of the match.
-    @available(iOS 26, *) override var prefersInterfaceOrientationLocked: Bool { services.screen.attention == .playing && !isTakenAnew }
-    private var isTakenAnew = false, hold: Task<Void, Never>?
-    private func takenAnew() {
-        isTakenAnew = true; attentionChanged(); hold?.cancel()
-        hold = Task { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { isTakenAnew = false; attentionChanged() } }
-    }
-    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
-        super.viewWillTransition(to: size, with: coordinator)
-        if size != view.bounds.size { takenAnew() }
-    }
-    /// How the device was held the last time that it did not lie flat; unknown = nobody was allowed to have the picture with him.
-    private var way = UIDeviceOrientation.unknown
-    /// The system looks at the lock when the device is turned, and not again when the lock ends: a moment later is too late, then the picture stays as it is until the next turn.
-    private func turned() {
-        let now = UIDevice.current.orientation; guard now.isValidInterfaceOrientation, now != way else { return }
-        way = now
-        guard services.screen.attention == .playing else { return }
-        guard (viewIfLoaded as? GameSKView)?.isInUse == false else { way = .unknown; return }
-        #if DEBUG
-        print("TURN the device is \(now.rawValue), nobody touches the glass: the picture may follow, \(Self.push)")
-        push()
-        #endif
-        takenAnew()
-    }
-    #if DEBUG
-    /// An experiment (`.github/lab.sh turnspad`): the lock has ended at the moment of the turn. What makes the simulator carry the turn out? `-push 1`
-    private static let push = ProcessInfo.processInfo.arguments.firstIndex(of: "-push").flatMap { Int(ProcessInfo.processInfo.arguments[$0 + 1]) } ?? 0
-    private func push() {
-        guard #available(iOS 26, *) else { return }
-        Task {
-            func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
-            func askLock() { setNeedsUpdateOfPrefersInterfaceOrientationLocked(); parent?.setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
-            func askWays() { setNeedsUpdateOfSupportedInterfaceOrientations(); parent?.setNeedsUpdateOfSupportedInterfaceOrientations() }
-            switch Self.push {
-            case 1: for _ in 0 ..< 4 { await pause(0.4); askLock() }                       // asks again when the lock has really ended
-            case 2: for _ in 0 ..< 4 { await pause(0.4); askLock(); askWays() }
-            case 3: await pause(0.6); isTakenAnew = false; askLock(); await pause(0.6); isTakenAnew = true; askLock()
-            case 4: await pause(0.6); view.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 641, height: 431)
-            case 5:
-                await pause(0.6); let c = UIViewController(); c.view.backgroundColor = .clear; c.modalPresentationStyle = .fullScreen; present(c, animated: false)
-                await pause(0.6); c.dismiss(animated: false)
-            default: break
-            }
-            print("TURN pushed \(Self.push)"); fflush(nil)
-        }
-    }
-    #endif
-    func attentionChanged() {
-        (viewIfLoaded as? GameSKView)?.settle("attention")
-        guard #available(iOS 26, *) else { return }
-        setNeedsUpdateOfPrefersInterfaceOrientationLocked(); parent?.setNeedsUpdateOfPrefersInterfaceOrientationLocked()
-        #if DEBUG
-        Task { try? await Task.sleep(for: .seconds(1)); print("HOLD the game wants \(prefersInterfaceOrientationLocked), the system says \(viewIfLoaded?.window?.windowScene?.effectiveGeometry.isInterfaceOrientationLocked ?? false)"); fflush(nil) }
-        #endif
-    }
+    func attentionChanged() { (viewIfLoaded as? GameSKView)?.settle("attention") }
 
     // MARK: Keys, shaking
 
@@ -190,20 +135,12 @@ final class GameController: UIViewController {
 }
 
 /// Reports every change of size or safe area: rotation, folding the phone, moving and pulling a window.
-final class GameSKView: SKView {
+private final class GameSKView: SKView {
     var changed: (() -> Void)?
     /// While somebody plays nothing may jump, and no finger may be lost: a new place for the upper row waits until he is done.
     var isPlaying: () -> Bool = { false }
     /// Where the upper row begins on an iPad; nil = a phone, or an iPad before iPadOS 26.
     private var top: CGFloat?, measured = CGSize.zero, since = 0.0, asking: Task<Void, Never>?
-    /// A finger lies on the glass or has just left it. The ball of the thumb that holds the device is no finger, see `Stage`.
-    var isInUse: Bool { fingers.contains { $0.phase != .ended && $0.phase != .cancelled && $0.majorRadius <= 64 } || CACurrentMediaTime() < busy }
-    private var fingers = Set<UITouch>(), busy = 0.0
-    func isBusy(for s: Double) { busy = CACurrentMediaTime() + s }
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { fingers.formUnion(touches); super.touchesBegan(touches, with: event) }
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { lifted(touches); super.touchesEnded(touches, with: event) }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lifted(touches); super.touchesCancelled(touches, with: event) }
-    private func lifted(_ touches: Set<UITouch>) { if touches.contains(where: { $0.majorRadius <= 64 }) { isBusy(for: 0.8) }; fingers.subtract(touches) }
     override func layoutSubviews() {
         super.layoutSubviews(); let isNew = measured != bounds.size; measure(); changed?()
         if isNew { settle("size") }
