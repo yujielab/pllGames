@@ -39,6 +39,9 @@ final class GameController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         UIApplication.shared.applicationSupportsShakeToEdit = false; becomeFirstResponder()     // keys and shaking arrive here
+        #if DEBUG
+        if Self.remedy == 3 { UIDevice.current.beginGeneratingDeviceOrientationNotifications() }
+        #endif
         view.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 640, height: 430)   // on the iPad: smaller than that no two thumbs fit beside each other
     }
     private func fit() {
@@ -134,9 +137,30 @@ final class GameController: UIViewController {
         guard #available(iOS 26, *) else { return }
         setNeedsUpdateOfPrefersInterfaceOrientationLocked(); parent?.setNeedsUpdateOfPrefersInterfaceOrientationLocked()
         #if DEBUG
+        if !prefersInterfaceOrientationLocked { follow() }
         Task { try? await Task.sleep(for: .seconds(1)); print("HOLD the game wants \(prefersInterfaceOrientationLocked), the system says \(viewIfLoaded?.window?.windowScene?.effectiveGeometry.isInterfaceOrientationLocked ?? false)"); fflush(nil) }
         #endif
     }
+
+    #if DEBUG
+    /// An experiment (`.github/lab.sh turns`): the device has been turned while the picture was held. What makes the picture follow it afterwards?
+    private static let remedy = ProcessInfo.processInfo.arguments.firstIndex(of: "-turns").flatMap { Int(ProcessInfo.processInfo.arguments[$0 + 1]) } ?? 0
+    private func follow() {
+        Task {
+            try? await Task.sleep(for: .seconds(0.5)); guard let scene = viewIfLoaded?.window?.windowScene else { return }
+            let held = UIDevice.current.orientation, seen = scene.effectiveGeometry.interfaceOrientation
+            print("TURN remedy \(Self.remedy): the picture is \(seen.rawValue), the device \(held.rawValue)"); fflush(nil)
+            let refused: (any Error) -> Void = { print("TURN refused: \($0)"); fflush(nil) }
+            switch Self.remedy {
+            case 1: setNeedsUpdateOfSupportedInterfaceOrientations(); parent?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            case 2: scene.requestGeometryUpdate(.iOS(interfaceOrientations: supportedInterfaceOrientations), errorHandler: refused)
+            case 3: if held.isValidInterfaceOrientation, held.rawValue != seen.rawValue { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .init(rawValue: 1 << UInt(held.rawValue))), errorHandler: refused) }
+            case 4: UIViewController.attemptRotationToDeviceOrientation()
+            default: break
+            }
+        }
+    }
+    #endif
 
     // MARK: Keys, shaking
 

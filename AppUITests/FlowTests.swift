@@ -167,3 +167,30 @@ nonisolated final class FlowTests: XCTestCase {
         if isSharing { fail("the share sheet does not go away"); tree() }
     }
 }
+
+/// An experiment: the device is turned while a match holds the picture. What makes the picture follow it when the match is over? `-turns` names the remedy, see `GameController.follow`.
+final class TurnTests: XCTestCase {
+    override func setUp() { continueAfterFailure = true }
+    @MainActor func testTurns() {
+        var good: [String] = []
+        for remedy in 0 ... 4 {
+            let p = Player("remedy\(remedy)"), start = XCUIDevice.shared.orientation; p.start(["-fresh", "-turns", "\(remedy)"], debug: "played")
+            guard p.arrives("TitleScreen", 60) else { p.end(); continue }
+            p.pause(3); let first = p.glass?.facing
+            func say(_ what: String) { p.note("   \(what): the picture is \(p.glass?.facing ?? 0), \(p.glass?.size ?? [])") }
+            say("title, the device was \(start.rawValue)")
+            // nobody turns anything: the picture has to stay as it is
+            p.order("practise easy"); p.wait("the match", 25) { p.match?.running == true }; p.pause(3); p.order("title"); p.pause(5); say("after a match without a turn")
+            if p.glass?.facing != first { p.fail("remedy \(remedy): the picture turns although nobody has turned anything") }
+            // turned in the middle of a match
+            p.order("practise easy"); p.wait("the match", 25) { p.match?.running == true }; p.pause(4)
+            XCUIDevice.shared.orientation = Player.isPad ? .portrait : .landscapeRight; p.pause(4); say("turned in the match"); let held = p.glass?.facing == first
+            p.order("title"); p.pause(7); say("after the match"); let follows = p.glass?.facing != first; p.picture("after")
+            // and later everything goes on as always
+            XCUIDevice.shared.orientation = .landscapeLeft; p.pause(4); say("turned back at the title"); let back = p.glass?.facing == first
+            XCUIDevice.shared.orientation = Player.isPad ? .portrait : .landscapeRight; p.pause(4); say("turned at the title"); let again = p.glass?.facing != first
+            XCUIDevice.shared.orientation = .landscapeLeft; p.pause(3); say("turned back once more")
+            good.append("REMEDY \(remedy): held \(held), follows \(follows), turns back \(back), turns again \(again), back again \(p.glass?.facing == first)"); p.note(good.last!); p.end()
+        }
+    }
+}

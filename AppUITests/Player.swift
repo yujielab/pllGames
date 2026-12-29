@@ -17,6 +17,8 @@ nonisolated struct Glass: Decodable {
     /// How many fingers have come down so far, and where the last one was. The size of the window.
     var touch: [Double]?
     var size: [Double]?
+    /// How the picture lies: UIInterfaceOrientation.
+    var facing: Int?
 }
 
 /// A player with one finger who looks before he touches. Taps, holds and the home button come from the system as from a hand; a button is found by the name that VoiceOver reads.
@@ -165,6 +167,11 @@ nonisolated struct Glass: Decodable {
     func comeBack() {
         app.activate(); wait("the game is in front again", 12) { app.state == .runningForeground }
         settle(); pause(1); note("   back in the game, the tool sees \(app.frame.size)")
+    }
+
+    /// Something is done at once in the game, like the commands behind `-debug`, see `Watch`.
+    func order(_ what: String) {
+        let old = (try? String(contentsOfFile: orderFile, encoding: .utf8)) ?? ""; try? (old + what + "\n").write(toFile: orderFile, atomically: true, encoding: .utf8); note("   order: \(what)")
     }
 
     // MARK: A Mac that stands still

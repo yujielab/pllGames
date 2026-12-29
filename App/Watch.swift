@@ -28,6 +28,7 @@ final class Watch: NSObject {
     private var done = 0, line = "", second = 0
     private let spy = Spy(target: nil, action: nil), listens = Watch.word(after: "-log") != nil || Watch.words.contains("-net")
     private var touches = 0, place = CGPoint.zero, time = 0.0, moved = 0.0, isStill = false
+    private var facing = ""
     private var scene = "", since = 0.0, pictures = 0, late = 0, longest = 0.0
 
     /// nil when nobody has asked for anything.
@@ -47,8 +48,11 @@ final class Watch: NSObject {
         nextLook = now + 0.1
         if listens, spy.view == nil { stage.view?.window?.addGestureRecognizer(spy) }
         // the last finger and the size of the glass go with it, so that a test can see whether its finger has come down where it was meant to
-        if let file { try? (Probe.state(stage).dropLast() + ",\"touch\":[\(touches),\(place.x),\(place.y)],\"size\":[\(stage.window.width),\(stage.window.height)]}").write(toFile: file, atomically: true, encoding: .utf8) }
+        if let file { try? (Probe.state(stage).dropLast() + ",\"touch\":[\(touches),\(place.x),\(place.y)],\"size\":[\(stage.window.width),\(stage.window.height)],\"facing\":\(stage.view?.window?.windowScene?.effectiveGeometry.interfaceOrientation.rawValue ?? 0)}").write(toFile: file, atomically: true, encoding: .utf8) }
         if let orders { obey(orders) }
+        if listens, let s = stage.view?.window?.windowScene {
+            let f = "the picture \(s.effectiveGeometry.interfaceOrientation.rawValue), the device \(UIDevice.current.orientation.rawValue), \(Int(stage.window.width)) x \(Int(stage.window.height))"; if f != facing { facing = f; print("FACING \(clock) \(f)") }
+        }
         if stage.sheets.isEmpty { played = now } else if goesOn, now - played > 4, Probe.scene(stage) == "cooking" { played = now; print("BREAK ended at \(seconds(now - start)) s"); _ = stage.goBack() }
         fflush(nil)                                                                         // a line that waits in memory helps nobody
     }
