@@ -19,12 +19,12 @@ public final class Director: MatchPart {
     /// `rig` carries the bay; `counter` is my kitchen in front of it.
     public init(_ t: Table, rig: CameraRig, counter: SKNode) {
         table = t; self.rig = rig; self.counter = counter; frame = BayFrame(t.window, t.layout)
-        rig.node.addChild(guide.node); guide.eats = { t.services.play("crunch", volume: 0.25, rate: 1, pan: 0.3) }; node.addChild(front); front.addChild(flood.node); front.addChild(victor.node)
+        rig.node.addChild(guide.node); guide.eats = { t.services.play("crunch", volume: 0.25, rate: 1, pan: 0.3) }; victor.plays = { t.services.play($0, volume: $1, rate: 1, pan: 0) }; node.addChild(front); front.addChild(flood.node); front.addChild(victor.node)
     }
     public func layout() {
         let w = table.window; frame = BayFrame(w, table.layout)
         rig.node.position = CGPoint(x: w.width / 2, y: w.height / 2); rig.node.setScale(frame.unit)
-        rig.hold(counter, middle: rig.node.position, unit: frame.unit); front.zPosition = counter.zPosition + 99 - node.zPosition; flood.layout(w); gullet?.layout(w)
+        rig.hold(counter, middle: rig.node.position, unit: frame.unit); front.zPosition = counter.zPosition + 99 - node.zPosition; flood.layout(w, isMirrored: frame.isMirrored); gullet?.layout(w)
     }
     public func update(_ dt: Double) {
         time += dt; rig.strength = table.isCalm ? 0 : 1; end?.time += dt
@@ -52,36 +52,50 @@ public final class Director: MatchPart {
     /// One law for all of them: the winner's camera flies with the wave, the loser's camera is hit by it. Between two moves it stands.
     private func finale(_ e: Finale, _ dt: Double, _ shot: inout CameraRig.Shot, _ stance: inout CameraRig.Shot) {
         typealias Shot = CameraRig.Shot
-        let t = e.time, x = Double(frame.sill.x), y = Double(frame.sill.y), w = Double(frame.half.width), h = Double(frame.half.height), side = frame.isMirrored ? -1.0 : 1, away = Shot(y: -frame.below(1.25), zoom: 1.25), calm = table.isCalm
+        let t = e.time, x = Double(frame.sill.x), y = Double(frame.sill.y), w = Double(frame.half.width), h = Double(frame.half.height), away = Shot(y: -frame.below(1.25), zoom: 1.25), calm = table.isCalm
         func go(_ a: Double, _ b: Double) -> Double { Ease.inOut(Ease.ramp(t, a, b)) }
         switch (e.isKnockOut, e.winner) {
         case (true, .me):
             // one move up, and my kitchen leaves the picture. This frame holds the biggest mouth of the world with its brows, the full face, the burp and what comes out of it
             shot = .mix(shot, Shot(x: x, y: y + 190, zoom: min(h / 454, w / 661)), go(Last.still, 0.55)); stance = .mix(.rest, away, Ease.into(Ease.ramp(t, Last.still, 0.5)))
-            victor.node.zPosition = 8; if t > Last.comes { victor.cheer(dt, chef: table.me, window: table.window, isLeft: side > 0, laughs: t > Last.laughs, isCalm: calm) }
+            if t > Last.comes { cheer(dt, laughs: t > Last.laughs) }
         case (true, _):
             // it rises right behind my planks, they give way, and we are in. While it is dark the camera finds its last place: there is only water where my kitchen was
-            let isIn = t > Last.inside, isOut = t > Last.dark, down = Ease.into(Ease.ramp(t, 0.25, Last.inside)), zoom = min(1.2, max(0.9, w / 690)); dig()
+            let isIn = t > Last.inside, isOut = t > Last.dark, down = Ease.into(Ease.ramp(t, 0.25, Last.inside)); dig()
             stance = isIn ? away : Shot(y: -frame.below(1) * down, roll: -0.05 * down)
-            if isOut { shot = Shot(x: x + side * min(0.1 * w / zoom, w / zoom - WavePath(table.window, table.layout).reach(-1, .rest) - 22 / Double(frame.unit)), y: y - 62 + (1 - 2 * Self.surface) * h / zoom, zoom: zoom) } else if isIn { shot = Shot(x: x * 0.85, y: y * 0.85 + 20, zoom: 1.3 + 0.2 * Ease.ramp(t, Last.inside, Last.dark)) }
+            if isOut { shot = adrift } else if isIn { shot = Shot(x: x * 0.85, y: y * 0.85 + 20, zoom: 1.3 + 0.2 * Ease.ramp(t, Last.inside, Last.dark)) }
             gullet?.update(dt, at: t - Last.inside, shuts: Last.dark - Last.inside, opens: Last.burp - Last.inside, isCalm: calm)
-            if isOut || calm { flood.update(dt, goal: Self.surface, isAtOnce: true, isCalm: calm) }
-            victor.node.zPosition = 2.5; if t > Last.burp + 0.25 { victor.swim(dt, chef: table.me, excuse: table.say(Say.Curtain.excuse["\(table.me)"] ?? Say.Curtain.pardon), surface: Self.surface * table.window.height, window: table.window, isLeft: side < 0, isCalm: calm) }
+            if isOut || calm { flood.update(dt, level: Self.surface, isCalm: calm) }
+            if t > Last.burp + 0.25 { swim(dt) }
         default:
             // nothing moves until the wave has made up its mind. Then it falls
-            let d = -(rig.fall ?? table.falls), hasFallen = d >= 0, pair = Opening.pair(frame)
+            let d = -(rig.fall ?? table.falls), hasFallen = d >= 0
             switch e.winner {
-            case .me: let k = Ease.inOut(Ease.ramp(d, -0.26, 0.2)); shot = .mix(shot, Opening.pair(frame, aside: 0.34), k); stance = .mix(.rest, away, k)
+            case .me:
+                let k = Ease.inOut(Ease.ramp(d, -0.26, 0.2)); shot = .mix(shot, h > w ? Opening.pair(frame, aside: 0.3) : Opening.pair(frame, closer: 0.75, aside: 0.44), k); stance = .mix(.rest, away, k)
+                if d > 0.2 { cheer(dt, laughs: d > 0.35) }
             case nil: if hasFallen { shot.zoom *= 1 - 0.06 * Ease.out(Ease.ramp(d, 0, 0.8)) }
             default:
-                // the water covers the lens, runs off, and he laughs
+                // the water covers the lens. When it sinks my kitchen is gone, as after a knock-out, and I come up out of it
                 guard hasFallen else { return }
-                flood.pour(dt, d < 0.16 ? Ease.out(d / 0.16) : 1 - Ease.inOut(Ease.ramp(d, 0.22, 0.72)), isCalm: calm); if d > 0.16 { shot = pair; stance = away }
+                let isOut = d > 0.16; if isOut { shot = adrift; stance = away }
+                flood.update(dt, level: isOut ? Self.surface : 0, cover: isOut ? 1 - Ease.inOut(Ease.ramp(d, 0.22, 0.62)) : Ease.out(d / 0.16), isCalm: calm)
+                if d > 0.5 { swim(dt) }
             }
         }
     }
     /// Where the sea stands after my shop has gone under, as a part of the window.
     private static let surface = 0.33
+    /// The last picture of the loser: he laughs over there, the big wave lies whole between us, and there is only water where my kitchen was.
+    private var adrift: CameraRig.Shot {
+        let w = Double(frame.half.width), h = Double(frame.half.height), zoom = min(1.2, max(0.9, w / 690)), far = WavePath(table.window, table.layout).reach(-1, .rest, isGrown: table.isHighTide)
+        return CameraRig.Shot(x: Double(frame.sill.x) + (frame.isMirrored ? -1 : 1) * min(0.1 * w / zoom, w / zoom - far - 22 / Double(frame.unit)), y: Double(frame.sill.y) - 62 + (1 - 2 * Self.surface) * h / zoom, zoom: zoom)
+    }
+    /// My own cook comes up before the lens, in the corner in which the result will show him.
+    private func cheer(_ dt: Double, laughs: Bool) { victor.node.zPosition = 8; victor.cheer(dt, chef: table.me, window: table.window, isLeft: !frame.isMirrored, laughs: laughs, isCalm: table.isCalm) }
+    private func swim(_ dt: Double) {
+        victor.node.zPosition = 2.5; victor.swim(dt, chef: table.me, excuse: table.say(Say.Curtain.excuse["\(table.me)"] ?? Say.Curtain.pardon), surface: Self.surface * table.window.height, window: table.window, isLeft: frame.isMirrored, isCalm: table.isCalm)
+    }
 
     public func moment(_ m: Moment) {
         let shop = CGPoint(x: frame.sill.x, y: frame.sill.y + 70)

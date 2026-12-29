@@ -27,6 +27,6 @@ final class RopeRing {
         node.isHidden = isShut; guard !isShut else { return }
         let a = max(0, min(1, arc.value)), isClosed = isFull && a > 0.97, angle = a < 0.004 ? 0 : isFull ? 2 * .pi * a : Self.start + (Self.end - Self.start) * a, isOver = angle > .pi
         hand.isHidden = isClosed || angle <= 0; hand.zRotation = CGFloat(.pi - angle); first.isHidden = isClosed || !isOver; cover.isHidden = isClosed || isOver || angle <= 0
-        whole.isHidden = !isClosed && shine <= 0; whole.alpha = isClosed ? 1 : isCalm ? 0.6 : CGFloat(0.5 + 0.4 * cos((Self.blink - shine) / Self.blink * 6 * .pi - .pi))
+        whole.isHidden = !isClosed && shine <= 0; whole.alpha = isClosed ? 1 : isCalm ? 0.6 : CGFloat(0.5 + 0.4 * cos((Self.blink - shine) / Self.blink * 4 * .pi - .pi))
     }
 }

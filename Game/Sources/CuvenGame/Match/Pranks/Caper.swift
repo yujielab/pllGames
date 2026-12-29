@@ -97,15 +97,21 @@ struct Scenery {
     var roof: CGFloat { table.window.height - CGFloat(table.layout.bar.maxY) - 36 * unit }
     /// The back edge of my counter, where the water begins.
     var edge: CGFloat { table.window.height - CGFloat(table.layout.counterTop) }
-    /// Puts a roller into the sea. However far away it is, its foot stands behind my counter, which hides it: nothing shows below the water.
-    /// Only where a lot of open water lies between the shops, in an upright window, a small one stands further out on its foot of foam instead of growing into a tower.
-    /// `top` = where its crest is, `wide` = points per unit of its width.
-    func stand(_ roller: SKSpriteNode, x: CGFloat, top: CGFloat, wide: CGFloat) {
-        let high = min(top - edge, 2.2 * wide * Self.crest)
-        roller.position = CGPoint(x: x, y: top - high); roller.xScale = wide; roller.yScale = max(0.001, high / Self.crest)
+    /// Puts the standing roller (picture 0, or 1 when it curls over) into the sea. However far away it is, its foot of foam stands behind my counter: nothing shows below the water.
+    /// `top` = where its crest is, never above the window; `wide` = points per unit of its width. Where it has to be very high for its width it gets broader, so that it stays a wave and is no tower.
+    func stand(_ roller: SKSpriteNode, _ i: Int = 0, x: CGFloat, top: CGFloat, wide: CGFloat) {
+        let p = Sprite.roller[i], most = (table.window.height - 6 - edge) / (Self.foam + p.height * (1 - p.anchor.y)), k = max(0.001, min(most, (top - edge) / (Self.foam + Self.crest)))
+        Self.float(roller, i); roller.position = CGPoint(x: x, y: edge + Self.foam * k); roller.xScale = max(wide, k / 3); roller.yScale = k
     }
-    /// Units from the foot of the roller to its crest.
-    static let crest = Sprite.roller[0].height * (1 - Sprite.roller[0].anchor.y)
+    /// Units from the foot of the roller to its crest, and how much of the foam below its foot can be seen.
+    static let crest = Sprite.roller[0].height * (1 - Sprite.roller[0].anchor.y), foam: CGFloat = 44
+    /// Shows the picture without what lies deeper under water.
+    static func float(_ roller: SKSpriteNode, _ i: Int) {
+        let name = i == 0 ? "afloat" : "afloat, curled"; guard roller.name != name else { return }
+        let p = Sprite.roller[i], deep = max(0, p.anchor.y * p.height - foam), h = p.height - deep, x = roller.xScale, y = roller.yScale
+        roller.name = name; roller.setScale(1); roller.texture = SKTexture(rect: CGRect(x: 0, y: deep / p.height, width: 1, height: h / p.height), in: p.texture)
+        roller.size = CGSize(width: p.width, height: h); roller.anchorPoint = CGPoint(x: p.anchor.x, y: (p.anchor.y * p.height - deep) / h); roller.xScale = x; roller.yScale = y
+    }
     /// Free water behind my counter: between the crane, which waits over the board, and the bell.
     var gap: CGPoint {
         let l = table.layout, crane = CGFloat(l.burger.midX) + (l.isMirrored ? -44 : 44) * unit

@@ -67,12 +67,10 @@ final class WaveRaid: Caper {
         crest.alpha = g.veil
         // it curls over when the time is up; when a finger has just come down it hangs there until the grip is decided
         let tremble = (0.02 * sin(t * 16) + 0.014 * up * sin(t * 47)) * s.swing, isCurled = tail != nil || left < 0.13
-        let picture = Sprite.roller[isCurled ? 1 : 0], most = (s.table.window.height - foot.y - 6) / (picture.height * (1 - picture.anchor.y))         // the foam stays below the edge of the window
         // over there it rises out of the sea up to his sill, and it grows on its way
         let unit = Double(wide * Scenery.crest), sill = Double(s.shop.y - 30 * u - s.edge), comes: Double = s.isCalm ? 1 : Ease.out(Ease.ramp(p, 0, 0.16))
         let grown: Double = Ease.mix(sill + 0.14 * unit, 0.74 * unit, near) + 0.4 * unit * Ease.out(up), x: Double = Ease.mix(Double(s.shop.x), Double(foot.x), near)
-        crest.show(picture); s.stand(crest, x: CGFloat(x), top: s.edge + CGFloat(grown * comes), wide: wide * CGFloat(Ease.mix(0.2, 1, near)))
-        crest.yScale = min(most, crest.yScale) * CGFloat(1 + tremble)
+        s.stand(crest, isCurled ? 1 : 0, x: CGFloat(x), top: s.edge + CGFloat(grown * comes * (1 + tremble)), wide: wide * CGFloat(Ease.mix(0.2, 1, near)))
         face.ride(crest, curled: isCurled, at: board, tail != nil ? (ending == .suffered ? .gleeful : .hurt) : squeeze > 0.33 ? .startled : left < 0.4 ? .gleeful : .sly, dt, calm: s.isCalm)
         if t > -0.4, tail == nil, air.every(1 / 7, from: -0.4) { s.fx.drip(Sprite.dripWater, at: CGPoint(x: foot.x + .random(in: -0.45 ... 0.45) * s.table.window.width, y: foot.y + 330 * u * CGFloat(0.7 + 0.4 * up)), size: 1.1) }
     }

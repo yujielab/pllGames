@@ -38,7 +38,7 @@ public final class KitchenView: MatchPart {
 
     public init(_ t: Table) {
         table = t; voice = KitchenVoice(t); plan = KitchenPlan(t.layout, t.window); tray = WarmTray(room: t.kitchen.rules.griddle.tray)
-        for (n, z) in [(shades.node, 1.0), (crane.rail as SKNode, 4), (griddle.node, 8), (tray.node, 30), (parcels.node, 32), (larder.node, 34), (bell.node, 48), (crane.node, 53), (burger.node, 60)] { n.zPosition = CGFloat(z); node.addChild(n) }
+        for (n, z) in [(shades.node, 1.0), (crane.rail as SKNode, 4), (griddle.node, 8), (tray.node, 30), (parcels.node, 32), (larder.node, 34), (bell.node, 48), (burger.aside.node, 50), (crane.node, 53), (burger.node, 60)] { n.zPosition = CGFloat(z); node.addChild(n) }
         griddle.cast(shades); tray.cast(shades); larder.cast(shades); bell.cast(shades); burger.cast(shades); parcels.cast(shades); crane.cast(shades)
         for (i, s) in griddle.spots.enumerated() { s.cue = { [unowned self] in cook(i, $0) } }
         crane.cue = { [unowned self] in hang($0) }
@@ -58,9 +58,7 @@ public final class KitchenView: MatchPart {
         burger.update(dt, k, grip: crane.grip, isQuiet: griddle.isCalling, calm: calm, rock: u.rock(2.3)); crane.update(dt, k, top: burger.top, width: burger.width, calm: calm, rock: u.rock(3))
         crane.update(dt, ducks: lift.isUp ? table.ducks.me : 0, isAfraid: table.defence != nil, calm: calm, rock: u.rock(3.6))
         let isQuiet = hint == nil && table.defence == nil && table.clock > 1 && !isOver && !k.isStunned && !griddle.isCalling
-        larder.help = !isOver && table.ducks.me >= k.rules.ducks.hints && k.load == nil ? Chain.above(k) : nil
-        if let f = chain.hint(dt, k, isFree: isQuiet && larder.help == nil) { larder.breathe(f) }
-        surprises.update(dt); for i in reminder.places(dt, k, next: table.next, left: table.left, isFree: isQuiet) { griddle.spots[i].breathe() }
+        chain.update(dt); surprises.update(dt); for i in reminder.places(dt, k, next: table.next, left: table.left, isFree: isQuiet) { griddle.spots[i].breathe() }
         if let l = k.load, l.stage == .falling { isQuick = l.age < 0.86 }
         larder.update(dt, calm: calm, in: u)
         bell.update(dt, isReady: k.isComplete && !isOver || hint == .bell, isQuiet: griddle.isCalling && hint != .bell, calm: calm, rock: u.loose(4.2))
@@ -91,7 +89,7 @@ public final class KitchenView: MatchPart {
         case .served(let s): serve(s)
         case .parked: isParked = true; parcels.expect()
         case .posted: post()
-        case .order(_, let isGolden): hasOrder = true; chain.newOrder(); if isGolden, burger.isHere, !burger.isGold { park() } else { gild(isGolden) }
+        case .order(_, let isGolden): hasOrder = true; if isGolden, burger.isHere, !burger.isGold { park() } else if !isGolden, burger.aside.isWaiting { takeBack() } else { gild(isGolden) }
         case .goldenWon(.rival): gild(false)
         case .highTide: griddle.isHigh = true
         case .poked(.tray): tray.poke(); voice.play("plate", 0.35, rate: 1.5, at: .tray); voice.feel(.tap)
@@ -128,7 +126,7 @@ public final class KitchenView: MatchPart {
     private func touch(_ p: Place, _ on: Bool) {
         switch p {
         case .crate(let f):
-            larder.press(f, on); chain.touch()
+            larder.press(f, on)
             // the crane is still busy: this one is next
             if on, table.kitchen.waiting?.food == f { voice.play("hold", 0.6, at: p) }
         case .spot(let i): reminder.touch(); if on, table.kitchen.spots[i] == nil { voice.play("pick_2", 0.3, rate: 1.35, at: p) }
@@ -161,10 +159,9 @@ public final class KitchenView: MatchPart {
         guard let d = chain.land() else { return }
         voice.play("fill_\(d)", 0.75, vary: 0, at: .board); burger.bounce(0.7 + 0.4 * Double(d))
     }
-    /// It hangs ready before the beef comes: clever, if it is the layer that lies on the beef. Everything else has to wait because something is missing.
+    /// The layer that lies on the beef hangs ready before the beef comes: clever. The hook wags its tail, and the note says what is missing.
     private func waits() {
-        let k = table.kitchen, isClever = k.load.map { $0.food == Chain.above(k) } ?? false; if isClever { crane.wag(); voice.play("pick_2", 0.4, rate: 1.4, at: .hook) }
-        table.fx.note(table.say(isClever ? Say.Joke.waits : Say.Match.beef), at: over(crane.point, 118, plan.crane.unit))
+        crane.wag(); voice.play("pick_2", 0.4, rate: 1.4, at: .hook); table.fx.note(table.say(Say.Match.beef), at: over(crane.point, 118, plan.crane.unit))
     }
     /// The bottle has done its work and goes back to the shelf.
     private func sauced(_ i: Int, _ f: Food, isFull: Bool) {
@@ -219,12 +216,12 @@ public final class KitchenView: MatchPart {
         else if let (n, at) = crane.drop() { if f.isSauce { back(f, n, from: at) } else { away(n, at) } }
     }
     private func serve(_ s: Kitchen.Served) {
-        burgers += 1; flying?.isHidden = true; flying = nil; tosses = [:]; chain.stop()
+        table.fx.hushNotes(); burgers += 1; flying?.isHidden = true; flying = nil; tosses = [:]; chain.stop()
         grade = s.grade; superbs = s.grade == .superb ? superbs + 1 : 0; voice.begin(streak: superbs); if s.grade != .oops, table.ducks.me > 0 { crane.cheer(); voice.play(oneOf: 2, "duck", 0.35, at: .hook) }
         if superbs > 1 { voice.play("streak_\(min(3, superbs - 2))", 0.8, vary: 0, at: .bell) }
         if superbs == 3 { voice.play("flame", at: .spot(0)) }; griddle.isBlue = superbs > 2
         bell.ring(); voice.play("bell", rate: pow(2, [0, 0, 3, 5, 7, 10][min(5, superbs)] / 12), vary: 0.004, at: .bell); voice.feel(.bell)
-        burger.serve(s.layers, mess: min(1, Double(s.neatness + s.mistakes) / 40))
+        burger.serve(s.layers, mess: min(1, Double(s.neatness + s.mistakes) / 40)); burger.isGold = false        // the board that comes next is of wood, even while a finger still lies on the bell
     }
     /// The clock has run out: my burger jumps into the mouth of the wave as it is, by itself. What hung on the hook falls beside the board, the patties stay on the cold iron. No word, no mark: nobody knows yet what it was good for.
     private func bite(_ layers: [Kitchen.Layer]) {
@@ -234,12 +231,15 @@ public final class KitchenView: MatchPart {
         }
         burger.serve(layers, mess: 0.15, isLast: true)
     }
-    /// The golden order is here, for both of us at the same moment: what I had begun sinks out of the picture and comes back afterwards. What hung on the hook goes home.
+    /// The golden order is here, for both of us at the same moment: what I had begun slides aside, waits in sight and comes back afterwards. What hung on the hook goes home.
     private func park() {
         burgers += 1; flying?.isHidden = true; flying = nil; tosses = tosses.filter(\.value.toTray); chain.stop()
         if table.kitchen.load == nil, let f = crane.food, let (n, at) = crane.drop() { back(f, n, from: at) }
-        burger.isGold = true; burger.sink(); voice.play("plate", 0.6, rate: 0.7, at: .board)
+        burger.stepAside(table.kitchen.parked?.layers ?? []); burger.isGold = true; voice.play("plate", 0.6, rate: 0.7, at: .board); if burger.aside.isWaiting { slide() }
     }
+    private func takeBack() { burger.takeBack(); slide() }
+    /// Paper on wood.
+    private func slide() { voice.play("ui_whoosh", 0.3, rate: 1.15, at: .board) }
     /// The next board is a golden one, or the other one was faster and mine turns into wood again.
     private func gild(_ on: Bool) {
         guard burger.isGold != on else { return }
@@ -264,6 +264,8 @@ public final class KitchenView: MatchPart {
                 parcels.land(); voice.play("plate", 0.6, rate: 0.85, at: .bell); voice.feel(.soft)
             }
         case .board: voice.play("plate", 0.7, at: .board); if burger.isGold { shimmer() }
+        case .aside: voice.play("drop_soft", 0.45, rate: 1.3, at: .board)
+        case .home: voice.play("drop_soft", 0.7, at: .board); voice.feel(.soft)
         case .yolk(let p): voice.play("drop_wet", 0.6, rate: 1.25, at: .board); table.fx.burst(.drops(.egg), at: p, power: 0.7, inFront: true)
         }
     }

@@ -11,7 +11,9 @@ import SwiftUI
 /// What really leaves the engine, written down with the time on it.
 nonisolated final class Ear: @unchecked Sendable {
     private let lock = NSLock(); private var parts: [(time: Double, left: [Float], right: [Float])] = []
+    var engine: AVAudioEngine?
     func listen(to e: AVAudioEngine) {
+        engine = e
         var b = mach_timebase_info_data_t(); mach_timebase_info(&b); let tick = Double(b.numer) / Double(b.denom) / 1e9
         e.mainMixerNode.installTap(onBus: 0, bufferSize: 4096, format: AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)) { @Sendable [self] buffer, when in
             guard let d = buffer.floatChannelData else { return }; let n = Int(buffer.frameLength)
@@ -39,6 +41,16 @@ struct SoundTest {
     static func timed(_ name: String, _ g: () -> Void) { let t = CACurrentMediaTime(); g(); let d = (CACurrentMediaTime() - t) * 1000; if let i = costs.firstIndex(where: { $0.name == name }) { costs[i].all.append(d) } else { costs.append((name, [d])) } }
     static func music(_ b: SoundBox, _ n: String?, _ fade: Double, _ then: String? = nil, _ at: Double? = nil) { timed("music()") { b.music(n.map { "music_" + $0 }, fade: fade, then: then.map { "music_" + $0 }, at: at) } }
 
+    /// The ear goes to the engine that is there now, on the queue that owns it.
+    static func hear(_ ear: Ear, _ box: SoundBox) async { let l = box.speaker; await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in l.queue.async { if let e = l.engine, e !== ear.engine { ear.listen(to: e) }; c.resume() } } }
+    /// What the system says to everybody who listens; on paper nobody passes it on.
+    static func tell(_ box: SoundBox, _ name: Notification.Name, _ info: [AnyHashable: Any]? = nil) {
+        #if canImport(SwiftUI)
+        NotificationCenter.default.post(name: name, object: nil, userInfo: info)
+        #else
+        if name == .AVAudioEngineConfigurationChange { box.restart() } else { box.interrupted(Notification(name: name, userInfo: info)) }
+        #endif
+    }
     static var tapes: [String: Mixer.Tape] = [:]
     /// Compares what left the engine with the file: is second `t` of the clock the place it should be, how loud, how like? `zero` = its first note by the clock.
     static func check(_ ear: Ear, _ what: String, _ name: String, _ t: Double, zero: Double, level: Double) {
@@ -69,8 +81,7 @@ struct SoundTest {
         let s = AVAudioSession.sharedInstance()
         say("all \(box.sounds.count) names, \(box.sounds.values.reduce(0) { $0 + $1.count }) takes read after \(f(t1 - t0)) s, loudspeaker asks after \(f(CACurrentMediaTime() - t0)) s; hardware \(s.sampleRate) Hz, buffer \(f(s.ioBufferDuration * 1000, 1)) ms, way out \(f(s.outputLatency * 1000, 1)) ms; other sound wants ours silent: \(s.secondaryAudioShouldBeSilencedHint)")
         #endif
-        guard let e = box.speaker.engine else { return say("NO ENGINE") }
-        let ear = Ear(); ear.listen(to: e); await wait(0.6)
+        let ear = Ear(); await hear(ear, box); await wait(0.6); if ear.engine == nil { return say("NO ENGINE") }
         var ahead: [Double] = []; for _ in 0 ..< 100 { ahead.append((box.mixer.heard - CACurrentMediaTime()) * 1000); await wait(0.004) }; ahead.sort(); say("the engine asks \(f(ahead[50], 1)) ms before the sound is due (\(f(ahead[2], 1)) to \(f(ahead[97], 1)))")
 
         // the bell
@@ -96,8 +107,27 @@ struct SoundTest {
         // the app goes away for two seconds
         t = CACurrentMediaTime(); timed("active()") { box.active(false) }; await wait(2); say("away: \(loud(ear.line(t + 0.5, t + 1.9)))"); let back = CACurrentMediaTime(); timed("active()") { box.active(true) }; await wait(2)
         let again = ear.line(back, back + 1.9).firstIndex { abs($0) > 1e-5 } ?? -1; check(ear, "back after two seconds", "music_match", back + 1.2, zero: zero, level: 0.55); say("first sound \(f(Double(again) / 48, 0)) ms after coming back")
-        // another loudspeaker: a new engine
-        t = CACurrentMediaTime(); NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: e); await wait(1.5); if let n = box.speaker.engine { say("a new engine: \(n !== e), running \(n.isRunning), last asked \(f((CACurrentMediaTime() - box.mixer.heard) * 1000, 0)) ms ago"); ear.listen(to: n) }
+        // another loudspeaker, six times, some of them in quick succession. Only the queue of the loudspeaker touches the engine, as in the game
+        func state() -> String { let o = box.speaker.orders.withLock { ($0.open, $0.runs) }; return "asked \(f((CACurrentMediaTime() - box.mixer.heard) * 1000, 0)) ms ago, orders open \(o.0), runs \(o.1)" }
+        for (k, pause) in [2.5, 2.5, 0.4, 0.15, 0.6, 3.5].enumerated() { tell(box, .AVAudioEngineConfigurationChange); await wait(pause); say("another loudspeaker \(k): \(state())") }
+        await hear(ear, box); await wait(0.5)
+        // away and back, another loudspeaker, a call that begins and ends, in any order; then all must be right again
+        for round in 0 ..< 2 {
+            for k in 0 ..< 21 {
+                switch (k * 5 + round * 3) % 7 {
+                case 0: box.active(false)
+                case 1, 4: box.active(true)
+                case 2: tell(box, AVAudioSession.interruptionNotification, [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+                case 3: tell(box, AVAudioSession.interruptionNotification, [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue])
+                default: tell(box, .AVAudioEngineConfigurationChange)
+                }
+                box.play("throw", volume: 0.2, rate: 1, pan: 0); await wait([0.05, 0.3, 0.12, 0.5, 0.2, 0.35, 0.8][(k + round) % 7])
+            }
+            box.active(true); let calm = CACurrentMediaTime(); var back = -1.0
+            while CACurrentMediaTime() - calm < 6 { box.play("throw", volume: 0.2, rate: 1, pan: 0); if back < 0, CACurrentMediaTime() - box.mixer.heard < 0.1 { back = CACurrentMediaTime() - calm }; await wait(0.1) }
+            await hear(ear, box); t = CACurrentMediaTime(); music(box, round == 0 ? "room" : "match", 0.1, round == 0 ? nil : "rush", 20); await wait(1.4)
+            say("after everything at once \(round): the loudspeaker asks \(f(back, 2)) s later; \(state())"); check(ear, "after everything at once \(round)", round == 0 ? "music_room" : "music_match", t + 0.8, zero: t - 20, level: round == 0 ? 0.58 : 0.55)
+        }
 
         // the effects: a full match, 33 sounds a second and a loop that changes with every picture
         music(box, nil, 0.05); await wait(0.6); ear.forget(); await wait(0.3); t = CACurrentMediaTime(); box.play("horn", volume: 0.5, rate: 1, pan: 0); await wait(0.5); let q = ear.line(t, t + 0.4), r = ear.line(t, t + 0.4, right: true), at = q.firstIndex { abs($0) > 1e-4 } ?? -1

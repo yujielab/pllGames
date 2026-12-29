@@ -34,7 +34,7 @@ final class Backfire {
         } else {
             // off his head it bounces, turning, and down it goes
             let q = t - f, k = CGFloat(to), away: CGFloat = start.x < goal.x ? -1 : 1
-            if isWave { swim(1, k); thing.yScale *= CGFloat(max(0.01, 1 - Ease.ramp(q, 0, 0.3))) } else {
+            if isWave { swim(1, k, sinks: Ease.ramp(q, 0, 0.3)) } else {
                 thing.position = CGPoint(x: goal.x + away * 420 * k * CGFloat(q), y: goal.y + (760 * CGFloat(q) - 2300 * CGFloat(q * q)) * k); thing.zRotation += away * -7 * CGFloat(dt * s.swing)
             }
             thing.alpha = CGFloat(1 - Ease.ramp(q, isWave ? 0.15 : 0.3, 0.5)); isOver = q > 0.5
@@ -42,9 +42,9 @@ final class Backfire {
         face?.ride(thing, curled: false, at: goal, .hurt, dt, calm: s.isCalm)
     }
     /// The small roller, the part `p` of its way over the water.
-    private func swim(_ p: Double, _ size: CGFloat) {
+    private func swim(_ p: Double, _ size: CGFloat, sinks: Double = 0) {
         let x = Ease.mix(Double(start.x), Double(shore.x), p), y = Ease.mix(Double(start.y), Double(shore.y), p)
-        s.stand(thing, x: CGFloat(x), top: CGFloat(y) + size * Scenery.crest, wide: size)
+        s.stand(thing, x: CGFloat(x), top: s.edge + (CGFloat(y) + size * Scenery.crest - s.edge) * CGFloat(1 - sinks), wide: size)
     }
     private func hit() {
         let isFar = victim == .rival, power: CGFloat = isFar ? 0.55 : 0.9

@@ -19,6 +19,7 @@ final class Sandbox: Course {
     }
     func served(_ s: Kitchen.Served) {
         table.serves.me += 1; table.tide = min(1, table.tide + 0.08); match.say(.pushed(by: .me, quality: s.quality, amount: 0.08, golden: false))
+        if let o = table.kitchen.parked?.order, table.kitchen.unpark() { table.golden = nil; return match.say(.order(o, golden: false)) }
         table.number += 1; next()
     }
     func send(_ i: Int) -> Kitchen.Refusal? {

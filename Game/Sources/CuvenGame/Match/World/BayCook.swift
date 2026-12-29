@@ -91,9 +91,10 @@ final class BayCook {
         case .fumes where isWet: rage(dt); isSoaked = true
         case .fumes: if loop(chef.fist, 9, dt) { stretch.velocity += 1.2 }
         case .loses:
-            // down behind the sill in shame, and before the curtain falls his eyes come up again
+            // down behind the sill in shame, and before the curtain falls his eyes come up again. In the water small and tall ones all look out equally far.
             blinks(dt); let isUp = since > 0.4; show(!isUp ? looks.ouch : isWet ? looks.soaked[1] : blink < 0 ? chef.blink : looks.cook[0]); isSoaked = isWet && isUp
-            slide = 0.96 * Ease.into(Ease.ramp(since, 0.06, 0.3)) - 0.64 * Ease.back(Ease.ramp(since, 0.46, 0.76), 1.3); turn = 0
+            let rest = isSoaked ? shown.mark("crown").map { Double(($0.y - 157) / shown.height) } ?? 0.32 : 0.32
+            slide = 0.96 * Ease.into(Ease.ramp(since, 0.06, 0.3)) - (0.96 - rest) * Ease.back(Ease.ramp(since, 0.46, 0.76), 1.3); turn = 0
         case .stares: blinks(dt); show(blink < 0 ? chef.blink : looks.cook[0]); lean.goal = looks.looksRight ? -0.04 : 0.04
         }
         // the soaked pictures bring their own water, for all others it is laid over him

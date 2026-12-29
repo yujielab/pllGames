@@ -3,7 +3,8 @@ import CuvenCore
 /// Adds up what my burgers of one match have lost, and knows the one thing that would help most. Only in practice: nobody wants to be taught in front of a friend.
 struct Coach {
     private enum Fault: CaseIterable { case late, early, crooked, sauce, wrong, meat }
-    private static let harder = Phrase("没得挑！敢不敢来更难的？", "Nothing to fix. Ready for a harder one?"), perfect = Phrase("没得挑！", "Nothing to fix!")
+    private static let harder = Phrase("没得挑！敢不敢来更难的？", "Nothing to fix. Ready for a harder one?"), perfect = Phrase("没得挑！", "Nothing to fix!"),
+                       slow = Phrase("味道没毛病！下次边叠边煎。", "No mistakes! Fry while you build.")
 
     private var lost: [Fault: Double] = [:], burgers = 0
     /// Seconds in which the next row was a patty and none was ready.
@@ -18,12 +19,12 @@ struct Coach {
     }
     mutating func watch(_ k: Kitchen, _ dt: Double) { if k.wanted == .patty, k.tray.isEmpty, k.load == nil { waited += dt } }
 
-    /// `told` = what I have heard after the last matches, the newest at the end: nobody hears the same thing three times in a row, then comes the second worst.
-    func advice(after told: [Phrase], isHard: Bool) -> Phrase? {
+    /// `told` = what I have heard after the last matches, the newest at the end: nobody hears the same thing three times in a row, then comes the second worst. Whoever has lost without a mistake was too slow.
+    func advice(after told: [Phrase], isHard: Bool, hasLost: Bool) -> Phrase? {
         guard burgers > 0 else { return nil }
         var all = lost; if waited > 15 { all[.meat] = waited / 4 }
         let list = Fault.allCases.filter { all[$0, default: 0] >= 3 }.sorted { all[$0]! > all[$1]! }.map(words)
-        return list.first { told.suffix(2) != [$0, $0] } ?? list.first ?? (isHard ? Self.perfect : Self.harder)
+        return list.first { told.suffix(2) != [$0, $0] } ?? list.first ?? (hasLost ? Self.slow : isHard ? Self.perfect : Self.harder)
     }
     private func words(_ f: Fault) -> Phrase {
         switch f {

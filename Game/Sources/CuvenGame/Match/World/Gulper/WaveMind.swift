@@ -6,6 +6,8 @@ final class WaveMind {
     struct View {
         /// The point between its eyes, and its scale.
         var eyes = CGPoint.zero, scale: CGFloat = 1
+        /// Left and right edge of the window as the camera shows it, 20 points inside.
+        var sides = -9999.0 ... 9999
         /// The water as the picture shows it.
         var tide = 0.0, isHighTide = false, isCalm = false
         /// How far the burger on my board and the one on his are finished, 0 ... 1, and where mine lies.
@@ -80,7 +82,7 @@ final class WaveMind {
         }
         if !isWaiting { isWaiting = true; body.face(-v.toRival) }
         let k = v.scale, foot = CGPoint(x: v.eyes.x + 18 * body.heading * k, y: v.eyes.y - 225 * k), breath = v.isCalm ? 0 : sin(2 * .pi * v.clock)
-        count.show(dt, left: -v.clock, nose: CGPoint(x: foot.x + 76 * body.heading * k, y: foot.y + 158 * k), side: body.heading, isCalm: v.isCalm)
+        count.show(dt, left: -v.clock, nose: CGPoint(x: foot.x + 76 * body.heading * k, y: foot.y + 158 * k), side: body.heading, size: min(1, 1.5 * k), sides: v.sides, isCalm: v.isCalm)
         snores -= dt; if snores <= 0, !v.isAgain, v.clock > -3.7, v.clock < -1 { snores = 1.95; acting.play("snore", 0.55) }
         // the gull flies by with a burger: it smells that in its sleep
         if v.clock > -2.7, v.clock - dt <= -2.7 { body.sniffs(); acting.play("sniff", 0.5) }

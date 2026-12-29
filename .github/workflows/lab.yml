@@ -2,7 +2,7 @@ name: Lab
 # Questions that only a Mac can answer. Runs when the questions change.
 on:
   push:
-    paths: ['.github/lab.sh', '.github/film.swift', '.github/workflows/lab.yml', 'AppUITests/**']
+    paths: ['.github/lab.sh', '.github/film.swift', '.github/click.swift', '.github/workflows/lab.yml', 'AppUITests/**']
 # The newest push counts: an older run that is still busy gives its Mac back.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -15,7 +15,7 @@ jobs:
   # The app and its tests, once for all questions that use them.
   build:
     runs-on: xcode-27
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - run: .github/lab.sh build
@@ -25,11 +25,11 @@ jobs:
     name: ${{ matrix.question }}
     needs: build
     runs-on: xcode-27
-    timeout-minutes: 18
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        question: [friends, flow, flow17e]   # film: a match on the folding phone as a film, when somebody wants to see it
+        question: [friends, flow, flow17e, smooth, click]   # film: a match on the folding phone as a film, when somebody wants to see it
     steps:
       - uses: actions/checkout@v5
         with: { sparse-checkout: .github }
@@ -40,15 +40,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'lab-${{ matrix.question }}', path: lab }
-  # Questions that build something of their own.
+  # Questions that build something of their own. They are answered, so they only run again when the message of the commit says "lab alone".
   alone:
     name: ${{ matrix.question }}
+    if: contains(github.event.head_commit.message, 'lab alone')
     runs-on: xcode-27
-    timeout-minutes: 18
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        question: [sound, release]
+        question: [sound]   # release: is the finished game clean, how large is it, whom does it talk to (the workflow IPA builds it anyway)
     steps:
       - uses: actions/checkout@v5
       - run: .github/lab.sh ${{ matrix.question }}

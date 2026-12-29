@@ -8,6 +8,7 @@
   "result_time": [["do", "result time none"], ["wait", "5"]],
   "result_gaveup": [["do", "result gaveup"], ["wait", "5"]],
   "result_lose": [["do", "result lose"], ["wait", "6"]],
+  "result_boast": [["do", "result lose none wins:42"], ["wait", "3"]],
   "result_ducks": [["do", "result lose ducks none"], ["wait", "3.3"]],
   "result_ducks_new": [["do", "result lose ducks none hint"], ["wait", "4.8"]],
   "result_ducks_new_his": [["do", "result win ducks none hint"], ["wait", "4.8"]],

@@ -28,8 +28,8 @@ extension World {
         if table.pile?.on == .rival || table.matchNumber % 3 == 1 { openAsUsual() } else if table.matchNumber % 3 == 0 { hatsOff() }
     }
 
-    /// Where he comes down, right of the big wave. Without camera moves my counter is still there, and he must stay above it.
-    private func lands(_ x: CGFloat) -> CGPoint { CGPoint(x: (table.isCalm ? 262 : x) * (frame.isMirrored ? -1 : 1), y: table.isCalm ? -4 : -112) }
+    /// Where he comes down, right of the big wave. Without camera moves my counter is still there, and he must stay above it; upright the near water stands higher in the picture.
+    private func lands(_ x: CGFloat) -> CGPoint { CGPoint(x: (table.isCalm ? 262 : x) * (frame.isMirrored ? -1 : 1), y: table.isCalm ? -4 : frame.half.height > frame.half.width ? -46 : -112) }
     /// Only his hat comes back, and it is quiet for a moment.
     private func hatsOff() {
         let side: CGFloat = frame.isMirrored ? -1 : 1, at = lands(340), hat = table.rival.endHat.node()
@@ -61,7 +61,9 @@ extension World {
     }
     /// The sign of his shop on its string. Origin = the collar of whoever wears it.
     private func sign() -> SKNode {
-        let n = Sprite.gulletSign.node(scale: 1.1), m = Sprite.gulletSign.mark("text") ?? Mark(2, -88, 4, 150), w = Lettering(table.say(Say.Curtain.open), size: 42, color: Palette.hex(0x74300A), maxWidth: 118).node
+        let n = Sprite.gulletSign.node(scale: 1.1), m = Sprite.gulletSign.mark("text") ?? Mark(2, -88, 4, 150), words = table.say(Say.Curtain.open).split(separator: " ").map(String.init), isLong = words.count > 1
+        // three words stand on two lines, or nobody could read them on a phone
+        let w = Lettering(isLong ? words.dropLast().joined(separator: " ") + "\n" + words[words.count - 1] : words.joined(), size: isLong ? 27 : 42, color: Palette.hex(0x74300A), maxWidth: 118).node
         // the seaweed hangs over the left end of the board
         w.position = CGPoint(x: m.x + 17, y: m.y + 1); w.zRotation = m.angle; w.zPosition = 0.1; n.addChild(w); return n
     }
@@ -96,6 +98,7 @@ extension World {
     func timeUp(_ winner: Side?) {
         timeIsUp(); if isShut { shop.shut(false) }
         let (loser, other) = winner == .rival ? (me, him) : (him, me), drop = winner.map { $0 == .me ? CGPoint(x: frame.isMirrored ? 50 : -50, y: -60) : CGPoint(x: me.x, y: me.y - 90) }
+        if winner == .me, !table.isCalm { let p = WavePath(table.window, table.layout), x = -p.toRival * p.at(water.value).x; beside = p.toRival * max(0, x - 400) }
         rig?.fall = table.falls; sea.wave.judge(looks: [loser, other], drop: drop, scale: winner == .me ? 1.5 : 2.1, after: table.falls) { [self] in decided(winner) }
     }
     private func decided(_ winner: Side?) {

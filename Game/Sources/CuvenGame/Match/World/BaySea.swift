@@ -7,7 +7,7 @@ final class BaySea {
     /// Below the painted water there is only colour, for windows that are taller than all of it.
     let deep = SKSpriteNode(color: Palette.hex(0x2389A6), size: CGSize(width: 2650, height: 700)), ripples = Sprite.seaBack.node(), swell = Sprite.seaFront.node(), buoy = Sprite.buoy.node(scale: 0.8, z: 1), glints = Glints(count: 9, over: CGRect(x: -900, y: -84, width: 1800, height: 140))
     /// The sea before my counter goes on towards us, each row of crests nearer and larger than the last. One sees it when the camera is high or my kitchen has left the picture.
-    private let rows = [(top: -548, size: 1.3), (top: -690, size: 1.7), (top: -872, size: 2.2)].enumerated().map { i, r in (node: Sprite.seaFront.node(z: 0.1 * CGFloat(i + 1)), top: CGFloat(r.top), size: CGFloat(r.size)) }
+    private let rows = [(top: -548, size: 1.3), (top: -690, size: 1.7), (top: -872, size: 2.2), (top: -1125, size: 2.8)].enumerated().map { i, r in (node: Sprite.seaFront.node(z: 0.1 * CGFloat(i + 1)), top: CGFloat(r.top), size: CGFloat(r.size)) }
     private var foam: [Foam] = [], surges = (0 ..< 3).map { _ in Surge() }
     /// The water in front of my counter runs out of the picture, 0...1: the big wave comes for me. How much higher than usual the sea stands on both sides.
     var ebb = 0.0, rise = 0.0

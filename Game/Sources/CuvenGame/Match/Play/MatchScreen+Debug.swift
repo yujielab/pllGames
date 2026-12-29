@@ -25,7 +25,7 @@ extension MatchScreen {
         case "rivalorder": table.rivalOrder = w.count > 1 ? Order(w[1]) : nil; table.pose.b = Int(number(2))
         case "order":
             guard let o = w.last.flatMap(Order.init) else { return }
-            let isGold = w.contains("golden"); if isGold { table.golden = (o, true) }
+            let isGold = w.contains("golden"); if isGold { table.golden = (o, true); table.kitchen.park() }
             table.kitchen.begin(o); say(.order(o, golden: isGold))
         case "lay":
             if w.contains("wrong") { lay(Food.crates.first { $0 != table.kitchen.wanted && !$0.isSauce }) } else { for _ in 0 ..< max(1, Int(number(1))) { lay(table.kitchen.wanted) } }

@@ -16,6 +16,8 @@
   "room_lesson": [["do", "room lesson2"], ["wait", "6"]],
   "room_stepped_out": [["do", "room alone"], ["wait", "1"], ["do", "room both"], ["wait", "3"], ["do", "room away"], ["wait", "1"]],
   "room_away": [["do", "room alone"], ["wait", "1"], ["do", "room both"], ["wait", "3"], ["do", "room away"], ["wait", "5"]],
+  "room_readyaway": [["do", "room both"], ["wait", "3"], ["do", "room ready"], ["wait", "1"], ["do", "room readyaway"], ["wait", "5"]],
+  "room_atresult": [["do", "room atresult"], ["wait", "4"]],
   "room_offlinefriend": [["do", "room alone"], ["wait", "1"], ["do", "room both"], ["wait", "3"], ["do", "room offlinefriend"], ["wait", "5"]],
   "room_unknown": [["do", "room unknown"], ["wait", "3"]],
   "room_left": [["do", "room alone"], ["wait", "1"], ["do", "room both"], ["wait", "3"], ["do", "room alone"], ["wait", "1.2"]],

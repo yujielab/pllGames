@@ -80,7 +80,7 @@ public final class Flow {
     func grow(_ p: PracticeRoom) { profile.steps[p.skill.rawValue] = p.step; if p.isOutgrown { profile.waving = p.skill.next?.rawValue } }
     /// While the friend is on his way: plays the computer until he comes. Newcomers learn first.
     public func warmUp() { if profile.hasLearnt || profile.hasPlayed { practise(.normal) } else { lesson() } }
-    func advise(_ c: Coach) { advice = practice.flatMap { c.advice(after: told, isHard: $0.skill == .hard) }; if let advice { told = told.suffix(1) + [advice] } }
+    func advise(_ c: Coach, hasLost: Bool) { advice = practice.flatMap { c.advice(after: told, isHard: $0.skill == .hard, hasLost: hasLost) }; if let advice { told = told.suffix(1) + [advice] } }
     func endPractice() { practice?.end(); practice = nil; if isLearning { isLearning = false; client?.learn(false) } }
 
     // MARK: The room with my friend

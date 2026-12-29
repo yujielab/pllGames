@@ -5,8 +5,9 @@ import SpriteKit
 final class BayShop {
     let node = SKNode()
     let cook: BayCook, shutter = BayShutter(), spray = Splashes()
-    /// His own burger in his face.
-    let splat = Splat()
+    /// His own burger in his face. What flies off when the house breaks, and one hears it crack.
+    let splat = Splat(), bits = Splinters()
+    final var cracks: () -> Void = {}
     /// The burger he is building, and his lucky ducks on the other half of the sill.
     let sill = BaySill(), ducks = BayDucks()
     /// All painted pictures of the house: they take their colour from the light on the pier.
@@ -17,12 +18,15 @@ final class BayShop {
     private let smoke = Chimney()
     /// Seconds since the water fell below the picture that is shown. The sea remembers: it comes at once and goes late. But when it is on my side of the bay he is soon dry.
     private var ebb = 0.0
+    /// The next picture comes when the splash stands highest: how long that still takes, and which one it is.
+    private var next: (after: Double, stage: Int)?, isCalm = false
+    /// How far the next picture has come over the old one, in the calm version.
     private var change = 1.0, time = 0.0, afloat = Spring(0, frequency: 0.6, damping: 0.8), bob = Spring(0, frequency: 1.25, damping: 0.2), lean = Spring(0, frequency: 0.95, damping: 0.18), depth = Spring(0, frequency: 0.7, damping: 0.6)
     /// It lies in the mouth of the big wave.
     private var isCaught = false
 
     init(_ c: Chef) {
-        cook = BayCook(c); node.addChild(smoke.node); node.addChild(hull); node.addChild(spray.node); smoke.node.zPosition = -1; spray.node.zPosition = 6
+        cook = BayCook(c); node.addChild(smoke.node); node.addChild(hull); node.addChild(spray.node); node.addChild(bits.node); smoke.node.zPosition = -1; spray.node.zPosition = 6; bits.node.zPosition = 6.5
         for n in houses + ledges { hull.addChild(n) }; for n in [houses[1], ledges[1]] { n.isHidden = true }
         cook.node.zPosition = 1; hull.addChild(cook.node); splat.node.zPosition = 1.5; hull.addChild(splat.node); shutter.node.zPosition = 2; hull.addChild(shutter.node); sill.node.zPosition = 3.5; hull.addChild(sill.node); ducks.node.zPosition = 3.4; hull.addChild(ducks.node); cook.spill.zPosition = 4; hull.addChild(cook.spill); shutter.dress(.shop[0])
     }
@@ -36,8 +40,13 @@ final class BayShop {
     func splash(_ x: CGFloat, scale: CGFloat, after d: Double = 0) { spray.play(at: CGPoint(x: x * 290, y: Self.surface[stage] - 36), scale: scale, after: d) }
     /// The mouth of the big wave comes up round it and lifts the wreck out of the water.
     func scoop() { isCaught = true; shutter.close(false); cook.isDucked = false; wear(.shopWreck, nil); bob.value = -34; bob.velocity = 420 }
-    /// The last water comes at once: from one frame to the next it lies there up to its roof, or stands dry. Whoever calls this hides the change behind a splash.
-    func settle(isWreck: Bool) { let s = isWreck ? 4 : 0; if s != stage { stage = s; ebb = 0; wear(.shop[s], .shopLedge[s]) } }
+    /// The last water comes at once: it lies there up to its roof, or stands dry. Whoever calls this hides the change behind a splash.
+    func settle(isWreck: Bool) { let s = isWreck ? 4 : 0; if s != stage { breaks(to: s) } }
+    /// From one frame to the next: a jolt and not a fade. When the water takes a part of the house with it, wood cracks and bits of it fly.
+    private func breaks(to s: Int) {
+        let isUp = s > stage; stage = s; next = nil; ebb = 0; wear(.shop[s], .shopLedge[s]); guard isUp, s > 1 else { return }
+        cracks(); if !isCalm { hit(1.4); bits.fly() }
+    }
     private func wear(_ house: Sprite, _ ledge: Sprite?) {
         change = 1; for n in houses { n.show(house); n.alpha = 1 }; for n in ledges { if let l = ledge { n.show(l) }; n.alpha = 1 }; ledges[0].isHidden = ledge == nil; houses[1].isHidden = true; ledges[1].isHidden = true; shutter.dress(house)
     }
@@ -50,7 +59,7 @@ final class BayShop {
     private static let surface: [CGFloat] = [-70, -31, -13, 19, 42]
 
     func update(_ dt: Double, tide: Double, heave: Double, act: Act, isCalm: Bool) {
-        time += dt; if !isCaught { flow(dt, tide, isCalm) }
+        time += dt; self.isCalm = isCalm; if !isCaught { flow(dt, tide) }; bits.update(dt)
         let low = stage == 0 ? 0 : Self.steps[stage - 1], high = stage == 4 ? 1 : Self.steps[stage]
         afloat.goal = [0, 0.18, 0.55, 0.85, 1][stage]; depth.goal = stage < 2 ? 0 : 9 * Ease.ramp(tide, low, high); let f = afloat.step(dt) * heave, d = depth.step(dt)
         let rock = isCalm ? 0 : f * (3.4 * sin(time * 1.45) + 1.8 * sin(time * 2.7 + 1)) + bob.step(dt), turn = isCalm ? 0 : f * 0.013 * sin(time * 0.95 + 0.6) + 0.03 * lean.step(dt)
@@ -66,21 +75,22 @@ final class BayShop {
 
     // MARK: Rising water
 
-    private func flow(_ dt: Double, _ tide: Double, _ isCalm: Bool) {
+    private func flow(_ dt: Double, _ tide: Double) {
+        if let n = next { next?.after -= dt; if n.after <= dt { breaks(to: n.stage) }; return }
         let up = Self.steps.count { tide > $0 + 0.025 }, down = Self.steps.count { tide > $0 - 0.025 }
         if change >= 1 {
-            let next = max(up, min(down, stage)); ebb = next < stage ? ebb + dt : 0
-            if next > stage { turn(to: stage + 1, isCalm) } else if ebb > (tide < -0.12 ? 0.9 : 8) { ebb = 0; turn(to: stage - 1, isCalm) }
+            let goal = max(up, min(down, stage)); ebb = goal < stage ? ebb + dt : 0
+            if goal > stage { turn(to: stage + 1) } else if ebb > (tide < -0.12 ? 0.9 : 8) { ebb = 0; turn(to: stage - 1) }
         }
         guard change < 1 else { return }
-        // quickly, under the splashes: the new picture comes over the old one, then the old one goes, so that the sky never shines through
-        change = min(1, change + dt / (isCalm ? 0.6 : 0.26)); let a = Ease.ramp(change, 0, 0.55), b = 1 - Ease.ramp(change, 0.5, 1); houses[1].alpha = a; ledges[1].alpha = a; houses[0].alpha = b; ledges[0].alpha = b
+        // the calm version: the new picture comes over the old one, then the old one goes, so that the sky never shines through
+        change = min(1, change + dt / 0.6); let a = Ease.ramp(change, 0, 0.55), b = 1 - Ease.ramp(change, 0.5, 1); houses[1].alpha = a; ledges[1].alpha = a; houses[0].alpha = b; ledges[0].alpha = b
         if change == 1 { houses[0].show(.shop[stage]); ledges[0].show(.shopLedge[stage]); for n in houses + ledges { n.alpha = 1 }; houses[1].isHidden = true; ledges[1].isHidden = true }
     }
-    private func turn(to s: Int, _ isCalm: Bool) {
+    private func turn(to s: Int) {
+        guard isCalm else { next = (0.12, s); hit(1.1); splash(-0.6, scale: 0.6); splash(0.02, scale: 0.66, after: 0.02); splash(0.6, scale: 0.56, after: 0.05); return }
         stage = s; change = 0; houses[1].show(.shop[s]); ledges[1].show(.shopLedge[s]); for n in [houses[1], ledges[1]] { n.isHidden = false; n.alpha = 0 }
-        shutter.dress(.shop[s]); if isCalm { return }
-        hit(1.1); splash(-0.62, scale: 0.46); splash(0.5, scale: 0.4, after: 0.07); if s == 2 { splash(0, scale: 0.42, after: 0.03) }
+        shutter.dress(.shop[s])
     }
 }
 

@@ -19,7 +19,7 @@ final class MidAir {
         init(_ a: any Caper) {
             kind = a.kind; from = a.middle; size = max(0.05, a.size)
             picture = (kind == .gull ? Sprite.gullFly[0] : kind == .ink ? Sprite.inkball : kind == .wave ? Sprite.roller[0] : Sprite.fishTurn[0]).node()
-            for n in [rim, picture, foam] { node.addChild(n) }; rim.isHidden = true; foam.isHidden = true
+            for n in [rim, picture, foam] { node.addChild(n) }; rim.isHidden = true; foam.isHidden = true; if kind == .wave { Scenery.float(picture, 0) }
         }
         /// The turning fish is drawn smaller than the others, the roller a lot larger.
         var scale: CGFloat { kind == .fish ? 1.5 : kind == .wave ? 0.42 : 1 }
@@ -73,7 +73,7 @@ final class MidAir {
             } else if t < Self.part {
                 f.node.position = CGPoint(x: m.x + f.side * 40 * k, y: m.y); f.press(k, Ease.out(Ease.ramp(t, Self.meet, Self.meet + 0.04)))
             } else if t < Self.sea { fall(f, from: away, t - Self.part, k) } else { f.node.position = CGPoint(x: landing(f, m), y: water); f.node.alpha = 1; f.bathe(t - Self.sea, k, calm: false) }
-            if f.kind == .wave { f.node.position.y = s.edge + 14 * u }                                   // a roller stands in the sea and does not fly
+            if f.kind == .wave { f.node.position.y = s.edge + Scenery.foam * f.picture.yScale }           // a roller stands in the sea and does not fly
         }
         isOver = t > (s.isCalm ? 1.3 : Self.end)
     }

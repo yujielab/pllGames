@@ -41,7 +41,7 @@ final class RoomCourse: Course {
     private var sinceFace = 99.0, isTeased = false
     private var result: Wire.Result?, sinceBell = 0.0, sinceEnd = 0.0, isDone = false, isGone = false
     /// How long the wave and the camera play the end; whoever taps when the winner is clear goes straight to the result.
-    private var finale = 4.0
+    private var finale = 5.0
     private static let enough = 2.0
     /// The bell at zero is heard before the verdict, also when the room is quick. Then the wave looks from one to the other for so long before it falls.
     private static let breath = 0.45, weighs = 1.65
@@ -305,10 +305,10 @@ final class RoomCourse: Course {
     private func show(_ r: Wire.Result) { table.tide = mine(r.tide); table.serves = (r.serves[seat], r.serves[1 - seat]) }
     private func finish(_ r: Wire.Result) {
         guard result == nil else { return }
-        result = r; flow.advise(coach); table.defence = nil; table.spot.clear(); table.help = nil; hints?.speech.hush(); hints?.hand.hide(); play(nil); match.stage.retireSheets()
+        result = r; flow.advise(coach, hasLost: r.w >= 0 && side(r.w) == .rival); table.defence = nil; table.spot.clear(); table.help = nil; hints?.speech.hush(); hints?.hand.hide(); play(nil); match.stage.retireSheets()
         switch r.why {
         case .tide where !isDone: show(r); match.say(.knockOut(winner: side(r.w)))
-        case .tide, .time: table.falls = max(Self.weighs, impact + 0.6 - table.clock); secret = table.falls; finale = table.falls + 1.4; match.say(.timeUp(winner: r.w < 0 ? nil : side(r.w)))
+        case .tide, .time: table.falls = max(Self.weighs, impact + 0.6 - table.clock); secret = table.falls; finale = table.falls + 2.5; match.say(.timeUp(winner: r.w < 0 ? nil : side(r.w)))
         case .left: show(r); table.tide = side(r.w) == .me ? 1 : -1; match.say(.knockOut(winner: side(r.w)))                // whoever gives up goes under
         case .away: isGone = true; flow.lostMatch(gone: r.gone, seat: client.me)
         }

@@ -72,7 +72,7 @@ public final class Hud: MatchPart {
         case .order(let o, let gold): tickets.begin(o, gold: gold); if table.clock > 0.1 { play("ticket", 0.8) }; if gold { table.services.feel(.golden) }
         case .missing(let row): tickets.miss(row); missing.show(word(.wordMissingZh, .wordMissingEn), over: CGPoint(x: plan.ticket.midX, y: plan.ticket.maxY), width: plan.ticket.width)
         case .posted: rang = now
-        case .served(let s): rang = now; tickets.serve(); card.show(s, plan: plan, in: table); if lostUntil > now + 0.4 { sign.clear(); lostUntil = -9; after(ServedCard.slip) { $0.tellLost() } }
+        case .served(let s): rang = now; missing.layout(); tickets.serve(); card.show(s, plan: plan, in: table); if lostUntil > now + 0.4 { sign.clear(); lostUntil = -9; after(ServedCard.slip) { $0.tellLost() } }
         case .pushed(let s, let q, let a, _): push(s, q, a)
         case .goldenSoon: goldIsNear()
         case .goldenCalls: goldCalls()
@@ -188,14 +188,15 @@ public final class Hud: MatchPart {
     }
     /// The verdict is in. The wave looks at the one and at the other, and whoever it looks at is frightened; then it falls, now the bar knows it too and makes room for the face of the wave.
     private func verdict(_ w: Side?) {
-        let falls = table.falls; bell.decide(in: falls)
+        // it swallows the last two burgers first, however quickly the room has answered; until it falls the water in the bar stands still
+        let falls = max(0, WaveFinale.gulp - (bell.time ?? 0)) + table.falls; bell.decide(in: falls); held = table.tide
         for (s, from, to) in [(w?.other ?? .me, 1.65, 1.08), (w ?? .rival, 1.08, 0.6)] as [(Side, Double, Double)] { after(falls - from) { $0.feel(s, .panic, .infinity) }; after(falls - to) { $0.feel(s, .calm, .infinity) } }
-        after(falls) { hud in for s in [Side.me, .rival] { hud.cook(s).isWatching = false; if s != w { hud.feel(s, .wet, .infinity); hud.cook(s).hurt(1) } }; if let w { hud.held = w == .me ? 1 : -1 } }
+        after(falls) { hud in for s in [Side.me, .rival] { hud.cook(s).isWatching = false; if s != w { hud.feel(s, .wet, .infinity); hud.cook(s).hurt(1) } }; hud.held = w.map { $0 == .me ? 1 : -1 } }
         if let w { after(falls + 0.35) { $0.feel(w, .happy, .infinity); $0.cook(w).hop() } }
     }
     private func boom(at p: CGPoint) {
         if bell.isKnockOut { play("count_2", 0.8) } else { table.services.feel(.heavy) }; guard !table.isCalm else { return }
-        table.fx.burst(bell.isKnockOut ? .splash : .impact, at: CGPoint(x: p.x, y: p.y - plan.window.height * 0.06), power: 2); if bell.isKnockOut { table.fx.burst(.water, at: p, power: 1.4, inFront: true) }
+        let low = plan.window.height * (bell.isKnockOut ? 0.12 : 0.06); table.fx.burst(bell.isKnockOut ? .splash : .impact, at: CGPoint(x: p.x, y: p.y - low), power: bell.isKnockOut ? 1.2 : 2); if bell.isKnockOut { table.fx.burst(.water, at: CGPoint(x: p.x, y: p.y - low), power: 0.9, inFront: true) }
     }
     private func play(_ s: String, _ volume: Double = 1, rate: Double = 1) { table.services.play(s, volume: volume, rate: rate, pan: 0) }
 

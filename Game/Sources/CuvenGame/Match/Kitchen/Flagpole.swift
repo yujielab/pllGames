@@ -3,18 +3,21 @@ import SpriteKit
 
 /// The clock of one patty: a pennant climbs a pole with a star on its tip. At the star it is time to flip or to take off; after that the cloth is singed.
 /// While the patty is on time the pennant stands exactly where the kitchen says; falling down and fluttering are its own.
+/// It is the most important thing on the iron, so it is large, and the wind blows it over its own patty: the neighbour's stays free.
 /// No meat, no pole: it shoots up out of the iron when the meat has been smashed, and sinks into it when the meat has gone.
 final class Flagpole {
     enum Mood { case rests, climbs, calls, warns }
     let node = SKNode()
+    /// How much larger than drawn; the pole grows less in height, so that the star of the upper row stays below what hangs over the griddle.
+    private static let size = 1.5, high = 1.25
     /// Middle of the star; the collar of the pennant at the foot, and its way up to the star. Art units.
-    static let tip = 96.0
-    private static let foot = 22.0, way = 48.0
+    static let tip = 96 * high
+    private static let foot = 34.0, way = 48.0
     private let pole = Sprite.flagPole.node(), rays = Sprite.flagRays.node(at: CGPoint(x: 0, y: tip), z: 0.05), cloth = Sprite.flagCream[0].node(z: 0.2), warm = Sprite.flagCoral[0].node(z: 0.21), star = Sprite.flagStarOff.node(at: CGPoint(x: 0, y: tip), z: 0.3)
     private var time: Double, drop = Faller(gravity: 900, bounce: 0.3), droop = Spring(-0.5, frequency: 2.6, damping: 0.35), slap = Spring(0, frequency: 5.5, damping: 0.16), bend = Spring(0, frequency: 6, damping: 0.13)
     private var up = Spring(0, frequency: 4.6, damping: 0.42), lit = Spring(0, frequency: 3.6, damping: 0.34), size = Spring(1, frequency: 3.4, damping: 0.4), hasStar = true
 
-    init(seed: Double) { time = seed; for n in [rays, pole, cloth, warm, star] { node.addChild(n) } }
+    init(seed: Double) { time = seed; for n in [rays, pole, cloth, warm, star] { node.addChild(n) }; pole.xScale = Self.size; pole.yScale = Self.high }
 
     /// The star is reached: it lights up, the cloth cracks like a whip, the pole gives.
     func strike() { slap.velocity = 30; bend.velocity = 2.4; lit.velocity = 24 }
@@ -37,11 +40,12 @@ final class Flagpole {
         let i = Int(time * (isLate ? 15 : mood == .rests ? 3.5 : 8)) % 4, near = isLate ? 0 : Ease.ramp(level, 0.78, 0.94)
         cloth.show(isLate ? Sprite.flagLate[i] : Sprite.flagCream[i]); warm.show(Sprite.flagCoral[i]); warm.isHidden = near < 0.01; warm.alpha = near; cloth.isHidden = near > 0.99
         for n in [cloth, warm] {
-            n.position.y = Self.foot + drop.height; n.zRotation = droop.value + slap.value * 0.085; n.xScale = 1 + min(0.2, abs(slap.value) * 0.05); n.yScale = 2 - n.xScale
+            let long = min(0.2, abs(slap.value) * 0.05)
+            n.position.y = Self.foot + drop.height; n.zRotation = -droop.value - slap.value * 0.085; n.xScale = -Self.size * (1 + long); n.yScale = Self.size * (1 - long)
         }
         let g = max(0, lit.value), beat = calm ? 0 : sin(time * 11) * Ease.clamp(g)
-        star.show(g > 0.45 ? .flagStarOn : .flagStarOff); star.isHidden = size.value < 0.03; star.setScale(max(0.01, size.value * (1 + 0.42 * g + 0.06 * beat))); star.zRotation = calm ? 0 : 0.12 * beat + (isLate ? 0.2 : 0)
-        rays.isHidden = g < 0.04 || !hasStar; rays.alpha = Ease.clamp(g * 1.5); rays.setScale(max(0.01, (0.5 + 0.8 * g) * (1 + 0.07 * beat))); rays.zRotation = calm ? 0 : -time * 0.7
+        star.show(g > 0.45 ? .flagStarOn : .flagStarOff); star.isHidden = size.value < 0.03; star.setScale(max(0.01, Self.size * size.value * (1 + 0.3 * g + 0.05 * beat))); star.zRotation = calm ? 0 : 0.12 * beat + (isLate ? 0.2 : 0)
+        rays.isHidden = g < 0.04 || !hasStar; rays.alpha = Ease.clamp(g * 1.5); rays.setScale(max(0.01, Self.size * (0.45 + 0.7 * g) * (1 + 0.06 * beat))); rays.zRotation = calm ? 0 : -time * 0.7
     }
     private func stand(_ dt: Double, _ isUp: Bool, _ calm: Bool) {
         // down it goes faster, and without a second look

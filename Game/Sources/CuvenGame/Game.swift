@@ -48,6 +48,7 @@ public enum Game {
         case "left-handed": stage.flow.profile.isLeftHanded = true; stage.screen?.layout()
         case "twice": stage.flow.profile.tapsTwice = true
         case "ticket": stage.flow.profile.lastRoom = rest.first
+        case "bot" where rest.first == "off": bot = nil
         case "bot": let p = AutoPlayer(stage, skill: Double(rest.first ?? "") ?? 0.8, seed: rest.count > 1 ? Int(rest[1]) ?? 1 : 1); p.play(); bot = p
         case "played": stage.flow.profile.hasPlayed = true; stage.flow.profile.hasLearnt = true
         case "waving": stage.flow.profile.waving = rest.first.flatMap { Int($0) }

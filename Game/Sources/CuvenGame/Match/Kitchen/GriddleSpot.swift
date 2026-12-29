@@ -30,10 +30,10 @@ final class GriddleSpot {
     private static let breathing = 0.9, standing = 0.18
     private var calls = 0, stage: Kitchen.Patty.Stage?, last = -1.0, age = 0.0, ghost: (picture: Sprite, left: Double)?
 
-    /// The pole stands to the right of the meat, in the right column a little nearer, so that the pennant still blows above the steel.
-    init(seed: Double, isRight: Bool) {
+    /// `foot` = where the pole stands, seen from the place.
+    init(seed: Double, foot: CGPoint) {
         time = seed; flag = Flagpole(seed: seed)
-        flag.node.position = CGPoint(x: isRight ? 102 : 116, y: -34); flag.node.zPosition = 5
+        flag.node.position = foot; flag.node.zPosition = 5
         for n in [halo, outline, shadow, meat, crust, fat, steam, fume, flag.node, soul.node] { node.addChild(n) }; halo.isHidden = true; outline.isHidden = true
     }
 

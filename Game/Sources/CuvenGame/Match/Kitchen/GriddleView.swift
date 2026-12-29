@@ -6,6 +6,8 @@ final class GriddleView {
     let node = SKNode()
     /// Middles of the four places on the iron, art units.
     static let places = [CGPoint(x: -128, y: 77), CGPoint(x: 112, y: 79), CGPoint(x: -128, y: -91), CGPoint(x: 114, y: -97)]
+    /// The poles stand to the right of the meat, in the right column a little nearer, so that they are still on the iron; the star of the lower row stays clear of the foot above it.
+    private static let feet = [CGPoint(x: 116, y: -50), CGPoint(x: 96, y: -50), CGPoint(x: 116, y: -56), CGPoint(x: 96, y: -56)]
     let spots: [GriddleSpot]
     /// A patty is ready right now.
     var isCalling: Bool { spots.contains(where: \.isCalling) }
@@ -17,7 +19,7 @@ final class GriddleView {
     private var time = 0.0, sink = Spring(0, frequency: 7, damping: 0.22), flare = Spring(1, frequency: 1.6, damping: 0.8), later: [(spot: Int, left: Double, power: Double)] = []
 
     init() {
-        spots = Self.places.indices.map { GriddleSpot(seed: 0.31 + Double($0) * 0.777, isRight: $0 % 2 == 1) }
+        spots = Self.places.indices.map { GriddleSpot(seed: 0.31 + Double($0) * 0.777, foot: Self.feet[$0]) }
         node.addChild(body); body.addChild(iron); body.addChild(fire)
         for (i, s) in spots.enumerated() {
             s.node.position = Self.places[i]; s.node.zPosition = CGFloat(i / 2) * 9 + 1; body.addChild(s.node)

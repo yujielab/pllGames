@@ -40,9 +40,9 @@ final class WaveTrip: Caper {
         let w = s.table.window, wide = max(s.unit, w.width / 1640), p = Ease.clamp(1 + t / s.flight()), g = s.glide(p), unit = Double(wide * Scenery.crest)
         let away = s.isCalm ? g.way : Ease.ramp(p, 0.1, 1) * (0.35 + 0.65 * Ease.out(Ease.ramp(p, 0.1, 1))), up = s.isCalm ? 1 : Ease.back(Ease.clamp(p / 0.17), 1.6), window = Double(s.table.kitchen.rules.pranks.wave.window) / 1000
         let rears = Ease.back(Ease.ramp(t, window - 0.5, window - 0.2), 1.4), falls = Ease.into(Ease.ramp(k, 0, 0.12)), tremble = t > window - 0.2 ? 0.03 * sin(t * 40) * s.swing : 0, big = 0.3 + (s.isCalm ? 0.18 : 0.18 * rears)
-        crest.isHidden = k > 0.14; crest.show(Sprite.roller[k >= 0 ? 1 : 0]); crest.alpha = g.veil
+        crest.isHidden = k > 0.14; crest.alpha = g.veil
         let grown: Double = Ease.mix(0.8 * unit, Double(sill.y - s.edge) + big * unit, away), high: Double = grown * up * (1 + tremble) * (1 - 0.6 * falls)
         let broad: Double = Ease.mix(0.9, 0.28 + 0.4 * (big - 0.3), away) * (1 + 0.2 * falls), x: Double = Ease.mix(Double(w.width) / 2, Double(sill.x), away)
-        s.stand(crest, x: CGFloat(x), top: s.edge + CGFloat(high), wide: wide * CGFloat(broad))
+        s.stand(crest, k >= 0 ? 1 : 0, x: CGFloat(x), top: s.edge + CGFloat(high), wide: wide * CGFloat(broad))
     }
 }

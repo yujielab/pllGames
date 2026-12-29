@@ -44,6 +44,8 @@ while IFS='|' read -r shot args wait most; do
   read -r now top <<< "$(memory "$pid")"; busy=$(ps -o %cpu= -p "$pid"); line="$shot: memory $now MB"
   [ "${top:-0}" -gt 0 ] || top=$(awk '$2 > m { m = $2 } END { print m + 0 }' "shots/$short$shot.mem")
   echo "$line, highest $top MB, processor $busy %, after $SECONDS s; $(awk '{ printf "%s s %s, ", $1, $2 }' "shots/$short$shot.mem")"
+  # After a whole evening: which screens are still alive? Only the one that is seen may be, else somebody holds on to the old ones.
+  [ "$shot" = evening ] && echo "  still alive: $(limit 60 heap "$pid" 2>/dev/null | grep -oE '^ *[0-9]+ .*(MatchScreen|ResultScreen|RoomScreen|TitleScreen|RosterScreen|Table|SKTextureAtlas|SKSpriteNode|SKTexture) ' | awk '{ print $1, $4 }' | tr '\n' ',' | cut -c1-600)"
   # Which groups of pictures were loaded, with the milliseconds since the start; LATE = asked for in the middle of the game although no list names them.
   echo "  loaded: $(grep -a '^LOAD' "$said" 2>/dev/null | cut -d' ' -f2- | tr '\r\n' '  ')"; grep -a '^LATE' "$said" 2>/dev/null | sed 's/^/  /'
   [ "${now:-0}" -gt "${most:-9999}" ] && heavy+="$line, allowed are $most"$'\n'

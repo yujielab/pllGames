@@ -94,6 +94,7 @@ nonisolated final class FlowTests: XCTestCase {
     }
     /// Every screen in the other language: all buttons have their names there too.
     @MainActor func test5OtherLanguage() {
+        guard !Player.isWhole else { return }                                                  // the run that plays a whole match has no time for it
         let p = Player("other"), other = !Player.speaksChinese
         for (name, debug) in [("title", "title"), ("settings", "title;wait 2;settings"), ("rivals", "title;wait 2;practice"), ("help", "title;wait 2;help"), ("join", "title;wait 2;join"), ("roster", "roster"),
                               ("room", "room alone"), ("room-friend", "room friend"), ("result", "result win"), ("result-practice", "result lose practice"), ("match", "practise normal")] {

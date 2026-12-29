@@ -25,10 +25,7 @@ final class TenantCalls: Gag {
 
     init(_ sc: Scenery, _ st: Lease.Step) {
         s = sc; step = st; let p = Perch(sc); side = p.side; size = p.size; leaves = Self.speaks + sc.hold(st.line); length = leaves + (st == .looks ? 0.4 : 0.55)
-        // with the water at my roof the big wave may look out right behind him: then he moves on along the rope, as far as the friend's shop allows
-        let half = 110 * p.size, x = p.at.x + (st == .looks ? 26 : 6) * p.size * p.side, eyes = sc.gaze, next = p.side > 0 ? eyes.maxX + half : eyes.minX - half
-        let isHidden = eyes.minX < x + half && eyes.maxX > x - half, hasRoom = (sc.cook.x - next) * p.side > 150 * sc.unit + half
-        place = CGPoint(x: isHidden && hasRoom ? next : x, y: sc.edge + (st == .looks ? 0 : 5) * p.size)
+        place = CGPoint(x: p.at.x + (st == .looks ? 26 : 6) * p.size * p.side, y: sc.edge + (st == .looks ? 0 : 5) * p.size)
         fish = (st == .looks ? Sprite.tenantLook[0] : st == .moves ? Sprite.tenantCase[0] : .tenantHuff).node(z: 3); (st == .moves || sc.isTight ? behind : node).addChild(fish)
         let mouth: (x: CGFloat, y: CGFloat) = st == .looks ? (128, 118) : st == .moves ? (168, 140) : (124, 150)
         words = sc.balloon(st.line, from: CGPoint(x: place.x + mouth.x * p.size * side, y: place.y + mouth.y * p.size), side: side, face: Self.face(st, sc, place, p.size, side))

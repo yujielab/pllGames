@@ -11,7 +11,7 @@ final class SoundBox: NSObject {
     private var sounds: [String: [Mixer.Tape]] = [:], turns: [String: Int] = [:]
     private var loops: [String: (place: Int?, volume: Float, rate: Float)] = [:]
     private var soundVolume: Float = 1, musicVolume: Float = 1
-    private var isActive = true, isUnplugged = false, lastTry = 0.0
+    private var isActive = true, isUnplugged = false, isStale = false, changes = 0
     /// Pieces were mastered to the same loudness; this is how far each of them stays behind the effects. The same numbers stand in `Preview/web/audio.js`.
     private static let levels: [String: Float] = ["music_title": 0.68, "music_match": 0.55, "music_rush": 0.65, "music_room": 0.58, "music_win": 0.68, "music_lose": 0.68, "music_draw": 0.68, "music_win_loop": 0.5, "music_lose_loop": 0.55]
     /// Signals for which the music steps back for a moment. Played at half the volume or less they are far away and count for nothing.
@@ -37,9 +37,9 @@ final class SoundBox: NSObject {
 
     // MARK: Awake or not
 
-    /// `anew` = with a new engine: the old one belonged to a loudspeaker or to a sound service that is gone, or somebody else has stopped it.
+    /// `anew` = with a new engine: the old one belonged to a loudspeaker or to a sound service that is gone, or somebody else has stopped it. What happened while the game was away is made up for when it comes back.
     private func start(anew: Bool = false) {
-        if isActive { lastTry = CACurrentMediaTime(); speaker.wake(anew: anew) }
+        if isActive { speaker.wake(anew: anew || isStale); isStale = false } else if anew { isStale = true }
     }
     /// Something took the loudspeaker away and has not given it back. A call that was answered from the banner reports its end only when it is over, while the game goes on: so we ask ourselves, once a second at most.
     private func revive() {
@@ -47,10 +47,12 @@ final class SoundBox: NSObject {
     }
 
     // The system calls these four, some of them from threads of its own.
+    /// Headphones that connect change everything several times in a moment: one new engine, a quarter of a second behind the last change.
     @objc private nonisolated func restart() {
         Task { @MainActor in
-            if CACurrentMediaTime() - self.lastTry > 0.2 { self.start(anew: true) }                 // twice in a moment is once
-            for s in [1.0, 3] { self.after(s) { self.revive() } }
+            self.changes += 1; let mine = self.changes
+            self.after(0.25) { if mine == self.changes { self.start(anew: true) } }
+            for s in [1.5, 4] { self.after(s) { self.revive() } }
         }
     }
     @objc private nonisolated func interrupted(_ n: Notification) {

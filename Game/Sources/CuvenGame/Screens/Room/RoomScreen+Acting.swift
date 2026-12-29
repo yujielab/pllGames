@@ -68,7 +68,7 @@ extension RoomScreen {
     /// He has a piece of the bun in his beak.
     func nibble() {
         guard state.friend != nil, arrival == nil, drop.value < 20 else { return }
-        sound("crunch", 0.55, 1.1); if !calm { fx.burst(.bun, at: convert(CGPoint(x: 65, y: 0), from: nabs.node), power: 0.5, inFront: true) }
+        sound("crunch", 0.55, 1.1); if !calm { fx.burst(.bun, at: convert(CGPoint(x: -70, y: 0), from: nabs.node), power: 0.5, inFront: true) }
     }
     /// It begins: he takes the burger away, and the two have nothing between them any more.
     func theft(_ b: BurgerThief.Beat) {

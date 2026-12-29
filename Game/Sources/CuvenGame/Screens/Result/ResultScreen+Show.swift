@@ -44,11 +44,11 @@ extension ResultScreen {
         cues = list.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
     }
     /// Winner and loser hear the same two bars before the trumpet of one of them slips. So both phones on the table begin on the same beat of the room's clock, counted from a moment that the room has told both: when the time for the hat is over.
-    /// The screen comes 3.9 s (last bell) or 4.4 s (knock-out) after the result; the 0.37 puts the beat 0.3 to 0.6 s behind that, so that a phone that needs a quarter of a second longer still meets it. 0.06 s are what a piece needs to be set on the clock of the loudspeaker.
+    /// The screen comes 5.0 s (last bell) or 5.4 s (knock-out) after the result; the 0.72 puts the beat 0.4 to 0.7 s behind that, so that a phone that needs a quarter of a second longer still meets it. Who changes the length of an ending (RoomCourse.finale) has to change this number too, else the two bands play 0.8 s apart. 0.06 s are what a piece needs to be set on the clock of the loudspeaker.
     private func playMusic() {
         var wait = 0.06
         if !story.isPractice, let c = flow.client, let now = c.roomTime {
-            let beats = 2 * 60 / 144.0, mark = Double(c.room?.offer?.until ?? 0) / 1000 + 0.37, n = (now + wait - mark) / beats
+            let beats = 2 * 60 / 144.0, mark = Double(c.room?.offer?.until ?? 0) / 1000 + 0.72, n = (now + wait - mark) / beats
             wait += (n.rounded(.up) - n) * beats
         }
         services.music(story.music.first, fade: 0.2, then: story.music.then, at: -wait)

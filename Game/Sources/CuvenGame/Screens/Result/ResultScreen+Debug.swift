@@ -4,7 +4,7 @@ import CuvenCore
 extension ResultScreen {
     /// result <name> [practice] [pile]: shows a result of `ResultStory.sample`. `pile` = none (a match that changes nothing), first (nobody wears anything yet, the default), second (the loser has one layer),
     /// lid (he has two, the lid follows), gull (the lid lands on the gull), pass (the winner has two, they jump over), eat (the loser has worn the whole burger). head:<kind> = another headline.
-    /// `ducks` = three lucky ducks swim beside the loser, `hint` = the first ones ever.
+    /// `wins:42` = I have won four matches and he two. `ducks` = three lucky ducks swim beside the loser, `hint` = the first ones ever.
     /// A second command `result state <name>` changes the friend on the same screen: here, wants, asked, start, away, gone, lost, room (he is in the room already; also `room asked`, `room wants`), hurry (the choice ends in three seconds); `result shake` = the phone is shaken, `result shake friend` = his.
     public static func debug(_ words: [String], _ stage: Stage) {
         if words.first == "shake", let r = stage.screen as? ResultScreen { return words.last == "friend" ? r.shakeDry(by: .friend) : stage.shaken() }
@@ -28,6 +28,7 @@ extension ResultScreen {
         let s = ResultStory.sample(words.first ?? "win", head: kind, me: stage.flow.profile.chef, isPractice: isPractice), hasWon = s.outcome == .win
         var room = RoomState(line: .fine, code: "482913", me: .init(chef: s.me), friend: .init(chef: s.rival)), before: RoomState.Pile?
         room.wins = isPractice ? [0, 0] : [hasWon ? 4 : 3, hasWon || s.outcome == .draw ? 2 : 4]
+        if let w = words.first(where: { $0.hasPrefix("wins:") })?.dropFirst(5).compactMap(\.wholeNumberValue), w.count == 2 { room.wins = Array(w) }
         func pile(_ of: String, onLoser: Bool = true) -> RoomState.Pile { .init(isMine: hasWon != onLoser, of: of) }
         let isOver = s.outcome == .draw || words.contains("gaveup") || words.contains("quit") || words.contains("none")
         if isOver { before = pile("LT"); room.pile = before }

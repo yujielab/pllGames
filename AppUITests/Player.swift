@@ -41,8 +41,8 @@ nonisolated struct Glass: Decodable {
     func start(_ flags: [String] = [], debug: String? = nil, chinese: Bool = Player.speaksChinese) {
         zh = chinese; heard = said.count; try? FileManager.default.removeItem(atPath: glassFile)
         app.launchArguments = ["-AppleLanguages", zh ? "(zh-Hans)" : "(en)", "-AppleLocale", zh ? "zh_CN" : "en_US", "-log", gameFile, "-probe", glassFile] + flags + (debug.map { ["-debug", $0] } ?? [])
-        if device != "duo" { XCUIDevice.shared.orientation = .landscapeLeft }                    // the inner display of the folding phone lies on its side by itself
-        app.launch(); belief = .zero; note("started \(debug ?? "") \(flags.joined(separator: " ")) in \(zh ? "Chinese" : "English")")
+        if device != "duo" { XCUIDevice.shared.orientation = .landscapeLeft }                    // the closed folding phone lies on its side by itself
+        app.launch(); way = .straight; isDeaf = false; note("started \(debug ?? "") \(flags.joined(separator: " ")) in \(zh ? "Chinese" : "English")")
     }
     /// Pictures that were read from the disk in the middle of the game are a mistake too.
     func end() {
@@ -106,46 +106,40 @@ nonisolated struct Glass: Decodable {
 
     // MARK: Touching
 
-    // The test tool sometimes takes the phone for upright although the game lies on its side: after the home screen, and on the inner display of the folding phone. Then every place has to be turned here.
+    // The test tool does not always know how the phone lies: after the home screen it says 844 x 390 and all the same sends the finger for x, y to y, 390 - x. The game tells where a finger has come down,
+    // so one stray finger is enough to know the way for all others.
     private enum Way: CaseIterable { case straight, left, right, over }
-    private var belief = CGSize.zero, way = Way.straight, isClosed = false
-    /// How big the tool takes the game to be, and what that probably means.
-    private func look() {
-        belief = app.frame.size; let lies = (glass?.size).map { $0[0] > $0[1] } ?? true
-        way = !lies || belief.width >= belief.height ? .straight : device == "duo" ? .right : .left
+    private var way = Way.straight, isDeaf = false
+    private var size: (w: Double, h: Double) { (glass?.size).map { ($0[0], $0[1]) } ?? (844, 390) }
+    /// Where a finger has to be sent so that it comes down at x, y.
+    private func aim(_ x: Double, _ y: Double) -> (Double, Double) {
+        let s = size; return switch way { case .straight: (x, y); case .left: (s.h - y, x); case .right: (y, s.w - x); case .over: (s.w - x, s.h - y) }
     }
-    /// The place in the tool's eyes of a place in the game.
-    private func turned(_ x: Double, _ y: Double, _ way: Way) -> (Double, Double) {
-        switch way { case .straight: (x, y); case .left: (belief.width - y, x); case .right: (y, belief.height - x); case .over: (belief.width - x, belief.height - y) }
+    /// Where it comes down when it was sent to `p`; beyond the edge it stops at the edge.
+    private func landing(_ p: (Double, Double), _ way: Way) -> (Double, Double) {
+        let s = size, l = switch way { case .straight: p; case .left: (p.1, s.h - p.0); case .right: (s.w - p.1, p.0); case .over: (s.w - p.0, s.h - p.1) }
+        return (min(max(l.0, 0), s.w), min(max(l.1, 0), s.h))
     }
     private func point(_ x: Double, _ y: Double) -> XCUICoordinate {
-        let p = turned(x, y, way); return app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: p.0, dy: p.1))
+        let p = aim(x, y); return app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: p.0, dy: p.1))
     }
-    /// A finger, and the game tells where it has come down. From one finger that went astray one can see how the tool holds the phone; then it comes once more.
     @discardableResult private func tap(_ x: Double, _ y: Double) -> Bool {
-        if belief.width < 1 { look() }
-        for _ in 0 ..< 6 {
-            let before = glass?.touch?.first ?? 0, sent = turned(x, y, way); point(x, y).tap()
-            for _ in 0 ..< 12 { if let t = glass?.touch, t[0] > before { break }; pause(0.05) }
-            let all = Way.allCases, next = all[(all.firstIndex(of: way)! + 1) % all.count], how = "the finger for \(Int(x)) \(Int(y)), sent to \(Int(sent.0)) \(Int(sent.1)) \(way) in \(belief),"
-            if let t = glass?.touch, t[0] > before, abs(t[1] - x) < 16, abs(t[2] - y) < 16 { return true }
-            if app.frame.size != belief { let old = belief; look(); note("   \(how) did not arrive: the tool saw \(old), now \(belief), next \(way)"); continue }
-            guard let t = glass?.touch, t[0] > before else { note("   LOST: \(how) never came down in the game"); way = next; continue }
-            way = all.first { let p = turned(t[1], t[2], $0); return $0 != way && abs(p.0 - sent.0) < 16 && abs(p.1 - sent.1) < 16 } ?? next
-            note("   ASTRAY: \(how) came down at \(Int(t[1])) \(Int(t[2])), next \(way)")
+        for _ in 0 ..< 3 {
+            let before = glass?.touch?.first ?? 0, sent = aim(x, y); point(x, y).tap()
+            for _ in 0 ..< 20 { if let t = glass?.touch, t[0] > before { break }; pause(0.05) }
+            let how = "the finger for \(Int(x)) \(Int(y)), sent to \(Int(sent.0)) \(Int(sent.1)),"
+            guard let t = glass?.touch, t[0] > before else { note("   LOST: \(how) never came down in the game, the tool sees \(app.frame.size)"); continue }
+            if abs(t[1] - x) < 16, abs(t[2] - y) < 16 { return true }
+            func off(_ w: Way) -> Double { let l = landing(sent, w); return abs(l.0 - t[1]) + abs(l.1 - t[2]) }
+            let old = way; way = Way.allCases.min { off($0) < off($1) } ?? way
+            note("   ASTRAY: \(how) came down at \(Int(t[1])) \(Int(t[2])), the tool sees \(app.frame.size): from now on \(way) instead of \(old), \(Int(off(way))) points off")
         }
-        if device == "duo", !isClosed, let old = glass?.size {                                   // the last resort: played on the small display
-            isClosed = true; hinge(0); wait("the closed phone", 15) { (glass?.size).map { $0[0] < old[0] - 50 } ?? false }; pause(2); screen = nil; look(); return false
-        }
-        fail("no finger reaches \(Int(x)) \(Int(y))"); return false
+        isDeaf = true; fail("no finger reaches \(Int(x)) \(Int(y))"); return false
     }
-    /// A test has no hand for the hinge: `.github/lab.sh` reads this line and folds the phone.
-    func hinge(_ angle: Int) { note("HINGE \(angle)") }
     /// From the home screen, or another app, back into the game.
     func comeBack() {
         app.activate(); wait("the game is in front again", 12) { app.state == .runningForeground }
-        if device != "duo" { XCUIDevice.shared.orientation = .landscapeLeft }
-        pause(0.5); look(); note("   back in the game, the tool sees \(belief), so the finger goes \(way)")
+        pause(1); note("   back in the game, the tool sees \(app.frame.size)")
     }
     private static func middle(_ b: [Double]) -> (Double, Double) { (b[0] + b[2] / 2, b[1] + b[3] / 2) }
     /// Beside something of the system that lies on the game: the game never hears of it.
@@ -155,8 +149,8 @@ nonisolated struct Glass: Decodable {
 
     /// A finger on the thing with this name. The game says where its buttons are; whether VoiceOver knows them at the same place is asked once at every step (`checkNames`). What the game does not tell is looked for in VoiceOver's list.
     @discardableResult func press(_ chinese: String, _ english: String, whole: Bool = false, within s: Double = 10) -> Bool {
-        let word = zh ? chinese : english, wasClosed = isClosed, isIt = { (l: String) in whole ? l == word : l.contains(word) }
-        func finger(_ x: Double, _ y: Double) -> Bool { note("press \(word) at \(Int(x)) \(Int(y))"); return tap(x, y) || isClosed != wasClosed && press(chinese, english, whole: whole, within: s) }       // a phone that has just been closed has its buttons elsewhere
+        let word = zh ? chinese : english, isIt = { (l: String) in whole ? l == word : l.contains(word) }
+        func finger(_ x: Double, _ y: Double) -> Bool { note("press \(word) at \(Int(x)) \(Int(y))"); return tap(x, y) }
         for _ in 0 ..< (word == "菜单" || word == "Menu" ? 1 : 30) {
             if let b = glass?.buttons.first(where: { $0.on && isIt($0.label) }) { let (x, y) = Self.middle(b.box); return finger(x, y) }
             pause(0.1)
@@ -179,7 +173,7 @@ nonisolated struct Glass: Decodable {
     /// Cooks with the finger until `enough`, or `toTheEnd` until the match is over. Taps patties at the star, holds crates until they hang still over the plate, rings the bell, drives the gull away.
     @discardableResult func cook(_ what: String, seconds: Double, toTheEnd: Bool = false, until enough: (Glass.Match) -> Bool = { _ in false }) -> Bool {
         let end = Date().addingTimeInterval(seconds); var count = -1
-        while Date() < end {
+        while Date() < end, !isDeaf {
             guard let g = glass, let m = g.match else { if let s = glass?.screen, s != "MatchScreen" { if toTheEnd { return true }; break }; pause(0.1); continue }
             if m.serves[0] != count { count = m.serves[0]; note("   \(count) served, he \(m.serves[1]), \(Int(m.clock ?? 0)) s of the match, tide \(m.tide ?? 0)") }
             if enough(m) || toTheEnd && !m.running && (m.clock ?? 0) > 30 { return true }
@@ -225,7 +219,7 @@ nonisolated struct Glass: Decodable {
         if let data = small.jpegData(compressionQuality: 0.8) { try? data.write(to: URL(fileURLWithPath: "\(folder)/\(title).jpg")) }
         XCTContext.runActivity(named: title) { let a = XCTAttachment(image: small); a.name = title; a.lifetime = .keepAlways; $0.add(a) }
     }
-    /// The display on which the game runs: a phone that folds has two of them.
+    /// The display on which the game runs: a phone that folds has two of them. The finger of the test tool only reaches the outer one, so it stays closed here.
     private var lit: XCUIScreen {
         if let screen { return screen }
         let all = XCUIScreen.screens, mine = app.frame.size; guard all.count > 1, mine.width > 0 else { return .main }

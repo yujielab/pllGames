@@ -14,7 +14,7 @@ public enum Probe {
     }
     /// Which part of the game runs now, in one word: for whoever counts pictures.
     public static func scene(_ stage: Stage) -> String {
-        guard stage.isAtRest else { return "curtain" }
+        guard stage.isAtRest else { return stage.wave }
         guard let m = stage.screen as? MatchScreen, let t = m.table else { return name(stage.screen) }
         return m.course.isRunning ? "cooking" : t.clock > 1 ? "ending" : "opening"
     }

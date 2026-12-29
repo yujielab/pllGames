@@ -39,7 +39,10 @@ final class FishRaid: Caper {
     /// Through the air, over a finger that is too early, and down on the board.
     private func come(_ dt: Double) {
         let isSafe = s.table.defence?.isStartled ?? false, t = air.now
-        if isSafe, jump.isDown, !s.isCalm { jump = Faller(1, gravity: 4400, bounce: 0); jump.speed = 1300; turned = 0; s.fx.burst(.water, at: middle, power: 0.8 * size / full) }
+        if isSafe, jump.isDown, !s.isCalm {
+            let up = 1300.0, long = Double(s.table.kitchen.rules.pranks.startled) / 1000 + 0.04                     // up a little longer than it is out of reach: one touch, one jump
+            jump = Faller(1, gravity: 2 * up / long, bounce: 0); jump.speed = up; turned = 0; s.fx.burst(.water, at: middle, power: 0.8 * size / full)
+        }
         jump.step(dt); turned += dt
         if t >= 0, jump.isDown, landed == nil { landed = t; land() }
         if let l = landed { flop(t - l, since: l) } else { fly(t) }

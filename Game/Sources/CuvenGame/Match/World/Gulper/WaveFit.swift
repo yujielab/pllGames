@@ -7,9 +7,11 @@ struct WaveFit {
     private(set) var x = 0.0, y = 0.0, scale = 1.0
     /// How tall it may stretch itself now, 1 = as drawn.
     private(set) var tall = 9.0
+    /// The pose it has been put right for.
+    private var last = (low: 0.0, reach: 0.0)
 
     /// `foot` and `size` = where it wants to be. `signs` = what hangs in the window, the first one lies above the whole window; `water` = upper edge of the water in front of it. All in units from the sill.
-    /// `pace` = how quickly it glides to the place of a new pose, per second; nil = it is there in the same frame.
+    /// A new pose has its place in the same frame, a cut from drawing to drawing. After that it glides: `pace` = how quickly, per second; nil = never.
     mutating func update(_ dt: Double, _ head: Gulper.Head, foot: CGPoint, size s: Double, side: Double, signs: [CGRect], gap: Double, water: Double, pace: Double?) {
         guard let window = signs.first else { return }
         let left = Double(window.minX) + 3 * gap, right = Double(window.maxX) - 3 * gap, back = -head.from * s, ahead = head.reach * s
@@ -20,12 +22,13 @@ struct WaveFit {
             let at = stand + 12 * Double(i), toLeft = at - left, toRight = right - at
             var k = min(1, (side > 0 ? toLeft : toRight) / back, (side > 0 ? toRight : toLeft) / ahead); if k < 0.3 { continue }
             let a = at + side * head.from * s * k, b = at + side * head.to * s * k
-            let top = signs.filter { Double($0.minX) < max(a, b) + gap && Double($0.maxX) > min(a, b) - gap }.map { Double($0.minY) }.min() ?? 999
+            var top = 999.0; for r in signs where Double(r.minX) < max(a, b) + gap && Double(r.maxX) > min(a, b) - gap { top = min(top, Double(r.minY)) }
             k = min(k, (top - gap - water) / ((head.top - head.low) * s))
             let worth = k - 0.0015 * abs(at - stand) - 0.0006 * abs(at - foot.x - x); if worth > best.worth { best = (at - foot.x, k, top - gap, worth) }
         }
         // up until its mouth is out of the water, then down until its brows are free
-        let k = max(0.5, best.scale), up = max(0, water - foot.y - head.low * s * k), down = max(0, foot.y + up + head.top * s * k - best.top), u = pace.map { 1 - exp(-$0 * dt) } ?? 1
+        let k = max(0.5, best.scale), up = max(0, water - foot.y - head.low * s * k), down = max(0, foot.y + up + head.top * s * k - best.top), isNew = head.low != last.low || head.reach != last.reach, u = isNew ? 1 : pace.map { 1 - exp(-$0 * dt) } ?? 1
+        last = (head.low, head.reach)
         x += (best.x - x) * u; y += (up - down - y) * u; scale += (k - scale) * u
         // the brows do not wait until it has arrived
         y = min(y, best.top - foot.y - head.top * s * scale); tall = (best.top - foot.y - y) / (head.top * s * scale)

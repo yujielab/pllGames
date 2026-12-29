@@ -125,7 +125,8 @@ import Testing
         let (a, _) = match(), t0 = room.now; a.isOffline = true; room.close(0, code: 1006); let n = a.tries.count; room.run(130)
         let times = Array(a.tries.dropFirst(n))
         for (i, (last, next)) in zip([t0] + times, times).enumerated() {
-            let ideal = i < 4 ? [0.25, 0.5, 1, 2][i] : last - t0 < 24.9 ? 2 : 4.0; #expect(next - last > ideal * 0.74 && next - last < ideal * 1.26 + 0.05)
+            let since = last - t0, ideals: [Double] = i < 4 ? [[0.25, 0.5, 1, 2][i]] : since < 24.9 ? [2] : since > 25.1 ? [4] : [2, 4]      // the match is given up at 25 seconds: a try in that moment may wait either way
+            #expect(ideals.contains { next - last > $0 * 0.74 && next - last < $0 * 1.26 + 0.05 }, "try \(i) at \(since), then \(next - last)")
         }
         #expect(times.count > 30 && times.count < 55 && a.client.state == .closed(.offline))                 // after two minutes it stops trying
         #expect(ended(a)?.why == .away && ended(a)?.gone == 0 && ended(a)?.w == -1)

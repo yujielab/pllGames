@@ -168,9 +168,27 @@ public extension SKSpriteNode {
         let over: @Sendable () -> Void = { MainActor.assumeIsolated { self.brought(g) } }             // the browser has one thread, and often the pictures too
         #endif
         guard let names = Sprite.groups[g] else { return SKTexture.preload([known(g)], withCompletionHandler: over) }
+        #if DEBUG && canImport(UIKit)
+        if Self.way == 1 || Self.way == 2, atlases[g] == nil { return bring(g, names) }                // whoever has asked for one of its pictures already keeps that atlas
+        let t = ProcessInfo.processInfo.systemUptime; defer { print("MAIN \(g) \(Int((ProcessInfo.processInfo.systemUptime - t) * 1000)) ms") }
+        #endif
         let a = atlas(g); names.forEach { a.textureNamed($0).usesMipmaps = true }                     // now, so that they are made in the background too
         a.preload(completionHandler: over)
     }
+    #if DEBUG
+    /// Only for the question "smooth" of the Lab: does the picture stand still while a group is loaded? 0 = as the game does it, 1 = the atlas is made in the background too, 2 = SpriteKit makes it from its name, 3 = as 0, but only when the wave covers everything.
+    static let way = { let w = ProcessInfo.processInfo.arguments; return w.firstIndex(of: "-way").flatMap { $0 + 1 < w.count ? Int(w[$0 + 1]) : nil } ?? 0 }()
+    #if canImport(UIKit)
+    private func bring(_ g: String, _ names: [String]) {
+        let there: @Sendable (SKTextureAtlas) -> Void = { new in nonisolated(unsafe) let a = new; Task { @MainActor in self.atlases[g] = a; self.brought(g) } }
+        if Self.way == 2 { return SKTextureAtlas.preloadTextureAtlasesNamed([g]) { _, all in all.forEach { a in names.forEach { a.textureNamed($0).usesMipmaps = true }; there(a) } } }
+        DispatchQueue.global(qos: .userInitiated).async {
+            nonisolated(unsafe) let a = SKTextureAtlas(named: g); names.forEach { a.textureNamed($0).usesMipmaps = true }
+            a.preload { there(a) }
+        }
+    }
+    #endif
+    #endif
     private func brought(_ g: String) {
         #if DEBUG
         note("LOAD \(g)")

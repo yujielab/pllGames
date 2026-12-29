@@ -7,7 +7,7 @@ final class DuelGull {
     private let body = Sprite.duelGull[0].node()
     private var lid: SKSpriteNode?
     /// Top of his head in each picture, and how it leans.
-    private static let crown: [(at: CGPoint, turn: CGFloat)] = [(CGPoint(x: -6, y: 84), 0.05), (CGPoint(x: -4, y: 92), 0.1), (CGPoint(x: 8, y: 92), -0.3)]
+    private static let crown: [(at: CGPoint, turn: CGFloat)] = [(CGPoint(x: -6, y: 84), 0.05), (CGPoint(x: -4, y: 92), 0.1), (CGPoint(x: -16, y: 91), 0.4)]
     /// The lid of the last burger has fallen on him instead of on a cook. It lies in front of the sparks.
     var wearsLid = false {
         didSet {

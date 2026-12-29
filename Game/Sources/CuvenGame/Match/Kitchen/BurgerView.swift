@@ -5,7 +5,7 @@ import SpriteKit
 final class BurgerView {
     let node = SKNode()
     var cue: (Cue) -> Void = { _ in }
-    enum Cue { case lid, pin, fliesOff(SKNode, CGPoint), board, yolk(CGPoint) }
+    enum Cue { case lid, pin, fliesOff(SKNode, CGPoint), board, yolk(CGPoint), aside, home }
     /// How something is seen on the hook in the moment it is let go: window points, points per art unit. `picture` = it keeps this one while it falls.
     struct Grip { var at = CGPoint.zero, scale: CGFloat = 1, angle: CGFloat = 0, picture: Sprite? }
 
@@ -30,22 +30,24 @@ final class BurgerView {
     /// The stream of sauce: from the nozzle to the burger, `flow` = how much of the way it fills. And the light behind a neat landing.
     private var jet = (food: Food.ketchup, nozzle: CGPoint.zero, foot: CGPoint.zero, flow: 0.0, age: 0.0), shine = (age: 9.0, power: 1.0)
 
-    /// Where the board is: not there yet, on its place, leaving after the bell, sinking with a burger that has to wait for the golden one, coming, and at the end of the match empty for ever. Seconds.
+    /// Where the board is: not there yet, on its place, leaving after the bell, sinking to make room for the golden one, coming, and at the end of the match empty for ever. Seconds.
     private enum Phase { case away, here, goes(Double), sinks(Double), comes(Double), over }
-    /// The begun burger that sinks out of the picture. The match is over: what lies here is not what the kitchen says any more. Only the bread lies here.
+    /// The begun burger while the golden one is made.
+    let aside = SideBurger()
+    /// Bread without a layer that sinks with its board. The match is over: what lies here is not what the kitchen says any more. Only the bread lies here.
     private var leaving: Tower?, isOver = false, isBare = false
     /// Seconds after the bell in which the burger ducks and in which the empty board has gone; seconds a new board needs.
     static let duck = 0.08
-    private static let gone = 0.22, comes = 0.22
+    private static let gone = 0.22, comes = 0.22, sinks = 0.32
 
     init() {
         node.addChild(stand); stand.addChild(board); stand.addChild(tower.node); tower.node.zPosition = 1; line.isHidden = true; stand.addChild(line); gleam.isHidden = true; stand.addChild(gleam)
         for n in [stream, falling, lid] { n.isHidden = true; node.addChild(n) }; listen()
     }
     private func listen() { tower.bursts = { [unowned self] y in cue(.yolk(CGPoint(x: home.x, y: home.y + (stand.position.y + (y + 14) * size.value) * unit))) } }
-    func layout(_ p: KitchenPlan) { home = p.board.at; unit = p.board.unit; side = p.side; box = p.burgerRoom; room = p.hookRoom; node.position = home; node.setScale(unit) }
+    func layout(_ p: KitchenPlan) { aside.layout(p); home = p.board.at; unit = p.board.unit; side = p.side; box = p.burgerRoom; room = p.hookRoom; node.position = home; node.setScale(unit) }
 
-    func cast(_ s: KitchenShades) { s.add(.board, of: board) }
+    func cast(_ s: KitchenShades) { s.add(.board, of: board); s.add(.napkin, of: aside.paper, far: 0.5) }
 
     // MARK: What others need to know
 
@@ -113,10 +115,19 @@ final class BurgerView {
         let late: (top: SKSpriteNode, y: CGFloat, high: CGFloat)? = isOpen || isFalling ? tower.floors.last.map { (top: $0.sprite, y: $0.sprite.position.y, high: drop) } : nil
         old = (tower, size.value, late, mess); clear(); phase = .goes(0)
     }
-    /// The golden order has come: the board leaves with everything that lies on it, and the golden one comes up. The kitchen keeps the burger; it stands on the board that comes after the gold.
-    func sink() {
+    /// The golden order has come: the board makes room for the golden one. What I had begun slides aside and waits; bread without a layer sinks with the board.
+    func stepAside(_ layers: [Kitchen.Layer]) {
+        for l in layers.dropFirst(count) { tower.put(floor(l)) }
         if let f = tower.floors.last, f.isComing { tower.land(f, power: 1) }
-        let t = tower; clear(); leaving = t; phase = .sinks(0)
+        if throwing != nil { throwing = 1; stick(0) }
+        let t = tower; clear(); if layers.isEmpty { leaving = t } else { aside.take(t) }; phase = .sinks(0)
+    }
+    /// The golden one is served: the burger that has waited comes home and is there when the board is. An empty board that has come up already makes room again.
+    func takeBack() {
+        guard aside.isWaiting, let t = aside.tower else { return }
+        let rest: Double
+        if case .goes(let gone) = phase { rest = Self.gone - gone; tower.node.removeFromParent() } else { rest = Self.sinks; leaving?.node.removeFromParent(); leaving = tower; phase = .sinks(0) }
+        tower = t; listen(); isGold = false; aside.goHome(after: max(0.08, rest + Self.comes + 0.03 - SideBurger.long))
     }
     /// Everything that belonged to the last burger stops, an empty bun waits out of sight.
     private func clear() {
@@ -136,8 +147,10 @@ final class BurgerView {
         if hop.step(dt) { tower.hit(turn == nil ? 0.5 : 0.9); quiver.velocity += 14 }
         let high = tower.height + (isClosed ? 0 : 92)
         size.goal = min(1, box / max(1, high), isClosed ? 1 : room / max(1, tower.height)); size.step(dt)
-        tower.node.setScale(size.value); tower.update(dt, rock: rock, calm: calm); leaving?.update(dt, rock: rock, calm: calm)
+        tower.node.setScale(size.value); tower.update(dt, rock: rock, calm: calm); leaving?.update(dt, rock: rock, calm: calm); if aside.isWaiting { aside.tower?.update(dt, rock: rock, calm: calm) }
         dip.step(dt); kick.step(dt); board.zRotation = calm ? 0 : rock * 0.6 + kick.value * 0.1; tower.node.zRotation = calm ? 0 : rock * 0.4; tower.node.position.y = calm ? 0 : hop.height
+        board.zPosition = aside.isOnItsWay ? -12 : 0
+        if aside.update(dt, size: size.value, calm: calm) { if aside.isWaiting { cue(.aside) } else { arrive() } }
         if let f = flyer {
             let t = (f.age + dt) / 0.34; f.tower.scatter(sin(.pi * min(1, t)) * (0.12 + f.mess) * (calm ? 0 : 1)); flyer = t < 1 ? (f.tower, f.age + dt, f.mess) : nil
         }
@@ -227,6 +240,10 @@ final class BurgerView {
         let last = tower.floors.last { !$0.isComing }
         tower.put(Tower.Floor(.layerBunTop, nil, edge: .layerBunTopEdge, height: 92, offset: (last?.offset ?? 0) * 0.35))
     }
+    /// The burger that has waited stands on the board again.
+    private func arrive() {
+        tower.node.removeFromParent(); tower.node.position = .zero; tower.node.setScale(size.value); stand.addChild(tower.node); tower.hit(0.7); dip.velocity -= 130; cue(.home)
+    }
     /// One board leaves, the next one comes.
     private func change(_ dt: Double) {
         let deep = Double(home.y / unit) + 130; var y = 0.0
@@ -237,12 +254,12 @@ final class BurgerView {
             y = t < Self.duck ? -6 * t / Self.duck : calm || isOver ? 0 : -deep * Ease.into(Ease.ramp(t, 0.12, Self.gone)); duck(t)
             phase = t + dt < Self.gone ? .goes(t + dt) : isOver ? .over : .comes(0); if case .comes = phase { gild() }
         case .sinks(let t):
-            let k = min(1, t / 0.25); y = calm ? 0 : -deep * Ease.into(k); stand.alpha = calm ? 1 - k : 1; phase = .sinks(t + dt)
+            let k = Ease.ramp(t, 0.1, Self.sinks); y = calm ? 0 : -deep * Ease.into(k); stand.alpha = calm ? 1 - k : 1; phase = .sinks(t + dt)
             if k >= 1 { leaving?.node.removeFromParent(); leaving = nil; gild(); phase = .comes(0) }
         case .comes(let t):
             let k = Ease.clamp(t / Self.comes); tower.node.isHidden = false
             y = calm ? 0 : -deep * (1 - Ease.back(k, 1.1)); stand.alpha = calm ? k : 1; phase = .comes(t + dt)
-            if k >= 1 { phase = .here; tower.shove(y: -260); cue(.board); if isGilded != isGold { turnOver() } }
+            if k >= 1 { phase = .here; if aside.tower == nil || aside.isWaiting { tower.shove(y: -260) }; cue(.board); if isGilded != isGold { turnOver() } }
         }
         stand.position.y = y + (calm ? 0 : dip.value)
     }

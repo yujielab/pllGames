@@ -98,6 +98,13 @@ const cases = {
     await t.run(12); await B.shoot('slow'); await A.shoot('slow'); await t.inTime(A, B)
     await A.until('the result', isOver, 45); await B.until('the result', isOver, 8)
   },
+  /** After the match A looks at another app, B asks for a rematch: his wish is still there when A comes back a good while later, and one tap of A starts the match. */
+  async wish(t) {
+    const { A, B } = await t.pair({ length: 25 }); await A.command('bot 0.8 1'); await B.command('bot 0.5 2')
+    await A.until('the result', isOver, 45); await B.until('the result', isOver, 5); await t.run(5); await A.sleep(); await t.run(1.5); await B.press(/Rematch/); await t.run(1); await B.shoot('asks')
+    for (const n of [12, 24]) { await t.run(12); await B.shoot(`waits_${n}`); t.ok(!can(/Rematch/)(await B.state()), `the wish of B is gone after ${n} s`) }
+    await A.wake(); await t.run(2); await A.shoot('finds'); await B.shoot('is_found'); await A.press(/再来/); await A.until('the second match', isPlaying); await B.until('the second match', isPlaying); await t.same(A, B)
+  },
   /** A banner at the top of the screen changes nothing; seven seconds in the pocket: the kitchen has stood still, the match has not. */
   async pocket(t) {
     const { A, B } = await t.pair({ length: 90 }); await t.run(3); await A.heard(); await B.command('active 0'); await t.run(0.6); await B.command('active 1'); await t.run(0.4); t.ok(!(await A.heard()).length, 'a banner on the phone of B was reported to A')

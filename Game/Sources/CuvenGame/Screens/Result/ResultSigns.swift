@@ -47,7 +47,9 @@ final class RematchSign {
     private func write() {
         let h = size.height, text = services.say(side == .lost ? RoomWords.lost : side == .changing ? ResultScreen.changing : Say.Result.waiting), wide = h * 0.46, gap = h * 0.12, room = size.width - h * 0.86 - wide - gap
         func words(_ share: CGFloat, wrap: CGFloat?) -> Lettering { Lettering(text, size: h * share, color: Palette.navy, maxWidth: room, wrap: wrap) }
-        var l = words(0.42, wrap: nil), y: CGFloat = 0; if l.node.xScale * 0.42 < 0.3 { l = words(0.3, wrap: room); y = l.height / 2 }
+        var l = words(0.42, wrap: nil), y: CGFloat = 0, share: CGFloat = 0.3
+        // two lines have room on the board, a third one has not
+        if l.node.xScale * 0.42 < 0.3 { l = words(share, wrap: room); while l.lineCount > 2, share > 0.2 { share -= 0.02; l = words(share, wrap: room) }; y = l.height / 2 }
         word?.node.removeFromParent(); word = l; waiting.label = text; l.node.zPosition = 1; back.addChild(l.node)
         let all = wide + gap + l.width, up = 7 * h / 130
         l.node.position = CGPoint(x: all / 2 - l.width / 2, y: y + up); glass.setScale(wide / 66); glass.position = CGPoint(x: -all / 2 + wide / 2, y: up)

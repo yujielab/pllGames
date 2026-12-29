@@ -69,12 +69,12 @@ extension World {
     }
     /// A burp makes the big wave rear up. In a narrow window it would lose an eye or half of its mouth: the camera looks that way as long as it lasts.
     private func rears(at side: Side) {
-        let p = WavePath(table.window, table.layout), edge = Double(frame.half.width) + p.toRival * Double(frame.sill.x), lacks = p.reach(water.value, side == .me ? .mouth : .eyes) + 22 / Double(frame.unit) - edge
+        let p = WavePath(table.window, table.layout), edge = Double(frame.half.width) + p.toRival * Double(frame.sill.x), lacks = p.reach(water.value, side == .me ? .mouth : .eyes, isGrown: table.isHighTide) + 22 / Double(frame.unit) - edge
         rears += 1; let id = rears; rig?.aside = -p.toRival * min(170, max(0, lacks)); after(1.5) { [self] in if id == rears { rig?.aside = 0 } }
     }
     /// How large a swell is. At high tide every burger pushes harder.
     private func size(_ amount: Double) -> Double { min(1.35, 0.75 + 1.3 * amount) * (table.isHighTide ? 1.25 : 1) }
-    private func toss(_ w: Toss.Way, after d: Double = 0, landed: @escaping () -> Void) { (tosses.first { !$0.isOn } ?? tosses[0]).fly(w, after: d, landed: landed) }
+    private func toss(_ w: Toss.Way, load: SKNode? = nil, after d: Double = 0, landed: @escaping () -> Void) { (tosses.first { !$0.isOn } ?? tosses[0]).fly(w, load: load, after: d, landed: landed) }
     /// Less than this moves no water: the wave did not like it.
     private static let none = 0.005
     /// Small, middle, big: how a push sounds and looks.
@@ -91,7 +91,7 @@ extension World {
     /// My own burger lands in my window, beside the bar, where nothing is covered by it.
     private func comesBack() {
         let wave = sea.wave, p = frame.pane.at, s = frame.sill, wide = frame.pane.width
-        toss(Toss.Way(from: { wave.mouth }, to: { CGPoint(x: p.x - s.x, y: p.y - s.y) }, start: 0.2, end: 0.75 * wide / 262, height: 150, duration: 0.6, turns: 2)) { [self] in
+        toss(Toss.Way(from: { wave.mouth }, to: { CGPoint(x: p.x - s.x, y: p.y - s.y) }, start: 0.2, end: 0.75 * wide / 262, height: 150, duration: 0.6, turns: 2), load: served.isEmpty ? nil : SpatBurger.pile(served)) { [self] in
             edge.splat.hit(at: p, scale: wide / 389, way: 0.7 * wide); play("splat_cloth"); table.services.feel(.thud); rig?.shake(0.3)
         }
     }
@@ -121,7 +121,7 @@ extension World {
 
 extension WavePath {
     /// The far end of the big wave: its brows at rest, its eyes when it burps at him, its mouth when the burp is meant for me. In units of its picture from its foot.
-    enum End: Double { case rest = 140, eyes = 269, mouth = 318 }
-    /// From the sill to that end, in units.
-    func reach(_ tide: Double, _ e: End) -> Double { let a = at(max(-1, min(1, tide))); return -toRival * a.x + e.rawValue * a.scale }
+    enum End: Double { case rest = 150, eyes = 269, mouth = 318 }
+    /// From the sill to that end, in units. In the high tide the wave is larger.
+    func reach(_ tide: Double, _ e: End, isGrown: Bool) -> Double { let a = at(max(-1, min(1, tide))); return -toRival * a.x + e.rawValue * a.scale * (isGrown ? 1 + grows : 1) }
 }

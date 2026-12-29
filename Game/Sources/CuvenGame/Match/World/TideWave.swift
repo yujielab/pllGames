@@ -20,7 +20,7 @@ final class TideWave {
     /// Every burger is one heave of the whole wave towards the shop that gets it: seconds since it began, and how strong it is.
     private var surge = (age: 9.0, size: 0.0), ration = WaveRation()
     /// Where it wants to be and how large, and what this window allows.
-    private var spot = (at: CGPoint.zero, scale: 1.0), fit = WaveFit()
+    private var spot = (at: CGPoint.zero, scale: 1.0), fit = WaveFit(), sides = -9999.0 ... 9999
 
     init() {
         acting = WaveActing(body, breath); mind = WaveMind(body, acting, breath); finale = WaveFinale(body, acting, breath)
@@ -98,9 +98,11 @@ final class TideWave {
         let left = table?.left ?? 99, clock = table?.clock ?? 9; rush.goal = clock < 0 || left > 30.4 ? 0 : left > 29.7 ? (isCalm ? 0 : -1) : 1; rush.step(dt); surge.age += dt; let up = isCalm ? 0 : surge.size * sin(.pi * Ease.clamp(surge.age / 0.6))
         let (x, y, size) = home(tide, clock), h = max(0, height.step(dt)), s = size * (1 + 0.02 * sin(time * 0.8) + (path?.grows ?? 0.1) * rush.value + 0.08 * up + (isCalm ? 0 : 0.1 * push.value)); lead.goal = body.heading; lead.step(dt)
         spot = (CGPoint(x: x + WavePath.nod * s * lead.value + 9 * sin(time * 0.47) + lead.value * 40 * (push.value + up), y: y - 5 * sin(time * 0.9) * heave - 70 * (1 - min(1, h))), s)
-        fits(dt, tide, .all); place.yScale *= 0.35 + 0.65 * h; place.alpha = min(1, h * 2.2); depth = max(1.06, BayFrame.depth(376 - y))
+        let flat = 0.35 + 0.65 * h; fits(dt, tide, .all); place.yScale *= flat; place.alpha = min(1, h * 2.2); depth = max(1.06, BayFrame.depth(376 - y))
         breath.home = mouth; breath.scale = place.xScale; breath.side = body.heading
-        acting.update(dt); mind.update(dt, view(tide, place.xScale)); body.update(dt); breath.update(dt)
+        acting.update(dt); mind.update(dt, view(tide, place.xScale))
+        // the drawing may be another one now: it gets its place in the same frame
+        fits(0, tide, .all); place.yScale *= flat; body.update(dt); breath.update(dt)
         // it goes on rolling with a shut mouth
         guard acting.isFree else { frame = 4; return false }
         let old = Int(frame); frame += dt * (mind.isWaiting ? 5 : 8 + 4 * min(1, heave) + 2 * max(0, rush.value)); if Int(frame) != old || body.pose != .rolls { body.roll(to: Int(frame) % 6) }
@@ -108,7 +110,7 @@ final class TideWave {
     }
     /// What it can see from where it is.
     private func view(_ tide: Double, _ scale: CGFloat) -> WaveMind.View {
-        var v = WaveMind.View(eyes: eyes, scale: scale, tide: tide); guard let t = table, let p = path else { return v }
+        var v = WaveMind.View(eyes: eyes, scale: scale, sides: sides, tide: tide); guard let t = table, let p = path else { return v }
         v.isHighTide = t.isHighTide; v.isCalm = t.isCalm; v.clock = t.clock; v.left = t.left; v.isAgain = t.matchNumber > 1; v.toRival = p.toRival; v.fate = t.tide; v.board = p.bay(t.point(.burgerTop))
         v.gold = t.golden.map { p.bay(t.point($0.isMine ? .ticket : .nextTicket)) }
         if let o = t.kitchen.order { v.mine = min(1, Double(t.kitchen.done) / Double(o.size)) }
@@ -120,7 +122,9 @@ final class TideWave {
         if limit != .none, let t = table, let p = path {
             // the window as the camera shows it now, in units of the bay
             let o = node.convert(CGPoint.zero, from: t.fx.front), a = node.convert(CGPoint(x: 100, y: 0), from: t.fx.front), k = (a.x - o.x) / 100, high = max(0, -tide)
-            let signs = (limit == .all ? p.signs : [p.signs[0]]).map { CGRect(x: o.x + $0.minX * k, y: o.y + $0.minY * k, width: $0.width * k, height: $0.height * k) }
+            let hangs = limit == .window ? p.signs.prefix(1) : p.signs.dropLast(finale.isOn ? 1 : 0)                      // after the last bell the clock is gone
+            let signs = hangs.map { CGRect(x: o.x + $0.minX * k, y: o.y + $0.minY * k, width: $0.width * k, height: $0.height * k) }
+            sides = signs[0].minX + 20 * k ... signs[0].maxX - 20 * k
             // the same water as in `BaySea`: it follows the tide and stands higher in the high tide
             let water = limit == .all ? shore(-58 + 90 * high * high.squareRoot() + 45 * max(0, rush.value)) : -999
             fit.update(dt, body.head, foot: spot.at, size: spot.scale, side: body.side, signs: signs, gap: 4 * k, water: water, pace: pace)

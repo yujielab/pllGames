@@ -348,7 +348,7 @@ TIMING (seconds), all of it in WaveActing.swift:
 - turn round on the spot 0.16: flat, narrow, tall.
 - knock-out, from the call 0.1 after `.knockOut`: licks 0.05, dives 0.25, shoots up round the shop 0.4 (at the loser's it comes at the glass and fills it at 0.88), then it HOLDS: nothing moves but one drop at 0.85. Shut at 1.15 on both phones (`chomp`), full cheeks, two pats 1.45 to 1.8, burp 2.0, "pardon me" 2.95.
 - time is up, from 0:00: opens its mouth, wide at 0.14, both boards in ONE gulp at 0.45, from 0.7 on it chews with both cheeks, 0.13 a drawing. D = the frame in which the water falls, 2.1 at the earliest: looks at the loser until D - 1.08, at the winner until D - 0.6, swallows, stands still from D - 0.5, leaps at D - 0.25. A draw: it swells and bursts over both.
-- before the bell: sleeps with its back to the shop, one breath a second. The bubble at its nose carries 3, 2, 1, is largest exactly on the second (104, 126, 138 units from the middle to the skin) and bursts with the bell. From the second match on it is awake and squints at the number.
+- before the bell: sleeps with its back to the shop, one breath a second. The bubble at its nose carries 3, 2, 1, is largest exactly on the second (104, 126, 138 units from the middle to the skin, less beside the small wave of an upright window), stays 20 points inside the window and bursts with the bell. From the second match on it is awake and squints at the number.
 - high tide: draws its breath for the last 0.4 s before the horn, then grows to 1.15 (phones 1.08) and stays so.
 - full water (somebody can be eaten): no burp any more, wide eyes, it stares at the one it will eat.
 
