@@ -169,7 +169,7 @@ nonisolated final class FlowTests: XCTestCase {
 }
 
 /// An experiment: the device is turned while a match holds the picture. What makes the picture follow it when the match is over? `-turns` names the remedy, see `GameController.follow`.
-final class TurnTests: XCTestCase {
+nonisolated final class TurnTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
     @MainActor func testTurns() {
         var good: [String] = []
