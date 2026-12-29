@@ -114,8 +114,10 @@ public extension SKSpriteNode {
     }
     private func oneByOne(_ rest: [String], of names: Set<String>, then: @escaping @MainActor () -> Void) {
         guard let g = rest.first else { return then() }
-        let l = names.filter { Self.home[$0] == g }.sorted().map(known)
-        SKTexture.preload([l[0]]) { Task { @MainActor in SKTexture.preload(l) { Task { @MainActor in self.oneByOne(Array(rest.dropFirst()), of: names, then: then) } } } }
+        let l = names.filter { Self.home[$0] == g }.sorted()
+        SKTexture.preload([known(l[0])]) {
+            Task { @MainActor in SKTexture.preload(l.map { self.known($0) }) { Task { @MainActor in self.oneByOne(Array(rest.dropFirst()), of: names, then: then) } } }
+        }
     }
     private func arrived(_ names: Set<String>) {
         coming.subtract(names); names.forEach { copies[$0] = nil }

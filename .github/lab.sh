@@ -86,7 +86,7 @@ loads() {
   id=$(find_device "iPhone 17e"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
   xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
   app=build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app; wait; echo "built after $SECONDS s"; limit 120 xcrun simctl install "$id" $app || exit 1
-  for way in 1 2 3 0; do
+  for way in 2 1 3 0; do
     echo "== way $way"
     while IFS='|' read -r shot words wait; do
       (limit $((wait + 5)) xcrun simctl launch --console-pty --terminate-running-process "$id" $bundle -AppleLanguages "(zh-Hans)" -way $way -debug "$words" > "lab/$way-$shot.txt" 2>&1) & sleep "$wait"
