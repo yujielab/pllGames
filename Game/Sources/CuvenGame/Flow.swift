@@ -51,7 +51,7 @@ public final class Flow {
     public func chooseChef() { stage.go { RosterScreen() } }
     public func settings() { stage.present(SettingsSheet()) }
     public func help() { stage.present(HelpSheet()) }
-    public func askCode() { stage.present(JoinSheet()) }
+    public func askCode() { if stage.services.isTrial { noFriends() } else { stage.present(JoinSheet()) } }
     public func choosePractice() { stage.present(PracticeSheet()) }
     public func openSettings() { stage.services.openLink("app-settings:") }
     public func openStore() { stage.services.openLink("\(server)/get") }
@@ -70,7 +70,11 @@ public final class Flow {
     }
     public func practise(_ skill: PracticeNetwork.Skill, rival: Chef? = nil) {
         endPractice(); if profile.waving == skill.rawValue { profile.waving = nil }
-        practice = PracticeRoom(skill, step: profile.steps[skill.rawValue], me: cook, rival: rival)
+        practice = PracticeRoom(skill, step: profile.steps[skill.rawValue], me: cook, rival: rival ?? Self.face(of: skill, me: cook))
+    }
+    /// Every strength has a face: the youngest for beginners, the surfer for everybody, the captain for the brave. Whoever I am myself is replaced by Cuven; only the captain plays against his own mirror.
+    public static func face(of s: PracticeNetwork.Skill, me: Chef) -> Chef {
+        switch s { case .easy: me == .cook ? .cuven : .cook; case .normal: me == .granny ? .cuven : .granny; case .hard: .keel }
     }
     /// A match against the computer is over: it has learnt something about me, and whoever has outgrown it is awaited by the next one.
     func grow(_ p: PracticeRoom) { profile.steps[p.skill.rawValue] = p.step; if p.isOutgrown { profile.waving = p.skill.next?.rawValue } }
@@ -82,7 +86,14 @@ public final class Flow {
     // MARK: The room with my friend
 
     /// Opens a room and shows it at once; the code appears when the server has answered.
-    public func openRoom() { meet { $0.open(chef: self.profile.chefNumber) }; stage.go { RoomScreen() } }
+    public func openRoom() {
+        guard !stage.services.isTrial else { return noFriends() }
+        meet { $0.open(chef: self.profile.chefNumber) }; stage.go { RoomScreen() }
+    }
+    /// The trial version has no line to anybody.
+    private func noFriends() {
+        stage.present(QuestionSheet(Say.Trial.friends, detail: Say.Trial.app, [.init(Say.Trial.computer, isMain: true) { [weak self] in self?.choosePractice() }, .init(Say.Trial.later) {}]))
+    }
     /// The six digits are complete. The keypad stays until the room lets me in or says why not.
     public func join(_ code: String) { meet(code) { $0.join(code, chef: self.profile.chefNumber, isAnyChef: !self.profile.hasChosenChef, ticket: $1) } }
     /// By link or with the ticket "Last room". Shows the room at once and opens it again if it is gone. During a match with a friend it asks first.

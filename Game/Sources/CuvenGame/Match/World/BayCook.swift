@@ -161,10 +161,6 @@ extension BurgerHead {
     /// Every topping lies in an atlas of its own: only what he wears is fetched, and then he puts it on.
     func fetch(_ of: String) {
         let all: [Character: Sprite] = ["L": .pileLettuce, "T": .pileTomato, "O": .pileOnion, "P": .pilePickles, "C": .pileCheddar, "E": .pileEgg, "^": .pileLid]
-        #if canImport(UIKit)
         Textures.shared.prepare(of.compactMap { all[$0]?.name }) { [weak self] in self?.wear(of) }
-        #else
-        Textures.shared.prepare(of.compactMap { all[$0]?.name }) {}; wear(of)                   // the browser has them already
-        #endif
     }
 }

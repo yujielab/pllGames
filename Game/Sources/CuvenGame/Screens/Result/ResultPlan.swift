@@ -21,6 +21,8 @@ struct ResultPlan {
     let again: CGPoint, againSize: CGSize, second: CGPoint, secondSize: CGSize, note: CGPoint, noteWidth: CGFloat, leave: CGPoint
     /// Chins of the winner, of the loser and of the friend: their balloons hang there. Words end at `right`, short of the camera.
     let boast: CGPoint, mumble: CGPoint, chin: CGPoint, right: CGFloat
+    /// Right edge of the score boards, in points: nothing that belongs to the loser goes over his numbers.
+    let fence: CGFloat
     /// How much lower the two busts of a draw stand, and where their sparks fly.
     let sink: CGFloat, sparks: [CGPoint]
     /// In the stage: where the three toppings hang from which the winner chooses, above the burger in his hand, and how wide each of them is.
@@ -52,9 +54,11 @@ struct ResultPlan {
         againSize = CGSize(width: 176 * g, height: high); again = CGPoint(x: x(middle), y: y)
         let next = again.x + againSize.width / 2 + gap, start = again.x - againSize.width / 2 + 12 * g
         secondSize = CGSize(width: min((isLatin ? 170 : 138) * g, f.maxX - 10 - next), height: high); second = CGPoint(x: next + secondSize.width / 2, y: y)
-        noteWidth = min(f.maxX - 10 - start - gap - againSize.width, 318 * g); note = CGPoint(x: start + noteWidth / 2, y: y); leave = CGPoint(x: start + noteWidth + gap + againSize.width / 2, y: y)
         // the heads of the two cooks look over the first board; after a draw the boards are smaller, so that the burger stands between the hands of both
-        let size = isDraw ? 0.8 + 0.12 * wide : 1 + 0.08 * wide, first = (isDraw ? 4 : ScoreHeads.high) + 40; boards = size; gull = 0.84 - 0.2 * wide; rows = [0, 1, 2].map { first + $0 * 75 }
+        let size = isDraw ? 0.8 + 0.12 * wide : 1 + 0.08 * wide, first = (isDraw ? 4 : ScoreHeads.high) + 40; fence = x(middle + 256 * size); boards = size; gull = 0.84 - 0.2 * wide; rows = [0, 1, 2].map { first + $0 * 75 }
+        // the friend has gone: a note under the scores and beside it the board that leads back. Three lines need their width, in a narrow window the paper lies over the winner's boots
+        let row = min(f.maxX - 10 - start - gap - againSize.width, 318 * g)
+        noteWidth = max(row, 192 * g); note = CGPoint(x: start + row - noteWidth / 2, y: y); leave = CGPoint(x: start + row + gap + againSize.width / 2, y: y)
         post = Backdrop.at(middle, min(isDraw ? 700 : 646, art(y + high / 2) - 12 - (first + 192) * size))
         sparks = [-1, 1].map { Backdrop.at(middle + $0 * 104, 470) }
         mumble = points(seat, 779 - Soaked.chin(loser)); boast = points(feet, 1022 - Dancer.chin(champion) * winnerScale)

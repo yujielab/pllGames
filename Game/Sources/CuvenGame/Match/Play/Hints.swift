@@ -126,7 +126,7 @@ final class Hints {
             if !hasAsked, !speech.isOpen { hasAsked = true; say(words(p)) }
         }
         let at = p.map(table.point) ?? hand.node.position
-        hand.update(step, at: at, isLeft: at.x < table.window.width / 2, scale: table.fx.unit * 0.86, isCalm: table.isCalm)
+        hand.update(step, at: at, in: table.window, scale: table.fx.unit * 0.86, isCalm: table.isCalm)
     }
     private func words(_ p: Place) -> Phrase {
         let twice = flow.profile.tapsTwice

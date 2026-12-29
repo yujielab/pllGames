@@ -30,6 +30,7 @@
   "result_stake": [["do", "result lose second"], ["wait", "6"], ["do", "result state start"], ["wait", "0.5"]],
   "result_away": [["do", "result win none"], ["wait", "3.6"], ["do", "result state away"], ["wait", "0.8"]],
   "result_gone": [["do", "result win none"], ["wait", "3.6"], ["do", "result state gone"], ["wait", "1"]],
+  "result_gone_lose": [["do", "result lose ducks"], ["wait", "4"], ["do", "result state gone"], ["wait", "1.5"]],
   "result_lost": [["do", "result lose none"], ["wait", "3.6"], ["do", "result state lost"], ["wait", "0.8"]],
   "result_keel": [["do", "chef 1"], ["do", "result win"], ["wait", "3"]],
   "result_granny": [["do", "chef 2"], ["do", "result win"], ["wait", "3"]],

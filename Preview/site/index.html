@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Cuven Hamburger</title>
+<meta name="claude:search" content="Cuven Hamburger: a playable cartoon cooking duel in the browser. The player grills patties, drops toppings from a swinging crane, rings the bell and feeds a living wave that floods the rival's pier shop; good cooking earns pranks such as a thieving gull, ink and a flying fish. Looks like a classic theatrical cartoon at the seaside. Also: burger battle, 码头对决, trial version of an iPhone and iPad game, practice against the computer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preload" href="page/logo.webp" as="image">
+<style>
+@font-face { font-family: Sign; src: url(font/LilitaOne.ttf); unicode-range: U+0020-007E, U+00A0-024F, U+2018-201D; font-display: block }
+@font-face { font-family: Sign; src: url(font/KuaiLeFat.ttf); font-display: block }
+@font-face { font-family: Word; src: url(font/Grandstander-Bold.ttf); unicode-range: U+0020-007E, U+00A0-024F, U+2018-201D; font-display: block }
+@font-face { font-family: Word; src: url(font/ZCOOLKuaiLe.ttf); font-display: block }
+* { box-sizing: border-box }
+html, body { margin: 0; height: 100%; background: #2F86D6; overflow: hidden; overscroll-behavior: none }
+body { color: #FFFDF6; font: 18px/1.35 Word, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent }
+canvas { position: fixed; left: 0; top: 0; display: block; transform-origin: 0 0; touch-action: none; outline: none }
+
+/* The door: logo, a burger that grows with the bytes, the signboard */
+#door { position: fixed; inset: 0; background: #2F86D6; display: grid; justify-items: center; align-content: center; gap: 2vmin; transition: opacity .25s; --u: min(1vh, .62vw) }
+#door.gone { opacity: 0; pointer-events: none }
+#logo { width: calc(64 * var(--u)); height: calc(36 * var(--u)); object-fit: contain }
+#stack { position: relative; width: calc(34 * var(--u)); height: calc(27 * var(--u)) }
+#stack img { position: absolute; left: 50%; width: calc(26 * var(--u)); translate: -50% 0; opacity: 0; transform: translateY(-90%) rotate(var(--turn)) }
+#stack img.on { opacity: 1; transform: none; transition: transform .38s cubic-bezier(.3, .1, .5, 1), opacity .08s }
+#stack.whole { animation: hop .5s cubic-bezier(.3, 0, .4, 1) }
+#foot { height: calc(19 * var(--u)); display: grid; place-items: center; align-content: center; gap: calc(1.4 * var(--u)) }
+#bar { width: calc(44 * var(--u)); height: calc(3 * var(--u)); min-height: 14px; border: 3px solid #211A2C; border-radius: 99px; background: #17355E; overflow: hidden }
+#bar i { display: block; height: 100%; width: 0; background: #FFC93C; border-radius: 99px; box-shadow: inset 0 3px #FFE48A }
+#say { min-height: 1.4em; font-size: max(15px, calc(2.8 * var(--u))); text-align: center }
+#signs { display: none; gap: calc(3 * var(--u)) }
+.ready #signs { display: flex } .ready #bar, .ready #say { display: none } .failed #bar { display: none } .failed #signs.again { display: flex }
+.sign { appearance: none; border: 0; padding: 0 0 calc(.8 * var(--u)); width: calc(40 * var(--u)); min-width: 168px; aspect-ratio: 3.1; background: url(page/sign_coral.webp) center/100% 100% no-repeat; color: #FFFDF6; font: calc(6 * var(--u))/1 Sign, sans-serif; paint-order: stroke; -webkit-text-stroke: calc(1 * var(--u)) #211A2C; cursor: pointer; transition: scale .12s }
+.sign.cream { width: calc(32 * var(--u)); min-width: 140px; background-image: url(page/sign_cream.webp); color: #17355E; -webkit-text-stroke: 0; font-size: calc(4.4 * var(--u)) }
+.sign:active { scale: .94 }
+.sign:focus-visible, #tongue:focus-visible { outline: 4px solid #FFC93C; outline-offset: 4px; border-radius: 14px }
+#tongue { position: absolute; top: 14px; right: 14px; min-width: 64px; height: 44px; padding: 0 14px; border: 3px solid #211A2C; border-radius: 99px; background: #17355E; color: #FFFDF6; font: 17px/1 Word, sans-serif; cursor: pointer }
+claude-share { position: absolute; top: 14px; left: 14px }
+@keyframes hop { 0%, 100% { transform: none } 25% { transform: scale(1.08, .88) } 55% { transform: translateY(-14%) scale(.96, 1.06) } 80% { transform: scale(1.05, .94) } }
+@media (prefers-reduced-motion: reduce) { #stack img { transform: none } #stack img.on { transition: opacity .2s } #stack.whole { animation: none } .sign { transition: none } }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="-1" aria-label="Cuven Hamburger"></canvas>
+<main id="door">
+  <claude-share></claude-share>
+  <button id="tongue" type="button"></button>
+  <img id="logo" src="page/logo.webp" alt="Cuven Hamburger">
+  <div id="stack" aria-hidden="true"></div>
+  <div id="foot">
+    <div id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <div id="say" role="status"></div>
+    <div id="signs"><button class="sign" id="start" type="button"></button><button class="sign cream" id="full" type="button" hidden></button></div>
+  </div>
+</main>
+<script type="module" src="site.js"></script>
+</body>
+</html>

@@ -22,12 +22,16 @@ final class Hands {
         var isOff = false, isInky = false
         /// Has hit the thief already; the crate that was asked for last while it slid.
         var hasHit = false, asked: Food?
+        /// The other crate on which it has come to rest, where exactly, and since when.
+        var over: (food: Food, at: CGPoint, since: Double)?
     }
 
     /// How long a touch on inked glass may wait, and how far it has to move to be a wipe.
     private static let patience = 0.12, wipe: CGFloat = 12
-    /// A finger that slides to another crate so soon has corrected itself, and one that moves up so far has thrown.
-    private static let slip = 0.4, flick = 0.5, far: CGFloat = 24
+    /// A finger that comes to another crate so soon and rests there so long has corrected itself. One that only passes over it carries its thing to the bun.
+    private static let slip = 0.45, rest = 0.1, still: CGFloat = 7
+    /// A finger that moves up so far has thrown.
+    private static let flick = 0.5, far: CGFloat = 24
     /// So long after a hit the place around the thief is dead: the second tap of a double tap shall not reach the food under him.
     private static let echo = 0.35
     /// Time between the calculation of a picture and the moment in which the eye sees it.
@@ -70,6 +74,7 @@ final class Hands {
         sinceTap += dt; dead.left -= dt; locked = isRaided ? Self.echo : locked - dt
         for (id, t) in touches where t.grip == .unsure && match.stage.now - t.finger.time > Self.patience { press(at: t.finger.start, id: id, t.finger) }
         if latched != nil, table.kitchen.load == nil, table.kitchen.waiting == nil { press(crate: latched!, false); latched = nil }
+        for (id, t) in touches { if case .food(let old) = t.grip, let o = t.over, match.stage.now - o.since >= Self.rest { swap(id, old, for: o.food) } }
         for (id, t) in touches { if case .food(let f) = t.grip, !isAtWork(f) { touches[id]?.grip = .idle; press(crate: f, false) } }
     }
 
@@ -96,7 +101,7 @@ final class Hands {
         case .float(let i): slide(f, box: table.layout.tokens[i], .float(i))
         case .menu: slide(f, box: table.layout.menu, .menu)
         case .food(let food):
-            if t.isInky, f.age < Self.patience, f.travel >= Self.wipe { table.kitchen.cancel(food); press(crate: food, false); match.flush(); startWipe(f) } else if f.age < Self.slip { slide(f, from: food) }
+            if t.isInky, f.age < Self.patience, f.travel >= Self.wipe { table.kitchen.cancel(food); press(crate: food, false); match.flush(); startWipe(f) } else { passes(f, from: food) }
         case .spot, .bell, .burger: if !t.hasHit, hasLanded, f.travel >= Self.far, isIntruder(at: f.point) { touches[f.id]?.grip = .idle; release(t.grip); hit(f) }
         }
     }
@@ -107,12 +112,21 @@ final class Hands {
         guard off != touches[f.id]?.isOff else { return }
         touches[f.id]?.isOff = off; match.say(.touch(p, !off)); if off { match.services.play("pick_2", volume: 0.3, rate: 1, pan: 0) }
     }
+    /// The finger that holds one thing moves over the crate of another one. Only when it stops there it means that one.
+    private func passes(_ f: Finger, from old: Food) {
+        guard let new = crate(at: f.point), new != old, new != touches[f.id]?.asked else { touches[f.id]?.over = nil; return }
+        if let o = touches[f.id]?.over, o.food == new, distance(o.at, f.point) <= Self.still { return }
+        touches[f.id]?.over = f.age < Self.slip ? (new, f.point, match.stage.now) : nil
+    }
     /// The wrong crate, and the thumb has noticed it at once: the first thing flies home, the crane fetches the right one.
-    private func slide(_ f: Finger, from old: Food) {
-        guard case .crate(let new)? = controls.first(where: { $0.box.inset(8).distance(Double(f.point.x), Double(table.window.height - f.point.y)) <= 0 })?.place, new != old, new != touches[f.id]?.asked else { return }
-        touches[f.id]?.asked = new
+    private func swap(_ id: Int, _ old: Food, for new: Food) {
+        touches[id]?.asked = new; touches[id]?.over = nil
         guard match.course.allows(.crate(new)) else { return }
-        table.kitchen.cancel(old); press(crate: old, false); touches[f.id]?.grip = .idle; holdCrate(new, f.id)
+        table.kitchen.cancel(old); press(crate: old, false); touches[id]?.grip = .idle; holdCrate(new, id)
+    }
+    private func crate(at p: CGPoint) -> Food? {
+        for (place, box) in controls { if case .crate(let food) = place, box.inset(8).distance(Double(p.x), Double(table.window.height - p.y)) <= 0 { return food } }
+        return nil
     }
     private func isFar(_ f: Finger, _ box: Box) -> Bool { box.distance(Double(f.point.x), Double(table.window.height - f.point.y)) > 40 }
     private func isFlick(_ f: Finger) -> Bool { f.age < Self.flick && f.point.y - f.start.y >= Self.far }

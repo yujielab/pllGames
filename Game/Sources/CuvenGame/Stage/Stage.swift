@@ -12,6 +12,8 @@ public final class Stage: SKScene {
     public private(set) var screen: Screen?
     /// A smaller screen on top of the current one: settings, pause, a question.
     public private(set) var sheets: [Screen] = []
+    /// The sheet that waits for its pictures.
+    private var ordered: Screen?
     /// Seconds since the start, never jumps by more than a tenth of a second per frame.
     public private(set) var time = 0.0
     /// The clock of the device as SpriteKit passes it to `update`: goes on while the app sleeps. Only for the network and for the exact time of a touch.
@@ -89,7 +91,7 @@ public final class Stage: SKScene {
     private func change() {
         turn = .closed
         guard let s = coming else { return }
-        coming = nil; sheets.forEach { $0.disappeared(); $0.removeFromParent() }; sheets = []
+        coming = nil; sheets.forEach { $0.disappeared(); $0.removeFromParent() }; sheets = []; ordered = nil
         loads += 1; isLoaded = false; closed = 0; loading = s; let n = loads
         load(s) { [weak self] in self?.load(s) { [weak self] in guard let self, n == self.loads else { return }; self.build() } }               // twice: a friend who has come in the meantime brings pictures of his own
     }
@@ -106,7 +108,7 @@ public final class Stage: SKScene {
         turn = .opening; screen?.speed = 1
         curtain?.open { [weak self] in
             guard let self, turn == .opening else { return }
-            turn = .rest; Textures.shared.forget(); screen?.appeared()
+            turn = .rest; Textures.shared.forget(); screen?.appeared(); Textures.shared.prepare(screen?.nextPictures ?? []) {}
             let more = after; after = nil
             if let s = coming { go({ s }, then: more) } else { more?() }
         }
@@ -121,18 +123,23 @@ public final class Stage: SKScene {
     public func put(_ make: @autoclosure () -> Screen) {
         let s = Textures.shared.naming(make); loads += 1; loading = nil                             // the first screen of all may still be on its way
         coming = nil; after = nil; turn = .rest; curtain?.removeFromParent(); s.stage = self
-        load(s) { [weak self] in self?.install(s) }
+        load(s) { [weak self] in self?.install(s); Textures.shared.forget() }                     // nobody draws the curtain here, so nobody else would give the old pictures back
     }
+    /// A sheet on top. Its pictures are there most of the time, and it comes in this very frame; else everything goes on moving until they are. The last wish counts.
     public func present(_ s: Screen) {
-        cancelFingers(); sheets.append(s); s.stage = self; s.zPosition = 5000 + CGFloat(sheets.count) * 100
-        addChild(s); s.build(); s.layout(); s.appeared()
+        cancelFingers(); s.stage = self; ordered = s
+        Textures.shared.prepare(s.pictures) { [weak self] in
+            guard let self, self.ordered === s else { return }
+            self.ordered = nil; self.sheets.append(s); s.zPosition = 5000 + CGFloat(self.sheets.count) * 100
+            self.addChild(s); s.build(); s.layout(); s.appeared()
+        }
     }
     public func dismiss(_ s: Screen) {
         guard let i = sheets.firstIndex(where: { $0 === s }) else { return }
         cancelFingers(); sheets.remove(at: i); s.disappeared(); s.removeFromParent()
     }
     /// Pulls up all open sheets: what they ask about is over.
-    public func retireSheets() { sheets.forEach { $0.retire() } }
+    public func retireSheets() { ordered = nil; sheets.forEach { $0.retire() } }
     public func active(_ on: Bool) {
         if !on { cancelFingers() }
         last = nil; screen?.active(on); sheets.forEach { $0.active(on) }

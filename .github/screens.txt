@@ -4,6 +4,6 @@ roster|-AppleLanguages (zh-Hans) -debug roster|7|600
 room|-AppleLanguages (zh-Hans) -debug room|7|600
 match|-AppleLanguages (zh-Hans) -debug practise normal|18|1100
 flood|-AppleLanguages (zh-Hans) -debug practise normal;wait 14;moment ko rival|18|1300
-result|-AppleLanguages (zh-Hans) -debug result win|9|600
-lose|-debug result lose|9|600
-evening|-AppleLanguages (zh-Hans) -debug practise normal;wait 15;result win;wait 6;practise hard;wait 15;result lose;wait 6;title|50|450
+result|-AppleLanguages (zh-Hans) -debug result win|9|650
+lose|-debug result lose|9|650
+evening|-AppleLanguages (zh-Hans) -debug practise normal;wait 15;result win;wait 6;practise hard;wait 15;result lose;wait 6;leave|50|450

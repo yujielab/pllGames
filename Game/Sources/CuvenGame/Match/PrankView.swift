@@ -56,7 +56,7 @@ public final class PrankView: MatchPart, InkKeeper {
     /// The white glove goes to whatever has to be touched and does it, until a finger does it better.
     private func point(_ dt: Double) {
         if let c = coming.lazy.compactMap(\.cue).first, leaving == nil { touch = c.at; hand.show(c.gesture) } else { hand.hide() }
-        hand.update(dt, at: touch, isLeft: touch.x < table.window.width / 2, scale: scene.unit * 0.95, isCalm: table.isCalm)
+        hand.update(dt, at: touch, in: table.window, scale: scene.unit * 0.95, isCalm: table.isCalm)
     }
     /// While something is coming at him nobody else may be funny.
     private func enter() {

@@ -12,10 +12,9 @@ public final class PracticeRoom {
     var step: Int { network.step }
     var isOutgrown: Bool { network.isOutgrown }
 
-    /// `rival` = nobody in particular if nil. `step` = how far this strength had come when I played it last.
-    init(_ s: PracticeNetwork.Skill, step: Int, me: Chef, rival r: Chef? = nil) {
+    /// `step` = how far this strength had come when I played it last.
+    init(_ s: PracticeNetwork.Skill, step: Int, me: Chef, rival: Chef) {
         skill = s
-        let rival = r ?? Chef.allCases.filter { $0 != me }.randomElement() ?? .keel
         network = PracticeNetwork(skill: s, step: step, chef: rival.rawValue, seed: .random(in: 0 ... .max)); client = RoomClient(server: "", network: network)
         client.open(chef: me.rawValue)
     }

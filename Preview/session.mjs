@@ -1,5 +1,5 @@
 // Lets somebody play the running game step by step from the command line, seeing only pictures and hearing only words.
-//   node session.mjs start <name> [--device duo] [--lang zh] [--before "…"] [--do "…"]     opens the game in the background
+//   node session.mjs start <name> [duo] [zh] [--before "…"] [--do "…"]     opens the game in the background
 //   node session.mjs <name> [--shot out/x.jpg] tap 100,200 wait .5 hold 300,400,.8 …       the steps of steps.mjs, then a picture with rulers in points
 //   node session.mjs <name> stop
 // WASM=<file> plays another build (all tools here understand it). Game time only passes in the steps. Before every touch `--think` seconds go by (default .35), because a person needs them too.
@@ -22,7 +22,7 @@ if (first === 'start') {
   for (let i = 0; i < 300 && !existsSync(file(name)); i++) await new Promise((r) => setTimeout(r, 100))
   console.log(existsSync(file(name)) ? `${name} is open` : 'the game did not open'); process.exit(existsSync(file(name)) ? 0 : 1)
 } else if (first === 'serve') {
-  const [name, ...args] = rest, o = { device: 'duo', lang: 'zh', before: [] }, dos = []; let think = .35, last = Date.now()
+  const [name, ...args] = rest, o = { device: 'duo', lang: 'zh', before: [] }, dos = []; for (const a of args.splice(0, args.findIndex((x) => x.startsWith('--')) < 0 ? args.length : args.findIndex((x) => x.startsWith('--')))) /^(zh|en)$/.test(a) ? o.lang = a : o.device = a; let think = .35, last = Date.now()
   for (let i = 0; i < args.length; i += 2) { const k = args[i].slice(2), v = args[i + 1]; if (k === 'before') o.before.push(v); else if (k === 'do') dos.push(v); else if (k === 'think') think = +v; else o[k] = k === 'device' && v.includes(',') ? v.split(',').map(Number) : v }
   const { browser } = await import('./drive.mjs'), { act } = await import('./steps.mjs'), b = await browser(), g = await b.open(o)
   await g.step(); for (const d of dos) { await g.command(d); await g.step() } await g.report()

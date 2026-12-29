@@ -11,7 +11,7 @@ let package = Package(
         .target(name: "CuvenGame", dependencies: ["CuvenCore", "SpriteKit"], swiftSettings: main),
         .executableTarget(
             name: "PreviewHost", dependencies: ["CuvenGame", "CuvenCore", "SpriteKit"], swiftSettings: main + [.enableExperimentalFeature("Extern")],
-            linkerSettings: [.unsafeFlags(["-Xclang-linker", "-mexec-model=reactor", "-Xlinker", "--gc-sections"] + ["boot", "tick", "pointer", "resize", "receive", "command", "alloc", "probe"].flatMap { ["-Xlinker", "--export=\($0)"] }, .when(platforms: [.wasi]))]
+            linkerSettings: [.unsafeFlags(["-Xclang-linker", "-mexec-model=reactor", "-Xlinker", "--gc-sections"] + ["boot", "tick", "pointer", "resize", "receive", "command", "alloc", "probe", "brought"].flatMap { ["-Xlinker", "--export=\($0)"] }, .when(platforms: [.wasi]))]
         ),
     ]
 )

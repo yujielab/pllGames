@@ -43,11 +43,7 @@ public final class Sheet {
     /// In the first frame, when everything on the paper has been built: only what is not there yet is loaded in the background.
     private func load() {
         hasAsked = true
-        #if canImport(UIKit)
         Textures.shared.prepare(screen.pictures) { [weak self] in self?.isLoaded = true }
-        #else
-        isLoaded = true                                                                          // the browser has them already
-        #endif
     }
     /// Is there a sheet on top of this one, or one below it, that is going to stay?
     private var isCovered: Bool { others(after: true) }

@@ -54,7 +54,12 @@ final class DeviceServices: NSObject, Services {
     func copy(_ text: String) { UIPasteboard.general.string = text }
     func pasted() -> String? { UIPasteboard.general.hasStrings ? UIPasteboard.general.string : nil }
     func openLink(_ link: String) { if let url = URL(string: link) { UIApplication.shared.open(url) } }
-    func announce(_ text: String) { UIAccessibility.post(notification: .announcement, argument: text) }
+    func announce(_ text: String) {
+        UIAccessibility.post(notification: .announcement, argument: text)
+        #if DEBUG
+        print("SAYS \(text)")
+        #endif
+    }
 
     func post(_ url: String, token: String, answer: @escaping @MainActor (Int, String) -> Void) {
         guard let url = URL(string: url) else { return answer(0, "") }

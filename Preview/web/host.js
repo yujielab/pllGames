@@ -4,15 +4,40 @@ const FONTS = { 'KuaiLeFat-Regular': 'KuaiLeFat.ttf', 'ZCOOLQingKeHuangYou-Regul
 // Latin letters inside a Chinese line come from the Latin font of the same face, as on the phone.
 const LATIN = { 'KuaiLeFat-Regular': 'LilitaOne.ttf', 'ZCOOLQingKeHuangYou-Regular': 'LilitaOne.ttf', 'ZCOOLKuaiLe-Regular': 'Grandstander-Bold.ttf' }
 
-export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', size, safe = [0, 0, 0, 0], scale = devicePixelRatio, before = [], sound = false } = {}) {
-  const [index] = await Promise.all([fetch(art).then((r) => r.json()), ...Object.entries(FONTS).map(([n, f]) => [n, f]).concat(Object.entries(LATIN).map(([n, f]) => [n, f, { unicodeRange: 'U+0020-007E, U+00A0-024F' }])).map(async ([n, f, o]) => { const face = new FontFace(n, `url(/fonts/${f})`, o ?? (LATIN[n] ? { unicodeRange: 'U+0250-FFFF' } : {})); await face.load(); document.fonts.add(face) })])
+/** `sheets` = the published version: { group: [{ file, pics: { name: [x, y, w, h, width, height] } }] } and `bring(file)`, which gives the file as a blob. The pictures of a group come when the game asks for them and go when nobody shows them any more; `fine` below 1 keeps them smaller than they lie there. */
+export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', fonts = '/fonts/', sheets = null, bring = null, fine = 1, size, safe = [0, 0, 0, 0], scale = devicePixelRatio, before = [], sound = false, open = null } = {}) {
+  const [index] = await Promise.all([sheets ? {} : fetch(art).then((r) => r.json()), ...Object.entries(FONTS).map(([n, f]) => [n, f]).concat(Object.entries(LATIN).map(([n, f]) => [n, f, { unicodeRange: 'U+0020-007E, U+00A0-024F' }])).map(async ([n, f, o]) => { const face = new FontFace(n, `url(${fonts}${f})`, o ?? (LATIN[n] ? { unicodeRange: 'U+0250-FFFF' } : {})); await face.load(); document.fonts.add(face) })])
   let mem, ctx = canvas.getContext('2d'), ex
   const S = { log: [], sounds: [], loops: {}, music: null, missing: new Set(), lines: new Map(), time: 0, running: false, draws: 0, events: [], texts: null, grain: null }
   const text = (p, n) => dec.decode(new Uint8Array(mem.buffer, p, n))
   const names = [], images = []
   // How large one pixel of a picture has been shown at most, in points: is it drawn finely enough, does it carry more than anybody can see?
   const grain = (id, a, b, points, pixels) => { if (!S.grain || !(pixels > 0)) return; const r = Math.hypot(a, b) * Math.abs(points) / pixels; if (r > (S.grain[names[id]] ?? 0)) S.grain[names[id]] = r }
+  // Where every picture lies, which groups are there, and those that are coming.
+  const home = new Map(), shelf = new Map(), coming = new Map(); let asked = 0
+  for (const [g, list] of Object.entries(sheets ?? {})) for (const s of list) for (const [n, [, , , , w, h]] of Object.entries(s.pics)) home.set(n, { g, blank: { w, h, naturalWidth: 0, complete: true } })
+  const unpack = async ({ file, pics }, out) => {
+    const sheet = await createImageBitmap(await bring(file))
+    await Promise.all(Object.entries(pics).map(async ([n, [x, y, w, h, W, H]]) => {
+      let b; const s = Math.max(1, Math.round(w * fine)), t = Math.max(1, Math.round(h * fine))
+      if (fine < .95) { const c = new OffscreenCanvas(s, t), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(sheet, x, y, w, h, 0, 0, s, t); b = c.transferToImageBitmap() } else b = await createImageBitmap(sheet, x, y, w, h)
+      Object.assign(b, { w: W, h: H, naturalWidth: b.width, naturalHeight: b.height, complete: true }); out.set(n, b)
+    }))
+    sheet.close()
+  }
+  const fill = (g, of) => names.forEach((n, i) => { const a = home.get(n); if (a?.g === g) images[i] = of?.get(n) ?? a.blank })
+  const get = (g) => {
+    if (!coming.has(g)) coming.set(g, (async () => { const out = new Map(); for (const s of sheets[g]) await unpack(s, out); shelf.set(g, out); fill(g, out) })().catch((e) => { S.missing.add(`${g} (${e.message})`) }).finally(() => coming.delete(g)))
+    return coming.get(g)
+  }
+  const drop = (g) => {
+    const out = shelf.get(g); if (!out) return
+    shelf.delete(g); fill(g, null); const gone = new Set(names.flatMap((n, i) => home.get(n)?.g === g ? [i] : []))
+    for (const m of [tints, sliced]) for (const k of m.keys()) if (gone.has(parseInt(k))) m.delete(k)
+    for (const b of out.values()) b.close()
+  }
   const load = (name) => {
+    if (sheets) { const i = names.push(name) - 1, a = home.get(name); if (!a) { S.missing.add(name); images[i] = null } else { images[i] = shelf.get(a.g)?.get(name) ?? a.blank; if (!shelf.has(a.g)) get(a.g) } return i }
     const i = names.push(name) - 1, a = index[name]
     if (!a) { S.missing.add(name); images[i] = null; return i }
     const im = new Image(); im.src = a.url; im.w = a.w; im.h = a.h; im.ready = im.decode().catch(() => S.missing.add(name + ' (broken)')); images[i] = im; return i
@@ -32,6 +57,8 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
   const env = {
     js_begin(w, h, r, g, b) { S.draws = 0; if (S.texts) S.texts = []; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = css(r, g, b); ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.imageSmoothingQuality = 'high' },
     js_texture: (p, n) => load(text(p, n)),
+    js_bring(p, n) { const name = text(p, n), g = sheets?.[name] ? name : home.get(name)?.g; if (!g || shelf.has(g)) return 0; const id = ++asked; get(g).then(() => ex.brought(id)); return id },
+    js_drop(p, n) { const name = text(p, n); if (sheets) drop(sheets[name] ? name : home.get(name)?.g) },
     js_texture_width: (i) => images[i]?.w ?? 40, js_texture_height: (i) => images[i]?.h ?? 40,
     js_image(id, a, b, c, d, tx, ty, x, y, w, h, px, py, pw, ph, alpha, tint, blend) {
       S.draws++; set(ctx, a, b, c, d, tx, ty); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = BLEND[blend]
@@ -73,13 +100,13 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
     js_service(kind, p, n) { const t = text(p, n); service(kind, t) },
   }
   const send = (name, t) => { const b = enc.encode(t), p = ex.alloc(); new Uint8Array(mem.buffer, p, b.length).set(b); ex[name](b.length) }
-  const audio = sound ? (await import('/audio.js')).default(S) : null
+  const audio = sound ? (await import('./audio.js')).default(S, sound === true ? {} : sound) : null
   const later = (f) => S.manual ? S.queue.push(f) : f()
   S.queue = []; S.manual = false
   function service(kind, t) {
     const f = t.split('|'); if (kind <= 5 || kind === 17) S.events.push([S.time, kind, t])
     if (kind === 1) { S.sounds.push(f[0]); audio?.play(f[0], +f[1], +f[2], +f[3]) } else if (kind === 2) { S.loops[f[0]] = +f[1]; audio?.loop(f[0], +f[1], +f[2]) } else if (kind === 3) { S.music = f[0]; audio?.music(f[0], +f[1], f[2], f[3]) } else if (kind === 17) { audio?.hush(+f[0]) } else if (kind === 4) audio?.volumes(+f[0], +f[1])
-    else if (kind === 6 && !S.manual) { const i = t.indexOf('='); i < 0 ? localStorage.removeItem('cuven.' + t) : localStorage.setItem('cuven.' + t.slice(0, i), t.slice(i + 1)) }
+    else if (kind === 6 && !S.manual) { const i = t.indexOf('='); try { i < 0 ? localStorage.removeItem('cuven.' + t) : localStorage.setItem('cuven.' + t.slice(0, i), t.slice(i + 1)) } catch {} }
     else if (kind === 11) { const [id, url, token] = f; fetch(url, { method: 'POST', ...(url.endsWith('/hello') ? { mode: 'no-cors' } : { headers: { Authorization: 'Bearer ' + token } }) }).then(async (r) => [r.type === 'opaque' ? 204 : r.status, await r.text()], () => [0, '']).then(([s, b]) => later(() => send('receive', `post|${id}|${s}|${b}`))) }
     else if (kind === 12) {                                                    // browsers cannot send headers with a socket: a test build of the server takes the token as sub-protocol
       const [id, url, token] = f, ws = new WebSocket(url, ['cuven', token]); let opened = false; S.lines.set(id, ws)
@@ -89,6 +116,7 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
         later(() => { S.lines.delete(id); send('receive', `closed|${id}|${status}|${e.code === 1005 || e.code === 1006 ? 0 : e.code}|${e.reason}`) })
       }
     } else if (kind === 13) { const i = t.indexOf('|'), ws = S.lines.get(t.slice(0, i)); if (ws?.readyState === 1) ws.send(t.slice(i + 1)) } else if (kind === 14) S.lines.get(t)?.close(1000)
+    else if (kind === 9 && open) open(t)
     else if (kind === 10 && t.startsWith('COMPLAINT')) console.error(t.slice(10))       // of the stand-in for SpriteKit
     else if (kind !== 5) S.log.push([kind, t])
     if (kind === 5) S.haptic = t
@@ -102,7 +130,7 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
     fd_prestat_get: () => 8, fd_fdstat_get: () => 8, fd_close: () => 0, proc_exit(c) { throw new Error('the game ended with code ' + c) },
   }, { get: (o, k) => o[k] ?? never })
   S.seed = 7
-  const mod = await WebAssembly.compileStreaming(fetch(wasm))
+  const mod = typeof wasm === 'string' ? await WebAssembly.compileStreaming(fetch(wasm)) : wasm instanceof WebAssembly.Module ? wasm : await WebAssembly.compile(wasm)
   const imports = { env, wasi_snapshot_preview1: wasi }
   const inst = await WebAssembly.instantiate(mod, imports); ex = inst.exports; mem = ex.memory
   const fit = (w, h) => { canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale); canvas.style.width = w + 'px'; canvas.style.height = h + 'px' }
@@ -110,10 +138,10 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', si
   ex._initialize?.()
   S.command = (t) => send('command', t)
   S.manual = !!globalThis.MANUAL
-  if (!S.manual) for (const k of Object.keys(localStorage)) if (k.startsWith('cuven.')) S.command(`set ${k.slice(6)}=${localStorage.getItem(k)}`)
+  if (!S.manual) try { for (const k of Object.keys(localStorage)) if (k.startsWith('cuven.')) S.command(`set ${k.slice(6)}=${localStorage.getItem(k)}`) } catch {}
   for (const c of before) S.command(c)
   ex.boot(size[0], size[1], ...safe)
-  S.resize = (w, h, s) => { fit(w, h); ex.resize(w, h, ...s) }
+  S.resize = (w, h, s, pixels = scale) => { scale = pixels; fit(w, h); ex.resize(w, h, ...s) }
   S.pointer = (phase, id, x, y) => ex.pointer(phase, id, x, y, S.time)
   /** Screen, buttons and the whole match as an object, see Game/Sources/CuvenGame/Probe.swift. */
   S.state = () => JSON.parse(text(ex.alloc(), ex.probe()))

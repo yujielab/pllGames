@@ -38,7 +38,7 @@ final class LessonView {
         }
         if !back.isHidden { for k in [\LessonView.x, \.y, \.w, \.h] { self[keyPath: k].step(dt) }; place(1 + CGFloat(jolt.step(dt)) * 0.3) }
         let p = finger ?? hand.node.position
-        hand.update(dt, at: p, isLeft: p.x < table.window.width / 2, scale: table.fx.unit * 0.86, isCalm: table.isCalm)
+        hand.update(dt, at: p, in: table.window, scale: table.fx.unit * 0.86, isCalm: table.isCalm)
     }
     /// The round window with its soft edge, and four plain strips around it. All edges on whole points, so that no line shows between them.
     private func place(_ swell: CGFloat) {

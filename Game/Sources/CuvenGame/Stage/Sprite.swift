@@ -152,30 +152,30 @@ public extension SKSpriteNode {
     /// Brings these groups into memory, so that nothing stutters when it appears for the first time. `then` runs when all of them are there, whoever asked for them first.
     public func prepare(_ list: [String], then done: @escaping @MainActor () -> Void) {
         let groups = Self.groups(list)
-        #if canImport(UIKit)
         let fresh = groups.filter { !ready.contains($0) && !coming.contains($0) }.sorted()
         guard !fresh.isEmpty || !groups.isDisjoint(with: coming) else { return done() }
         waiting.append((groups, done)); coming.formUnion(fresh)
         queue = fresh + queue.filter(groups.contains) + queue.filter { !groups.contains($0) }          // the last wish first
         if !isBusy { next() }
-        #else
-        ready.formUnion(groups); done()                                                               // the browser has them already
-        #endif
     }
     private func next() {
         isBusy = !queue.isEmpty
         guard isBusy else { return }
-        let g = queue.removeFirst(), over: @Sendable () -> Void = {
-            Task { @MainActor in
-                #if DEBUG
-                self.note("LOAD \(g)")
-                #endif
-                self.arrived(g); self.next()
-            }
-        }
+        let g = queue.removeFirst()
+        #if canImport(UIKit)
+        let over: @Sendable () -> Void = { Task { @MainActor in self.brought(g) } }
+        #else
+        let over: @Sendable () -> Void = { MainActor.assumeIsolated { self.brought(g) } }             // the browser has one thread, and often the pictures too
+        #endif
         guard let names = Sprite.groups[g] else { return SKTexture.preload([known(g)], withCompletionHandler: over) }
         let a = atlas(g); names.forEach { a.textureNamed($0).usesMipmaps = true }                     // now, so that they are made in the background too
         a.preload(completionHandler: over)
+    }
+    private func brought(_ g: String) {
+        #if DEBUG
+        note("LOAD \(g)")
+        #endif
+        arrived(g); next()
     }
     private func arrived(_ g: String) {
         coming.remove(g); ready.insert(g); copies = copies.filter { Self.home[$0.key] != g }

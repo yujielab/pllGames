@@ -47,8 +47,7 @@ try {
   await Promise.all([A, B].map((p) => p.until('the result', isOver, 60))); await sleep(2500); await A.shoot('result'); await B.shoot('result')
   const r = A.room.g?.res; ok(r && JSON.stringify(r) === JSON.stringify(B.room.g?.res), 'both have heard the same result', JSON.stringify(r))
   for (const p of [A, B]) { const me = p.room.you, s = [r.serves[me], r.serves[1 - me]]; ok(String(p.last.serves) === String(s), `${p.name} has seen every burger`, `${p.last.serves} of ${s}`) }
-  // Two messages are no faults: after a refused line the page asks with an ordinary request whether there is a network at all, and a room answers 400 to that;
-  // and the first curtain stands there before anything can have been loaded.
-  for (const p of [A, B]) { const { missing } = await p.report(), faults = [...p.errors.filter((e) => !/status of 400|^LATE curtain/.test(e)), ...missing]; ok(!faults.length, `${p.name} has no fault`, faults.slice(0, 3).join(' | ')) }
+  // After a refused line the page asks with an ordinary request whether there is a network at all; a room answers 400 to that.
+  for (const p of [A, B]) { const { missing } = await p.report(), faults = [...p.errors.filter((e) => !/status of 400/.test(e)), ...missing]; ok(!faults.length, `${p.name} has no fault`, faults.slice(0, 3).join(' | ')) }
 } catch (e) { ok(false, e.message) } finally { for (const w of ways) w.close(); await b.close(); await srv.stop() }
 process.exit(bad ? 1 : 0)

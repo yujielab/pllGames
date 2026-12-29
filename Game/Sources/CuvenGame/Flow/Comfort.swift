@@ -11,6 +11,7 @@ final class Comfort: Services {
     var isSystemCalm: Bool { device.reduceMotion }
     var reduceMotion: Bool { profile.isCalm }
     var canVibrate: Bool { device.canVibrate }
+    var isTrial: Bool { device.isTrial }
     func feel(_ h: Haptic, strength: Double) { if profile.isVibrationOn { device.feel(h, strength: strength) } }
     func hold(_ h: Haptic?, strength: Double) { if h == nil || profile.isVibrationOn { device.hold(h, strength: strength) } }
 

@@ -31,9 +31,13 @@ final class RaftDucks {
     /// `width` = of the big one, in units of the sign; `unit` = points for one of these; `board` = size of the big board in points.
     func layout(at p: CGPoint, width: CGFloat, unit: CGFloat, board b: CGSize) {
         nest.position = p; size = width; plank = b; let a = 84 / unit
-        // the ducklings swim behind her and belong to the same key
-        key?.area = CGRect(x: -a / 2, y: -a * 0.09, width: a + width * CGFloat(max(0, count - 1)) * 0.6, height: a)
+        // the ducklings sit at her feet and belong to the same key
+        key?.area = CGRect(x: -a / 2, y: -a * 0.12, width: a + (count > 1 ? width * 0.3 : 0), height: a)
     }
+    /// How far the family reaches to the right of her place, as a multiple of her width.
+    var reach: CGFloat { count > 1 ? 0.92 : 0.5 }
+    /// She in the middle, one at each side of her feet: a family that huddles together leaves room for his words.
+    private static let huddle = [CGPoint(x: 0.1, y: 0), CGPoint(x: 0.6, y: -0.06), CGPoint(x: -0.2, y: -0.1)]
     func remove() { if let key { screen?.remove(key) }; ducks.forEach { $0.sprite.removeFromParent() }; nest.removeFromParent() }
 
     /// All of them leap over to the board, or back onto the sign.
@@ -68,8 +72,8 @@ final class RaftDucks {
                 if d.way == goal { d.flat.velocity += 9; if d.isBig, isAboard { hit(2) }; if !isAboard { d.quack = 0.25 } }
             }
             // on the sign: they rock on the water, each for itself
-            let small: CGFloat = d.isBig ? 1 : 0.6, x = d.isBig ? 0 : size * (0.72 + 0.6 * CGFloat(i - 1)), rock = calm ? 0 : sin(clock * 5.7 + Double(i) * 1.3), up = CGFloat(d.hop.height) * size / 130
-            let here = CGPoint(x: x, y: (d.isBig ? 0 : size * 0.02) + CGFloat(rock) * size * 0.025 + up), s: CGFloat, p: CGPoint, parent: SKNode
+            let small: CGFloat = d.isBig ? 1 : 0.6, q = count > 1 ? Self.huddle[i] : .zero, rock = calm ? 0 : sin(clock * 5.7 + Double(i) * 1.3), up = CGFloat(d.hop.height) * size / 130
+            let here = CGPoint(x: q.x * size, y: q.y * size + CGFloat(rock) * size * 0.025 + up), s: CGFloat, p: CGPoint, parent: SKNode
             let mine = size * small / Self.wide, his = high * (d.isBig ? 0.88 : 0.46) / Self.wide
             if d.way <= 0 { parent = nest; p = here; s = mine } else if d.way >= 1 { parent = board; let q = seat(i); p = CGPoint(x: q.x, y: q.y + CGFloat(d.hop.height) * 0.25); s = his } else {
                 parent = screen; let a = screen.convert(here, from: nest), m = screen.convert(middle(i), from: board), b = screen.convert(seat(i), from: board), isFirst = d.way < 0.5, t = CGFloat(isFirst ? d.way * 2 : d.way * 2 - 1), f = isFirst ? a : m, g = isFirst ? m : b

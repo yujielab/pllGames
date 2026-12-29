@@ -44,11 +44,11 @@ extension ResultScreen {
         cues = list.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
     }
     /// Winner and loser hear the same two bars before the trumpet of one of them slips. So both phones on the table begin on the same beat of the room's clock, counted from a moment that the room has told both: when the time for the hat is over.
-    /// The screen comes 3.5 s (last bell) or 4.4 s (knock-out) after the result; the 0.2 puts the beat 0.1 to 0.5 s behind that, so that a phone that needs 0.3 s longer still meets it. 0.06 s are what a piece needs to be set on the clock of the loudspeaker.
+    /// The screen comes 3.9 s (last bell) or 4.4 s (knock-out) after the result; the 0.37 puts the beat 0.3 to 0.6 s behind that, so that a phone that needs a quarter of a second longer still meets it. 0.06 s are what a piece needs to be set on the clock of the loudspeaker.
     private func playMusic() {
         var wait = 0.06
         if !story.isPractice, let c = flow.client, let now = c.roomTime {
-            let beats = 2 * 60 / 144.0, mark = Double(c.room?.offer?.until ?? 0) / 1000 + 0.2, n = (now + wait - mark) / beats
+            let beats = 2 * 60 / 144.0, mark = Double(c.room?.offer?.until ?? 0) / 1000 + 0.37, n = (now + wait - mark) / beats
             wait += (n.rounded(.up) - n) * beats
         }
         services.music(story.music.first, fade: 0.2, then: story.music.then, at: -wait)
@@ -128,18 +128,22 @@ extension ResultScreen {
             // his phone has asked in the same moment in which he had lost his patience here
             if !wasAsked, clock - shakenAt < 1.2 { wasAsked = true; return }
         }
-        shakes += 1; shakenAt = clock; wasAsked = who != .itself; soaked.wet = shakes < 3 ? 1 - Double(shakes) / 3 : 0; if shakes == 1 { excuseAt = clock + 1.2 }
+        shakes += 1; shakenAt = clock; wasAsked = who != .itself; soaked.wet = shakes < 3 ? 1 - Double(shakes) / 3 : 0; if shakes == 1 { excuseAt = clock + (isLoserMe ? 1.2 : 2.4) }
         if who == .me { flow.arena?.tease(Self.shake) }
         if calm { fx.shout(services.say(Say.Loser.shake), at: belly, .good, hold: 1, room: around) } else { hush(); soaked.shakeDry(); services.play("sniff", volume: 0.7, rate: 1, pan: Self.loser) }
         if !isLoserMe { run(.sequence([.wait(forDuration: 0.42), .call { [weak self] in self?.splatter() }])) }
     }
     /// What the winner gets of it: drops on the glass of his phone. Every time a few more.
     private func splatter() {
-        guard let soaked else { return }
-        glass.hit(4 + shakes, in: window.size, near: convert(CGPoint(x: 0, y: 260), from: soaked.node), grow: plan.grow); services.play("drop_wet", volume: 1, rate: 0.7, pan: 0.2)
+        guard !state.isStarting else { return }
+        // where they hit nobody looks: beside the faces, the numbers and the boards. The first and largest one between the two cooks
+        let him = plan.wreck.x, half = 256 * plan.boards, right = plan.post.x + half + 72, left = plan.post.x - half - 18
+        let spots: [(x: CGFloat, y: CGFloat, size: CGFloat)] = [(right, 40, 0.7), (left, 128, 0.4), (plan.winner.x - 240, -372, 0.7), (him + 190, 228, 0.6), (-plan.edge - 50, -150, 0.5), (him + 128, -444, 0.55), (right + 12, 205, 0.45)]
+        for (i, s) in spots.prefix(4 + shakes).enumerated() { run(.sequence([.wait(forDuration: Double(i) * 0.06), .call { [weak self] in guard let self else { return }; glass.hit(1, in: window.size, near: convert(CGPoint(x: s.x, y: s.y), from: actors), grow: plan.grow * s.size) }])) }
+        services.play("drop_wet", volume: 1, rate: 0.7, pan: 0.2)
     }
     /// Big words about the loser stand here, clear of his face and of the burger on his head.
-    private var around: CGRect { let g = plan.grow; return CGRect(x: belly.x - 88 * g, y: belly.y - 36 * g, width: 176 * g, height: 72 * g) }
+    private var around: CGRect { let g = plan.grow, left = max(belly.x - 88 * g, plan.fence + 5), right = min(belly.x + 88 * g, plan.right); return CGRect(x: left, y: belly.y - 36 * g, width: right - left, height: 72 * g) }
     var belly: CGPoint { CGPoint(x: plan.mumble.x, y: plan.mumble.y - 90 * plan.unit) }
     /// One swing: the water flies to this side. The first one hits everybody who is dry.
     private func spray(_ side: CGFloat) {
@@ -148,7 +152,7 @@ extension ResultScreen {
         services.play("drop_wet", volume: 0.7, rate: .random(in: 1.1 ... 1.5), pan: Self.loser); if isLoserMe { services.feel(.soft) }
         guard side < 0, clock - soakedAt > 0.6 else { return }
         soakedAt = clock; services.play("splat_cloth", volume: 0.8, rate: 1.1, pan: Self.loser); services.feel(.thud)
-        if shakes == 1 { fx.shout(services.say(Say.Loser.shake), at: belly, .good, hold: 0.7, room: around) }
+        if shakes == 1, !state.isStarting { fx.shout(services.say(Say.Loser.shake), at: belly, .good, hold: 0.7, room: around) }
         run(.sequence([.wait(forDuration: 0.16), .call { [weak self] in self?.soakAll() }]))
     }
     /// The gull with his fries and the winner: both stop in the middle of what they are doing, and drip.

@@ -18,6 +18,19 @@ public enum Probe {
         guard let m = stage.screen as? MatchScreen, let t = m.table else { return name(stage.screen) }
         return m.course.isRunning ? "cooking" : t.clock > 1 ? "ending" : "opening"
     }
+    /// My line to the friend in words: a test writes it down whenever it changes.
+    public static func line(_ stage: Stage) -> String {
+        guard let c = stage.flow.client else { return "none" }
+        let state = if case .lost = c.state { "lost" } else { "\(c.state)" }
+        guard let r = c.room else { return "\(state) \(c.code ?? "without digits")" }
+        let seats = r.seats.map { $0.map { ($0.on ? "here" : $0.isElsewhere ? "elsewhere" : "away") + ($0.rdy ? "+ready" : "") } ?? "empty" }.joined(separator: "/")
+        return "\(state) \(r.code) \(r.ph) match \(r.m) seats \(seats) mine \(r.you) wins \(r.wins[0]):\(r.wins[1])" + (r.g?.res.map { " result \($0.why) won by \($0.w)" } ?? "")
+    }
+    /// In a match with my friend: the seconds on the room's own clock, and what this phone believes right then.
+    public static func tide(_ stage: Stage) -> (time: Double, says: String)? {
+        guard let c = stage.flow.client, let r = c.room, r.ph == .play, let g = r.g, let t = c.roomTime else { return nil }
+        return (t, "tide \(g.tide) serves \(g.serves[0])/\(g.serves[1]) trip \(Int(c.roundTrip ?? -1))")
+    }
     private static func name(_ s: Screen?) -> String { s.map { "\(type(of: $0))" } ?? "" }
     private static func number(_ x: Double) -> String { x.isFinite ? "\((x * 1000).rounded() / 1000)" : "null" }
     private static func text(_ s: String) -> String {

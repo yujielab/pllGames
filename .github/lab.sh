@@ -1,50 +1,121 @@
 #!/bin/bash
-# Questions that only a Mac can answer. lab.sh flow | flow17e | film | sound | facts | fold | loads | astc | textures; everything worth keeping goes into the folder lab.
+# Questions that only a Mac can answer. lab.sh flow | flow17e | film | friends | release | sound | facts | fold | loads | astc | textures; everything worth keeping goes into the folder lab.
 set -uo pipefail
 mkdir -p lab
 bundle=com.cuven.hamburger
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 find_device() { xcrun simctl list devices available | grep -F "    $1 (" | tail -1 | grep -oE '[0-9A-F-]{36}' | head -1; }
 
-# The real app with a real finger: AppUITests on one simulator. The list of what was done, the picture of every step and what the game printed lie in lab.
-flow() { fingers "iPhone Duo" duo zh 1; }
-flow17e() { fingers "iPhone 17e" iphone en 0; }
-fingers() {                                                              # device, short name, language, 1 = the match is played to its end
-  id=$(find_device "$1"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
-  [ "$2" = duo ] && .github/hinge.sh build
+# The app and its tests, built once for all questions that only use them: lab.yml hands app.tar on. On a Mac of your own every question builds them itself.
+build() {
   xcodebuild build-for-testing -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= 2>&1 | grep -E "error|warning: .*(AppUITests|App)/" | sort -u | head -40
-  run=$(ls build/Build/Products/*.xctestrun 2>/dev/null | head -1); [ -n "$run" ] || { echo "the tests were not built"; exit 1; }
-  wait; echo "built and booted after $SECONDS s"
+  (cd build/Build/Products && tar -cf ../../../app.tar *.xctestrun */*.app) && ls -la app.tar || { echo "the app was not built"; exit 1; }
+}
+app=build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app
+devices() { case $1 in flow|film) echo "iPhone Duo";; friends) printf 'iPad Air 11-inch (M4)\niPhone 17e\n';; *) echo "iPhone 17e";; esac; }
+# Turns the simulators of a question on; they start while the app is being fetched.
+boot() { devices "$2" | while read -r d; do limit 100 xcrun simctl boot "$(find_device "$d")" </dev/null; done; }
+prepare() {                                                              # question: its simulators are awake and have the app
+  devices "$1" | while read -r d; do id=$(find_device "$d"); limit 100 xcrun simctl boot "$id" >/dev/null 2>&1 </dev/null; done
+  [ -s app.tar ] || build; mkdir -p build/Build/Products; tar -C build/Build/Products -xf app.tar
+  devices "$1" | while read -r d; do id=$(find_device "$d"); limit 500 xcrun simctl bootstatus "$id" >/dev/null 2>&1 </dev/null; echo "$d is awake after $SECONDS s"; limit 180 xcrun simctl install "$id" $app </dev/null || echo "$d does not take the app"; done
+  echo "ready after $SECONDS s, $(sysctl -n machdep.cpu.brand_string hw.ncpu | tr '\n' ' ')cores"
+}
+# Memory of the game in MB, "now highest", as in simulator.sh; every 3 seconds one line, for a question that asks nothing about frame times.
+memory() {
+  footprint "$1" 2>/dev/null | perl -ne 'sub mb { $_[0] * ({ KB => 1 / 1024, MB => 1, GB => 1024 }->{$_[1]} // 1 / 1048576) }
+    $now = mb($1, $2) if !defined $now && /Footprint: ([\d.]+) (\w+)/; $top = mb($1, $2) if /phys_footprint_peak: ([\d.]+) (\w+)/; END { printf "%.0f %.0f\n", $now // 0, $top // 0 }'
+}
+weigh() { while sleep 3; do local p; p=$(pgrep -f 'CuvenHamburger.app/CuvenHamburger' | head -1); [ -n "$p" ] && echo "$(date +%H:%M:%S) $p $(memory "$p")"; done; }
+crashes() { find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer .github/lab.sh -exec cp {} lab/ \; 2>/dev/null; ls lab | grep -i "ips$" | sed 's/^/CRASH /'; }
+
+# The real app with a real finger: AppUITests on one simulator. The list of what was done, the picture of every step and what the game printed lie in lab.
+flow() { fingers flow duo zh 1; }
+flow17e() { fingers flow17e iphone en 0; }
+fingers() {                                                              # question, short name, language, 1 = the match is played to its end
+  id=$(find_device "$(devices "$1")"); [ "$2" = duo ] && .github/hinge.sh build
+  prepare "$1"; run=$(ls build/Build/Products/*.xctestrun 2>/dev/null | head -1); [ -n "$run" ] || { echo "the tests were not built"; exit 1; }
   [ "$2" = duo ] && .github/hinge.sh "$id" 180                           # it starts closed; the game is played on the inner display
-  sysctl -n machdep.cpu.brand_string hw.ncpu | tr '\n' ' '; echo
-  TEST_RUNNER_LAB="$PWD/lab" TEST_RUNNER_DEVICE=$2 TEST_RUNNER_SPEAK=$3 TEST_RUNNER_WHOLE=$4 limit $((870 - SECONDS)) xcodebuild test-without-building -xctestrun "$run" -destination "id=$id" -resultBundlePath fingers.xcresult \
+  weigh > "lab/$2-memory.txt" 2>/dev/null & eyes=$!
+  TEST_RUNNER_LAB="$PWD/lab" TEST_RUNNER_DEVICE=$2 TEST_RUNNER_SPEAK=$3 TEST_RUNNER_WHOLE=$4 limit $((900 - SECONDS)) xcodebuild test-without-building -xctestrun "$run" -destination "id=$id" -resultBundlePath fingers.xcresult \
     -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 > lab/xcodebuild.txt 2>&1
-  echo "xcodebuild says $?, after $SECONDS s"
+  echo "xcodebuild says $?, after $SECONDS s"; kill $eyes 2>/dev/null
+  echo "memory of every start, MB: $(awk '$2 != p { if (p) printf "(highest %d)  ", top; p = $2 } { printf "%s ", $3; top = $4 } END { printf "(highest %d)", top }' "lab/$2-memory.txt" | cut -c1-1800)"
   grep -hE "STEP|FAILED|started|closes|displays|on top" "lab/$2-steps.txt" | cut -c1-240; grep -hE "^Test Case.*(passed|failed)|error: -|crashed" lab/xcodebuild.txt | cut -c1-260 | sort -u | tail -40
-  find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer .github/lab.sh -exec cp {} lab/ \; 2>/dev/null; ls lab | grep -i "ips$"
-  [ -s "lab/$2-steps.txt" ] || tail -60 lab/xcodebuild.txt
+  crashes; [ -s "lab/$2-steps.txt" ] || tail -60 lab/xcodebuild.txt
   ! grep -q FAILED "lab/$2-steps.txt" && grep -q "TEST.* SUCCEEDED" lab/xcodebuild.txt || exit 1
 }
 # A whole practice match on the inner display of the iPhone Duo, from the start of the app to the result, cooked by the player inside the game (AutoPlayer). In the middle the phone is closed and opened again.
 film() {
-  id=$(find_device "iPhone Duo"); bundle_log=$PWD/lab/film-game.txt; (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
-  .github/hinge.sh build; xcrun swiftc -O -swift-version 5 .github/film.swift -o build-film 2>&1 | grep error
-  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
-  wait; limit 120 xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app || exit 1; echo "ready after $SECONDS s"
+  id=$(find_device "iPhone Duo"); said=$PWD/lab/film-game.txt; .github/hinge.sh build; xcrun swiftc -O -swift-version 5 .github/film.swift -o build-film 2>&1 | grep error; prepare film
   .github/hinge.sh "$id" 180; sleep 3
-  record() { (limit 420 xcrun simctl io "$id" recordVideo --display=$1 --codec=h264 --force "lab/$2.mov" > "lab/$2.txt" 2>&1) & for _ in $(seq 40); do grep -q "Recording started" "lab/$2.txt" 2>/dev/null && break; sleep 0.25; done; echo "$2: $(head -1 "lab/$2.txt"), $(perl -MTime::HiRes=time -e 'printf "%.1f", time')"; }
-  until_said() { for _ in $(seq $(($2 * 2))); do grep -q "$1" "$bundle_log" 2>/dev/null && return 0; sleep 0.5; done; echo "never heard: $1"; return 1; }
+  record() { (limit 420 xcrun simctl io "$id" recordVideo --display=$1 --codec=h264 --force "lab/$2.mov" > "lab/$2.txt" 2>&1) & for _ in $(seq 40); do grep -q "Recording started" "lab/$2.txt" 2>/dev/null && break; sleep 0.25; done; echo "$2: $(head -1 "lab/$2.txt"), $(stamp)"; }
+  stamp() { perl -MTime::HiRes=time -e 'printf "%.1f", time'; }
+  until_said() { for _ in $(seq $(($2 * 2))); do grep -q "$1" "$said" 2>/dev/null && return 0; sleep 0.5; done; echo "never heard: $1"; return 1; }
   record 3 film
-  limit 60 xcrun simctl launch --stdout="$bundle_log" "$id" $bundle -AppleLanguages "(zh-Hans)" -fresh -frames -goon -debug "played;wait 8;practice;wait 3;practise normal;wait 4;bot .8 3"
+  limit 60 xcrun simctl launch --stdout="$said" "$id" $bundle -AppleLanguages "(zh-Hans)" -fresh -frames -goon -debug "played;wait 8;practice;wait 3;practise normal;wait 4;bot .8 3"
   until_said "SCENE cooking" 60; sleep 45; record 1 film-closed
-  echo "closes $(perl -MTime::HiRes=time -e 'printf "%.1f", time')"; .github/hinge.sh "$id" 0; sleep 6; limit 40 xcrun simctl io "$id" screenshot --display=1 lab/film-closed.png >/dev/null 2>&1
-  echo "opens $(perl -MTime::HiRes=time -e 'printf "%.1f", time')"; .github/hinge.sh "$id" 180; sleep 3; pkill -INT -f "recordVideo --display=1"; limit 40 xcrun simctl io "$id" screenshot --display=3 lab/film-opened.png >/dev/null 2>&1
+  echo "closes $(stamp)"; .github/hinge.sh "$id" 0; sleep 6; limit 40 xcrun simctl io "$id" screenshot --display=1 lab/film-closed.png >/dev/null 2>&1
+  echo "opens $(stamp)"; .github/hinge.sh "$id" 180; sleep 3; pkill -INT -f "recordVideo --display=1"; limit 40 xcrun simctl io "$id" screenshot --display=3 lab/film-opened.png >/dev/null 2>&1
   until_said "SCENE ResultScreen" 200; sleep 12; pkill -INT -f "recordVideo --display=3"; sleep 6
-  grep -E "^(WATCH|SCENE|HITCH|LATE)" "$bundle_log" | tr -d '\r'; echo "the last line of every part:"; awk '/^SCENE/ { if (l) print l; l = "" } /^FRAMES/ { l = $0 } END { print l }' "$bundle_log"
-  ls -la lab; for f in film film-closed; do [ -s lab/$f.mov ] && limit 200 ./build-film lab/$f.mov lab 1.5; done
+  grep -aE "^(WATCH|SCENE|HITCH|LATE|BREAK)" "$said" | tr -d '\r'; echo "the last line of every part:"; awk '/^SCENE/ { if (l) print l; l = "" } /^FRAMES/ { l = $0 } END { print l }' "$said"
+  for f in film film-closed; do [ -s lab/$f.mov ] && limit 200 ./build-film lab/$f.mov lab 1.5; done
   for p in 1280x720 640x480; do limit 200 avconvert --preset Preset$p --source lab/film.mov --output lab/film-$p.mp4 --replace 2>&1 | tail -1; done
   [ "$(du -sm lab/film.mov | cut -f1)" -gt 150 ] && [ -s lab/film-1280x720.mp4 ] && rm lab/film.mov; ls -la lab | grep -i film; echo "done after $SECONDS s"
-  find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer .github/lab.sh -exec cp {} lab/ \; 2>/dev/null; grep -q "SCENE ResultScreen" "$bundle_log" || exit 1
+  crashes; grep -q "SCENE ResultScreen" "$said" || exit 1
+}
+# Two apps meet over the real server: an iPad opens a room, an iPhone comes with the six digits, both play, the iPhone goes home for six seconds, the iPad gives up, both are back in the room, the iPhone leaves.
+# Then the iPad looks for a server that does not exist, and for one that does not answer. The apps write down with the time whatever happens in their room (App/Watch.swift, -net) and do what is written into their files (-orders).
+friends() {
+  prepare friends; pad=$(find_device "iPad Air 11-inch (M4)"); phone=$(find_device "iPhone 17e"); wrong=0
+  tell() { echo "$2" >> "lab/$1-orders.txt"; }
+  mark() { for w in pad phone; do eval "seen_$w=$(($(wc -l < lab/$w.txt)))"; done; }
+  hear() {                                                               # who, a pattern, seconds: a line that he has written since the last mark
+    local n="seen_$1"; for _ in $(seq $(($3 * 5))); do tail -n +$((${!n} + 1)) "lab/$1.txt" | grep -aqE "$2" && return 0; sleep 0.2; done
+    echo "NEVER HEARD from the $1 in $3 s: $2"; wrong=1; return 1
+  }
+  shot() { local w=$1; (limit 40 xcrun simctl io "${!w}" screenshot "lab/$2-$w.png" >/dev/null 2>&1; [ "$w" = phone ] && sips -r 270 "lab/$2-$w.png" >/dev/null 2>&1; sips -Z 1300 -s format jpeg -s formatOptions 80 "lab/$2-$w.png" --out "lab/$2-$w.jpg" >/dev/null 2>&1; rm -f "lab/$2-$w.png") & }
+  both() { shot pad "$1"; shot phone "$1"; wait; }
+  for w in pad phone; do : > lab/$w-orders.txt; : > lab/$w.txt; done; mark
+  limit 90 xcrun simctl launch --stdout="$PWD/lab/pad.txt" "$pad" $bundle -AppleLanguages "(zh-Hans)" -fresh -net -frames -orders "$PWD/lab/pad-orders.txt" -debug played
+  limit 90 xcrun simctl launch --stdout="$PWD/lab/phone.txt" "$phone" $bundle -AppleLanguages "(en)" -fresh -net -frames -orders "$PWD/lab/phone-orders.txt" -debug played
+  hear pad "^SCENE TitleScreen" 60; hear phone "^SCENE TitleScreen" 60; sleep 5; grep -ahE "^SERVER" lab/pad.txt lab/phone.txt
+
+  mark; tell pad open; hear pad "^ROOM .* online [1-9][0-9]{5}" 30; code=$(grep -aoE "online [1-9][0-9]{5}" lab/pad.txt | tail -1 | cut -d' ' -f2); sleep 2; shot pad 1-open; wait
+  tell phone "code $code"; hear phone "^ROOM .* here[^/ ]*/here" 30; hear pad "^ROOM .* here[^/ ]*/here" 30; sleep 2; both 2-together
+  mark; tell pad ready; sleep 4; hear phone "^ROOM .* play " 1 || tell phone ready
+  for w in pad phone; do hear $w "^SCENE cooking" 30; done; tell phone "bot .7 3"; sleep 25; both 3-match
+  mark; limit 60 xcrun simctl launch "$phone" com.apple.Preferences >/dev/null; hear pad "^ROOM .*(away|elsewhere)" 15; sleep 3; shot pad 4-friend-away; wait; sleep 3
+  mark; limit 60 xcrun simctl launch "$phone" $bundle >/dev/null; for w in phone pad; do hear $w "^ROOM .* online .* here[^/ ]*/here" 20; done; sleep 2; both 5-back
+  mark; tell pad quit; for w in pad phone; do hear $w "^ROOM .* result " 15; done; sleep 2; both 6-given-up; for w in pad phone; do hear $w "^SCENE ResultScreen" 30; done; sleep 8; both 7-result
+  mark; tell pad to-room; tell phone to-room; for w in pad phone; do hear $w "^SCENE RoomScreen" 20; done; sleep 4; both 8-room-again
+  mark; tell phone leave; hear pad "^ROOM .* (here[^/ ]*/empty|empty/here)" 15; hear phone "^SCENE TitleScreen" 15; sleep 3; both 9-left; tell pad leave; sleep 3
+
+  for s in nowhere.invalid 10.255.255.1; do
+    mark; tell pad "server https://$s"; tell pad open; hear pad "^ROOM .* closed" 60; sleep 3; tell pad spoken; shot pad "no-server-$s"; wait; tell pad leave; sleep 3
+  done
+  echo "WHAT BOTH SAW (seconds)"
+  for w in pad phone; do grep -aE "^(ORDER|ROOM) " lab/$w.txt | sed "s/^/$w /"; done | sort -s -n -k3 | awk 'NR == 1 { t = $3 } { s = ($3 - t) / 1000; w = $1; k = $2; $1 = $2 = $3 = ""; printf "%8.2f %-6s%-6s%s\n", s, w, k, $0 }' | cut -c1-220 | tee lab/friends-times.txt
+  echo "THE TIDE AT THE SAME SECOND OF THE ROOM"                         # TIDE epoch, room time in ms, "tide", tide, "serves", a/b, "trip", ms
+  awk '$1 != "TIDE" { next } { s = int($3 / 1000) } FNR == NR { t[s] = $5; v[s] = $7; o[s] = $2 - $3; r[s] = $9; next } s in t { n++; d = $2 - $3 - o[s]; a = d < 0 ? -d : d; sum += a; if (a > max) max = a; same = t[s] == $5 && v[s] == $7; if (!same) odd++
+    if (!same || n % 5 == 1) printf "%s: iPad tide %s serves %s trip %s ms, iPhone tide %s serves %s trip %s ms, clocks apart %d ms%s\n", s, t[s], v[s], r[s], $5, $7, $9, d, (same ? "" : "  DIFFERENT") }
+    END { printf "%d seconds seen by both, %d different, clocks apart %.0f ms on average, %d at most\n", n, odd, (n ? sum / n : -1), max }' lab/pad.txt lab/phone.txt
+  echo "NO SERVER"; grep -aE "^SAYS" lab/pad.txt | tail -30 | cut -c1-200
+  for w in pad phone; do grep -aE "^(LATE|HITCH)" lab/$w.txt | sed "s/^/$w /" | head -20; done; crashes; echo "done after $SECONDS s"
+  grep -aq "^LATE" lab/pad.txt lab/phone.txt && wrong=1; [ $wrong = 0 ] || exit 1
+}
+# What goes to the App Store: the finished game for a real device, and the same game on a simulator in a start without any arguments. Whom does it talk to?
+release() {
+  id=$(find_device "iPhone 17e")
+  make() { xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration Release -destination "generic/platform=$1" -derivedDataPath build CODE_SIGNING_ALLOWED=NO ${2:-} 2>&1 | grep -E "error|warning: " | sort -u | head -30; echo "$1: built after $SECONDS s"; }
+  make iOS; a=build/Build/Products/Release-iphoneos/CuvenHamburger.app; [ -s $a/CuvenHamburger ] || { echo "no Release for a device"; exit 1; }
+  echo "host $(plutil -extract CuvenHost raw $a/Info.plist), version $(plutil -extract CFBundleShortVersionString raw $a/Info.plist), system $(plutil -extract MinimumOSVersion raw $a/Info.plist), $(lipo -archs $a/CuvenHamburger), privacy file $([ -f $a/PrivacyInfo.xcprivacy ] && echo there || echo MISSING), test code: $(nm $a/CuvenHamburger 2>/dev/null | grep -c 'CuvenHamburger5Watch') names"
+  ditto -c -k --keepParent $a build/game.zip; du -sm $a build/game.zip; du -sm $a/* | sort -rn | head -8
+  boot x release; make "iOS Simulator" "ARCHS=arm64"; b=build/Build/Products/Release-iphonesimulator/CuvenHamburger.app; [ -s $b/CuvenHamburger ] || { echo "no Release for the simulator"; exit 1; }
+  limit 400 xcrun simctl bootstatus "$id" >/dev/null 2>&1; limit 120 xcrun simctl install "$id" $b || exit 1
+  limit 90 xcrun simctl launch "$id" $bundle; sleep 12; limit 40 xcrun simctl io "$id" screenshot lab/release.png >/dev/null 2>&1; sips -r 270 -Z 1300 lab/release.png >/dev/null
+  echo "what the game has written down after its first start (hello = the server has answered):"; limit 30 xcrun simctl spawn "$id" defaults read $bundle | tee lab/release-defaults.txt | cut -c1-300 | head -20
+  crashes; echo "done after $SECONDS s"
 }
 # What SpriteKit really does (Game/Sources/CuvenGame/Facts.swift), as numbers and as a picture, and the screens of the game in Chinese
 facts() {
@@ -137,7 +208,7 @@ loads() {
   done
   cat lab/f.txt | tail -25
 }
-# The real SoundBox with the real sounds in a little app of its own (.github/sound.swift): files, mixer, limiter, clocks, transitions
+# The real SoundBox with the real sounds in a little app of its own (.github/sound.swift): does the picture ever wait, and is what leaves the engine what the score says?
 sound() {
   id=$(find_device "iPhone 17e"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
   app=build/SoundTest.app; mkdir -p $app; cp App/Sounds/* $app/
@@ -152,11 +223,16 @@ sound() {
 <key>UILaunchScreen</key><dict/><key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
 </dict></plist>
 X
-  xcrun --sdk iphonesimulator swiftc -parse-as-library -O -module-name SoundTest -target arm64-apple-ios17.0-simulator -swift-version 6 -default-isolation MainActor -enable-upcoming-feature NonisolatedNonsendingByDefault \
-    -o $app/SoundTest build/SoundBox.swift .github/sound.swift 2>&1 | grep -E "error|warning" | sort -u | tee lab/sound-compiler.txt
-  codesign -s - -f $app 2>&1 | tail -1; wait; echo "built after $SECONDS s"; limit 120 xcrun simctl install "$id" $app || exit 1
-  (sleep 12; echo "memory: $(footprint "$(pgrep -f 'SoundTest.app/SoundTest' | head -1)" 2>/dev/null | grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B')") &
+  one() {
+    xcrun --sdk iphonesimulator swiftc -parse-as-library $1 -module-name SoundTest -target arm64-apple-ios17.0-simulator -swift-version 6 -default-isolation MainActor -enable-upcoming-feature NonisolatedNonsendingByDefault \
+      -o $app/SoundTest build/SoundBox.swift App/Mixer.swift .github/sound.swift 2>&1 | grep -E "error|warning" | sort -u | tee -a lab/sound-compiler.txt
+    codesign -s - -f $app 2>&1 | tail -1
+  }
+  one -O; wait; echo "built after $SECONDS s"; limit 120 xcrun simctl install "$id" $app || exit 1
+  (sleep 25; echo "memory: $(footprint "$(pgrep -f 'SoundTest.app/SoundTest' | head -1)" 2>/dev/null | grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B')") &
   limit 150 xcrun simctl launch --console-pty --terminate-running-process "$id" com.example.soundtest 2>&1 | tr -d '\r' | tee lab/sound-all.txt | grep SOUND
+  find ~/Library/Logs/DiagnosticReports -name "SoundTest*" -newer .github/lab.sh -exec cp {} lab/ \; 2>/dev/null
+  one -Onone; limit 120 xcrun simctl install "$id" $app && limit 60 xcrun simctl launch --console-pty --terminate-running-process "$id" com.example.soundtest load 2>&1 | tr -d '\r' | tee -a lab/sound-all.txt | grep SOUND
 }
-"$1"
+"$1" "$@"
 exit 0

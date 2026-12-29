@@ -87,7 +87,7 @@ extension ResultScreen {
         }
         gull.crown(calm: calm)
     }
-    private static let mine = Phrase("归我了！", "Mine!")
+    private static let mine = Phrase("归我了！", "It’s mine!")
 
     /// The winner has worn it through the match and has won all the same: it jumps over to the other one.
     private func pass(_ w: RoomState.Pile, from dancer: Dancer, to soaked: Soaked) {
@@ -129,6 +129,8 @@ extension ResultScreen {
         }
     }
     func placeDucks() { guard let p = plan else { return }; ducks?.layout(at: p.duck, width: p.duckWidth, unit: p.unit, board: p.againSize) }
+    /// Where a balloon of the loser may begin: right of his ducks, as long as they sit there and wait for a finger.
+    func duckEdge(right x: CGFloat) -> CGFloat { guard let soaked, let d = ducks, !d.isAboard, x > convert(CGPoint(x: plan.duck.x, y: 0), from: soaked.node).x else { return -1e4 }; return convert(CGPoint(x: plan.duck.x + plan.duckWidth * d.reach, y: 0), from: soaked.node).x }
     /// They are on the board as long as somebody has said yes and takes them along. On the other phone they only make a noise about it.
     func showDucks() {
         guard let l = luckless, let d = ducks else { return }

@@ -6,7 +6,7 @@ import SpriteKit
 // MARK: The page calls these.
 
 final class WebServices: Services {
-    var language = Language.zh, reduceMotion = false
+    var language = Language.zh, reduceMotion = false, isTrial = false
     var canVibrate: Bool { min(view.bounds.width, view.bounds.height) < 700 }
     private var store: [String: String] = [:], lines: [Int: WebLine] = [:], posts: [Int: (Int, String) -> Void] = [:], next = 1
     private func call(_ kind: Int32, _ text: String) { withText(text) { js_service(kind, $0, $1) } }
@@ -69,6 +69,7 @@ private func taken(_ n: Int32) -> String { String(decoding: UnsafeBufferPointer(
 
 @_cdecl("boot") func boot(_ w: Double, _ h: Double, _ top: Double, _ left: Double, _ bottom: Double, _ right: Double) {
     SKAction.complain = { t in MainActor.assumeIsolated { services.announce("COMPLAINT " + t) } }
+    SKHost.fetch = { name, done in let id = withText(name) { js_bring($0, $1) }; if id == 0 { done() } else { awaited[id] = done } }; SKHost.drop = { withText($0) { js_drop($0, $1) } }
     SKHost.canvas = canvas; view.resize(CGSize(width: w, height: h), safe: UIEdgeInsets(top: top, left: left, bottom: bottom, right: right))
     let s = Stage(size: view.bounds.size, services: services) { Game.firstScreen($0) }
     stage = s; view.presentScene(s)
@@ -86,14 +87,18 @@ private func taken(_ n: Int32) -> String { String(decoding: UnsafeBufferPointer(
     let u = Array(Probe.state(stage).utf8.prefix(1 << 16)); for (i, b) in u.enumerated() { buffer[i] = b }
     return Int32(u.count)
 }
+/// Sheets of pictures that are on their way.
+private var awaited: [Int32: @Sendable () -> Void] = [:]
+@_cdecl("brought") func brought(_ id: Int32) { awaited.removeValue(forKey: id)?() }
 @_cdecl("receive") func receive(_ n: Int32) { services.answer(taken(n)) }
-/// "set key=value" before boot, "lang en", "calm 1", "active 0", or anything that `Game.debug` understands.
+/// "set key=value" and "trial 1" before boot, "lang en", "calm 1", "active 0", or anything that `Game.debug` understands.
 @_cdecl("command") func command(_ n: Int32) {
     let c = taken(n), p = c.split(separator: " ", maxSplits: 1).map(String.init)
     switch p.first {
     case "set": let kv = p[1].split(separator: "=", maxSplits: 1).map(String.init); services.preload(kv[0], kv.count > 1 ? kv[1] : "")
     case "lang": services.language = Language(rawValue: p[1]) ?? .zh
     case "calm": services.reduceMotion = p[1] == "1"
+    case "trial": services.isTrial = p[1] == "1"
     case "active": stage?.active(p[1] == "1")
     case "asleep": stage?.asleep(p[1] == "1")
     case "facts": if let stage { stage.put(FactsScreen()); stage.screen?.appeared() }

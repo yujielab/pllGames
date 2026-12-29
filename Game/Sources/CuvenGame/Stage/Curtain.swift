@@ -71,8 +71,10 @@ final class Curtain: SKNode {
         }
         if !tail.isHidden { right = w - (w + 990 * unit) * (0.22 * l + 0.78 * pow(l, 1.9)); tail.position = CGPoint(x: right, y: 0); tail.xScale = unit * (1 + 0.25 * l) }
         sheet.position.x = left - 1; sheet.size = CGSize(width: max(0, right - left + 2), height: h); sheet.isHidden = sheet.size.width <= 2; marks.alpha = detail
-        for d in flows { put(d, CGPoint(x: d.x * w, y: (d.y + 0.01 * sin(time * 3 + d.seed)) * h), left, right) }
-        for d in bubbles { put(d, CGPoint(x: (d.x + 0.012 * sin(time * 5 + d.seed)) * w, y: d.y * h), left, right) }
+        // under the pictures of the wave a mark would be cut off by a straight line: there it is gone before it touches them
+        let ahead = left - (front.isHidden ? 220 : 220 * max(0, 5 * c - 4)) * unit, behind = right + (tail.isHidden ? 60 : 60 * max(0, 1 - 8 * l)) * unit
+        for d in flows { put(d, CGPoint(x: d.x * w, y: (d.y + 0.01 * sin(time * 3 + d.seed)) * h), ahead, behind) }
+        for d in bubbles { put(d, CGPoint(x: (d.x + 0.012 * sin(time * 5 + d.seed)) * w, y: d.y * h), ahead, behind) }
         // drops that the lip throws ahead
         for (i, n) in beads.enumerated() {
             let t = c * 0.42 - 0.03 * Double(i), s = Double(i); n.isHidden = front.isHidden || t < 0
@@ -81,7 +83,7 @@ final class Curtain: SKNode {
     }
     /// A mark fades before it would stick out of the water.
     private func put(_ d: Drift, _ p: CGPoint, _ left: CGFloat, _ right: CGFloat) {
-        let half = d.reach * unit * d.size, room = min(p.x - half - left + 220 * unit, right + 60 * unit - p.x - half) / (120 * unit)
+        let half = d.reach * unit * d.size, room = min(p.x - half - left, right - p.x - half) / (120 * unit)
         d.node.position = p; d.node.setScale(unit * d.size); d.node.alpha = max(0, min(1, room)); d.node.isHidden = room <= 0
     }
 }

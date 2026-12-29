@@ -5,7 +5,7 @@ import XCTest
 nonisolated struct Glass: Decodable {
     struct Sign: Decodable { var label: String, box: [Double], on: Bool }
     struct Patty: Decodable { var stage: String, flag: Double? }
-    struct Load: Decodable { var food: String?, stage: String, offset: Double? }
+    struct Load: Decodable { var stage: String, food: String?, offset: Double? }
     struct Token: Decodable { var kind: String, full: Bool }
     struct Raid: Decodable { var kind: String, age: Double?, open: Bool }
     struct Boxes: Decodable { var spots: [[Double]], tokens: [[Double]], crates: [String: [Double]], bell: [Double], burger: [Double] }

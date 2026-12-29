@@ -36,7 +36,7 @@ final class ScoreRow {
     func finish() {
         guard isOpen, !isDone else { return }
         isDone = true; write(values)
-        for (i, d) in digits.enumerated() where best == 0 ? hasStar : (best > 0) == (i == 1) {
+        for (i, d) in digits.enumerated() where best == 0 ? hasStar && values[0] > 0 : (best > 0) == (i == 1) {
             d.color = Palette.yellow; d.node.run(.squash(d.node.xScale, amount: 0.34))
             guard hasStar else { continue }
             let s = Sprite.iconStar.node(at: CGPoint(x: i == 0 ? -232 : 232, y: 30), scale: 0.01, z: 3); turn.addChild(s); stars.append(s)

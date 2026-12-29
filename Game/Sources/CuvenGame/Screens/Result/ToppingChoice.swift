@@ -34,11 +34,10 @@ final class ToppingChoice {
     /// `of` = three letters. They come out of `a`, the burger in the winner's hand, and go to `places`, each of them `width` wide. `chosen` is told which one a finger has taken; nil = somebody else chooses.
     func open(_ of: String, on s: Screen, from a: CGPoint, to places: [CGPoint], width: CGFloat, calm: Bool, chosen: (@MainActor (Int) -> Void)?) {
         clear(); screen = s; isOpen = true; isMine = chosen != nil; age = 0; turn = -1; size = width / Self.wide
-        let gap = places.count > 1 ? places[1].x - places[0].x : width
         for (i, c) in of.enumerated() where i < places.count {
             guard let picture = Self.pictures[c] else { continue }
-            let n: SKNode, room = CGSize(width: max(gap, width) / size, height: max(width * 0.95, 52 / s.window.cover) / size)
-            if let chosen { let b = Button(picture.node(at: CGPoint(x: 0, y: -28)), area: CGRect(x: -room.width / 2, y: -room.height / 2, width: room.width, height: room.height), label: s.services.say(Self.names[c] ?? Say.Result.again)) { chosen(i) }; b.sound = nil; s.add(b, to: node); n = b }
+            let n: SKNode
+            if let chosen { let b = Button(picture.node(at: CGPoint(x: 0, y: -28)), area: zone(i, places, width), label: s.services.say(Self.names[c] ?? Say.Result.again)) { chosen(i) }; b.sound = nil; s.add(b, to: node); n = b }
             else { n = SKNode(); n.addChild(picture.node(at: CGPoint(x: 0, y: -28))); node.addChild(n) }
             let p = Piece(c, n)
             p.jump(from: calm ? places[i] : a, to: places[i], high: calm ? 0 : 90, span: calm ? 0.2 : Self.way, after: Double(i) * Self.beat, turns: calm ? 0 : 1, from: calm ? 0.9 : 0.3, to: 1) { [weak self] in p.swell.velocity = 9; self?.popped(i) }
@@ -48,7 +47,12 @@ final class ToppingChoice {
     /// The window has changed.
     func move(to places: [CGPoint], width: CGFloat) {
         guard isOpen else { return }
-        size = width / Self.wide; for (i, p) in pieces.enumerated() where i < places.count { p.to = places[i] }
+        size = width / Self.wide; for (i, p) in pieces.enumerated() where i < places.count { p.to = places[i]; (p.node as? Button)?.area = zone(i, places, width) }
+    }
+    /// Neighbours share the room between them: a finger always gets the one that is nearer.
+    private func zone(_ i: Int, _ places: [CGPoint], _ width: CGFloat) -> CGRect {
+        let gap = places.count > 1 ? abs(places[1].x - places[0].x) : width, far = max(gap, width) / 2, left = i == 0 ? far : gap / 2, right = i == places.count - 1 ? far : gap / 2, high = max(width * 0.95, 52 / (screen?.window.cover ?? 1)) / size
+        return CGRect(x: -left / size, y: -high / 2, width: (left + right) / size, height: high)
     }
     func letter(_ i: Int) -> Character? { pieces.indices.contains(i) ? pieces[i].letter : nil }
     /// This one it is: it flies to `head`, the others go to `rest`: into the beak of the gull, or back into the burger. False = it does not hang here.

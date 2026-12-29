@@ -18,15 +18,29 @@ export function piece(ctx, to, name, b, { zero = null, from = 0, fade = 0, last 
   s.start(begin, loop ? offset % b.duration : offset); return { name, s, g, zero: begin - offset, end: loop ? Infinity : begin - offset + b.duration }
 }
 
-export default function sound(state, { url = (name) => `/sounds/${name}.${name.startsWith('music_') ? 'flac' : 'wav'}` } = {}) {
-  const ctx = new AudioContext(), effects = ctx.createGain(), endless = ctx.createGain(), quiet = ctx.createGain(), music = ctx.createGain(), duck = ctx.createGain(), buffers = new Map(), loops = new Map()
+/** `bank` = the published version: { bring(file), effects: { file, marks: { name: [start, length] } }, music: { name: { file, start, length } } }, all MP3. Such a file begins some hundredths of a second late, and how
+ *  many depends on the browser: the click at `CLICK` seconds in every file tells, everything else is measured from there. */
+export const CLICK = .05
+export default function sound(state, { ctx = new AudioContext(), bank = null, url = (name) => `/sounds/${name}.${name.startsWith('music_') ? 'flac' : 'wav'}` } = {}) {
+  const effects = ctx.createGain(), endless = ctx.createGain(), quiet = ctx.createGain(), music = ctx.createGain(), duck = ctx.createGain(), buffers = new Map(), loops = new Map()
   effects.connect(ctx.destination); endless.connect(quiet); quiet.connect(effects); music.connect(duck); duck.connect(ctx.destination)
   effects.gain.value = ROOM; let track = null, next = null, want = '', turn = 0, ducked = 0, hushed = 0
   let take = (name) => name
   const wake = () => { if (ctx.state === 'suspended') ctx.resume() }
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, wake, { passive: true })
   document.addEventListener('visibilitychange', () => document.hidden ? ctx.suspend() : ctx.resume())
-  const buffer = (name) => { if (!buffers.has(name)) buffers.set(name, fetch(url(name)).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(new Error(name))).then((b) => ctx.decodeAudioData(b)).catch(() => { state.missing.add('sound ' + name); return null })); return buffers.get(name) }
+  const opened = new Map(), open = (file) => { if (!opened.has(file)) opened.set(file, bank.bring(file).then((b) => b.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => {
+    const d = b.getChannelData(0); let top = 0, at = 0; for (let i = 0, n = Math.min(d.length, .3 * b.sampleRate); i < n; i++) if (Math.abs(d[i]) > top) { top = Math.abs(d[i]); at = i }
+    return { b, late: at - Math.round(CLICK * b.sampleRate) }
+  })); return opened.get(file) }
+  const cut = async (file, start, length) => {
+    const { b, late } = await open(file), n = Math.round(length * b.sampleRate), from = Math.round(start * b.sampleRate) + late, o = ctx.createBuffer(b.numberOfChannels, n, b.sampleRate)
+    for (let c = 0; c < b.numberOfChannels; c++) o.copyToChannel(b.getChannelData(c).subarray(from, from + n), c)
+    if (file !== bank.effects.file) opened.delete(file); return o
+  }
+  const read = (name) => bank ? (bank.music[name] ? cut(bank.music[name].file, bank.music[name].start, bank.music[name].length) : bank.effects.marks[name] ? cut(bank.effects.file, ...bank.effects.marks[name]) : Promise.reject(new Error(name)))
+    : fetch(url(name)).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(new Error(name))).then((b) => ctx.decodeAudioData(b))
+  const buffer = (name) => { if (!buffers.has(name)) buffers.set(name, read(name).catch(() => { state.missing.add('sound ' + name); return null })); return buffers.get(name) }
   const start = (b, { volume = 1, rate = 1, pan = 0, loop = false, to = effects, fade = 0 }) => {
     const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = b; s.loop = loop; s.playbackRate.value = rate; g.gain.setValueAtTime(fade ? 0 : volume, t); if (fade) g.gain.linearRampToValueAtTime(volume, t + fade)
     if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(), c = ctx.createGain(); c.gain.value = Math.SQRT2; p.pan.value = pan; s.connect(g).connect(c).connect(p).connect(to) } else s.connect(g).connect(to)
@@ -60,6 +74,6 @@ export default function sound(state, { url = (name) => `/sounds/${name}.${name.s
     const [b, c] = await Promise.all([name && buffer(name), then && buffer(then)]); if (!b || turn !== mine) return
     track = piece(ctx, music, name, b, { zero, fade, last: !then }); if (c) next = piece(ctx, music, then, c, { zero: track ? track.end : zero + b.duration, fade }); if (!track) { track = next; next = null; want = then }
   }
-  fetch('/sounds.json').then((r) => r.json()).then((l) => { take = takesOf(l); return l }).then((l) => l.filter((f) => f.endsWith('.wav')).forEach((f) => buffer(f.slice(0, -4)))).catch(() => {})
+  ;(bank ? Promise.resolve(Object.keys(bank.effects.marks).map((n) => n + '.wav')) : fetch('/sounds.json').then((r) => r.json())).then((l) => { take = takesOf(l); return l }).then((l) => l.filter((f) => f.endsWith('.wav')).forEach((f) => buffer(f.slice(0, -4)))).catch(() => {})
   return { play, loop, hush, music: (n, fade, then, at) => change(n || '', fade, then || null, at === undefined || at === '' ? null : +at), volumes(s, m) { effects.gain.setTargetAtTime(s * ROOM, ctx.currentTime, .02); music.gain.setTargetAtTime(m, ctx.currentTime, .02) } }
 }

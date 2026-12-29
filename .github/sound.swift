@@ -1,5 +1,4 @@
 import AVFoundation
-import AudioToolbox
 #if canImport(SwiftUI)
 import CryptoKit
 import QuartzCore
@@ -9,126 +8,119 @@ import SwiftUI
 @main struct Paper { static func main() async { await SoundTest.run() } }
 #endif
 
-/// Runs the real SoundBox in a simulator and compares what Apple's mixer and players do with what the game believes. Every line begins with SOUND. (lab.sh sound)
+/// What really leaves the engine, written down with the time on it.
+nonisolated final class Ear: @unchecked Sendable {
+    private let lock = NSLock(); private var parts: [(time: Double, left: [Float], right: [Float])] = []
+    func listen(to e: AVAudioEngine) {
+        var b = mach_timebase_info_data_t(); mach_timebase_info(&b); let tick = Double(b.numer) / Double(b.denom) / 1e9
+        e.mainMixerNode.installTap(onBus: 0, bufferSize: 4096, format: AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)) { @Sendable [self] buffer, when in
+            guard let d = buffer.floatChannelData else { return }; let n = Int(buffer.frameLength)
+            lock.lock(); parts.append((Double(when.hostTime) * tick, Array(UnsafeBufferPointer(start: d[0], count: n)), Array(UnsafeBufferPointer(start: d[1], count: n)))); lock.unlock()
+        }
+    }
+    func forget() { lock.lock(); parts = []; lock.unlock() }
+    /// One line of samples from second `a` to second `b` of the clock, silence where nothing came.
+    func line(_ a: Double, _ b: Double, right: Bool = false) -> [Float] {
+        lock.lock(); let all = parts; lock.unlock(); let n = Int((b - a) * 48000); var x = [Float](repeating: 0, count: n)
+        for p in all { let k = Int(((p.time - a) * 48000).rounded()), s = right ? p.right : p.left; for i in max(0, -k) ..< max(max(0, -k), min(s.count, n - k)) { x[k + i] = s[i] } }
+        return x
+    }
+    /// The longest time between two pieces of the tape: 0 = the loudspeaker was served without a hole.
+    func hole(_ a: Double, _ b: Double) -> Double { lock.lock(); let all = parts.filter { $0.time > a && $0.time < b }; lock.unlock(); var most = 0.0; for (p, q) in zip(all, all.dropFirst()) { most = max(most, q.time - p.time - Double(p.left.count) / 48000) }; return most }
+}
+
+/// Runs the real SoundBox in a simulator: does the picture ever wait, and is what leaves the engine what the score says? Every line begins with SOUND. (lab.sh sound)
 struct SoundTest {
-    static let rate = 44100.0
     static func say(_ t: String) { FileHandle.standardOutput.write(Data(("SOUND " + t + "\n").utf8)) }
     static func f(_ x: Double, _ n: Int = 3) -> String { String(format: "%.\(n)f", x) }
-    static func dB(_ x: Double) -> String { f(20 * log10(max(x, 1e-9)), 2) + " dB" }
     static func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+    static var costs: [(name: String, all: [Double])] = []
+    /// How long the picture waits for one call, in milliseconds.
+    static func timed(_ name: String, _ g: () -> Void) { let t = CACurrentMediaTime(); g(); let d = (CACurrentMediaTime() - t) * 1000; if let i = costs.firstIndex(where: { $0.name == name }) { costs[i].all.append(d) } else { costs.append((name, [d])) } }
+    static func music(_ b: SoundBox, _ n: String?, _ fade: Double, _ then: String? = nil, _ at: Double? = nil) { timed("music()") { b.music(n.map { "music_" + $0 }, fade: fade, then: then.map { "music_" + $0 }, at: at) } }
+
+    static var tapes: [String: Mixer.Tape] = [:]
+    /// Compares what left the engine with the file: is second `t` of the clock the place it should be, how loud, how like? `zero` = its first note by the clock.
+    static func check(_ ear: Ear, _ what: String, _ name: String, _ t: Double, zero: Double, level: Double) {
+        guard let p = tapes[name], let s = p.samples else { return say("\(what): no tape \(name)") }
+        let n = 9600, x = ear.line(t, t + Double(n) / 48000); var best = (d: 0.0, like: -1.0, gain: 0.0)
+        func score(_ d: Double) -> (Double, Double) {
+            var xy = 0.0, xx = 0.0, yy = 0.0, i = 0
+            while i < n { let place = ((t + Double(i) / 48000 - d) - zero) * p.rate; var k = Int(place.rounded(.down)); let u = place - Double(k); if k >= p.count || k < 0 { k = ((k % p.count) + p.count) % p.count }; let j = (k + 1) % p.count; let y = (Double(s[k * p.channels]) * (1 - u) + Double(s[j * p.channels]) * u) / 32768, a = Double(x[i]); xy += a * y; xx += a * a; yy += y * y; i += 3 }
+            return (xy / max(1e-12, (xx * yy).squareRoot()), xy / max(1e-12, yy))
+        }
+        for w in stride(from: -0.060, through: 0.060, by: 0.0001) { let c = score(w); if c.0 > best.like { best = (w, c.0, c.1) } }
+        let m = best.d; for w in stride(from: m - 0.0001, through: m + 0.0001, by: 0.00001) { let c = score(w); if c.0 > best.like { best = (w, c.0, c.1) } }
+        say("\(what): \(name) \(f(best.d * 1000, 2)) ms behind the clock, level \(f(best.gain, 3)) of \(f(level, 3)), likeness \(f(best.like, 4))")
+    }
+    static func loud(_ x: [Float]) -> String { let m = x.reduce(0) { max($0, abs($1)) }; return m < 1e-6 ? "silence" : f(20 * log10(Double(m)), 1) + " dB" }
 
     static func run() async {
+        if CommandLine.arguments.contains("load") {                                             // the same in a build that is not optimised, as Xcode starts it
+            let b = SoundBox(); while b.sounds.isEmpty { await wait(0.05) }
+            for n in ["music_match", "music_room"] { if let u = Bundle.main.url(forResource: n, withExtension: "flac") { tapes[n] = SoundBox.tape(u) } }
+            say("not optimised:"); load(b); exit(0)
+        }
         files()
-        do { try mixer() } catch { say("mixer: \(error)") }
-        await player()
+        let t0 = CACurrentMediaTime(); var box: SoundBox!; timed("SoundBox()") { box = SoundBox() }
+        while box.sounds.isEmpty, CACurrentMediaTime() - t0 < 10 { await wait(0.005) }
+        let t1 = CACurrentMediaTime(); while box.mixer.heard < 0, CACurrentMediaTime() - t0 < 10 { await wait(0.005) }
+        #if canImport(SwiftUI)
+        let s = AVAudioSession.sharedInstance()
+        say("all \(box.sounds.count) names, \(box.sounds.values.reduce(0) { $0 + $1.count }) takes read after \(f(t1 - t0)) s, loudspeaker asks after \(f(CACurrentMediaTime() - t0)) s; hardware \(s.sampleRate) Hz, buffer \(f(s.ioBufferDuration * 1000, 1)) ms, way out \(f(s.outputLatency * 1000, 1)) ms; other sound wants ours silent: \(s.secondaryAudioShouldBeSilencedHint)")
+        #endif
+        guard let e = box.speaker.engine else { return say("NO ENGINE") }
+        let ear = Ear(); ear.listen(to: e); await wait(0.6)
+        var ahead: [Double] = []; for _ in 0 ..< 100 { ahead.append((box.mixer.heard - CACurrentMediaTime()) * 1000); await wait(0.004) }; ahead.sort(); say("the engine asks \(f(ahead[50], 1)) ms before the sound is due (\(f(ahead[2], 1)) to \(f(ahead[97], 1)))")
+
+        // the bell
+        var t = CACurrentMediaTime(); music(box, "match", 0.02, "rush", -0.4); await wait(2)
+        check(ear, "match on the bell", "music_match", t + 0.6, zero: t + 0.4, level: 0.55); let first = ear.line(t, t + 0.5).firstIndex { abs($0) > 1e-5 } ?? -1; say("match on the bell: first sample \(f(Double(first) / 48 - 400, 2)) ms behind the clock")
+        // the tide, and the game says it again just behind it
+        t = CACurrentMediaTime(); music(box, "match", 0.05, "rush", 147); await wait(3.02); music(box, "rush", 0.15, nil, CACurrentMediaTime() - t - 3); await wait(1.4)
+        check(ear, "match into the rush", "music_match", t + 2.7, zero: t - 147, level: 0.55); check(ear, "match into the rush", "music_rush", t + 3.2, zero: t + 3, level: 0.65)
+        t = CACurrentMediaTime(); music(box, "win", 0.2, "win_loop", -0.06); await wait(11); check(ear, "win", "music_win", t + 0.5, zero: t + 0.06, level: 0.68); check(ear, "win into its loop", "music_win_loop", t + 9.7, zero: t + 0.06 + 9.43334, level: 0.5)
+        say("holes in what the engine gave so far: \(f(ear.hole(t - 6, t + 10.8) * 1000, 2)) ms")
+        // the room says its time again and again
+        t = CACurrentMediaTime(); music(box, "room", 0.3, nil, 10); await wait(0.6); for k in 0 ..< 12 { music(box, "room", 0.3, nil, CACurrentMediaTime() - t + 10 + (k % 2 == 0 ? 0.03 : -0.03)); await wait(0.2) }
+        check(ear, "the room after 12 repeats", "music_room", CACurrentMediaTime() - 0.5, zero: t - 10, level: 0.58)
+        // practice: menu and back
+        t = CACurrentMediaTime(); music(box, "match", 0.15, "rush", 60); let zero = t - 60; await wait(1.2); check(ear, "in the middle", "music_match", t + 0.8, zero: t - 60, level: 0.55)
+        // the app goes away for two seconds
+        t = CACurrentMediaTime(); timed("active()") { box.active(false) }; await wait(2); say("away: \(loud(ear.line(t + 0.5, t + 1.9)))"); let back = CACurrentMediaTime(); timed("active()") { box.active(true) }; await wait(2)
+        let again = ear.line(back, back + 1.9).firstIndex { abs($0) > 1e-5 } ?? -1; check(ear, "back after two seconds", "music_match", back + 1.2, zero: zero, level: 0.55); say("first sound \(f(Double(again) / 48, 0)) ms after coming back")
+        // another loudspeaker: a new engine
+        t = CACurrentMediaTime(); NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: e); await wait(1.5); if let n = box.speaker.engine { say("a new engine: \(n !== e), running \(n.isRunning), last asked \(f((CACurrentMediaTime() - box.mixer.heard) * 1000, 0)) ms ago"); ear.listen(to: n) }
+
+        // the effects: a full match, 33 sounds a second and a loop that changes with every picture
+        music(box, nil, 0.05); await wait(0.6); ear.forget(); await wait(0.3); t = CACurrentMediaTime(); box.play("horn", volume: 0.5, rate: 1, pan: 0); await wait(0.5); let q = ear.line(t, t + 0.4), r = ear.line(t, t + 0.4, right: true), at = q.firstIndex { abs($0) > 1e-4 } ?? -1
+        if let h = box.sounds["horn"]?.first, let hs = h.samples { var a = 0.0, b = 0.0; for i in 0 ..< 8820 { a += Double(hs[i]) * Double(hs[i]) / 1073741824 }; for i in 0 ..< 9600 where at + i < q.count && at >= 0 { b += Double(q[at + i]) * Double(q[at + i]) }; say("horn in the middle: \(f(10 * log10(b / 9600 / (a / 8820)) - 20 * log10(0.5 * 0.89 * 0.8), 2)) dB against the plan, both sides alike: \(q == r), \(f(Double(at) / 48, 1)) ms after the call") }
+        music(box, "match", 0.05, "rush", 60); let names = Array(box.sounds.keys.sorted().prefix(40)); t = CACurrentMediaTime()
+        for k in 0 ..< 300 { if k % 2 == 0 { timed("play()") { box.play(names[k / 2 % names.count], volume: 0.3, rate: 0.9 + Float(k % 7) * 0.05, pan: Float(k % 5 - 2) / 2) } }; timed("loop()") { box.loop("sizzle_loop", volume: 0.1 + 0.05 * Float(k % 3), rate: 1) }; if k % 60 == 0 { timed("hush()") { box.hush(0.05) } }; if k % 50 == 0 { timed("setVolumes()") { box.setVolumes(sound: 1, music: 1) } }; await wait(0.016) }
+        say("a full match: loudest \(loud(ear.line(t, t + 4.8))), holes \(f(ear.hole(t, t + 4.8) * 1000, 2)) ms")
+        for c in costs { let s = c.all.sorted(); say("the picture waits for \(c.name): \(f(s[s.count / 2], 3)) ms, the slowest of \(s.count) \(f(s.last!, 3)) ms") }
+        say("in memory: \(box.isLoaded.sorted().joined(separator: ", "))"); load(box)
+        box.loop("sizzle_loop", volume: 0, rate: 1); music(box, nil, 0.1); await wait(1); t = CACurrentMediaTime(); await wait(0.5); say("the end: \(loud(ear.line(t, t + 0.4)))")
         say("done"); exit(0)
     }
-
-    // MARK: The files, as Apple's own decoder reads them
-
-    /// A FLAC file carries the MD5 of what went in. The pieces leave the lowest bits empty, which every decoder has to know but few files use.
+    /// The files as Apple's own decoder reads them. A FLAC file carries the MD5 of what went in.
     static func files() {
-        #if canImport(CryptoKit)
         for n in ["title", "room", "match", "rush", "win", "win_loop", "lose", "lose_loop", "draw"] {
-            guard let url = Bundle.main.url(forResource: "music_" + n, withExtension: "flac"), let head = try? Data(contentsOf: url, options: .alwaysMapped).prefix(42) else { say("music_\(n): not in the bundle"); continue }
-            do {
-                let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatInt16, interleaved: true), b = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 65536)!; var sum = Insecure.MD5()
-                while file.framePosition < file.length { try file.read(into: b); if b.frameLength == 0 { break }; sum.update(bufferPointer: UnsafeRawBufferPointer(start: b.int16ChannelData![0], count: Int(b.frameLength) * 4)) }
-                let same = Data(sum.finalize()) == Data(head.suffix(16)), t = CACurrentMediaTime(), p = try AVAudioPlayer(contentsOf: url), t1 = CACurrentMediaTime(); p.prepareToPlay(); let t2 = CACurrentMediaTime()
-                say("music_\(n): \(file.length) frames = \(f(Double(file.length) / file.fileFormat.sampleRate, 5)) s, the player says \(f(p.duration, 5)) s; \(same ? "every sample is right" : "SAMPLES ARE WRONG"); opened in \(f((t1 - t) * 1000, 1)) ms, ready in \(f((t2 - t1) * 1000, 1)) ms")
-            } catch { say("music_\(n): \(error)") }
+            guard let url = Bundle.main.url(forResource: "music_" + n, withExtension: "flac"), let h = SoundBox.head(url) else { say("music_\(n): NOT THERE"); continue }
+            let t = CACurrentMediaTime(); var first = 0.0; guard let p = SoundBox.tape(url, isReady: { _, _ in if first == 0 { first = CACurrentMediaTime() - t } }), let s = p.samples else { say("music_\(n): NOT READ"); continue }
+            let all = CACurrentMediaTime() - t; tapes["music_" + n] = p; var same = "?"
+            #if canImport(CryptoKit)
+            if let head = try? Data(contentsOf: url, options: .alwaysMapped).prefix(42) { same = Data(Insecure.MD5.hash(data: UnsafeRawBufferPointer(start: s, count: p.count * p.channels * 2))) == Data(head.suffix(16)) ? "every sample is right" : "SAMPLES ARE WRONG" }
+            #endif
+            say("music_\(n): \(f(Double(p.count) / p.rate, 5)) s, \(same), first second after \(f(first * 1000, 1)) ms, all after \(f(all * 1000, 1)) ms\(h.count == p.count && h.rate == p.rate && h.channels == p.channels ? "" : ", THE HEAD SAYS SOMETHING ELSE \(h.count) \(h.rate) \(h.channels)")")
         }
-        #endif
     }
-
-    // MARK: The mixer, without a loudspeaker
-
-    static func sine(_ hertz: Double, _ level: Float, _ seconds: Double) -> AVAudioPCMBuffer {
-        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!, n = Int(rate * seconds)
-        let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))!; b.frameLength = AVAudioFrameCount(n)
-        let p = b.floatChannelData![0]; for i in 0 ..< n { p[i] = level * Float(sin(2 * Double.pi * hertz * Double(i) / rate)) }
-        return b
-    }
-    /// The same chain as in SoundBox.build(). `sounds` = level and place of tones that begin together. -> loudest sample left and right after half a second, first sample that is not silent, loudest at all
-    static func chain(_ sounds: [(level: Float, pan: Float)], before: Float = 0.89, behind: Float = 0.8, speed: Float = 1) throws -> (left: Double, right: Double, first: Int, most: Double) {
-        let engine = AVAudioEngine(), effects = AVAudioMixerNode(), stereo = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!, mono = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!
-        try engine.enableManualRenderingMode(.offline, format: stereo, maximumFrameCount: 1024)
-        let limiter = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
-        AudioUnitSetParameter(limiter.audioUnit, kLimiterParam_AttackTime, kAudioUnitScope_Global, 0, 0.002, 0); AudioUnitSetParameter(limiter.audioUnit, kLimiterParam_DecayTime, kAudioUnitScope_Global, 0, 0.06, 0)
-        engine.attach(effects); engine.attach(limiter)
-        engine.connect(effects, to: limiter, format: nil); engine.connect(limiter, to: engine.mainMixerNode, format: nil)
-        engine.mainMixerNode.outputVolume = behind; effects.outputVolume = before
-        var players: [AVAudioPlayerNode] = []
-        for _ in sounds { let p = AVAudioPlayerNode(), v = AVAudioUnitVarispeed(); engine.attach(p); engine.attach(v); engine.connect(p, to: v, format: mono); engine.connect(v, to: effects, format: mono); v.rate = speed; players.append(p) }
-        try engine.start()
-        for (p, s) in zip(players, sounds) { p.pan = s.pan; p.volume = 1; p.scheduleBuffer(sine(1000, s.level, 2), at: nil, options: [], completionHandler: nil); p.play() }
-        let out = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 1024)!; var l = 0.0, r = 0.0, most = 0.0, first = -1, n = 0
-        while n < 44100 {
-            guard try engine.renderOffline(1024, to: out) == .success else { break }
-            for i in 0 ..< Int(out.frameLength) {
-                let a = Double(abs(out.floatChannelData![0][i])), b = Double(abs(out.floatChannelData![1][i]))
-                if first < 0, max(a, b) > 0.0005 { first = n + i }
-                most = max(most, a, b); if n > 22050 { l = max(l, a); r = max(r, b) }
-            }
-            n += Int(out.frameLength)
-        }
-        engine.stop(); return (l, r, first, most)
-    }
-    static func mixer() throws {
-        let k = 0.25 * 0.89 * 0.8
-        for p in [Float(0), 0.25, 0.5, 1, -1] { let c = try chain([(0.25, p)]); say("pan \(p): left \(dB(c.left / k)), right \(dB(c.right / k)) against the file; first sound after \(c.first) samples") }
-        let c = try chain([(0.25, 0)], speed: 1.2); say("speed 1.2: left \(dB(c.left / k)), first sound after \(c.first) samples")
-        for n in [1, 2, 4, 8] { let c = try chain(Array(repeating: (Float(1), Float(0)), count: n)); say("limiter: \(n) full tones at once: \(dB(c.left)) in the long run, loudest sample \(dB(c.most)) (believed: at most \(dB(0.8)))") }
-    }
-
-    // MARK: The players
-
-    static func zero(_ m: SoundBox.Piece, _ t0: Double) -> Double { CACurrentMediaTime() - m.player.currentTime - t0 }
-    /// Follows what is playing for some seconds: every new piece, where its first note lies on the clock, how much that place wanders, and the longest silence between two pieces.
-    static func follow(_ box: SoundBox, _ name: String, _ seconds: Double, _ t0: Double, expected: [String: Double]) async {
-        var last: AVAudioPlayer?, places: [Double] = [], label = "", quiet = 0.0, longest = 0.0, before = CACurrentMediaTime(), began = false
-        func report() { if !label.isEmpty, !places.isEmpty { let s = places.sorted(), m = s[s.count / 2]; say("\(name): \(label) first note at \(f(m, 4)) s" + (expected[label].map { ", expected \(f($0, 4)), off by \(f((m - $0) * 1000, 1)) ms" } ?? "") + ", wanders \(f((s.last! - s.first!) * 1000, 1)) ms, \(places.count) looks") } }
-        while CACurrentMediaTime() - t0 < seconds {
-            let now = CACurrentMediaTime(); let isOn = [box.piece, box.follower].compactMap { $0 }.contains { $0.player.isPlaying && (($0.zero ?? 0) <= now) && $0.player.currentTime > 0 }
-            if began, !isOn { quiet += now - before; longest = max(longest, quiet) } else { quiet = 0 }; if isOn { began = true }; before = now
-            if let m = box.piece, m.player.isPlaying {
-                if m.player !== last { report(); last = m.player; places = []; label = m.name }
-                if m.player.currentTime > 0.1 { let z = zero(m, t0), r = m.length; places.append(m.isLoop && z < (expected[m.name] ?? z) - r / 2 ? z + r : m.isLoop && z > (expected[m.name] ?? z) + r / 2 ? z - r : z) }
-            }
-            await wait(0.01)
-        }
-        report(); say("\(name): longest hole as the players tell it \(f(longest * 1000, 0)) ms")
-    }
-    static func player() async {
-        let s = AVAudioSession.sharedInstance(), box = SoundBox(); await wait(3)
-        say("engine runs: \(box.engine.isRunning); \(box.buffers.count) names, \(box.buffers.values.reduce(0) { $0 + $1.count }) buffers; hardware \(s.sampleRate) Hz, buffer \(f(s.ioBufferDuration * 1000, 1)) ms, way out \(f(s.outputLatency * 1000, 1)) ms, to: \(s.currentRoute.outputs.map(\.portName)); other sound wants ours silent: \(s.secondaryAudioShouldBeSilencedHint)")
-
-        // the clock of the loudspeaker while nothing plays
-        guard let a = box.player("music_draw", isLast: false) else { return say("no music in the bundle: \(Bundle.main.bundlePath)") }
-        say("clock of the loudspeaker: before anything \(f(a.deviceCurrentTime))"); a.volume = 0; a.play(); a.pause(); let d0 = a.deviceCurrentTime, c0 = CACurrentMediaTime(); await wait(1); let d1 = a.deviceCurrentTime, c1 = CACurrentMediaTime()
-        say("clock of the loudspeaker with one paused player: \(f(d0)) > \(f(d1)) in \(f(c1 - c0)) s, its speed against ours \(f((d1 - d0) / (c1 - c0), 5))"); a.stop(); await wait(0.3); say("after stop() of the last player: \(f(a.deviceCurrentTime))")
-
-        var t = CACurrentMediaTime(); box.music("music_match", fade: 0.02, then: "music_rush", at: -0.4); say("music() took \(f((CACurrentMediaTime() - t) * 1000, 1)) ms of the picture")
-        await follow(box, "match on the bell", 3, t, expected: ["music_match": 0.4])
-        t = CACurrentMediaTime(); box.music(nil, fade: 0.1, then: nil); await wait(0.5)
-        t = CACurrentMediaTime(); box.music("music_match", fade: 0.02, then: "music_rush", at: 146); say("music() in the middle took \(f((CACurrentMediaTime() - t) * 1000, 1)) ms")
-        await follow(box, "match into the rush", 7, t, expected: ["music_match": -146, "music_rush": 4])
-        t = CACurrentMediaTime(); box.music("music_win", fade: 0.2, then: "music_win_loop", at: -0.06); await follow(box, "win into its loop", 13, t, expected: ["music_win": 0.06, "music_win_loop": 0.06 + 9.43334])
-        t = CACurrentMediaTime(); box.music("music_draw", fade: 0.2, then: "music_room", at: nil); await follow(box, "draw into the room", 8, t, expected: ["music_draw": 0.02, "music_room": 0.02 + 6.08806])
-
-        // the room says its time again and again
-        box.music("music_room", fade: 0.3, then: nil, at: 1000); await wait(0.6); var seen = Set<ObjectIdentifier>(); t = CACurrentMediaTime() - 1000.6
-        for _ in 0 ..< 16 { box.music("music_room", fade: 0.3, then: nil, at: CACurrentMediaTime() - t); if let m = box.piece { seen.insert(ObjectIdentifier(m.player)) }; await wait(0.25) }
-        say("the room says its time 16 times: \(seen.count) player(s), 1 expected"); let m = box.piece; say("place in the round \(f(m?.player.currentTime ?? -1)), should be \(f((CACurrentMediaTime() - t).truncatingRemainder(dividingBy: m?.length ?? 1)))")
-
-        // the app goes away for two seconds
-        t = CACurrentMediaTime(); box.music("music_match", fade: 0.02, then: "music_rush", at: 20); await wait(1.5); box.active(false); await wait(2); say("away: engine runs \(box.engine.isRunning), music plays \(box.piece?.player.isPlaying ?? false)"); box.active(true)
-        await follow(box, "back after two seconds", 5.5, t, expected: ["music_match": -20]); say("back: engine runs \(box.engine.isRunning)")
-
-        // effects: how long the picture waits for one, and the breath of the whole game
-        box.loop("sizzle_loop", volume: 0.8, rate: 1); var long: [Double] = []; for i in 0 ..< 60 { let b = CACurrentMediaTime(); box.play(["pick_0", "drop_wet", "bell", "cue_done", "throw"][i % 5], volume: 0.6, rate: 1, pan: Float(i % 3) - 1); long.append((CACurrentMediaTime() - b) * 1000); await wait(0.03) }
-        long.sort(); say("play(): \(f(long[30], 2)) ms, the slowest of 60 \(f(long[59], 2)) ms")
-        box.hush(0.31); var curve = ""; for _ in 0 ..< 9 { curve += " \(f(Double(box.piece?.player.volume ?? -1), 2))/\(f(Double(box.endless.outputVolume), 2))"; await wait(0.1) }; say("hush(0.31), music/loops every 0.1 s:" + curve)
-        box.music(nil, fade: 0.1, then: nil); await wait(0.5); say("silence: \(box.piece == nil)")
+    /// How much of a core the thread of the loudspeaker needs when everything sounds at once: 32 effects, 6 loops, 2 pieces.
+    static func load(_ box: SoundBox) {
+        guard let h = box.sounds["horn"]?.first, let l = box.sounds["sizzle_loop"]?.first, let a = tapes["music_match"], let b = tapes["music_room"] else { return }
+        let m = Mixer(); m.prepare(); m.put(a, at: 5, ready: a.count); m.put(b, at: 4, ready: b.count); for _ in 0 ..< 6 { _ = m.add(loop: .init(tape: l, volume: 0.2, rate: 1.03)) }
+        let x = UnsafeMutablePointer<Float>.allocate(capacity: 256), y = UnsafeMutablePointer<Float>.allocate(capacity: 256); var most = 0.0, sum = 0.0; m.play(.init(index: 4, level: 0.5, isLoop: true), then: nil, zero: 990, fade: 0.1)
+        for k in 0 ..< 1875 { if k == 200 { m.play(.init(index: 5, level: 0.5, isLoop: false), then: nil, zero: 990, fade: 20) }; if k % 12 == 0 { m.hit(.init(tape: h, volume: 0.2, rate: 1.01, pan: 0.3)) }; let t = CACurrentMediaTime(); m.render(x, y, 256, at: 1000 + Double(k) * 256 / 48000); let d = CACurrentMediaTime() - t; sum += d; if k > 200 { most = max(most, d) } }
+        say("everything at once: \(f(sum / 10 * 100, 2)) % of a core, the slowest block \(f(most * 1000, 2)) of 5.33 ms")
     }
 }

@@ -1,4 +1,8 @@
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 /// Never twice the same: once in a while a thing on my counter does what nobody has seen it do before. It is found, not announced: no word, no sign, and it changes neither a mark nor a point.
 /// The dice are thrown on my own phone only.

@@ -56,6 +56,10 @@ extension MatchScreen {
         let lost = 100 - quality
         s.quality = quality; s.grade = Referee.grade(quality); if !table.kitchen.layers.isEmpty { s.layers = table.kitchen.layers }; s.neatness = w.contains("crooked") ? lost : 0; s.mistakes = w.contains("wrong") ? lost : 0; s.doneness = s.neatness + s.mistakes > 0 ? 0 : lost
         for i in s.layers.indices where s.layers[i].beef != nil { s.layers[i].beef = Kitchen.Beef(loss: s.doneness, look: w.contains("pale") ? .pale : w.contains("dark") ? .dark : .good) }
+        if lost > 0, let i = s.layers.lastIndex(where: { ($0.beef != nil) == (s.doneness > 0) }) ?? s.layers.indices.last {
+            if s.mistakes > 0 { s.layers[i].isRight = false }; if s.neatness > 0 { s.layers[i].offset = 40 }
+            s.reason = Kitchen.Reason(mark: table.kitchen.mark(s.layers[i]), food: s.layers[i].food)
+        }
         s.marks = s.layers.map { table.kitchen.mark($0) }
         table.count(quality, of: .me); say(.served(s))
     }

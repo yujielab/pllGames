@@ -1,273 +1,214 @@
-import AudioToolbox
 import AVFoundation
 import UIKit
 
-/// Plays the sounds of `App/Sounds`: short effects and endless loops through one audio engine, music through players that fade into each other or follow each other on one clock.
+/// Plays the sounds of `App/Sounds`: short effects, endless loops and music. It knows the names, the levels and what the game wants to hear.
+/// `Mixer` adds everything up on the thread of the loudspeaker, `Loudspeaker` talks to the system on a queue of its own: no call of this class makes a picture wait.
 /// Uses the "ambient" category: the silent switch works, and the player's own music keeps running.
-final class SoundBox: NSObject, AVAudioPlayerDelegate {
-    private var engine = AVAudioEngine(), effects = AVAudioMixerNode(), endless = AVAudioMixerNode()
+final class SoundBox: NSObject {
+    private let mixer = Mixer(), speaker: Loudspeaker
     /// What is heard very often has been recorded several times: `throw`, `throw-1`, `throw-2` are takes of one sound and are used in turns.
-    private var buffers: [String: [AVAudioPCMBuffer]] = [:], turns: [String: Int] = [:]
-    private struct Voice { let player: AVAudioPlayerNode, speed: AVAudioUnitVarispeed; var began = 0.0, busyUntil = 0.0 }
-    private var voices: [Voice] = [], loops: [String: (voice: Voice, volume: Float)] = [:]
+    private var sounds: [String: [Mixer.Tape]] = [:], turns: [String: Int] = [:]
+    private var loops: [String: (place: Int?, volume: Float, rate: Float)] = [:]
     private var soundVolume: Float = 1, musicVolume: Float = 1
-    private var isActive = true, lastTry = 0.0
+    private var isActive = true, isUnplugged = false, lastTry = 0.0
     /// Pieces were mastered to the same loudness; this is how far each of them stays behind the effects. The same numbers stand in `Preview/web/audio.js`.
     private static let levels: [String: Float] = ["music_title": 0.68, "music_match": 0.55, "music_rush": 0.65, "music_room": 0.58, "music_win": 0.68, "music_lose": 0.68, "music_draw": 0.68, "music_win_loop": 0.5, "music_lose_loop": 0.55]
-    /// Effects and loops before and behind the limiter: in the fullest second of a match everything together just stays below full level.
-    private static let before: Float = 0.89, behind: Float = 0.8
     /// Signals for which the music steps back for a moment. Played at half the volume or less they are far away and count for nothing.
     private static let signals: Set<String> = ["horn", "golden_won", "sink", "whistle_end", "burp_big_0", "burp_big_1", "burp_big_2", "chomp", "incoming", "roller"]
 
     override init() {
-        super.init(); build()
-        Task { buffers = await Self.read().buffers; if isActive { start() } }
+        speaker = Loudspeaker(mixer)
+        super.init()
+        for (k, name) in Self.pieces.enumerated() { if let url = Bundle.main.url(forResource: name, withExtension: "flac"), let t = Self.head(url) { mixer.put(t, at: k, ready: 0) } }
+        Task {
+            sounds = await Self.read()
+            for (name, l) in loops { loops[name] = nil; loop(name, volume: l.volume, rate: l.rate) }
+        }
+        for name in Self.ready { fetch(name) }
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: nil)
         center.addObserver(self, selector: #selector(rerouted), name: AVAudioSession.routeChangeNotification, object: nil)
         center.addObserver(self, selector: #selector(othersChanged), name: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil)
-        center.addObserver(self, selector: #selector(lost), name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+        center.addObserver(self, selector: #selector(restart), name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+        center.addObserver(self, selector: #selector(restart), name: .AVAudioEngineConfigurationChange, object: nil)
         start()
-    }
-    private func build() {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.ambient, mode: .default); try? session.setPreferredIOBufferDuration(0.005)     // a sound must fall together with the finger
-        try? session.setPrefersNoInterruptionsFromSystemAlerts(true)                                             // a call that only rings in a banner does not silence a match
-        // Twenty sounds at once can be louder than a loudspeaker can be. This one looks two milliseconds ahead and pushes only the peaks down.
-        let limiter = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
-        AudioUnitSetParameter(limiter.audioUnit, kLimiterParam_AttackTime, kAudioUnitScope_Global, 0, 0.002, 0); AudioUnitSetParameter(limiter.audioUnit, kLimiterParam_DecayTime, kAudioUnitScope_Global, 0, 0.06, 0)
-        for m in [effects, endless, limiter] { engine.attach(m) }
-        engine.connect(endless, to: effects, format: nil); engine.connect(effects, to: limiter, format: nil); engine.connect(limiter, to: engine.mainMixerNode, format: nil)
-        engine.mainMixerNode.outputVolume = Self.behind; effects.outputVolume = soundVolume * Self.before
-        voices = (0 ..< 20).map { _ in voice(to: effects) }
-        NotificationCenter.default.addObserver(self, selector: #selector(restart), name: .AVAudioEngineConfigurationChange, object: engine)
-    }
-    /// All effects are mono files with 44.1 kHz.
-    private let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
-    private nonisolated struct Loaded: @unchecked Sendable { var buffers: [String: [AVAudioPCMBuffer]] = [:] }           // written once before anybody else sees it
-    @concurrent private static func read() async -> Loaded {
-        var l = Loaded()
-        for url in Bundle.main.urls(forResourcesWithExtension: "wav", subdirectory: nil) ?? [] {
-            guard let f = try? AVAudioFile(forReading: url), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { continue }
-            l.buffers[String(url.deletingPathExtension().lastPathComponent.prefix { $0 != "-" }), default: []].append(b)
-        }
-        return l
-    }
-    private func voice(to mixer: AVAudioMixerNode) -> Voice {
-        let v = Voice(player: AVAudioPlayerNode(), speed: AVAudioUnitVarispeed())
-        engine.attach(v.player); engine.attach(v.speed); engine.connect(v.player, to: v.speed, format: format); engine.connect(v.speed, to: mixer, format: format)
-        return v
     }
 
     // MARK: Awake or not
 
-    /// `anew` = the engine has been stopped by somebody else: what a loop had in its hands is gone.
+    /// `anew` = with a new engine: the old one belonged to a loudspeaker or to a sound service that is gone, or somebody else has stopped it.
     private func start(anew: Bool = false) {
-        guard isActive else { return }
-        Task {
-            await Self.wake()
-            guard isActive else { return }
-            if !engine.isRunning { try? engine.start() }
-            guard engine.isRunning else { return }                                                               // a player of an engine that stands still may not be started: that ends the app
-            for (name, l) in loops where l.volume > 0 { if anew { l.voice.player.stop() }; if !l.voice.player.isPlaying { run(name, l.voice) } }
-            refreshMusic()
-        }
+        if isActive { lastTry = CACurrentMediaTime(); speaker.wake(anew: anew) }
     }
-    @concurrent private static func wake() async { try? AVAudioSession.sharedInstance().setActive(true) }        // may take long, and no picture waits for it
     /// Something took the loudspeaker away and has not given it back. A call that was answered from the banner reports its end only when it is over, while the game goes on: so we ask ourselves, once a second at most.
     private func revive() {
         let now = CACurrentMediaTime()
-        guard isActive, !engine.isRunning, now - lastTry > 0.9 else { return }
-        lastTry = now; start(anew: true)
+        if isActive, now - mixer.heard > 0.5, now - lastTry > 0.9 { start(anew: true) }
     }
 
-    // The system calls these five, some of them from threads of its own.
-    @objc private nonisolated func restart() { Task { @MainActor in self.start(anew: true) } }
+    // The system calls these four, some of them from threads of its own.
+    @objc private nonisolated func restart() {
+        Task { @MainActor in
+            if CACurrentMediaTime() - self.lastTry > 0.2 { self.start(anew: true) }                 // twice in a moment is once
+            self.after(1) { self.revive() }
+        }
+    }
     @objc private nonisolated func interrupted(_ n: Notification) {
         let isOver = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue
         Task { @MainActor in
             if isOver { self.start(anew: true) } else { for s in [1.0, 3, 8] { self.after(s) { self.revive() } } }
         }
     }
-    /// Headphones were pulled out: what was private does not go on in the room. The music rests until the next piece or until they are back; the effects stay, they are the answers to the fingers.
+    /// Headphones were pulled out: what was private does not go on in the room. The music is silent until the next piece or until they are back; the effects stay, they are the answers to the fingers.
     @objc private nonisolated func rerouted(_ n: Notification) {
         guard let why = (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap({ AVAudioSession.RouteChangeReason(rawValue: $0) }) else { return }
         let before = (n.userInfo?[AVAudioSessionRouteChangePreviousRouteKey] as? AVAudioSessionRouteDescription)?.outputs.map(\.portType) ?? []
         let wasPrivate = before.contains { [.headphones, .bluetoothA2DP, .bluetoothLE].contains($0) }
         Task { @MainActor in
-            if why == .oldDeviceUnavailable, wasPrivate { self.isUnplugged = true; self.silence(0.05) } else if why == .newDeviceAvailable, self.isUnplugged { self.isUnplugged = false; self.refreshMusic() }
-        }
-    }
-    /// The sound service of the system has crashed and is back: everything that belonged to it has to be made anew.
-    @objc private nonisolated func lost() {
-        Task { @MainActor in
-            let was = self.loops.mapValues { $0.volume }
-            self.engine = AVAudioEngine(); self.effects = AVAudioMixerNode(); self.endless = AVAudioMixerNode(); self.loops = [:]; self.piece = nil; self.follower = nil; self.old = []; self.clock = nil
-            self.build(); for (name, v) in was { self.loops[name] = (self.voice(to: self.endless), v); self.loops[name]?.voice.player.volume = v }
-            self.start(); self.setVolumes(sound: self.soundVolume, music: self.musicVolume)
+            if why == .oldDeviceUnavailable, wasPrivate { self.isUnplugged = true } else if why == .newDeviceAvailable { self.isUnplugged = false } else { return }
+            self.tell()
         }
     }
     /// The player starts or stops music of another app: ours gives way.
-    @objc private nonisolated func othersChanged() { Task { @MainActor in self.refreshMusic() } }
+    @objc private nonisolated func othersChanged(_ n: Notification) {
+        let plays = n.userInfo?[AVAudioSessionSilenceSecondaryAudioHintTypeKey] as? UInt == AVAudioSession.SilenceSecondaryAudioHintType.begin.rawValue
+        mixer.set(others: plays)
+    }
 
     func active(_ on: Bool) {
         isActive = on
-        if on { isUnplugged = false; start() } else { piece?.player.pause(); unset(); old.forEach { $0.stop() }; old = []; engine.pause() }
+        if on { isUnplugged = false; tell(); start() } else { speaker.rest() }
     }
-    func setVolumes(sound: Float, music: Float) {
-        soundVolume = sound; musicVolume = music; effects.outputVolume = sound * Self.before; refreshMusic()
-    }
+    func setVolumes(sound: Float, music: Float) { soundVolume = sound; musicVolume = music; tell() }
+    /// Music that must not be heard is played all the same, without a sound: so it is in the right place when it may be heard again, and no fanfare is blown twice.
+    private func tell() { mixer.set(sound: soundVolume, music: isUnplugged ? 0 : musicVolume) }
     private func after(_ seconds: Double, _ f: @escaping @MainActor () -> Void) { Task { try? await Task.sleep(for: .seconds(seconds)); f() } }
 
     // MARK: Effects
 
     func play(_ name: String, volume: Float, rate: Float, pan: Float) {
-        guard isActive, soundVolume > 0 else { return }
-        guard engine.isRunning else { return revive() }
-        guard let all = buffers[name] else { return }
-        let turn = turns[name, default: 0], b = all[turn % all.count]; turns[name] = turn + 1
-        let now = CACurrentMediaTime()
-        let worth = voices.map { $0.busyUntil <= now ? 0 : $0.busyUntil - now + (now - $0.began < 0.2 ? 10 : 0) }      // a free voice, or one that is nearly over, never one that has just begun
-        let i = worth.indices.min { worth[$0] < worth[$1] }!, v = voices[i]
-        voices[i].began = now; voices[i].busyUntil = now + Double(b.frameLength) / b.format.sampleRate / Double(rate)
-        v.player.stop(); v.player.volume = volume; v.player.pan = pan; v.speed.rate = rate
-        v.player.scheduleBuffer(b, at: nil, options: .interrupts, completionHandler: nil); v.player.play()
-        if volume > 0.5, Self.signals.contains(name) { duck(for: min(2.5, Double(b.frameLength) / b.format.sampleRate)) }
+        guard isActive, soundVolume > 0, let all = sounds[name] else { return }
+        let now = CACurrentMediaTime(), turn = turns[name, default: 0], t = all[turn % all.count]
+        guard now - mixer.heard < 0.5 else { return revive() }
+        turns[name] = turn + 1; mixer.hit(Mixer.Hit(tape: t, volume: volume, rate: rate, pan: pan))
+        if volume > 0.5, Self.signals.contains(name) { mixer.duck(until: now + min(2.5, Double(t.count) / t.rate)) }
     }
     func loop(_ name: String, volume: Float, rate: Float) {
-        if loops[name] == nil { guard volume > 0 else { return }; loops[name] = (voice(to: endless), 0) }
-        guard var l = loops[name] else { return }
-        let was = l.volume, p = l.voice.player
-        l.voice.speed.rate = rate; l.volume = volume; loops[name] = l
-        if volume > 0 {
-            p.volume = volume; if !p.isPlaying, engine.isRunning { run(name, l.voice) }
-        } else if was > 0 {                                                                     // four small steps instead of a cut
-            for (i, k) in [Float(0.6), 0.3, 0.1].enumerated() { after(0.015 * Double(i)) { if self.loops[name]?.volume == 0 { p.volume = was * k } } }
-            after(0.045) { if self.loops[name]?.volume == 0 { p.stop() } }
-        }
+        guard volume > 0 || loops[name] != nil else { return }
+        if let l = loops[name], l.volume == volume, l.rate == rate { return }
+        var place = loops[name]?.place
+        if let place { mixer.loop(place, volume: volume, rate: rate) } else if let t = sounds[name]?.first { place = mixer.add(loop: Mixer.Endless(tape: t, volume: volume, rate: rate)) }
+        loops[name] = (place, volume, rate)
     }
-    private func run(_ name: String, _ v: Voice) { if let b = buffers[name]?.first { v.player.scheduleBuffer(b, at: nil, options: .loops, completionHandler: nil); v.player.play() } }
-
-    // MARK: Room for the great moments
-
-    /// How much of music and loops is left: 1, less while a signal speaks (only the music), almost nothing while the whole game holds its breath.
-    private var air: Float = 1, duckedUntil = 0.0, hushedUntil = 0.0, airing = 0
-    private func duck(for seconds: Double) { duckedUntil = max(duckedUntil, CACurrentMediaTime() + seconds); breathe(); after(seconds) { self.breathe() } }
     /// The whole game holds its breath.
-    func hush(_ seconds: Double) { hushedUntil = max(hushedUntil, CACurrentMediaTime() + seconds); breathe(); after(seconds) { self.breathe() } }
-    private func breathe() {
-        let now = CACurrentMediaTime() + 0.02, goal: Float = now < hushedUntil ? 0.2 : now < duckedUntil ? 0.63 : 1
-        guard goal != air else { return }
-        let long = goal < air ? 0.06 : 0.4, from = endless.outputVolume, to = goal < 0.5 ? goal : 1
-        air = goal; airing += 1
-        for m in [piece, follower].compactMap(\.self) { m.player.setVolume(level(m.name), fadeDuration: long) }
-        guard from != to else { return }
-        let steps = long < 0.1 ? 4 : 20, turn = airing
-        for i in 1 ... steps { after(long * Double(i) / Double(steps)) { if self.airing == turn { self.endless.outputVolume = from + (to - from) * Float(i) / Float(steps) } } }
-    }
+    func hush(_ seconds: Double) { mixer.hush(until: CACurrentMediaTime() + seconds) }
 
     // MARK: Music
 
-    private final class Piece {
-        let name: String, player: AVAudioPlayer
-        /// When its first note sounds or would have sounded, by `CACurrentMediaTime`. nil = it follows no clock.
-        let zero: Double?
-        /// Its beginning stands on the clock of the loudspeaker.
-        var isSet = false
-        init(_ n: String, _ p: AVAudioPlayer, _ z: Double?) { name = n; player = p; zero = z }
-        var length: Double { player.duration }
-        var isLoop: Bool { player.numberOfLoops < 0 }
-    }
-    /// What the game wants to hear, also while the music is off or another app plays.
-    private var plan: (name: String?, next: String?, zero: Double?) = (nil, nil, nil)
-    private var piece: Piece?, follower: Piece?, old: [AVAudioPlayer] = [], isUnplugged = false
-    /// Always paused: as long as one player is, the clock of the loudspeaker (`deviceCurrentTime`) runs on through the silence of the countdown. It would fall back to 0 otherwise.
-    private var clock: AVAudioPlayer?
+    /// The pieces in the order of their places on the shelf of the mixer.
+    private nonisolated static let pieces = ["music_title", "music_win", "music_lose", "music_draw", "music_room", "music_match", "music_rush", "music_win_loop", "music_lose_loop"]
     /// Without a follower these play once all the same: the rush ends with the match.
     private static let once: Set<String> = ["music_rush"]
-    private func level(_ name: String) -> Float { musicVolume * (Self.levels[name] ?? 0.5) * air }
-    private var mayPlay: Bool { isActive && musicVolume > 0 && !isUnplugged && !AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint }
+    /// Fanfares are always unpacked: nobody knows long before who wins.
+    private static let ready: Set<String> = ["music_win", "music_lose", "music_draw"]
+    /// What the game wants to hear. `zero` = when its first note sounds or would have sounded, by `CACurrentMediaTime`; nil = as soon as it is there.
+    private var plan: (name: String?, next: String?, zero: Double?, fade: Double) = (nil, nil, nil, 0.2)
+    private var before: [String] = [], isLoading: Set<String> = [], isLoaded: Set<String> = []
 
+    /// `time` = how many seconds of the piece should have been heard by now, below 0 = its first note comes in so many seconds. If it plays already and is in the right place, it just goes on.
     func music(_ name: String?, fade: Double, then next: String?, at time: Double? = nil) {
         let zero = time.map { CACurrentMediaTime() - $0 }
-        if let name, name != piece?.name { isUnplugged = false }
-        if let m = piece, let f = follower, f.name == name, f.isSet || m.length - m.player.currentTime < 0.25 { return }        // it comes by itself in this moment, and in time
-        let isSame = name != nil && name == piece?.name
-        plan = (name, next, isSame ? zero ?? piece?.zero : zero)
-        if isSame, !isAstray { return }
-        change(fade: isSame ? 0.4 : fade)
+        if name != plan.name { before = [plan.name, plan.next].compactMap(\.self); if name != nil, isUnplugged { isUnplugged = false; tell() } }
+        plan = (name, next, zero, fade); strike()
     }
-    /// The piece that is playing is so far from the clock it should follow that an ear beside another phone would notice. Clock is compared with clock: what the player itself says about its place may be late by the way to the headphones.
-    private var isAstray: Bool {
-        guard let m = piece, let zero = plan.zero else { return false }
-        let off = abs(zero - (m.zero ?? CACurrentMediaTime() - m.player.currentTime)), round = m.isLoop ? off.truncatingRemainder(dividingBy: m.length) : off
-        return min(round, m.isLoop ? m.length - round : round) > 0.08
-    }
-    private func silence(_ fade: Double) {
-        unset(); follower = nil
-        guard let p = piece?.player else { return }
-        let isWaiting = (piece?.zero ?? 0) > CACurrentMediaTime()                                // set for the bell, and there will be no bell
-        piece = nil; if isWaiting { p.stop(); return }
-        p.setVolume(0, fadeDuration: fade); old.append(p); after(fade + 0.1) { p.stop(); self.old.removeAll { $0 === p } }
-    }
-    private func change(fade: Double) {
-        silence(fade)
-        guard mayPlay, let name = plan.name, let p = player(name, isLast: plan.next == nil) else { return }
-        if let zero = plan.zero, p.numberOfLoops == 0, CACurrentMediaTime() - zero > p.duration - 0.2 {     // it would be over by now
-            guard let n = plan.next else { return }
-            plan = (n, nil, zero + p.duration); return change(fade: fade)
+    private func strike() {
+        func piece(_ name: String?, isLast: Bool) -> Mixer.Piece? {
+            guard let name, let k = Self.pieces.firstIndex(of: name) else { return nil }
+            fetch(name)
+            return Mixer.Piece(index: k, level: Self.levels[name] ?? 0.5, isLoop: isLast && !Self.once.contains(name))
         }
-        let m = Piece(name, p, plan.zero), isMiddle = m.zero.map { CACurrentMediaTime() - $0 > 0.1 } ?? false; piece = m
-        p.volume = isMiddle ? 0 : level(name)                                                     // a beginning is composed: its first stroke is never faded in
-        run(m); if isMiddle { p.setVolume(level(name), fadeDuration: max(0.05, fade)) }
-        if let n = plan.next, let q = player(n, isLast: true) { follower = Piece(n, q, m.zero.map { $0 + p.duration }); q.prepareToPlay(); watch(m) }
+        mixer.play(piece(plan.name, isLast: plan.next == nil), then: piece(plan.next, isLast: true), zero: plan.zero, fade: plan.fade)
+        after(plan.fade + 2) { self.tidy() }
     }
-    private func player(_ name: String, isLast: Bool) -> AVAudioPlayer? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "flac"), let p = try? AVAudioPlayer(contentsOf: url) else { return nil }
-        p.numberOfLoops = isLast && !Self.once.contains(name) ? -1 : 0; p.delegate = self
-        return p
+    private func fetch(_ name: String) {
+        guard let k = Self.pieces.firstIndex(of: name), !isLoaded.contains(name), isLoading.insert(name).inserted else { return }
+        Task { await Self.unpack(k, onto: mixer); isLoading.remove(name); isLoaded.insert(name) }
     }
-    /// Begins, or goes on after a pause. A piece that follows a clock goes on where it has to be by now: a twentieth of a second later, but exactly there.
-    private func run(_ m: Piece) {
-        let p = m.player, soon = 0.05
-        if clock == nil { clock = player("music_draw", isLast: false); clock?.volume = 0 }
-        clock?.play(); clock?.pause(); p.prepareToPlay()
-        guard let zero = m.zero else { p.play(); return }
-        let place = CACurrentMediaTime() + soon - zero
-        p.currentTime = place <= 0 ? 0 : m.isLoop ? place.truncatingRemainder(dividingBy: m.length) : min(place, m.length - 0.01)
-        p.play(atTime: p.deviceCurrentTime + soon + max(0, -place))
+    /// Ten seconds of music are more than a megabyte: only what plays, what follows and what played before stays in memory (the menu of the practice goes back and forth).
+    private func tidy() {
+        let stay = Self.ready.union(before).union([plan.name, plan.next].compactMap(\.self))
+        for name in isLoaded.subtracting(stay) { if let k = Self.pieces.firstIndex(of: name), let t = mixer.takeBack(k) { isLoaded.remove(name); Task.detached { t.samples?.deallocate() } } }
     }
-    /// In the last second of a piece its follower is put on the clock of the loudspeaker: no hole and no stumble between the two.
-    private func watch(_ m: Piece) {
-        Task {
-            while let f = follower, piece === m, !f.isSet {
-                let rest = m.length - m.player.currentTime
-                if rest < 1, m.player.isPlaying { f.player.volume = level(f.name); f.isSet = f.player.play(atTime: m.player.deviceCurrentTime + max(0.005, rest)); if f.isSet { return } }
-                try? await Task.sleep(for: .seconds(min(3, max(0.05, rest - 0.9))))
-            }
-        }
-    }
-    /// Takes a follower that waits for its moment off the clock again.
-    private func unset() { if let f = follower, f.isSet { f.player.stop(); f.player.currentTime = 0; f.isSet = false } }
 
-    private func refreshMusic() {
-        guard isActive else { return }
-        guard mayPlay else { return silence(0.2) }
-        if let m = piece {
-            m.player.setVolume(level(m.name), fadeDuration: 0.1)
-            guard !m.player.isPlaying else { return }
-            if let zero = m.zero, !m.isLoop, CACurrentMediaTime() - zero > m.length - 0.2 { change(fade: 0.3) } else { run(m); watch(m) }      // it has ended while nobody listened: on to the next
-        } else {
-            if plan.zero == nil, let n = plan.next { plan = (n, nil, nil) }                      // the fanfare is not blown twice
-            change(fade: 0.4)
+    // MARK: Files
+
+    private nonisolated static func tape(_ url: URL, isReady: (Mixer.Tape, Int) -> Void = { _, _ in }) -> Mixer.Tape? {
+        guard let f = try? AVAudioFile(forReading: url, commonFormat: .pcmFormatInt16, interleaved: true), f.length > 0, let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(min(f.length, 32768))) else { return nil }
+        let channels = Int(f.processingFormat.channelCount), count = Int(f.length), s = UnsafeMutablePointer<Int16>.allocate(capacity: count * channels), t = Mixer.Tape(samples: s, count: count, channels: channels, rate: f.processingFormat.sampleRate)
+        s.initialize(repeating: 0, count: count * channels)
+        var n = 0
+        while n < count, (try? f.read(into: b)) != nil, b.frameLength > 0, let from = b.int16ChannelData?[0] {
+            let m = min(Int(b.frameLength), count - n)
+            (s + n * channels).update(from: from, count: m * channels); n += m; isReady(t, n)                // what is there can be played already
+        }
+        if n < count { isReady(t, count) }                                                                   // a file that breaks off ends in silence
+        return t
+    }
+    @concurrent private static func read() async -> [String: [Mixer.Tape]] {
+        var all: [String: [Mixer.Tape]] = [:]
+        for url in Bundle.main.urls(forResourcesWithExtension: "wav", subdirectory: nil) ?? [] { if let t = tape(url) { all[String(url.deletingPathExtension().lastPathComponent.prefix { $0 != "-" }), default: []].append(t) } }
+        return all
+    }
+    /// How long a piece is has to be known before its first note. It stands in the first bytes of the file: 20 bits rate, 3 bits sides, 5 bits depth, 36 bits samples.
+    private static func head(_ url: URL) -> Mixer.Tape? {
+        guard let d = try? FileHandle(forReadingFrom: url).read(upToCount: 26), d.count == 26, d.starts(with: Data("fLaC".utf8)) else { return nil }
+        let x = d.suffix(8).reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+        return Mixer.Tape(samples: nil, count: Int(x & 0xF_FFFF_FFFF), channels: Int(x >> 41 & 7) + 1, rate: Double(x >> 44))
+    }
+    @concurrent private static func unpack(_ k: Int, onto mixer: Mixer) async {
+        if let url = Bundle.main.url(forResource: pieces[k], withExtension: "flac") { _ = tape(url) { mixer.put($0, at: k, ready: $1) } }
+    }
+}
+
+/// Talks to the sound service of the system, on a queue of its own: some of its answers take a tenth of a second.
+private nonisolated final class Loudspeaker: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "loudspeaker", qos: .userInteractive), mixer: Mixer
+    private var engine: AVAudioEngine?
+
+    init(_ m: Mixer) { mixer = m; queue.async { m.prepare() } }
+
+    /// Lets the loudspeaker ask for samples.
+    func wake(anew: Bool) {
+        queue.async { [self] in
+            let session = AVAudioSession.sharedInstance()
+            if anew { engine?.stop(); engine = nil }
+            if engine == nil {
+                try? session.setCategory(.ambient, mode: .default); try? session.setPreferredIOBufferDuration(0.005)             // a sound must fall together with the finger
+                try? session.setPrefersNoInterruptionsFromSystemAlerts(true)                                                     // a call that only rings in a banner does not silence a match
+            }
+            try? session.setActive(true)
+            mixer.set(others: session.secondaryAudioShouldBeSilencedHint)                                                        // music of another app: known before our first note
+            let e = engine ?? build(); engine = e
+            if !e.isRunning { try? e.start() }
         }
     }
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        let id = ObjectIdentifier(player)
-        Task { @MainActor in
-            guard let m = self.piece, ObjectIdentifier(m.player) == id else { return }
-            let f = self.follower; self.piece = f; self.follower = nil; self.plan = (f?.name, nil, f?.zero)
-            if let f, !f.isSet { f.player.volume = self.level(f.name); self.run(f) }
+    func rest() { queue.async { [self] in engine?.pause() } }
+
+    private func build() -> AVAudioEngine {
+        let e = AVAudioEngine(), format = AVAudioFormat(standardFormatWithSampleRate: Mixer.rate, channels: 2)!, node = Self.source(mixer, format)
+        e.attach(node); e.connect(node, to: e.mainMixerNode, format: format)
+        return e
+    }
+    /// The one thing that sounds. Its block runs on the thread of the loudspeaker and belongs to no actor.
+    private static func source(_ mixer: Mixer, _ format: AVAudioFormat) -> AVAudioSourceNode {
+        var base = mach_timebase_info_data_t(); mach_timebase_info(&base)
+        let tick = Double(base.numer) / Double(base.denom) / 1e9
+        return AVAudioSourceNode(format: format) { @Sendable _, time, frames, list in
+            let sides = UnsafeMutableAudioBufferListPointer(list)
+            guard sides.count == 2, let l = sides[0].mData?.assumingMemoryBound(to: Float.self), let r = sides[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
+            let host = time.pointee.mFlags.contains(.hostTimeValid) ? time.pointee.mHostTime : mach_absolute_time()
+            mixer.render(l, r, Int(frames), at: Double(host) * tick)
+            return noErr
         }
     }
 }

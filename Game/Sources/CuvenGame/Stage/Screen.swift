@@ -14,6 +14,8 @@ open class Screen: SKNode {
     open var music: String? { nil }
     /// Groups of pictures this screen needs (`Sprite.groups`). The curtain stays closed until they are loaded, so that nothing pops in or stutters.
     open var pictures: [String] { [] }
+    /// Pictures of the sheet that is opened from here most often. They are loaded as soon as the screen stands, so that it comes with the finger.
+    open var nextPictures: [String] { [] }
 
     public override init() { super.init() }
     public required init?(coder aDecoder: NSCoder) { nil }

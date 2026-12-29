@@ -31,7 +31,9 @@ look() {                                                                 # takes
 while IFS='|' read -r shot args wait most; do
   [ -z "$shot" ] && continue
   xcrun simctl terminate "$id" $bundle >/dev/null 2>&1
-  said="$PWD/shots/$short$1$shot.log"; started=$(limit 90 xcrun simctl launch --stdout="$said" "$id" $bundle $args </dev/null) || { echo "launch failed: $shot"; continue; }; shot=$1$shot
+  # First the title, as on a phone, then the wanted screen: only a title that has all its pictures can give them back, and what is measured is the wanted screen alone.
+  case $args in *"-debug "*) args="${args%%-debug *}-debug wait 4;${args#*-debug }"; wait=$((${wait:-5} + 3));; esac
+  said="$PWD/shots/$short$1$shot.log"; started=$(limit 90 xcrun simctl launch --stdout="$said" "$id" $bundle $args </dev/null || { sleep 5; limit 90 xcrun simctl launch --stdout="$said" "$id" $bundle $args </dev/null; }) || { echo "launch failed: $shot"; continue; }; shot=$1$shot
   pid=${started##* }; follow "$pid" > "shots/$short$shot.mem" & follower=$!
   sleep "${wait:-5}"
   for d in "${displays[@]}"; do

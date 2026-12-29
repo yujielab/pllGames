@@ -13,6 +13,9 @@ import SpriteKit
 @_extern(wasm, module: "env", name: "js_text") func js_text(_ p: UnsafePointer<UInt8>, _ n: Int32, _ f: UnsafePointer<UInt8>, _ fn: Int32, _ size: Double, _ a: Double, _ b: Double, _ c: Double, _ d: Double, _ tx: Double, _ ty: Double, _ x: Double, _ y: Double, _ r: Double, _ g: Double, _ bl: Double, _ or: Double, _ og: Double, _ ob: Double, _ ow: Double, _ alpha: Double)
 @_extern(wasm, module: "env", name: "js_text_width") func js_text_width(_ p: UnsafePointer<UInt8>, _ n: Int32, _ f: UnsafePointer<UInt8>, _ fn: Int32, _ size: Double) -> Double
 @_extern(wasm, module: "env", name: "js_crop") func js_crop(_ step: Int32)
+/// Brings the pictures of a sheet: 0 = they are there, otherwise the page calls `brought` with this number.
+@_extern(wasm, module: "env", name: "js_bring") func js_bring(_ p: UnsafePointer<UInt8>, _ n: Int32) -> Int32
+@_extern(wasm, module: "env", name: "js_drop") func js_drop(_ p: UnsafePointer<UInt8>, _ n: Int32)
 /// Anything that is not painting: sounds, haptics, storage, sockets. kind + UTF-8 text.
 @_extern(wasm, module: "env", name: "js_service") func js_service(_ kind: Int32, _ p: UnsafePointer<UInt8>, _ n: Int32)
 

@@ -235,6 +235,17 @@ public enum Say {
         /// card in the room
         public static let friend = Phrase("朋友的游戏要先更新，房间给你们留着。", "Your friend has to update first. We keep the room for you.")
     }
+    /// Only in the piece of the game that runs on a web page.
+    public enum Trial {
+        /// message at "Play a friend" and "Join a room"
+        public static let friends = Phrase("试玩版里约不了朋友。", "No friends in this demo.")
+        /// small, below it
+        public static let app = Phrase("和朋友对战，要在手机上装好 App。先拿电脑练练手吧！", "To play a friend you need the app on a phone. Warm up on the computer first!")
+        /// coral button
+        public static let computer = Phrase("和电脑打一局", "Play the computer")
+        /// cream button
+        public static let later = Phrase("先不了", "Not now")
+    }
     public enum Window {
         /// safe area narrower than 584 pt or window lower than 375 pt
         public static let small = Phrase("窗口太小了，拉大一点再玩。", "This window is too small. Make it bigger to play.")

@@ -7,6 +7,8 @@ public protocol Services: AnyObject {
     var reduceMotion: Bool { get }
     /// An iPhone can, an iPad cannot: without it the settings show no switch for it.
     var canVibrate: Bool { get }
+    /// True in the piece of the game that runs on a web page: it has no line to a friend.
+    var isTrial: Bool { get }
 
     func play(_ sound: String, volume: Double, rate: Double, pan: Double)
     /// Starts, changes or (volume 0) stops an endless sound such as the sizzling griddle.
@@ -131,6 +133,7 @@ public enum Haptic: String, Sendable, CaseIterable {
 public enum Language: String, Sendable, CaseIterable { case zh, en }
 
 public extension Services {
+    var isTrial: Bool { false }
     func music(_ track: String?, fade: Double, then next: String?) { music(track, fade: fade, then: next, at: nil) }
     func feel(_ h: Haptic) { feel(h, strength: 1) }
     /// Ends the hum of `hold`.
