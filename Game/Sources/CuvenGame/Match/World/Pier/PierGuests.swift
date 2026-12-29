@@ -25,10 +25,12 @@ final class GriddleSteam {
     private let wisps = (0 ..< 2).map { Sprite.steam[$0].node() }
     private var time = 0.0, strength = 0.0
     init() { for w in wisps { w.isHidden = true; node.addChild(w) } }
-    func layout(_ x: [CGFloat], y: CGFloat) { let a = x.min() ?? 0, b = x.max() ?? 0; for (i, w) in wisps.enumerated() { w.position = CGPoint(x: a + (b - a) * (i == 0 ? 0.1 : 0.78), y: y) } }
+    private var places = 0
+    /// The free places at the back edge of the griddle, best one first.
+    func layout(_ x: [CGFloat], y: CGFloat) { places = min(x.count, wisps.count); for (w, x) in zip(wisps, x) { w.position = CGPoint(x: x, y: y) } }
     /// `power` = how high the water stands at this moment, 0...1.
     func update(_ dt: Double, isOn: Bool, power: Double, isCalm: Bool) {
         time += dt; let goal = isOn ? 0.35 + 0.65 * power : 0; strength += (goal - strength) * min(1, dt * 3); node.isHidden = strength < 0.02; guard !node.isHidden else { return }
-        for (i, w) in wisps.enumerated() { w.isHidden = false; if !isCalm { w.show(Sprite.steam[(Int(time * 6) + 2 * i) % Sprite.steam.count]) }; w.setScale(0.85 + 0.25 * CGFloat(strength) - 0.12 * CGFloat(i)); w.alpha = 0.8 * strength }
+        for (i, w) in wisps.enumerated() { w.isHidden = i >= places; if !isCalm { w.show(Sprite.steam[(Int(time * 6) + 2 * i) % Sprite.steam.count]) }; w.setScale(1 + 0.35 * CGFloat(strength) - 0.18 * CGFloat(i)); w.alpha = 0.95 * strength }
     }
 }

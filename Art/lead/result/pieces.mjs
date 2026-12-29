@@ -12,11 +12,6 @@ export const signWater = (home = false) => at(0, 4, 0, 1, floatLine(home ? 900 :
 // The score boards on the mooring post, as two pictures: the game nails three boards to the post and turns them over one by one.
 // Frame coordinates of lead/result: post top 800, 652; ROWS = middle and turn of the three boards.
 export const ROWS = [[698, -1], [781, .6], [864, -.6]];
-export function scoreBoard() {
-  const w = 440, h = 88, lw = 236, d = K.rpoly([[-w / 2, -h / 2 + 3], [w / 2 - 2, -h / 2 - 2], [w / 2 + 3, h / 2 - 3], [-w / 2 + 3, h / 2 + 1]], 17);
-  const F = new Fig({ contour: 4, dx: 2, dy: 3 }).part(d, { ...S(CARD, 1.6), shadeOp: .5, w: 4.8, detail: `<path d="M${-w / 2 - 9} -60H${-w / 2 + lw}L${-w / 2 + lw - 16} 0L${-w / 2 + lw} 60H${-w / 2 - 9}Z" fill="${COL.sea}"/><path d="M${-w / 2 + lw} -60L${-w / 2 + lw - 16} 0L${-w / 2 + lw} 60" fill="none" stroke="${INK}" stroke-width="4"/>` });
-  return soft(`<path d="${d}" transform="translate(5 10)" fill="#17355E" opacity=".28"/>`, 7) + F;
-}
 // One score board: my number stands on turquoise, the rival's on navy, the word on the cream paper between them. mine = 0: I stand on the left side of the picture, 1: on the right.
 export function scoreRow(mine = 0) {
   const w = 440, h = 80, e = 118, n = 13, d = K.rpoly([[-w / 2, -h / 2 + 3], [w / 2 - 2, -h / 2 - 2], [w / 2 + 3, h / 2 - 3], [-w / 2 + 3, h / 2 + 1]], 17);

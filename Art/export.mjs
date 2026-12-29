@@ -25,8 +25,8 @@ const args = process.argv.slice(2), sheet = args.includes('--sheet'), want = arg
 const groups = fs.readdirSync(path.join(here, 'sprites')).filter(f => /^[a-z0-9]+\.mjs$/.test(f)).map(f => f.slice(0, -4)).filter(g => !want.length || want.some(w => w.split('/')[0] === g));
 const face = (n, file) => `@font-face{font-family:${n};src:url("${pathToFileURL(path.join(here, 'fonts', file)).href}")}`;
 // A phone loads whole pages of an atlas. Pictures that are never on the screen together therefore lie in atlases of their own; everything else goes into the atlas of its group.
-// What several screens show must not pull in the big atlas of another screen: such pictures have a small atlas of their own or lie with the pictures that every screen has. The third entry = the group that lists them as well.
-const ATLAS = [[/^(fish_fly|fish_flop|gull_dizzy|swat)(_|$)/, () => 'title_gags', 'pranks'], [/^cuven_face_panic$/, () => 'title_gags', 'faces'], [/^gull_fly(_|$)/, () => 'gull', 'pranks'], [/^splash(_|$)/, () => 'splash', 'bay'],
+// What several screens show must not pull in the big atlas of another screen: such pictures have a small atlas of their own or lie with the pictures that every screen has. A screen loads whole atlases: it has to name every one it needs.
+const ATLAS = [[/^(fish_fly|fish_flop|gull_dizzy|swat)(_|$)/, () => 'title_gags'], [/^cuven_face_panic$/, () => 'title_gags'], [/^gull_fly(_|$)/, () => 'gull'], [/^splash(_|$)/, () => 'splash'],
   [/^(title_shadow|ferry_ticket)$/, () => 'menus'], [/^(duel_spark|crumb|smoke|spark)(_|$)/, () => 'fx'], [/^(cuven|keel|granny|cook)_duel_shadow$/, () => 'room'], [/^(cuven|keel|granny|cook)_duel_[01]$/, () => 'busts'],
   [/^(cuven|keel|granny|cook)_(duel|win|lose|sunk|end)(_|$)/, m => `${m[1]}_${m[2]}`], [/^(cuven|keel|granny|cook)_face(_|$)/, () => 'faces'], [/^(title|logo|post)(_|$)/, () => 'title'], [/^poster(_|$)/, () => 'roster'], [/^(duel_(burger|spark|gull|question)|ferry|room)(_|$)/, () => 'room'],
   [/^(pier|wreck|raft|score|scoreboat|ribbon|medal|result)(_|$)/, () => 'result'], [/^burger_spin(_|$)/, () => 'burger'], [/^word_.*_(zh|en)$/, m => 'words' + m[1]], [/^pile_[a-z]+$/, m => m[0]],
@@ -34,7 +34,6 @@ const ATLAS = [[/^(fish_fly|fish_flop|gull_dizzy|swat)(_|$)/, () => 'title_gags'
 // Figures that stand in the evening sun: in the room it hangs between the two noses, behind the winner's head it goes down.
 const EDGE = [[/^(cuven|keel|granny|cook)_duel_(body|head_[a-z]+(_\d)?)$/, [7, -5]], [/^(cuven|keel|granny|cook)_(win|lose)_\d$/, [2, -9]]];
 const atlas = (g, name) => { for (const [r, f] of ATLAS) { const m = name.match(r); if (m) return f(m); } return g; };
-const also = (name) => ATLAS.find(([r]) => r.test(name))?.[2];
 const css = [face('KuaiLe', 'ZCOOLKuaiLe.ttf'), face('HuangYou', 'ZCOOLQingKeHuangYou.ttf'), face('Lilita', 'LilitaOne.ttf')].join('');
 const TW = 768, TH = 540, PAGES = +(process.env.PAGES ?? 3);
 const tw = (k) => { let w = TW; while (Math.abs(w * k - Math.round(w * k)) > 1e-6) w--; return w; };      // tiles must end on whole pixels, or a hairline shows between them
@@ -153,10 +152,10 @@ async function contact(g, now) {                                   // every spri
 function table() {                                                 // the Swift side: one constant per sprite, one array per animation
   const camel = s => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()), one = new Map(), seq = new Map(), all = new Map(), marks = [], casts = [], edges = [];
   for (const f of fs.readdirSync(man).filter(f => f.endsWith('.json')).sort()) for (const [name, m] of Object.entries(JSON.parse(fs.readFileSync(path.join(man, f))))) {
-    const a = atlas(f.slice(0, -5), name), more = also(name); if (!m.opaque) for (const x of [a, ...(more ? [more] : [])]) (all.get(x) ?? all.set(x, []).get(x)).push(name);
+    const a = atlas(f.slice(0, -5), name); if (!m.opaque) (all.get(a) ?? all.set(a, []).get(a)).push(name);
     const code = `Sprite("${name}", ${m.w}, ${m.h}, ${m.ax}, ${m.ay})`, q = name.match(/^(.*)_(\d+)$/); if (one.has(name)) throw new Error(`sprite name used twice: ${name}`); one.set(name, code);
-    if (m.cast) { casts.push(`        "${name}": Sprite("cast_${name}", ${m.w}, ${m.h}, ${m.ax}, ${m.ay}),`); for (const x of [a, ...(more ? [more] : [])]) all.get(x).push('cast_' + name); }
-    if (m.edge) { edges.push(`        "${name}": Sprite("edge_${name}", ${m.w}, ${m.h}, ${m.ax}, ${m.ay}),`); for (const x of [a, ...(more ? [more] : [])]) all.get(x).push('edge_' + name); }
+    if (m.cast) { casts.push(`        "${name}": Sprite("cast_${name}", ${m.w}, ${m.h}, ${m.ax}, ${m.ay}),`); all.get(a).push('cast_' + name); }
+    if (m.edge) { edges.push(`        "${name}": Sprite("edge_${name}", ${m.w}, ${m.h}, ${m.ax}, ${m.ay}),`); all.get(a).push('edge_' + name); }
     for (const [k, v] of Object.entries(m.points ?? {})) marks.push(`        "${name}/${k}": Mark(${v.join(', ')}),`);
     if (q) (seq.get(q[1]) ?? seq.set(q[1], []).get(q[1])).push([+q[2], code]);
   }

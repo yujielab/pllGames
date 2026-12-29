@@ -14,7 +14,7 @@ final class BurgerHead: SKNode {
     var isCalm = false
     /// A new piece has landed on his head.
     var landed: @MainActor () -> Void = {}
-    private var pieces: [Piece] = [], place: Mark?
+    private var pieces: [Piece] = [], place: Mark?, showing: Sprite?
 
     /// The pieces are drawn for a skull 185 wide. How much higher the next one sits.
     private static let skull: CGFloat = 185
@@ -48,6 +48,8 @@ final class BurgerHead: SKNode {
     }
     /// The picture of the cook that is showing now. One without a head has no mark: then the burger is gone too.
     func sit(on picture: Sprite) {
+        guard picture != showing else { return }
+        showing = picture
         guard let m = picture.mark("crown") else { isHidden = true; place = nil; return }
         let k = m.width / Self.skull
         // the head has moved on: the higher a piece, the more it stays behind
@@ -57,13 +59,13 @@ final class BurgerHead: SKNode {
     /// All of it jumps, the top piece highest: he has been hit, poked, or he jumps for joy.
     func hop(_ power: Double = 1) {
         guard !isCalm else { return }
-        for (i, p) in pieces.enumerated() where p.air.height < 40 { p.air.speed = power * (330 + 130 * Double(i)); p.air.height += 0.1; p.lag.velocity += power * (i % 2 == 0 ? 90 : -120) }
+        for (i, p) in pieces.enumerated() where p.air.height < 40 { p.air.speed = power * (330 + 130 * Double(i)); p.lag.velocity += power * (i % 2 == 0 ? 90 : -120) }
     }
     func step(_ dt: Double) {
         guard !pieces.isEmpty, !isHidden else { return }
         for p in pieces {
             let speed = p.air.speed
-            if p.air.step(dt), speed < -120 { p.flat.velocity += min(9, -speed / 110); if p.isNew { p.isNew = false; landed() } }
+            if p.air.step(dt), speed < -120 { p.flat.velocity += min(50, -speed / 22); if p.isNew { p.isNew = false; landed() } }
             p.lag.step(dt); p.flat.step(dt)
         }
         lay()

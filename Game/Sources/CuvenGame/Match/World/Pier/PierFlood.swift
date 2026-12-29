@@ -7,6 +7,8 @@ final class PierFlood {
     let node = SKNode()
     /// 0 dry, 1 dripping, 2 a film of water, 3 up to the griddle.
     private(set) var level = 0
+    /// The next burger of the other shop would be the last one: the water stands as high as it can, whatever the tide says.
+    var isBrimful = false
     /// Tells whoever lives in the water that it has risen or fallen to this level.
     final var turned: (Int) -> Void = { _ in }
     /// The free places between the things that hang on the rope or stand close to it, widest first, in units of the bay from the middle of the window.
@@ -44,7 +46,10 @@ final class PierFlood {
             puddles[i].size = min(1.1, max(0.55, width / 150)) * (isFirst ? 1 : 0.7); puddles[i].node.position = CGPoint(x: g.lowerBound + width * (isFirst ? 0.5 : 0.24), y: isFirst ? -58 - 13 * CGFloat(i % 3) : -128)
         }
         for (r, u) in zip(runs, Gaps.list) { let a = Gaps.x(u, 24), b = Gaps.x(u, 520); r.position = CGPoint(x: a, y: -22); r.zRotation = atan2(b - a, 496) }
-        steam.layout(l.spots.map { x($0.midX) }, y: -(CGFloat((l.spots.map(\.y).min() ?? 0) - l.counterTop) / u) + 8)
+        // it hisses along the back edge of the griddle, where nothing hangs in front of it
+        let stove = KitchenPlan(l, w).griddle, rim = Double(w.height - stove.at.y - 196 * stove.unit), cover = (l.tokens + [l.ticket]).filter { $0.maxY > rim - Double(70 * u) }.map { x($0.x) ... x($0.maxX) }
+        let open = Self.gaps(cover, from: x(l.spots.map(\.x).min() ?? 0), to: x(l.spots.map(\.maxX).max() ?? 0)).sorted { $0.upperBound - $0.lowerBound > $1.upperBound - $1.lowerBound }
+        steam.layout(open.flatMap { g in g.upperBound - g.lowerBound > 200 ? [0.8, 0.2].map { g.lowerBound + (g.upperBound - g.lowerBound) * $0 } : [(g.lowerBound + g.upperBound) / 2] }, y: -CGFloat(rim - l.counterTop) / u - 14)
     }
     /// What is left between things that lie side by side or over each other.
     private static func gaps(_ list: [ClosedRange<CGFloat>], from a: CGFloat, to b: CGFloat) -> [ClosedRange<CGFloat>] {
@@ -81,7 +86,8 @@ final class PierFlood {
 
     // MARK: Levels
 
-    private func gauge(_ t: Double, _ isCalm: Bool) {
+    private func gauge(_ tide: Double, _ isCalm: Bool) {
+        let t = isBrimful ? min(tide, Self.rises[2] - 0.01) : tide
         while level < 3, t < Self.rises[level] { level += 1; since = 0; rose(isCalm); turned(level) }
         guard since > Self.stay else { reach.goal = Self.depths[level]; return }
         let old = level; while level > 0, t > Self.rises[level - 1] + Self.margin { level -= 1 }
@@ -92,7 +98,7 @@ final class PierFlood {
         switch level {
         case 1: for i in puddles.indices where puddles[i].age < 0 || puddles[i].age > Self.old { puddles[i].age = -0.14 * Double(i) }; play("drop_wet", 0.5)
         case 2: lap = 0; play("tide_back_\(Int.random(in: 0 ... 1))", 0.55)
-        default: lap = 0; play("roller", 0.4); if !isCalm { play("sizzle_start", 0.4, after: 0.35) }
+        default: lap = 0; play("tide_back_1", 0.7, rate: 0.8); if !isCalm { play("sizzle_start", 0.4, after: 0.35) }
         }
     }
     /// The sound of my comeback.
@@ -100,8 +106,8 @@ final class PierFlood {
         play("gurgle", old == 1 ? 0.35 : 0.6); if old > 1 { run = 0 }
         if level == 0 { for i in puddles.indices where puddles[i].age < Self.old { puddles[i].age = max(puddles[i].age, 0) + Self.old } }
     }
-    private func play(_ s: String, _ v: Double, after d: Double = 0) {
-        guard d > 0 else { services.play(s, volume: v, rate: .random(in: 0.96 ... 1.04), pan: 0); return }
+    private func play(_ s: String, _ v: Double, rate: Double? = nil, after d: Double = 0) {
+        guard d > 0 else { services.play(s, volume: v, rate: rate ?? .random(in: 0.96 ... 1.04), pan: 0); return }
         node.run(.sequence([.wait(forDuration: d), .on { [services] _ in services.play(s, volume: v, rate: 1, pan: 0) }]))
     }
 

@@ -137,6 +137,6 @@ public final class MatchScreen: Screen {
     public override func command(_ words: [String]) { debug(words) }
     /// The drawn words of the other language stay on the disk.
     public override var pictures: [String] {
-        ["bay", "bay_far", "sea_high", "food", "hud", "kitchen", "pranks", "spin", "fx", "lesson", "faces", "burger", "animals", "words", services.language == .zh ? "wordszh" : "wordsen"] + (course.cooks + [flow.profile.chef]).map { "\($0)" }
+        ["bay", "bay_far", "sea_high", "food", "hud", "kitchen", "pranks", "spin", "fx", "lesson", "faces", "burger", "animals", "title_gags", "gull", "splash", "gullet", "words", services.language == .zh ? "wordszh" : "wordsen"] + (course.cooks + [flow.profile.chef]).map { "\($0)" }
     }
 }

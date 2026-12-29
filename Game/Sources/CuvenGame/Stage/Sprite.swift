@@ -86,7 +86,7 @@ public extension SKSpriteNode {
 
 /// Keeps every texture once, but only as long as the screen that uses it. Small screens shrink the pictures a lot, so all of them use mipmaps.
 /// On the device the pictures of a group lie on a few big sheets, an atlas (`App/Art.xcassets/<group>.spriteatlas`). It is loaded as a whole, and one after the other: asked for a
-/// hundred single pictures of one sheet, SpriteKit reads the whole sheet a hundred times at once, which took seven seconds and four gigabytes.
+/// hundred single pictures of one sheet, SpriteKit reads the whole sheet a hundred times at once, which took seven seconds and four gigabytes. A few big backgrounds have no group: they stand for themselves.
 @MainActor public final class Textures {
     public static let shared = Textures()
     /// The group of a picture.
@@ -122,8 +122,11 @@ public extension SKSpriteNode {
             late[g] = name; note("LATE \(g) (\(name))")
             #endif
         }
+        return known(name)
+    }
+    private func known(_ name: String) -> SKTexture {
         if let t = cache[name] { return t }
-        let t = old[name] ?? atlas(g).textureNamed(name)
+        let t = old[name] ?? Self.home[name].map { atlas($0).textureNamed(name) } ?? SKTexture(imageNamed: name)
         t.usesMipmaps = true; cache[name] = t
         return t
     }
@@ -133,7 +136,9 @@ public extension SKSpriteNode {
         return a
     }
     /// The next screen begins and has ordered these groups. What it shares with the last one is not loaded again; the rest is given back by `forget`.
-    public func turn(_ list: [String]) { old.merge(cache) { a, _ in a }; cache = [:]; kept = Self.groups(list) }
+    public func turn(_ list: [String]) {
+        old.merge(cache) { a, _ in a }; kept = Self.groups(list); cache = old.filter { Self.home[$0.key] == nil && kept.contains($0.key) }
+    }
     public func forget() {
         old = [:]; let used = kept.union(cache.keys.map { Self.home[$0] ?? $0 })
         ready.formIntersection(used); atlases = atlases.filter { used.contains($0.key) || coming.contains($0.key) }
@@ -156,9 +161,7 @@ public extension SKSpriteNode {
     private func next() {
         isBusy = !queue.isEmpty
         guard isBusy else { return }
-        let g = queue.removeFirst(), a = atlas(g)
-        Sprite.groups[g]?.forEach { a.textureNamed($0).usesMipmaps = true }                           // now, so that they are made in the background too
-        a.preload {
+        let g = queue.removeFirst(), over: @Sendable () -> Void = {
             Task { @MainActor in
                 #if DEBUG
                 self.note("LOAD \(g)")
@@ -166,6 +169,9 @@ public extension SKSpriteNode {
                 self.arrived(g); self.next()
             }
         }
+        guard let names = Sprite.groups[g] else { return SKTexture.preload([known(g)], withCompletionHandler: over) }
+        let a = atlas(g); names.forEach { a.textureNamed($0).usesMipmaps = true }                     // now, so that they are made in the background too
+        a.preload(completionHandler: over)
     }
     private func arrived(_ g: String) {
         coming.remove(g); ready.insert(g); copies = copies.filter { Self.home[$0.key] != g }

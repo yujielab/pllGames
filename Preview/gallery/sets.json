@@ -1,0 +1,15 @@
+{
+  "pier_day": [["do", "match"], ["wait", "6"]],
+  "pier_drips": [["do", "match"], ["wait", "5"], ["do", "tide -0.3"], ["wait", "3"]],
+  "pier_film": [["do", "match"], ["wait", "5"], ["do", "tide -0.6"], ["wait", "4.5"]],
+  "pier_griddle": [["do", "match"], ["wait", "5"], ["do", "tide -0.8"], ["wait", "5"]],
+  "pier_runs_off": [["do", "match"], ["wait", "5"], ["do", "tide -0.8"], ["wait", "5"], ["do", "tide 0"], ["wait", "0.7"]],
+  "pier_dries": [["do", "match"], ["wait", "5"], ["do", "tide -0.8"], ["wait", "5"], ["do", "tide 0"], ["wait", "3"]],
+  "pier_gold": [["do", "match"], ["wait", "5"], ["do", "moment golden me"], ["wait", "4.5"]],
+  "pier_storm": [["do", "match"], ["wait", "5"], ["do", "left 28"], ["do", "moment hightide"], ["wait", "5"]],
+  "pier_storm_flood": [["do", "match"], ["wait", "5"], ["do", "left 28"], ["do", "moment hightide"], ["wait", "3"], ["do", "tide -0.8"], ["wait", "5"]],
+  "pier_storm_lamp_goes_on": [["do", "match"], ["wait", "5"], ["do", "left 28"], ["do", "moment hightide"], ["wait", "0.75"]],
+  "pier_storm_his_flood": [["do", "match"], ["wait", "5"], ["do", "left 28"], ["do", "moment hightide"], ["wait", "3"], ["do", "tide 0.9"], ["wait", "8"]],
+  "pier_left_handed": [["do", "left-handed"], ["do", "match"], ["wait", "5"], ["do", "left 28"], ["do", "moment hightide"], ["wait", "3"], ["do", "tide -0.6"], ["wait", "5"]],
+  "pier_calm_flood": [["do", "calm 1"], ["do", "match"], ["wait", "5"], ["do", "tide -0.8"], ["wait", "5"]]
+}
