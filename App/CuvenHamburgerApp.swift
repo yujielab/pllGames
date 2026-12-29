@@ -2,9 +2,6 @@ import SwiftUI
 
 @main
 struct CuvenHamburgerApp: App {
-    #if DEBUG
-    @UIApplicationDelegateAdaptor(Allowance.self) private var allowance
-    #endif
     @Environment(\.scenePhase) private var phase
     @State private var device = DeviceServices()
     @State private var isAsleep = false
@@ -27,11 +24,3 @@ struct CuvenHamburgerApp: App {
         }
     }
 }
-#if DEBUG
-/// Part of the experiment with the turned device, see `GameController.follow`.
-final class Allowance: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        GameController.allowed ?? (UIDevice.current.userInterfaceIdiom == .pad ? .all : .landscape)
-    }
-}
-#endif

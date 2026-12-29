@@ -12,7 +12,7 @@ build() {
   (cd build/Build/Products && tar -cf ../../../app.tar *.xctestrun */*.app) && ls -la app.tar || { echo "the app was not built"; exit 1; }
 }
 app=build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app
-devices() { case $1 in flowpad|turnspad) echo "iPad Air 11-inch (M4)";; flow|film|click|turnsduo) echo "iPhone Duo";; friends) printf 'iPad Air 11-inch (M4)\niPhone 17e\n';; *) echo "iPhone 17e";; esac; }
+devices() { case $1 in flowpad|turnspad|turnpad) echo "iPad Air 11-inch (M4)";; flow|film|click) echo "iPhone Duo";; friends) printf 'iPad Air 11-inch (M4)\niPhone 17e\n';; *) echo "iPhone 17e";; esac; }
 # Turns the simulators of a question on; they start while the app is being fetched.
 boot() { devices "$2" | while read -r d; do limit 100 xcrun simctl boot "$(find_device "$d")" </dev/null; done; }
 prepare() {                                                              # question: its simulators are awake and have the app
@@ -39,9 +39,10 @@ crashes() { find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer
 flow() { fingers flow duo zh 1; }
 flow17e() { fingers flow17e iphone en 0; }
 flowpad() { fingers flowpad pad zh 0; }                                  # the real app on an iPad that lies flat, and that is turned in the middle of a match
-turnspad() { fingers turnspad pad zh 0 TurnTests; }                     # an experiment: the device is turned while a match holds the picture
+turnspad() { fingers turnspad pad zh 0 TurnTests; }                     # an experiment: how late may the picture be let go after a turn
 turnsphone() { fingers turnsphone iphone zh 0 TurnTests; }
-turnsduo() { fingers turnsduo duo zh 0 TurnTests; }
+turnphone() { fingers turnphone iphone zh 0 FlowTests/test6Turn; }       # a phone that is turned in the middle of a match
+turnpad() { fingers turnpad pad zh 0 FlowTests/test6Turn; }
 fingers() {                                                              # question, short name, language, 1 = the match is played to its end, the tests
   id=$(find_device "$(devices "$1")")                                    # the iPhone Duo starts closed and stays so: no finger of the test tool ever reaches its inner display (that is what `click` is for)
   prepare "$1"; run=$(ls build/Build/Products/*.xctestrun 2>/dev/null | head -1); [ -n "$run" ] || { echo "the tests were not built"; exit 1; }
@@ -50,7 +51,7 @@ fingers() {                                                              # quest
     -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 > lab/xcodebuild.txt 2>&1
   echo "xcodebuild says $?, after $SECONDS s"; kill $eyes 2>/dev/null; stood
   echo "memory of every start, MB: $(awk '$2 != p { if (p) printf "(highest %d)  ", top; p = $2 } { printf "%s ", $3; top = $4 } END { printf "(highest %d)", top }' "lab/$2-memory.txt" | cut -c1-1800)"
-  grep -hE "STEP|FAILED|started|closes|displays|on top|back in the game|LOST|ASTRAY|REMEDY|the picture is|   (try|away|the (home button|settings|order|Mac)|a fresh match)" "lab/$2-steps.txt" | cut -c1-240; echo "fingers that came down: $(grep -ac "^TOUCH" "lab/$2-game.txt")"; grep -aE "^TOUCH" "lab/$2-game.txt" | head -4; grep -aE "^(PHASE|STILL)" "lab/$2-game.txt" | cut -c1-160 | tail -40
+  grep -hE "STEP|FAILED|started|closes|displays|on top|back in the game|LOST|ASTRAY|DELAY|   (try|away|the (home button|settings|order|Mac|device)|a fresh match)" "lab/$2-steps.txt" | cut -c1-240; echo "fingers that came down: $(grep -ac "^TOUCH" "lab/$2-game.txt")"; grep -aE "^TOUCH" "lab/$2-game.txt" | head -4; grep -aE "^(PHASE|STILL)" "lab/$2-game.txt" | cut -c1-160 | tail -40
   grep -aE "^(ROW|HOLD|FACING|TURN)" "lab/$2-game.txt" | uniq | cut -c1-170 | head -150     # where the upper row begins on an iPad; whether the picture is held while somebody plays
   grep -hE "^Test Case.*(passed|failed)|error: -|crashed" lab/xcodebuild.txt | cut -c1-260 | sort -u | tail -40
   crashes; [ -s "lab/$2-steps.txt" ] || tail -60 lab/xcodebuild.txt

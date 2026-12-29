@@ -9,7 +9,8 @@ import UIKit.UIGestureRecognizerSubclass
 ///   -probe <file>   ten times a second: what is on the glass, and where (`Probe`)
 ///   -frames         how evenly the pictures come: one line for every part of the game, and one for every picture that keeps the player waiting
 ///   -goon           nobody is there to press "Keep playing": a break in practice ends by itself after four seconds
-///   -orders <file>  every new line of this file is done at once, like the commands behind "-debug"; three words more: quit (give the match up), to-room, home (as if somebody had left the game for the home screen)
+///   -orders <file>  every new line of this file is done at once, like the commands behind "-debug"; four words more: quit (give the match up), to-room, home (as if somebody had left the game for the home screen),
+///                   hands 5 (as if somebody had his fingers on the glass for five seconds)
 /// With -log or -net it also tells where every finger comes down (TOUCH), when the game goes to sleep and wakes up (PHASE), and whether it ever stands still although it should run (STILL).
 ///   -net            the way to the friend: every change of the room, and once a second in a match what this phone believes the tide to be
 final class Watch: NSObject {
@@ -79,6 +80,7 @@ final class Watch: NSObject {
             case "quit": stage.flow.giveUp()
             case "to-room": stage.flow.backToRoom()
             case "home": UIControl().sendAction(#selector(URLSessionTask.suspend), to: UIApplication.shared, for: nil)
+            case _ where o.hasPrefix("hands "): (stage.view as? GameSKView)?.isBusy(for: Double(o.dropFirst(6)) ?? 1)
             default: Game.debug(String(o), stage)
             }
         }

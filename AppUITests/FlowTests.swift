@@ -107,22 +107,28 @@ nonisolated final class FlowTests: XCTestCase {
         }
     }
 
-    /// An iPad turns the game with itself, but not while somebody plays: whoever leans back in the middle of a match keeps his griddle where it is.
+    /// An iPad turns the game with itself, a phone gives it the other side. Not while somebody plays: whoever leans back in the middle of a match keeps his griddle where it is.
+    /// But whoever takes his fingers off the glass and turns the device has the picture with him at once, also in a match. (The turns of the test tool never reach the folding phone.)
     @MainActor func test6Turn() {
-        guard Player.isPad else { return }
+        guard Player.canTurn else { return }
         let p = Player("turn"); p.start(["-fresh"], debug: "played")                           // fresh: a room that an earlier test did not leave would call the player back into it
         guard p.arrives("TitleScreen", 30) else { return p.end() }
-        if !p.lies(true) { p.fail("the title does not lie flat on a flat iPad") }
-        p.step("flat", after: 2.5); p.turn(false); if !p.lies(false) { p.fail("the title does not turn with the iPad") }
-        p.step("upright", after: 2.5); p.turn(true); if !p.lies(true) { p.fail("the title does not turn back with the iPad") }
+        p.pause(2.5); if !p.faces(true) { p.fail("the title does not lie as the device does") }
+        p.step("title"); p.turn(false); if !p.faces(false) { p.fail("the title does not turn with the device") }
+        p.step("title-turned", after: 2.5); p.turn(true); if !p.faces(true) { p.fail("the title does not turn back with the device") }
 
         guard again(p) else { return p.end() }
-        p.pause(2); p.turn(false); if p.lies(false, 4) { p.fail("the picture turns in the middle of a match") }
-        p.step("held-in-the-match", after: 0, names: false); goesOn(p, after: p.match?.clock ?? 0)
-        guard again(p) else { return p.end() }                                                 // out by the menu and in once more: between the two matches it may follow the hand
-        p.step("upright-match", after: 1.5, names: false); if !p.lies(false, 1) { p.fail("after the match the picture does not follow the iPad") }
-        p.turn(true); if p.lies(true, 4) { p.fail("the picture turns in the middle of the second match") }
-        home(p); if !p.lies(true) { p.fail("at the title the picture does not follow the iPad") }
+        p.pause(2); p.order("hands 90"); p.pause(0.5); p.turn(false); if p.faces(false, 4) { p.fail("the picture turns while somebody plays") }
+        p.step("held", after: 0, names: false); goesOn(p, after: p.match?.clock ?? 0)
+        p.order("hands 0"); p.pause(0.5); p.turn(true); if !p.faces(true, 1) { p.fail("the picture is lost when the device comes back") }
+
+        guard runs(p) else { return p.end() }
+        p.turn(false); if !p.faces(false) { p.fail("nobody touches the glass, and in the match the picture does not turn with the device") }
+        p.step("followed", after: 1.5, names: false); goesOn(p, after: p.match?.clock ?? 0)
+        if runs(p), let i = p.match?.spots.firstIndex(where: { $0 == nil }), let b = p.match?.boxes.spots[i] { p.touch(b); p.wait("a patty where the finger was", 6) { p.match?.spots[i] != nil } }
+        p.step("cooks-on", after: 0.5, names: false)
+        p.turn(true); if !p.faces(true) { p.fail("in the match the picture does not turn back with the device") }
+        home(p); if !p.faces(true, 1) { p.fail("after the match the picture lies in another way than the device") }
         p.end()
     }
 
@@ -168,29 +174,16 @@ nonisolated final class FlowTests: XCTestCase {
     }
 }
 
-/// An experiment: the device is turned while a match holds the picture. What makes the picture follow it when the match is over? `-turns` names the remedy, see `GameController.follow`.
+/// An experiment: how soon after the turn must a match let the picture go, so that the system still turns it? `-late 0.3` = that many seconds after it, see `GameController.turned`.
 nonisolated final class TurnTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
-    @MainActor func testTurns() {
-        var good: [String] = []
-        for remedy in 5 ... 9 {
-            let p = Player("remedy\(remedy)"), start = XCUIDevice.shared.orientation; p.start(["-fresh", "-turns", "\(remedy)"], debug: "played")
+    @MainActor func testHowLate() {
+        for late in [0, 0.1, 0.3, 0.6, 1.2, 3] {
+            let p = Player("late\(late)"); p.start(["-fresh", "-late", "\(late)"], debug: "played")
             guard p.arrives("TitleScreen", 60) else { p.end(); continue }
-            p.pause(3); let first = p.glass?.facing
-            func say(_ what: String) { p.note("   \(what): the picture is \(p.glass?.facing ?? 0), \(p.glass?.size ?? [])") }
-            say("title, the device was \(start.rawValue)")
-            // nobody turns anything: the picture has to stay as it is
-            p.order("practise easy"); p.wait("the match", 25) { p.match?.running == true }; p.pause(3); p.order("title"); p.pause(5); say("after a match without a turn")
-            if p.glass?.facing != first { p.fail("remedy \(remedy): the picture turns although nobody has turned anything") }
-            // turned in the middle of a match
-            p.order("practise easy"); p.wait("the match", 25) { p.match?.running == true }; p.pause(4)
-            XCUIDevice.shared.orientation = Player.isPad ? .portrait : .landscapeRight; p.pause(4); say("turned in the match"); let held = p.glass?.facing == first
-            p.order("title"); p.pause(7); say("after the match"); let follows = p.glass?.facing != first; p.picture("after")
-            // and later everything goes on as always
-            XCUIDevice.shared.orientation = .landscapeLeft; p.pause(4); say("turned back at the title"); let back = p.glass?.facing == first
-            XCUIDevice.shared.orientation = Player.isPad ? .portrait : .landscapeRight; p.pause(4); say("turned at the title"); let again = p.glass?.facing != first
-            XCUIDevice.shared.orientation = .landscapeLeft; p.pause(3); say("turned back once more")
-            good.append("REMEDY \(remedy): held \(held), follows \(follows), turns back \(back), turns again \(again), back again \(p.glass?.facing == first)"); p.note(good.last!); p.end()
+            p.pause(2); p.order("practise easy"); p.wait("the match", 25) { p.match?.running == true }; p.pause(3.5)
+            p.turn(false); let follows = p.faces(false, 4 + late); p.picture("turned"); p.turn(true); let back = p.faces(true, 4 + late); p.turn(false); let again = p.faces(false, 4 + late); p.turn(true)
+            p.note("DELAY \(late) s: follows \(follows), lies as before \(back), follows the second time \(again), at the end the picture is \(p.glass?.facing ?? 0)"); p.end()
         }
     }
 }

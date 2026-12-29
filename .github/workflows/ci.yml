@@ -64,6 +64,12 @@ jobs:
       - run: .github/simulator.sh boot "${{ matrix.device }}"
       - uses: actions/download-artifact@v5
         with: { name: app }
+      # On a slow day the app arrived cut off, and all pictures were in vain: look, and fetch it once more.
+      - id: app
+        run: if tar -tf app.tar >/dev/null; then echo whole=yes >> "$GITHUB_OUTPUT"; else rm -f app.tar; fi
+      - if: steps.app.outputs.whole != 'yes'
+        uses: actions/download-artifact@v5
+        with: { name: app }
       - run: tar xf app.tar; .github/simulator.sh shoot "${{ matrix.device }}" ${{ matrix.short }} CuvenHamburger.app
       - uses: actions/upload-artifact@v4
         if: always()
