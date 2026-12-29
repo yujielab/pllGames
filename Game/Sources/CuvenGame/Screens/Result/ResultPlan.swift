@@ -73,16 +73,25 @@ struct ResultPlan {
 
         homeSize = CGSize(width: (isLatin ? 158 : 116) * g, height: 46 * min(g, 1.3)); home = CGPoint(x: f.minX + 10 + homeSize.width / 2, y: w.height - f.minY - 10 - homeSize.height / 2)
         ticketScale = 134 * g / 432; ticket = CGPoint(x: f.maxX - 10 - 67 * g, y: w.height - f.minY - 8 - 35 * g)
-        // the banner hangs in the middle, unless the ticket needs the room; its two poles are 283 units away from there
-        let isUpright = small < 1, large = isUpright ? min(2, 1 / small) : 1, banner = isUpright ? 768 : min(middle, art(x: ticket.x - 67 * g - 12) - 296), top = isUpright ? 170 - 236 * large : 152 - 24 * wide, pole = isUpright ? x(730) : x(banner - 283)
+        // the banner hangs in the middle, unless the ticket needs the room; its two poles are 283 units away from there. It keeps its size where the scene is smaller than the painting. In a high window it hangs down to the scene, in every other one from the upper edge
+        let large = min(2, 1 / small), isHigh = large > 1.315, banner = isHigh ? 768 : min(middle, art(x: ticket.x - 67 * g - 12) - 296 * large), top = isHigh ? 170 - 236 * large : 1080 - (928 + 24 * wide) * large
         ribbon = Backdrop.at(banner, top); ribbonScale = large; card = CGPoint(x: 0, y: -84); cardSize = max(16.5, min(30, 36 * u * large))
 
         // a row above the burger and his hat, each piece beside the next one, left of the banner. Granny holds her burger right below the board in the corner: there the row begins farther to the right
-        let bun = Dancer.bun(champion), hand = points(feet + bun.x * winnerScale, 1022 - bun.y * winnerScale), crest = 1022 - Dancer.crest(champion) * winnerScale, roof = home.y - homeSize.height / 2 - 3
-        let from = f.minX + 4, free = pole - 6 - from, wish = (0.62 + 0.05 * wide) * 250 * u, piece = min(wish, free / 3.32), half = piece * 0.33, step = piece * 1.12, least = hand.y + half + piece * 0.4, most = roof - 4 - half
-        let a = max(from + piece * 0.54, min(hand.x + (least > most ? piece * 0.45 : 0), pole - 6 - piece * 2.78)), level = points(0, crest).y + half + 8 * g, over = min(most, max(level - 8, least)), next1 = max(level, over - piece * 0.06), next2 = max(level + 5, next1 - piece * 0.06)
-        toppings = [over, next1, next2].enumerated().map { i, h in CGPoint(x: (a + CGFloat(i) * step - w.width / 2) / u, y: 540 - art(min(h, most))) }; topping = piece / u; ceiling = 540 - art(roof)
-        cardMost = isUpright ? min(w.width - 40, 520 * u * large) : min(2 * (x(banner) - (a + 2 * step + piece / 2) - 6), 300 * g); cardWidth = isUpright ? cardMost : min(cardMost, (500 + 190 * wide) * u)
+        let bun = Dancer.bun(champion), hand = points(feet + bun.x * winnerScale, 1022 - bun.y * winnerScale), crest = points(0, 1022 - Dancer.crest(champion) * winnerScale).y, roof = home.y - homeSize.height / 2 - 3
+        let from = f.minX + 4, wish = (0.62 + 0.05 * wide) * 250 * u
+        /// Their places when the row has to end before `pole`, and how wide a piece is then.
+        func pieces(before pole: CGFloat) -> (width: CGFloat, places: [CGPoint]) {
+            let piece = min(wish, (pole - 6 - from) / 3.32), half = piece * 0.33, step = piece * 1.12, least = hand.y + half + piece * 0.4, most = roof - 4 - half
+            let a = max(from + piece * 0.54, min(hand.x + (least > most ? piece * 0.45 : 0), pole - 6 - piece * 2.78)), level = crest + half + 8 * g
+            let over = min(most, max(level - 8, least)), next1 = max(level, over - piece * 0.06), next2 = max(level + 5, next1 - piece * 0.06)
+            return (piece, [CGPoint(x: a, y: over), CGPoint(x: a + step, y: min(next1, most)), CGPoint(x: a + 2 * step, y: min(next2, most))])
+        }
+        // where the whole row lies below the card, three lines of it, it may be longer
+        let long = pieces(before: x(730)), isBelow = isHigh || small < 1 && long.places[2].y + long.width * 0.33 < points(0, top + 84 * large).y - 5 * cardSize
+        let chosen = isBelow ? long : pieces(before: x(banner - 283 * large)), beside = isBelow ? 283 * large * u : x(banner) - (chosen.places[2].x + chosen.width / 2)
+        toppings = chosen.places.map { CGPoint(x: ($0.x - w.width / 2) / u, y: 540 - art($0.y)) }; topping = chosen.width / u; ceiling = 540 - art(roof)
+        cardMost = isHigh ? min(w.width - 40, 520 * u * large) : min(2 * (beside - 6), 300 * g); cardWidth = isHigh ? cardMost : min(cardMost, (500 + 190 * wide) * u * large)
 
         // the duck sits at the left end of his sign, right beside the boards
         duckWidth = 52 * min(g, 1.4) / u; duck = CGPoint(x: max(middle + 256 * size + duckWidth / 2, seat - 262) - seat, y: -34)

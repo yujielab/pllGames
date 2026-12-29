@@ -94,7 +94,7 @@ extension RoomScreen {
     /// The first gull my friend has ever thrown takes the burger that has grown for me here.
     func rob(_ it: SKNode) {
         sound("gull_call_0", 0.8, pan: -0.4); services.feel(.thud); mine.make(.oh, 1.6)
-        thief.start(from: stack.node.position, to: CGPoint(x: window.width / 2 / plan.unit + 330, y: 150), cargo: it)
+        thief.start(from: stack.node.position, to: exit, cargo: it)
         run(.sequence([.wait(forDuration: 1.7), .call { [weak self] in self?.mine.make(.glare, 2) }])); services.announce(services.say(RoomWords.mean))
     }
     /// With the lid on it, it is the big burger, and the two can begin.

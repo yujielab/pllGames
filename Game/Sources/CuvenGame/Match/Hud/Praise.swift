@@ -9,7 +9,7 @@ final class Praise {
     /// How far it reaches from side to side, from its middle up to the edge of the letters, and down to the last ray.
     let width: CGFloat, up: CGFloat, down: CGFloat
     private let letters: SKNode, tilt: CGFloat, isLimp: Bool
-    private var age = 0.0
+    private(set) var age = 0.0
     private static let hold = 0.62, leave = 0.2
     /// So many points of the star may hide behind the slip above it. Letters that are smaller than `least` nobody can read.
     private static let tucked: CGFloat = 9, least: CGFloat = 12

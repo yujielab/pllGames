@@ -52,6 +52,8 @@ struct BayFrame {
         guard w - side * x < right || w + side * x < -left else { return .rest }
         let zoom = min(1, 2 * w / (right - left)); return .init(x: x + side * (left + right) / 2, y: Double(sill.y) * (1 - 1 / zoom), zoom: zoom)
     }
+    /// Where one sees a place of the bay then, in points from the left edge of the window. `x` = units from the sill, above 0 on the side to which the wave looks.
+    func still(_ x: CGFloat) -> CGFloat { let c = cut; return unit * (half.width + (sill.x + (isMirrored ? -x : x) - CGFloat(c.x)) * CGFloat(c.zoom)) }
     /// How far down my kitchen must go to be out of the picture, when it is seen at this size.
     func below(_ zoom: Double) -> Double { Double(half.height) + Double(rise) * zoom + 30 }
     /// A place of the approved picture in units from the sill.

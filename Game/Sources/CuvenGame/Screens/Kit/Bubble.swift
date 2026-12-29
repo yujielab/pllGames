@@ -52,7 +52,8 @@ public final class Bubble {
     /// The same words in another window: they stand there at once, and a punch line that was still to come still comes.
     func follow(_ old: Bubble) {
         let p = old.isComplete ? nil : old.punch; old.node.removeAllActions(); old.node.removeFromParent()
-        pop(calm: true, punch: p); if old.isComplete { finish() }
+        pop(calm: true, punch: p); body.removeAction(forKey: "pop"); body.alpha = 1
+        if old.isComplete, !isComplete { isComplete = true; node.removeAction(forKey: "breath"); words.show(lines: words.lineCount) }
     }
     public func hide(calm: Bool = false) {
         guard isOpen else { return }; isOpen = false; node.removeAction(forKey: "breath"); punch = nil

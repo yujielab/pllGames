@@ -5,18 +5,23 @@ import SpriteKit
 final class GullTrip: Caper {
     let kind = Prank.gull, node = SKNode(), behind = SKNode()
     private(set) var isOver = false
-    private let s: Scenery, start: CGPoint
+    private let s: Scenery, float: Mooring
     private let bird = Sprite.gullHover[0].node(z: 3), swatter = Swatter()
-    private var air: Beat, tail: Beat?, ending = Ending.suffered, last = CGPoint.zero
+    private var air: Beat, tail: Beat?, ending = Ending.suffered
+    /// Where he was when it was decided.
+    private var spot: Mooring?
+    private var start: CGPoint { float.now }
+    private var last: CGPoint { spot?.now ?? bird.position }
+    private func stops() { spot = Mooring(bird.position, s) { [s] in s.cook } }
     /// Seconds in which he shows himself above the float before he leaves.
     private static let pose = 0.42
 
-    init(_ s: Scenery, from p: CGPoint) {
-        self.s = s; start = p; air = Beat(-s.flight())
+    init(_ s: Scenery, from m: Mooring) {
+        self.s = s; float = m; air = Beat(-s.flight()); let p = m.now
         node.addChild(bird); node.addChild(swatter.node)
         s.fx.pop(.gull, at: p); s.play("throw", x: p.x)
     }
-    func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(min(0, air.now)); last = bird.position }
+    func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(min(0, air.now)); stops() }
 
     /// 1 = the shop is to the right of my float.
     private var side: CGFloat { s.shop.x > start.x ? 1 : -1 }
@@ -41,7 +46,7 @@ final class GullTrip: Caper {
 
     func update(_ dt: Double) {
         air.step(dt); tail?.step(dt)
-        if let t = tail, t.now >= 0 { if t.hits(0) { last = bird.position }; ending == .suffered ? home(t) : beaten(t) } else { fly() }
+        if let t = tail, t.now >= 0 { if t.hits(0) { stops() }; ending == .suffered ? home(t) : beaten(t) } else { fly() }
         if air.now > 9, tail == nil { isOver = true }
     }
     private func fly() {

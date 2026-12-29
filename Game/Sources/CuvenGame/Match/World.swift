@@ -44,6 +44,8 @@ public final class World: MatchPart {
     /// Smoke from the pipe of the shop that is in the big mouth.
     private let pipe = Chimney()
     var gentleman: Gentleman?, complaint: Bubble?
+    /// The window has just changed: what he says is written again as soon as the camera has found its place in it, in the third step.
+    private var moved = 0
 
     public init(_ t: Table) { table = t; frame = BayFrame(t.window, t.layout); shop = BayShop(t.rival); acting = Acting(shop.cook); edge = BayEdge(t.services); sea.wave.table = t; edge.light.wash(.shop, shop.walls); edge.light.wash(.shore, [sky.shore]); light.wash(sky: sky.heaven, sea: sky.water + sea.water, deep: sea.deep) }
 
@@ -61,13 +63,13 @@ public final class World: MatchPart {
     public func layout() {
         let old = frame; frame = BayFrame(table.window, table.layout); for l in layers { l.home = frame.sill }; pan(); turned(from: old)
         shop.cook.wind = frame.isMirrored ? -1 : 1; shop.shutter.aside = aside(frame); sky.layout(frame); light.layout(frame); sea.layout(frame); edge.layout(frame, table.window, table.layout)
-        // what is being said is written again as soon as everything stands in its new place
-        gentleman?.fit(spoken); if complaint != nil { after(0.05) { [unowned self] in complain() } }
+        gentleman?.fit(spoken); moved = 3
         for (i, p) in [CGPoint(x: -0.75, y: -0.62), CGPoint(x: 0.5, y: -0.95), CGPoint(x: -0.1, y: 0.9)].prefix(haze.count).enumerated() { haze[i].home = Opening(bay: frame).beneath(p, depth: haze[i].depth) }
     }
 
     public func update(_ real: Double) {
         if end >= 0 { end += real }; let dt = end >= 0 && end < Last.still ? 0 : real                    // a knock-out: everything stands still for a blink
+        if moved > 0 { moved -= 1; if moved == 0, complaint != nil { complain() } }
         time += dt; later(dt); eat(dt); for t in tosses { t.update(dt) }; jetsam.update(dt); lamp.update(dt, isCalm: table.isCalm); gentleman?.update(dt, isCalm: table.isCalm)
         if let f = rig?.fall { rig?.fall = hasFallen ? f - dt : max(0.001, f - dt) }
         acting.update(dt); fear(dt); tide(); light.update(dt, isGolden: table.golden != nil || isGoldNear, isHighTide: table.isHighTide, isCalm: table.isCalm)

@@ -103,7 +103,7 @@ final class TideWave {
 
     /// True in the moment in which the lip hits the water.
     func update(_ dt: Double, tide: Double, heave: Double) -> Bool {
-        let isCalm = table?.isCalm ?? false; time += dt; push.step(dt); height.goal = 1; defer { isNew = max(0, isNew - 1) }
+        let isCalm = table?.isCalm ?? false; time += dt; push.step(dt); height.goal = 1; defer { if dt > 0 { isNew = max(0, isNew - 1) } }
         if let t = table, t.left <= 0, t.clock > 0 { weighs() }
         if finale.isOn { ends(dt, tide); return false }; water = tide
         if acting.isFree, !mind.isWaiting, !bite.isBusy, tide * body.heading * (path?.toRival ?? 1) < -0.07 {
@@ -163,7 +163,7 @@ final class TideWave {
     private func ducks(_ dt: Double, _ isOn: Bool) { duck.goal = isOn ? 1 : 0; place.position.y -= 150 * place.yScale * duck.step(dt) }
     private func ends(_ dt: Double, _ tide: Double) {
         rush.goal = (table?.left ?? 99) < 30 ? 1 : 0; rush.step(dt); finale.update(dt); snaps(dt, false, table?.isCalm ?? false); if let t = table { finale.wash.update(dt, window: t.window, isMirrored: t.layout.isMirrored) }
-        spot = (finale.at, finale.scale); fits(dt, tide, finale.limit); finale.seat = (place.position, Double(place.yScale)); ducks(dt, false); place.alpha = finale.seen
+        spot = (finale.at, finale.scale); fits(dt, tide, finale.limit); finale.sits(at: place.position, scale: Double(place.yScale), isNew: isNew > 0); ducks(dt, false); place.alpha = finale.seen
         breath.home = mouth; breath.scale = place.xScale; breath.side = body.heading; body.update(dt); breath.update(dt)
     }
 }

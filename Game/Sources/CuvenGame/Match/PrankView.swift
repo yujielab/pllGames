@@ -99,7 +99,7 @@ public final class PrankView: MatchPart, InkKeeper {
     }
     private func cheer(_ a: any Caper) {
         frozen = (a, 0.1); table.fx.hush(.prank); table.services.play("clash", volume: 0.8, rate: 1.15, pan: 0)                    // the order has been carried out
-        if let w = a as? WaveRaid { w.isClose = true } else { table.fx.shout(table.say(Say.Joke.closeOne), .great, hold: 0.8) { [scene] in (scene.shift(a.isOver ? scene.table.point(.board) : a.middle, 0, 250), []) } }
+        if let w = a as? WaveRaid { w.isClose = true } else { table.fx.shout(table.say(Say.Joke.closeOne), .great, hold: 0.8) { [scene] in (scene.shift(a.isOver || a.node.parent == nil ? scene.table.point(.board) : a.middle, 0, 250), []) } }
     }
     /// Something flies home. Only the fish does that itself.
     private func send(_ p: Prank, to side: Side, from q: CGPoint) {
@@ -132,14 +132,15 @@ public final class PrankView: MatchPart, InkKeeper {
         }
     }
     private func trip(_ p: Prank, _ slot: Int?, _ leg: Int) -> any Caper {
-        let from = table.point(slot.map { .float($0) } ?? .board)
+        // where a float hangs is said by the plan: the float itself is told of a new window later than I am
+        let s = scene, from = Mooring(table.point(slot.map { .float($0) } ?? .board), s) { slot.map { HudPlan(s.table.layout, s.table.window).floats[$0].at } ?? s.table.point(.board) }
         switch p {
         case .gull: return GullTrip(scene, from: from)
         case .ink: return InkTrip(scene, from: from)
-        case .wave: return WaveTrip(scene, from: from)
+        case .wave: return WaveTrip(scene, from: from.now)
         case .fish:
             guard slot == nil, let old = coming.last(where: { $0.kind == .fish }) as? FishRaid else { return FishTrip(scene, from: from, isFloat: slot != nil, leg: leg) }
-            drop(old); return FishTrip(scene, from: old.foot, isFloat: false, leg: leg)
+            drop(old); return FishTrip(scene, from: Mooring(old.foot, s) { s.table.point(.burgerTop) }, isFloat: false, leg: leg)
         }
     }
 

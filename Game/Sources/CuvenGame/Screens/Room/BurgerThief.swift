@@ -27,6 +27,8 @@ final class BurgerThief {
         reset(); clock = other == nil ? 0 : 0.16 - Self.coming; beat = 0; from = a; to = b
         burger.isHidden = other != nil; cargo = other; if let other { other.zPosition = Self.behindHands - Self.high; node.addChild(other); node.isHidden = false; node.position = a }
     }
+    /// Another window has another edge.
+    func leaves(to b: CGPoint) { to = b }
     static let coming = 0.42
     /// Where he flies: in front of all boards. The burger that he fetches lies behind the hands until he has it.
     static let high: CGFloat = 250, behindHands: CGFloat = 12

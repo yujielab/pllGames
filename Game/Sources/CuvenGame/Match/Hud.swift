@@ -27,12 +27,14 @@ public final class Hud: MatchPart {
         bar.starts = { [weak self] in self?.starts($0, $1) }; bar.hits = { [weak self] in self?.hits($0, $1) }; star.lands = { [weak self] in self?.takesLead($0) }
         for c in cooks { c.drips = { [weak self] p in guard let self, bell.gone <= 0 else { return }; table.fx.drip(Sprite.dripWater, at: p, size: 0.7, inFront: true) } }
         tickets.lands = { [weak self] in self?.play("ticket", 0.45, rate: 1.12) }; fire.slams = { [weak self] in self?.slam(at: $0) }; bell.slams = { [weak self] in self?.boom(at: $0) }
+        bell.eyes = { [weak t] in guard let t, t.isCalm else { return nil }; let f = BayFrame(t.window, t.layout), a = f.still(-182), b = f.still(42); return min(a, b) ... max(a, b) }
     }
     public func layout() {
-        plan = HudPlan(table.layout, table.window); bar.node.position = plan.bar.at; bar.layout(plan); clock.layout(plan); tickets.layout(plan); rack.layout(plan); sign.layout(plan); missing.layout(); card.clear(); wheel.layout(plan); bell.layout(plan)
+        plan = HudPlan(table.layout, table.window); bar.node.position = plan.bar.at; bar.layout(plan); clock.layout(plan); tickets.layout(plan); rack.layout(plan); sign.layout(plan); missing.layout(); wheel.layout(plan); bell.layout(plan); loose.clear()
         let names = [Say.Room.me, table.isPractice ? table.rival.name : Say.Room.friend]
         for (i, c) in cooks.enumerated() { c.node.position = plan.portholes[i].at; c.layout(plan, name: table.say(names[i]), slow: i == 0 ? "" : table.say(Say.Match.slow)) }
         fire.layout(plan, word(.wordGoZh, .wordGoEn), clock: table.isLesson ? 1 : table.clock)          // the lesson begins quietly
+        card.layout(plan, beside: cooks.map(\.sign), in: table)
     }
 
     /// A big word hangs over the bay, or lands there in a moment.
@@ -149,18 +151,20 @@ public final class Hud: MatchPart {
     private func goldCalls() {
         sign.show(.gold, word: word(.wordGoldenZh, .wordGoldenEn), note: rest(Say.Match.golden), picture: Sprite.cardBurger.node(), shines: true); play("golden")
         after(0.25) { $0.table.fx.burst(.stars, at: CGPoint(x: $0.plan.news.midX, y: $0.plan.news.midY), power: 1.3, inFront: true) }
-        guard let from = tickets.takeCoin() else { return }
-        let to = CGPoint(x: plan.ticket.midX, y: plan.ticket.maxY - 0.2 * plan.ticket.width); after(0.5) { hud in let fx = hud.table.fx; fx.fly(Sprite.goldCoin.node(scale: 26 / 67), from: from, to: to, height: 0.12 * hud.plan.window.height, duration: 0.5, turns: 2, shrink: 1) { [weak fx] in fx?.burst(.spark, at: to, power: 0.8, inFront: true) } }
+        guard tickets.takeCoin() else { return }
+        after(0.5) { hud in hud.table.fx.fly(Sprite.goldCoin.node(scale: 26 / 67), from: hud.tickets.corner, to: hud.purse, height: 0.12 * hud.plan.window.height, duration: 0.5, turns: 2, shrink: 1) { [weak hud] in if let hud { hud.table.fx.burst(.spark, at: hud.purse, power: 0.8, inFront: true) } } }
     }
+    /// Where coins land: on my ticket, and in the porthole of whoever has won the golden order.
+    private var purse: CGPoint { CGPoint(x: plan.ticket.midX, y: plan.ticket.maxY - 0.2 * plan.ticket.width) }
+    private func port(_ s: Side) -> CGPoint { plan.portholes[s == .me ? 0 : 1].at }
     /// It is decided. The ticket of the loser goes at once; the feast waits for the burp of the wave, which throws coins into the porthole of the winner, or for the swell that comes from over there.
     private func gold(to s: Side) {
-        let port = plan.portholes[s == .me ? 0 : 1].at, u = plan.bar.unit
-        if s == .rival, let paper = tickets.loseGold() { let b = SKNode(); b.addChild(paper); paper.position = CGPoint(x: 0, y: plan.coming.height / 2); table.fx.fly(b, from: CGPoint(x: plan.coming.midX, y: plan.coming.midY), to: port, height: 60 * u, duration: 0.75, turns: 1, shrink: 0.15) }
+        if s == .rival, let paper = tickets.loseGold() { let b = SKNode(); b.addChild(paper); paper.position = CGPoint(x: 0, y: plan.coming.height / 2); table.fx.fly(b, from: CGPoint(x: plan.coming.midX, y: plan.coming.midY), to: port(s), height: 60 * plan.bar.unit, duration: 0.75, turns: 1, shrink: 0.15) }
         after(max(0, (s == .me ? rang + 0.9 : landing[1]) - now)) { hud in if hud.bell.time == nil { hud.celebrate(s) } }
     }
     private func celebrate(_ s: Side) {
-        let port = plan.portholes[s == .me ? 0 : 1].at, u = plan.bar.unit, from = table.point(.bigWave); if s == .me { play("golden_won"); sign.show(.gold, text: table.say(Self.mine), note: table.say(Self.huge), picture: table.me.looks.happy.node(scale: 1.7), shines: true) } else { play("lead_down", 0.7); tellLost() }
-        for k in 0 ..< 6 { after(0.08 * Double(k)) { hud in hud.table.fx.fly(Sprite.goldCoin.node(scale: u * 0.9), from: from, to: port, height: (60 + 40 * CGFloat(k % 3)) * u, duration: 0.6, turns: s == .me ? -1 : 1, shrink: 0.6) { [weak hud] in hud?.cook(s).hop(); hud?.table.fx.burst(.spark, at: port, power: 0.5, inFront: true) } } }
+        if s == .me { play("golden_won"); sign.show(.gold, text: table.say(Self.mine), note: table.say(Self.huge), picture: table.me.looks.happy.node(scale: 1.7), shines: true) } else { play("lead_down", 0.7); tellLost() }
+        for k in 0 ..< 6 { after(0.08 * Double(k)) { hud in let u = hud.plan.bar.unit; hud.table.fx.fly(Sprite.goldCoin.node(scale: u * 0.9), from: hud.table.point(.bigWave), to: hud.port(s), height: (60 + 40 * CGFloat(k % 3)) * u, duration: 0.6, turns: s == .me ? -1 : 1, shrink: 0.6) { [weak hud] in if let hud { hud.cook(s).hop(); hud.table.fx.burst(.spark, at: hud.port(s), power: 0.5, inFront: true) } } } }
         after(0.6) { $0.cook(s).glow(2); $0.feel(s, .happy, 2.2); $0.feel(s.other, .panic, 1.2) }
     }
 

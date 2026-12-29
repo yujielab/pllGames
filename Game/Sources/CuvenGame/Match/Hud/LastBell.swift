@@ -7,6 +7,8 @@ final class LastBell {
     let node = SKNode(), front = SKNode()
     /// The word has hit the picture, at this place.
     var slams: (CGPoint) -> Void = { _ in }
+    /// Without camera moves: from where to where the wave that has swallowed his shop has its eyes. nil = the camera goes there and has them in the middle.
+    var eyes: () -> ClosedRange<CGFloat>? = { nil }
     /// Seconds since the end. nil = the match still runs.
     private(set) var time: Double?
     private(set) var isKnockOut = false
@@ -30,7 +32,9 @@ final class LastBell {
     private func place(_ p: HudPlan) -> CGPoint {
         let w = p.window; guard isKnockOut else { return CGPoint(x: p.clock.at.x, y: p.clock.at.y - 170 * p.clock.unit - w.height * 0.1) }
         guard winner == .me else { return CGPoint(x: w.width / 2, y: w.height * 0.67) }
-        let wide = min(0.31 * w.width, 0.54 * w.height), x = w.safe.left + 0.012 * w.width + wide / 2; return CGPoint(x: p.side > 0 ? x : w.width - x, y: w.height * 0.94 - 0.30 * wide)
+        let room = min(0.31 * w.width, 0.54 * w.height), half = wide(p) / 2, x = max(w.safe.left + 0.012 * w.width + room / 2, half), own = p.side > 0 ? x : w.width - x
+        // without camera moves the wave may have its eyes just there: then on the other side of them
+        let isTaken = eyes()?.overlaps(own - half ... own + half) ?? false; return CGPoint(x: isTaken ? w.width - own : own, y: w.height * 0.94 - 0.30 * room)
     }
     func strike(isKnockOut k: Bool, winner v: Side?, word s: Sprite, isWide: Bool) {
         guard time == nil, let p = plan else { return }

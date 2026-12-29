@@ -11,6 +11,8 @@ final class LooseThings {
         if n.parent !== node { n.removeFromParent(); node.addChild(n) }
         things.append(Thing(node: n, speed: v, spin: s, fall: f))
     }
+    /// Another window: whatever is still in the air is gone.
+    func clear() { for t in things { t.node.removeFromParent() }; things = [] }
     func update(_ dt: Double, window w: Window, isCalm: Bool) {
         guard !things.isEmpty else { return }
         let room = CGRect(x: -160, y: -160, width: w.width + 320, height: w.height + 420)

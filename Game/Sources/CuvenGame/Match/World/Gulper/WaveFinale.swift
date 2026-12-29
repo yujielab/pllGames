@@ -11,7 +11,7 @@ final class WaveFinale {
     /// Where the body stands, how large it is and how much of it can be seen.
     private(set) var at = CGPoint.zero, scale = 1.0, seen = 1.0
     /// The same as the window allows it: there one sees it.
-    var seat = (at: CGPoint.zero, scale: 1.0)
+    private(set) var seat = (at: CGPoint.zero, scale: 1.0)
     /// Something sticks out of its shut mouth.
     private(set) var isPlugged = false
     let maw = WaveMaw(), wash = WaveWash()
@@ -26,8 +26,8 @@ final class WaveFinale {
     private var size: Double { stage.scale }
     private var toRival: Double { stage.toRival }
     private var isCalm: Bool { stage.isCalm }
-    /// What a place belongs to when the window changes: its home, the shop, or the glass.
-    private enum Tie { case home, shop, glass }
+    /// What a place belongs to when the window changes: its home, the shop, the glass, or the place where the window lets it sit.
+    private enum Tie { case home, shop, glass, seat }
     private typealias Spot = (at: CGPoint, scale: Double, tie: Tie)
     /// Seconds since it has begun to chew what lay on the two boards, and whether it still looks about without a plan because the room has not answered.
     private var chewing: Double?, isWeighing = false, isOpen = false
@@ -49,12 +49,18 @@ final class WaveFinale {
         func now(_ p: Spot) -> Spot {
             switch p.tie {
             case .home: (CGPoint(x: s.home.x + (p.at.x - old.home.x) * k, y: s.home.y + (p.at.y - old.home.y) * k), p.scale * k, p.tie)
-            case .shop: p
+            case .shop, .seat: p
             case .glass: (CGPoint(x: p.at.x + s.lens.x - old.lens.x, y: p.at.y + s.lens.y - old.lens.y), p.scale, p.tie)
             }
         }
         from = now(from); to = now(to); jaw = now(jaw); maw.move(to: jaw.at, scale: jaw.scale)
     }
+    /// This is where one sees it. `isNew` = the window has just changed: the great mouth that has come up there goes along.
+    func sits(at p: CGPoint, scale k: Double, isNew: Bool) {
+        seat = (p, k); if isNew, case .seat = jaw.tie { jaw = turned; if rush == nil { maw.move(to: jaw.at, scale: jaw.scale) } }
+    }
+    /// The great mouth where the wave sits. From its lower lip to its brows it is 695 units tall, and the bar still hangs there.
+    private var turned: Spot { let k = min(0.62 * seat.scale, (stage.roof - 10 - seat.at.y) / 695); return (CGPoint(x: seat.at.x, y: seat.at.y + 135 * k), k, .seat) }
 
     // MARK: Swallowed
 
@@ -162,9 +168,8 @@ final class WaveFinale {
         let t = lands - Self.comes
         step(t) { [unowned self] in isStill = false; if !isCalm { show(.gulp, 0.75, 0.6) } }
         step(t + 0.06) { [unowned self] in
-            // from its lower lip to its brows it is 695 units tall, and the bar still hangs there
-            let k = min(0.62 * seat.scale, (stage.roof - 10 - seat.at.y) / 695), p = CGPoint(x: seat.at.x, y: seat.at.y + 135 * k); isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.04, y: -0.12); acting.play("ui_whoosh", 0.7, rate: 0.7)
-            rises(at: p, k, .home, from: 0.6); step(t + 0.17) { [unowned self] in rushes() }
+            isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.04, y: -0.12); acting.play("ui_whoosh", 0.7, rate: 0.7)
+            let p = turned; rises(at: p.at, p.scale, p.tie, from: 0.6); step(t + 0.17) { [unowned self] in rushes() }
         }
         step(lands) { [unowned self] in limit = .none; if !isCalm { wash.start() }; falls() }
         step(lands + 0.2) { [unowned self] in rush = nil; maw.hide(); isSeen = true; limit = .window; body.face(toRival); put(home, 0.85 * size); show(.bliss, 1.1, 1) }
@@ -178,7 +183,7 @@ final class WaveFinale {
     }
     /// One bite after the other, left and right. As long as the room has not answered it looks at the other one every half second.
     private func chews(_ dt: Double) {
-        guard let c = chewing else { return }
+        guard dt > 0, let c = chewing else { return }                                    // a new window is a picture without time: the first bite is heard once
         let bite = isCalm ? 0.26 : 0.13, i = Int((c + dt) / bite); chewing = c + dt
         if c == 0 || i != Int(c / bite) { show(.munch(i), i % 2 == 0 ? 0.94 : 1.06, 1); if i % 3 == 0 { acting.play("chew", 0.7) } }
         if isOpen, Int((c + dt) / 0.5) != Int(c / 0.5) { looks(at: suspect == .rival ? .me : .rival) }

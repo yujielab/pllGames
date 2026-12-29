@@ -11,10 +11,10 @@ final class TicketLine {
     private let table: Table, loose: LooseThings
     private var current: OrderTicket?, coming: OrderTicket?, plan: HudPlan
     /// How the big one comes to its place: from the place of the small one, unrolled at its own pegs, or out of the title card. `wait` = seconds until it begins.
-    private enum Way { case slides, unrolls, flies(from: CGPoint) }
+    private enum Way { case slides, unrolls, flies }
     private var way = (how: Way.slides, wait: 0.0, t: 1.0)
     /// How the small one comes: in the opening it drops, a new one unrolls, a golden one flies out of the title card, and one that was on my board already steps back.
-    private enum Entry { case unrolls, flies(from: CGPoint), drops, stepsBack }
+    private enum Entry { case unrolls, flies, drops, stepsBack }
     private var arrival = (how: Entry.drops, t: 1.0, hasLanded: true)
     /// Tickets on their way out: into the mouth of the wave behind their burger, or, when a golden order pushes in, along the rope.
     private var leaving: [(ticket: OrderTicket, from: CGPoint, t: Double, isNapkin: Bool)] = []
@@ -42,7 +42,7 @@ final class TicketLine {
     func begin(_ o: Order, gold: Bool) {
         let before = current, isPushed = gold && isOpen && before?.isGold == false && !isServed, start = isOpen ? 0.0 : 1
         if let c = coming, c.order == o, c.isGold == gold { current = c; coming = nil; c.unroll(1); way = (.slides, before == nil ? 0 : Self.pull, start) }
-        else { let t = OrderTicket(o, gold: gold); node.addChild(t.node); current = t; way = isPushed ? (.flies(from: CGPoint(x: plan.news.midX, y: plan.news.midY)), 0.55, start) : (.unrolls, before == nil ? 0 : Self.pull, start) }
+        else { let t = OrderTicket(o, gold: gold); node.addChild(t.node); current = t; way = isPushed ? (.flies, 0.55, start) : (.unrolls, before == nil ? 0 : Self.pull, start) }
         if let n = current?.node { n.zPosition = 20; n.zRotation = 0; n.xScale = 1; n.isHidden = false }
         if let c = before { if isPushed { park(c) } else if isOpen { sendOff(c, isNapkin: isServed) } else { c.node.removeFromParent() } }
         isServed = false; if !isPushed { isParked = false }
@@ -57,13 +57,15 @@ final class TicketLine {
         guard let o else { return }
         let t = OrderTicket(o, gold: gold); t.node.zPosition = 10; node.addChild(t.node); coming = t
         // the title card has to come down first, then the ticket flies out of it; any other one waits until the one before it has moved over
-        arrival = !isOpen ? (.drops, 1, false) : gold ? (.flies(from: CGPoint(x: plan.news.midX, y: plan.news.midY)), -0.9, false) : (.unrolls, way.t < 1 ? -1.1 : 0, false)
+        arrival = !isOpen ? (.drops, 1, false) : gold ? (.flies, -0.9, false) : (.unrolls, way.t < 1 ? -1.1 : 0, false)
     }
     /// One second less until the golden order.
     func count() { if isCounting { flip = 0 } else { isCounting = true; money.jump(to: 0); money.velocity = 20 } }
-    /// The coin leaves the corner, for the golden ticket. nil = there was none.
-    func takeCoin() -> CGPoint? { guard isCounting else { return nil }; isCounting = false; return coin.position }
-    private var corner: CGPoint { CGPoint(x: plan.coming.midX - plan.side * (plan.coming.width / 2 - 5), y: plan.coming.maxY - 3) }
+    /// The coin leaves its corner, for the golden ticket. False = there was none.
+    func takeCoin() -> Bool { defer { isCounting = false }; return isCounting }
+    /// The middle of the title card, out of which the golden ticket flies.
+    private var title: CGPoint { CGPoint(x: plan.news.midX, y: plan.news.midY) }
+    var corner: CGPoint { CGPoint(x: plan.coming.midX - plan.side * (plan.coming.width / 2 - 5), y: plan.coming.maxY - 3) }
     private func turnCoin(_ dt: Double, _ isCalm: Bool) {
         coin.isHidden = !isCounting; guard isCounting else { return }
         money.goal = 1; let k = (plan.isRegular ? 26 : 21) / Sprite.goldCoin.width * CGFloat(isCalm ? 1 : max(0.02, money.step(dt))); flip = min(1, flip + dt / 0.25); let hop = CGFloat(sin(.pi * flip)); coin.position = CGPoint(x: corner.x, y: corner.y + (isCalm ? 0 : 7 * hop))
@@ -131,14 +133,14 @@ final class TicketLine {
             case .stepsBack:
                 let s = calm ? 1 : CGFloat(Ease.inOut(t)), high = c.length(width: b.width, most: b.height, open: 1); shown = t
                 c.place(CGSize(width: b.width + (a.width - b.width) * s, height: high + (a.height - high) * s), open: 1 - s, hidden: plan.hidden * s, side: plan.side); p = CGPoint(x: b.midX + (a.midX - b.midX) * s, y: b.maxY + (a.maxY - b.maxY) * s)
-            case .flies(let from):
+            case .flies:
                 shown = t; c.node.isHidden = arrival.t <= 0; guard !calm else { break }
-                let s = CGFloat(Ease.inOut(t)); p = CGPoint(x: from.x + (p.x - from.x) * s, y: from.y + (p.y - from.y) * s + 0.22 * fall * sin(.pi * s) * 0.6); c.node.setScale(0.35 + 0.65 * s); c.node.zRotation = plan.side * 2 * .pi * (1 - s); c.node.zPosition = t < 1 ? 45 : 10
+                let s = CGFloat(Ease.inOut(t)); p = CGPoint(x: title.x + (p.x - title.x) * s, y: title.y + (p.y - title.y) * s + 0.22 * fall * sin(.pi * s) * 0.6); c.node.setScale(0.35 + 0.65 * s); c.node.zRotation = plan.side * 2 * .pi * (1 - s); c.node.zPosition = t < 1 ? 45 : 10
             }
             c.node.position = p; c.node.alpha = calm ? CGFloat(shown) : 1
         }
         guard let c = current else { return }
-        var slides = false, from: CGPoint?; switch way.how { case .slides: slides = true; case .unrolls: break; case .flies(let p): from = p }
+        var slides = false, from: CGPoint?; switch way.how { case .slides: slides = true; case .unrolls: break; case .flies: from = title }
         let high = c.length(width: b.width, most: b.height, open: 1), run = way.t, waits = way.t <= 0 && way.wait > 0, t = calm || !slides ? 1 : CGFloat(Ease.back(run, 1.2)), fallen = drop(3)
         c.place(CGSize(width: a.width + (b.width - a.width) * t, height: a.height + (high - a.height) * t), open: max(0, min(1, t)), hidden: plan.hidden * max(0, 1 - t), side: plan.side)
         c.node.alpha = calm ? CGFloat(min(run, fallen)) : 1; if !slides, from == nil, !calm { c.unroll(run <= 0 ? 0 : Ease.back(run, 2.2)) }; c.node.isHidden = fallen <= 0 || !slides && !calm && waits

@@ -134,7 +134,8 @@ public final class ResultScreen: Screen {
     // MARK: Places
 
     public override func layout() {
-        plan = ResultPlan(window, story, isLatin: services.language == .en); let p = plan!, w = window
+        let stood = plan?.apart; plan = ResultPlan(window, story, isLatin: services.language == .en); let p = plan!, w = window
+        for d in duel { if let old = stood, d.distance == old { d.distance = p.apart; d.moved(from: old) } }                   // after a draw: both stand where this window wants them, and do not walk
         backdrop.layout(w); actors.setScale(p.zoom); actors.position = CGPoint(x: 0, y: 540 * (p.zoom - 1)); fx.unit = max(0.4, p.unit); fx.layout(w); rain.unit = fx.unit; rain.layout(w)
         pier.position = p.pier; dancer?.node.position = p.winner; dancer?.node.setScale(p.winnerScale); soaked?.node.position = p.wreck; post.position = p.post; post.setScale(p.boards); if isCleared { post.removeAllActions(); post.isHidden = true }; ribbon.node.position = p.ribbon; ribbon.node.setScale(p.ribbonScale)
         prize.setScale(0.62 / p.boards)

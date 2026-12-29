@@ -11,7 +11,7 @@ extension Kitchen.Mark {
 final class ServedCard {
     /// Lies above the bursts of the effects.
     let node = SKNode()
-    private var word: Praise?, card: SKNode?, stars: [SKNode] = [], age = 0.0, unit: CGFloat = 1
+    private var word: Praise?, card: SKNode?, stars: [SKNode] = [], age = 0.0, unit: CGFloat = 1, served: Kitchen.Served?
     /// How long the slip stays; the word makes room for the burp of the wave a moment earlier.
     static let slip = 1.1
     private static let starAt = [0.1, 0.18, 0.26]
@@ -21,9 +21,15 @@ final class ServedCard {
         switch n { case ...1: Say.Match.superb; case 2: Phrase("绝了！", "Amazing!"); case 3: Phrase("香哭了！", "Mouth-watering!"); case 6: Phrase("鲜掉眉毛！", "Eye-popping!"); default: Phrase("连着 \(n) 个！", "\(n) in a row!") }
     }
 
+    /// Another window: slip and word hang where they hang there, and are as old as they were.
+    func layout(_ p: HudPlan, beside signs: [CGRect], in t: Table) {
+        guard card != nil, let s = served else { return }
+        let old = age, said = word?.age; show(s, plan: p, beside: signs, in: t, isNew: false); age = old
+        if let w = word, said.map({ w.step($0, isCalm: t.isCalm) }) != true { w.node.removeFromParent(); word = nil }
+    }
     /// `signs` = the name plates that hang up there too.
-    func show(_ s: Kitchen.Served, plan p: HudPlan, beside signs: [CGRect], in t: Table) {
-        clear()
+    func show(_ s: Kitchen.Served, plan p: HudPlan, beside signs: [CGRect], in t: Table, isNew: Bool = true) {
+        clear(); served = s
         let (praise, look): (Phrase, Effects.Shout) = switch s.grade { case .superb: (Self.praise(t.streak.me), .great); case .good: (s.quality < 85 ? Self.passable : Say.Match.good, .good); case .fair: (Say.Match.fair, .good); case .oops: (Say.Match.oops, .bad) }
         let (n, wide) = paper(s, t.kitchen.rules.quality), text = t.say(praise), high: CGFloat = 92, most: CGFloat = p.isRegular ? 0.64 : 0.4, signs = t.isLesson ? signs + [Self.skip(p)] : signs
         // beside his shop or beside the bar, and the slip may also hang beside the bar when the word stands beside the shop, or below the signs: where word and slip are largest
@@ -40,7 +46,7 @@ final class ServedCard {
         unit = min(most, max(40, lane.width - 6) / wide); age = 0; card = n
         n.position = CGPoint(x: min(max(at.x, lane.minX + wide * unit / 2 + 3), lane.maxX - wide * unit / 2 - 3), y: lane.minY + high * unit / 2); n.zPosition = 5; n.isHidden = true; node.addChild(n)
         guard let w = best?.word, !t.fx.shouts.isOrdering else { return }                                 // somebody has to do something at once: that word goes first
-        word = w; w.node.position = at; node.addChild(w.node); if look == .great, !t.isCalm { t.fx.burst(.stars, at: at, power: 1.2, inFront: true) }
+        word = w; w.node.position = at; node.addChild(w.node); if look == .great, isNew, !t.isCalm { t.fx.burst(.stars, at: at, power: 1.2, inFront: true) }
     }
     /// What is left of a place beside the signs that hang in it: the largest piece. `isRow` = it keeps its height.
     private static func rest(of place: CGRect, _ signs: [CGRect], isRow: Bool = false) -> CGRect {

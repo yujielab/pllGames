@@ -39,7 +39,7 @@ final class GullRaid: Caper {
     var rebound: CGPoint? { ending == .countered && tail?.hits(Swatter.hit) == true ? last : nil }
     var isDecided: Bool { tail != nil }
     func strike() { air.jump(to: 0) }
-    func layout() { if tail != nil { isOver = true }; isHanging = false }
+    func layout() { if tail != nil { isOver = true }; isHanging = false; x.jump(to: 0) }
     func end(_ e: Ending) {
         guard tail == nil else { return }
         ending = e; tail = Beat(0); last = bird.position; s.fx.hush(.prank)
@@ -86,12 +86,12 @@ final class GullRaid: Caper {
     private func hang(_ dt: Double) {
         let u = s.unit, t = air.now, window = s.table.defence?.window ?? 1.5
         if !isHanging {
-            isHanging = true; if x.value == 0 { x.jump(to: perch.x); y.jump(to: perch.y) }
+            isHanging = true
             if !s.knows(.gull) { s.call(Say.Match.gull, hold: max(0.4, window - t + 0.3)) { [self] in ((place.x < s.table.window.width / 2) != s.table.layout.isMirrored ? .griddle : .crates, CGRect(x: perch.x - 150 * s.unit, y: perch.y - 150 * s.unit, width: 300 * s.unit, height: 370 * s.unit)) } }
         }
         // the nearer the end, the lower and the greedier; he draws back, then he drops on the patty and has it exactly when the time is up
         let greed = Ease.clamp(t / window), wind = Ease.ramp(t, window - min(0.36, window * 0.4), window - 0.13), dive = Ease.into(Ease.ramp(t, window - 0.11, window)) * s.swing
-        x.goal = Double(perch.x); y.goal = Double(perch.y) + Double(u) * (52 * (1 - greed) + 50 * wind * s.swing); x.step(dt); y.step(dt)
+        x.goal = Double(perch.x); y.goal = Double(perch.y) + Double(u) * (52 * (1 - greed) + 50 * wind * s.swing); if x.value == 0 { x.jump(to: x.goal); y.jump(to: y.goal) }; x.step(dt); y.step(dt)
         if abs(x.velocity) > 260 * Double(u) { looksRight = x.velocity > 0 }
         face(); let flap = sin(t * 13) * s.swing * (1 - wind)
         bird.position = CGPoint(x: Ease.mix(x.value, grip.x, dive), y: Ease.mix(y.value + flap * 7 * Double(u), grip.y, dive)); bird.alpha = 1

@@ -6,15 +6,16 @@ import SpriteKit
 final class Backfire {
     let node = SKNode()
     private(set) var isOver = false
-    private let s: Scenery, kind: Prank, victim: Side, start: CGPoint, flight: Double, thing: SKSpriteNode, face: RollerFace?
+    private let s: Scenery, kind: Prank, victim: Side, origin: Mooring, flight: Double, thing: SKSpriteNode, face: RollerFace?
     private var time = Beat(0)
 
     init(_ s: Scenery, _ k: Prank, to v: Side, from p: CGPoint) {
-        self.s = s; kind = k; victim = v; start = p; flight = k == .wave && v == .rival ? 0.65 : 0.5; thing = (k == .gull ? Sprite.boot : k == .ink ? Sprite.wad : Sprite.roller[0]).node(z: 1); face = k == .wave ? RollerFace() : nil
+        self.s = s; kind = k; victim = v; origin = Mooring(p, s) { v == .rival ? s.table.point(.board) : s.shop }; flight = k == .wave && v == .rival ? 0.65 : 0.5; thing = (k == .gull ? Sprite.boot : k == .ink ? Sprite.wad : Sprite.roller[0]).node(z: 1); face = k == .wave ? RollerFace() : nil
         node.zPosition = 35; node.addChild(thing); if let f = face { f.node.zPosition = 2; node.addChild(f.node) }
         s.play(k == .wave ? "tide_back_0" : "throw", x: p.x, volume: v == .rival ? 0.8 : 0.2, rate: 1.15)
     }
     private var isWave: Bool { kind == .wave }
+    private var start: CGPoint { origin.now }
     /// The head of the other cook, or my portrait on the bar.
     private var goal: CGPoint { victim == .me ? s.table.point(.porthole(.me)) : isWave ? s.shift(s.shop, 0, -44) : s.shift(s.cook, 0, 26) }
     /// A roller stays in the sea: on my side it breaks at my counter below the portrait, and only its spray flies up there.

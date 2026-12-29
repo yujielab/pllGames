@@ -5,12 +5,12 @@ import SpriteKit
 final class FishTrip: Caper {
     let kind = Prank.fish, node = SKNode(), behind = SKNode()
     private(set) var isOver = false
-    private let s: Scenery, start: CGPoint, isFloat: Bool, leg: Int, flight: Double
+    private let s: Scenery, origin: Mooring, isFloat: Bool, leg: Int, flight: Double
     private let body: Fish, count: Tally?
     private var air: Beat, tail: Beat?, ending = Ending.suffered
 
-    init(_ s: Scenery, from p: CGPoint, isFloat: Bool, leg: Int) {
-        self.s = s; start = p; self.isFloat = isFloat; self.leg = leg; flight = s.flight(leg); body = Fish(leg); air = Beat(-flight); count = isFloat ? nil : Tally(leg, at: s.shift(p, 0, 110), s, far: false); node.addChild(body.node); if let c = count { node.addChild(c.node) }
+    init(_ s: Scenery, from m: Mooring, isFloat: Bool, leg: Int) {
+        let p = m.now; self.s = s; origin = m; self.isFloat = isFloat; self.leg = leg; flight = s.flight(leg); body = Fish(leg); air = Beat(-flight); count = isFloat ? nil : Tally(leg, at: s.shift(p, 0, 110), s, far: false); node.addChild(body.node); if let c = count { node.addChild(c.node) }
         if isFloat { s.fx.pop(.fish, at: p); s.play("throw", x: p.x) } else {
             s.play("fish_throw", x: p.x, rate: Fish.pitch(leg)); s.table.services.feel(.throw); let hit = s.shift(p, 0, 90); s.fx.burst(.impact, at: hit, power: 1.2, inFront: true); s.fx.burst(.water, at: hit, power: 1.2, inFront: true)
         }
@@ -18,6 +18,7 @@ final class FishTrip: Caper {
     /// Sent back again it goes on as a `FishRaid`. After the last round nobody throws it any more, and it jumps into the water.
     func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(min(0, air.now)) }
 
+    private var start: CGPoint { origin.now }
     /// 1 = it comes from the left and lies to the left of the other cook. His face stays free.
     private var side: CGFloat { isFloat == s.table.layout.isMirrored ? -1 : 1 }
     private var sill: CGPoint { s.shift(s.shop, -100 * side, 2) }

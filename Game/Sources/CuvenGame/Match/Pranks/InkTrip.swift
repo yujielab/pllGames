@@ -6,20 +6,21 @@ import SpriteKit
 final class InkTrip: Caper {
     let kind = Prank.ink, node = SKNode(), behind = SKNode()
     private(set) var isOver = false
-    private let s: Scenery, start: CGPoint
+    private let s: Scenery, float: Mooring
     private let ball = Sprite.inkball.node(z: 3), octopus = Octopus(up: -0.76, aim: -0.56, squirt: -0.24, down: 0.6), shots: [SKSpriteNode], blots: [SKSpriteNode]
     private var air: Beat, tail: Beat?, ending = Ending.suffered
     private static let plop = -0.9
     /// The blots on his window, measured from the middle of his face: over the hat, on his good side, on the board in front of him.
     private static let spots: [(x: CGFloat, y: CGFloat, size: CGFloat, frames: [Sprite])] = [(-74, 96, 0.3, Sprite.inkB), (100, 14, 0.27, Sprite.inkA), (-24, -92, 0.3, Sprite.inkC)]
 
-    init(_ s: Scenery, from p: CGPoint) {
-        self.s = s; start = p; air = Beat(-s.flight()); shots = Self.spots.map { _ in Sprite.inkball.node(z: 5) }; blots = Self.spots.map { $0.frames[0].node(z: 4) }
+    init(_ s: Scenery, from m: Mooring) {
+        let p = m.now; self.s = s; float = m; air = Beat(-s.flight()); shots = Self.spots.map { _ in Sprite.inkball.node(z: 5) }; blots = Self.spots.map { $0.frames[0].node(z: 4) }
         octopus.node.zPosition = 2; behind.addChild(octopus.node); node.addChild(ball); for n in shots + blots { n.isHidden = true; behind.addChild(n) }
         s.fx.pop(.ink, at: p); s.play("throw", x: p.x)
     }
     func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(min(0, air.now)) }
 
+    private var start: CGPoint { float.now }
     /// 1 = the shop is to the right of my float. He comes up on the near side.
     private var side: CGFloat { s.shop.x > start.x ? 1 : -1 }
     private var sea: CGPoint { s.shift(s.shop, -168 * side, -66) }

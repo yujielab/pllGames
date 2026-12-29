@@ -123,7 +123,7 @@ public final class RoomScreen: Screen {
     public override func layout() {
         let stood = plan == nil ? nil : (mine: mine.distance, his: his.distance)
         plan = RoomPlan(window, isTall: hint.isTall(size: 14 * window.grow, width: 236 * window.grow)); let p = plan!, w = window
-        backdrop.layout(w); fx.unit = max(0.45, p.unit); fx.layout(w)
+        backdrop.layout(w); fx.unit = max(0.45, p.unit); fx.layout(w); thief.leaves(to: exit)
         let low = -160 * p.grow
         set("hint", p.hint, from: CGPoint(x: p.middle, y: low)); hint.fit(width: p.ticketScale * 432, size: 14 * p.grow)
         for (k, b, at, s) in [("share", share!, p.share, p.shareSize), ("warm", warm!, p.warm, p.warmSize), ("ready", ready!, p.ready, p.readySize), ("other", other!, p.ready, p.readySize)] { b.resize(width: s.width, height: s.height); set(k, at, from: CGPoint(x: at.x, y: low)) }
@@ -138,6 +138,8 @@ public final class RoomScreen: Screen {
         placeCooks(); placeTicket(); writeNotice(); speak(atOnce: true); arrange(first: false); props.values.forEach { if $0.isIn && clock > 1 { $0.settle() } }
         if let stood { mine.moved(from: stood.mine); his.moved(from: stood.his) }
     }
+    /// Where the gull leaves the picture with a burger, on the stage.
+    var exit: CGPoint { CGPoint(x: window.width / 2 / backdrop.scale + 330, y: 150) }
     private func set(_ k: String, _ home: CGPoint, from: CGPoint, scale: CGFloat = 1, tilt: CGFloat = 0) { guard let q = props[k] else { return }; q.home = home; q.outside = from; q.scale = scale; q.tilt = tilt }
     /// All hats stay below the headline; Minnow's paper hat stands higher than the others, and toppings on a head stand higher still. The burger goes down with the noses as far as its barrel allows, Nabs the whole way.
     private func placeCooks(_ dt: Double = 1) {
@@ -245,7 +247,7 @@ public final class RoomScreen: Screen {
         if new.me.isReady, !old.me.isReady { mine.make(.proud, 1); if let f = new.friend, !f.isReady { services.announce(services.say(Say.Room.friendChoosing)) } }
         if new.isStarting, !old.isStarting {
             for c in [mine!, his!] { c.puff(); c.make(.glare, 2) }; backdrop.punch(0.6)
-            going = 0; if hasGull { thief.start(from: burger.position, to: CGPoint(x: window.width / 2 / backdrop.scale + 330, y: 150)) }
+            going = 0; if hasGull { thief.start(from: burger.position, to: exit) }
         }
         if notice != nil, new.line != old.line || new.door != old.door { sound("ui_error", 0.8); services.feel(.error); services.announce(services.say(sentence)) }
         else if new.line != old.line, new.line != .fine { services.announce(services.say(sentence)) }

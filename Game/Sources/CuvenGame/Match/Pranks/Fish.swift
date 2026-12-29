@@ -49,18 +49,18 @@ final class Tally {
     /// Seconds.
     private static let hold = 0.5
     let node = SKNode()
-    private let size: CGFloat, isCalm: Bool
+    private let s: Scenery, spot: Mooring, plate = Sprite.burst[0].node(z: 0), isFar: Bool
     private var age = 0.0
+    private var size: CGFloat { isFar ? max(0.42 * s.unit, 0.24) : s.unit }
     /// `far` = the other cook has slapped it, over there everything is smaller.
     init(_ leg: Int, at p: CGPoint, _ s: Scenery, far: Bool) {
-        let plate = Sprite.burst[0].node(z: 0), letters = Lettering("×\(leg + 1)", size: 92, color: leg < 4 ? Palette.foam : Palette.coral, outline: (Palette.ink, 12), shadow: (Palette.ink, CGVector(dx: 4, dy: -6)))
-        size = far ? max(0.42 * s.unit, 0.24) : s.unit; isCalm = s.isCalm
-        letters.node.zPosition = 1; node.addChild(plate); node.addChild(letters.node); node.zPosition = 8
-        let w = s.table.window, half = plate.size.width / 2 * size + 4
-        node.position = CGPoint(x: min(max(p.x, w.free.minX + half), w.free.maxX - half), y: min(p.y, s.roof + 30 * s.unit - half)); update(0)
+        self.s = s; isFar = far; spot = Mooring(p, s) { far ? s.shop : s.table.point(.burgerTop) }; let letters = Lettering("×\(leg + 1)", size: 92, color: leg < 4 ? Palette.foam : Palette.coral, outline: (Palette.ink, 12), shadow: (Palette.ink, CGVector(dx: 4, dy: -6)))
+        letters.node.zPosition = 1; node.addChild(plate); node.addChild(letters.node); node.zPosition = 8; update(0)
     }
     func update(_ dt: Double) {
         age += dt; let out = Ease.ramp(age, Self.hold - 0.12, Self.hold); node.isHidden = age >= Self.hold
+        let w = s.table.window, half = plate.size.width / 2 * size + 4, p = spot.now, isCalm = s.isCalm
+        node.position = CGPoint(x: min(max(p.x, w.free.minX + half), w.free.maxX - half), y: min(p.y, s.roof + 30 * s.unit - half))
         node.setScale(size * CGFloat(isCalm ? 1 : max(0.01, Ease.back(Ease.clamp(age / 0.14), 3)) * (1 + 0.35 * out))); node.alpha = CGFloat(1 - out); node.zRotation = isCalm ? 0 : CGFloat(0.1 - 0.16 * age)
     }
 }

@@ -78,6 +78,20 @@ struct Arc {
     func angle(_ t: Double) -> CGFloat { let p = at(max(0, t - 0.02)), q = at(min(1, t + 0.02)); return atan2(q.y - p.y, q.x - p.x) }
 }
 
+/// A place in the picture that is kept for a while: where something was thrown from, where somebody was hit.
+/// When the window changes it goes along with the thing it belongs to: as far from it as before, in art units.
+final class Mooring {
+    private let s: Scenery, post: () -> CGPoint, far: CGPoint
+    private var window: Window, place: CGPoint
+    init(_ p: CGPoint, _ s: Scenery, to post: @escaping () -> CGPoint) {
+        let q = post(); self.s = s; self.post = post; far = CGPoint(x: (p.x - q.x) / s.unit, y: (p.y - q.y) / s.unit); window = s.table.window; place = p
+    }
+    var now: CGPoint {
+        if window != s.table.window { window = s.table.window; place = s.shift(post(), far.x, far.y) }
+        return place
+    }
+}
+
 /// What all pranks need to know about the picture. Window points, y up; `unit` = points per art unit.
 struct Scenery {
     let table: Table

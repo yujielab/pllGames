@@ -12,6 +12,8 @@ public final class MatchScreen: Screen {
     private let rig = CameraRig()
     /// The prank on my side has been answered; ink may still be on the glass.
     private var isAnswered = false, isLaid = false
+    /// The red cross over a layer that has been sent home.
+    private weak var cross: SKNode?
     /// Between the layers of the parts: over the boards but under the pranks, and over everything that belongs to the match.
     static let overBoards: CGFloat = 599, overAll: CGFloat = 899
 
@@ -32,7 +34,7 @@ public final class MatchScreen: Screen {
     static func measure(_ w: Window, mirrored: Bool) -> MatchLayout { MatchLayout(width: w.width, height: w.height, top: w.safe.top, left: w.safe.left, bottom: w.safe.bottom, right: w.safe.right, mirrored: mirrored) }
     public override func layout() {
         table.window = window; table.layout = Self.measure(window, mirrored: flow.profile.isLeftHanded)
-        table.fx.unit = CGFloat(table.layout.burger.w / 268); table.fx.layout(window)
+        table.fx.unit = CGFloat(table.layout.burger.w / 268); table.fx.layout(window); cross?.removeFromParent()
         table.parts.forEach { $0.layout() }; hands.layout(); course.layout()
         // whoever asks the camera where something is seen must not hear of the old window
         if isLaid { world.update(0); director.update(0); rig.update(0) }; isLaid = true
@@ -79,7 +81,7 @@ public final class MatchScreen: Screen {
         let k = table.kitchen, at = table.point(.hook)
         guard let f = k.load?.food, f != Chain.above(k), table.kitchen.undo() == nil else { return false }
         say(.kitchen(.wrong(layer: k.layers.count, food: f)))
-        let cross = Sprite.markWrong.node(scale: 1.5 * table.fx.unit, z: 40); cross.position = at; table.fx.front.addChild(cross)
+        let cross = Sprite.markWrong.node(scale: 1.5 * table.fx.unit, z: 40); cross.position = at; table.fx.front.addChild(cross); self.cross = cross
         cross.run(.sequence([.pop(duration: 0.25), .wait(forDuration: 0.5), .fadeOut(withDuration: 0.15), .removeFromParent()]))
         return true
     }
