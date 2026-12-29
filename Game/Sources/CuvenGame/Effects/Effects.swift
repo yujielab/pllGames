@@ -64,6 +64,8 @@ public final class Effects {
     }
     /// The words of this look have done their work: they burst now instead of later.
     public func hush(_ look: Shout) { shouts.hush(look) }
+    /// All small notes fade now.
+    public func hushNotes() { shouts.hushNotes() }
     /// A small remark at the thing it is about, "Not yet". A sentence is broken into two lines if it has to be. nil = it stays as long as it takes to read it.
     public func note(_ text: String, at p: CGPoint, color: SKColor = Palette.foam, hold: Double? = nil) { shouts.note(text, at: p, color: color, hold: hold ?? Self.reading(text), in: self) }
     /// Seconds to find a line and to read it, with the 0.2 in which it fades: 17 letters or 7 Chinese signs a second, as in subtitles for children.

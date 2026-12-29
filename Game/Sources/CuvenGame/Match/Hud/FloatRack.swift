@@ -50,7 +50,11 @@ final class FloatRack {
     func ring(_ i: Int) { let t = table.isCalm ? 0.19 : 0.62; after(t - 0.19) { $0.table.services.feel(.floatFull) }; after(t) { rack in guard rack.floats.indices.contains(i) else { return }; rack.floats[i].cheer(); rack.play("float_full") } }
     /// It has been sent across the bay.
     func empty(_ i: Int) { guard floats.indices.contains(i) else { return }; floats[i].press(false); floats[i].turnRound(); table.fx.burst(.splash, at: floats[i].middle, power: 0.8, inFront: true) }
-    func close() { play("drop_soft", 0.9, rate: 0.7); floats.forEach { $0.rattle() } }
+    /// The last ten seconds: nothing can be thrown any more. The lids fall, and once it stands above them why; whoever knocks on one hears wood and reads it again.
+    func close() { play("drop_soft", 0.9, rate: 0.7); floats.forEach { $0.rattle() }; after(0.2) { $0.tellClosed(over: ($0.floats[0].middle.x + $0.floats[1].middle.x) / 2, for: 1.7) } }
+    func knock(_ i: Int) { guard floats.indices.contains(i) else { return }; floats[i].rattle(); play("drop_soft", 0.5, rate: 1.15); tellClosed(over: (floats[0].middle.x + floats[1].middle.x) / 2, for: 1.2) }
+    private static let closed = Phrase("恶作剧收摊！", "Pranks closed!")
+    private func tellClosed(over x: CGFloat, for seconds: Double) { let f = plan.floats[0]; table.fx.note(table.say(Self.closed), at: CGPoint(x: x, y: f.at.y + 100 * f.unit + 8), hold: seconds) }
     /// The counter has been shaken.
     func shake(_ v: Double) { floats.forEach { $0.push(v) } }
     /// The first wave after the final bell tears them off.

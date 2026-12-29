@@ -34,7 +34,7 @@ public extension Say {
         /// The roller comes home with a plaster on its forehead.
         public static let mean = Phrase("有人欺负我！", "So mean!")
         /// The fish turns round once more, for one tiny slap.
-        public static let more = Phrase("还有一下。", "Oh, and this!")
+        public static let more = Phrase("再补一下！", "Oh, and this!")
         public static let kiss = Phrase("啵！", "Mwah!")
         /// The fish has tucked himself in under the bun.
         public static let fresh = Phrase("今日鲜货", "Catch of the day")
@@ -64,7 +64,7 @@ public extension Say {
     enum Loser {
         public static let shake = Phrase("甩干！", "Shake it off!")
         public static let lines: [String: [Phrase]] = [
-            "cuven": [Phrase("我脚滑，|四只都滑。", "I slipped.|On all four paws."), Phrase("最好的那个，|我自己吃了。", "I ate the best one|myself."), Phrase("这不叫输，|这叫狗刨。", "Not losing.|Dog-paddling.")],
+            "cuven": [Phrase("我脚滑，|四只都滑。", "I slipped.|On all four paws."), Phrase("最好的那个，|我自己吃了。", "The best one?|I ate it."), Phrase("这不叫输，|这叫狗刨。", "Not losing.|Dog-paddling.")],
             "keel": [Phrase("我故意的。", "I meant to do that."), Phrase("裁判呢？|哦，是我。", "Where’s the referee?|Oh. Me."), Phrase("不是我输，|是重力赢了。", "I didn’t lose.|Gravity won.")],
             "granny": [Phrase("输？|我是来游泳的。", "Lost?|I came for the swim."), Phrase("总得让让年轻人。", "I let the young ones win."), Phrase("扶我起来，|再来！", "Help me up, dear.|Again!")],
             "cook": [Phrase("我升职了：|首席潜水员！", "I’ve been promoted:|chief diver!"), Phrase("菜谱湿了，|看不清！", "My recipe got wet!"), Phrase("金鱼是新同事。", "The goldfish is new here.")],
@@ -72,7 +72,7 @@ public extension Say {
         /// The button of the one who has just lost moves the goalposts, as friends do. `mine` and `his` = matches won this evening, after this one.
         public static func again(mine: Int, his: Int) -> Phrase {
             if mine > his { return [Phrase("那局让你的！", "I let you win!"), Phrase("手滑了！再来！", "My hand slipped!"), Phrase("都怪海鸥！", "Blame the gull!")][(mine + his) % 3] }
-            if mine == his { return Phrase("决胜局！", "The decider!") }
+            if mine == his { return Phrase("决胜局！", "Tiebreaker!") }
             if his <= 4 { return [Phrase("三局两胜！", "Best of three!"), Phrase("五局三胜！", "Best of five!"), Phrase("七局四胜！", "Best of seven!"), Phrase("九局五胜！", "Best of nine!")][max(0, his - 1)] }
             return [Phrase("不算，重来！", "Doesn’t count!"), Phrase("刚才是热身！", "Just a warm-up!"), Phrase("百局定输赢！", "Best of 100!")][(his - 5) % 3]
         }
@@ -83,9 +83,9 @@ public extension Say {
     enum Story {
         public static let flooded = [Phrase("朋友的店改成水族馆了", "Your friend runs an aquarium now"), Phrase("朋友改卖海鲜了", "Your friend sells seafood now")]
         public static let sunk = [Phrase("好消息：地不用拖了", "Good news: the floor is clean"), Phrase("今日特价：海水", "Today’s special: seawater")]
-        public static let ahead = [Phrase("时间到，浪还是最爱你家", "Time’s up. The wave likes yours best"), Phrase("浪吃撑了，在朋友家睡着了", "The wave is stuffed and naps next door"),
+        public static let ahead = [Phrase("时间到，浪最爱你的汉堡", "Time’s up. The wave likes yours best"), Phrase("浪吃撑了，在朋友家睡着了", "The wave is full. Napping next door"),
                                    Phrase("收工！你家地板还是干的", "Time’s up. Your floor is still dry"), Phrase("朋友正在拧围裙", "Your friend is wringing out the apron")]
-        public static let behind = [Phrase("时间到，水也到了", "Time’s up. So is the water"), Phrase("鞋里进水了，还有一条鱼", "Water in the shoes. And a fish"),
+        public static let behind = [Phrase("时间到，水也到了", "Time’s up. So is the water"), Phrase("鞋里进水了，还有一条鱼", "Wet shoes. And a fish in one"),
                                     Phrase("招牌还在，菜单漂走了", "The sign is still up. The menu floated off"), Phrase("浪把明天的位子也订了", "The wave has booked a table for tomorrow")]
         public static let close = [Phrase("就差一口！", "One bite short!"), Phrase("就差一片酸黄瓜！", "One pickle short!"), Phrase("再多一滴酱就赢了！", "One drop of sauce short!")]
         public static let draw = [Phrase("平手，海鸥赢了", "A draw. The gull wins")]

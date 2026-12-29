@@ -6,7 +6,7 @@ import { giggleHand, cupHand } from './hands2.mjs';
 import { trayHand } from './hands3.mjs';
 import { burger } from './food_burger.mjs';
 import { grip, nose as noseHand, whistle, hang } from '../../lib/hands.mjs';
-import { you } from '../cuven/you.mjs';
+import { you, wristOf } from '../cuven/you.mjs';
 import { spatula, spatulaToss, patty, drop, juice, sea, handBell, CORAL } from './tools.mjs';
 export const U = .66, HS = .5, HD = .53;   // ink weight, head scale, hand scale
 const STRIPE = '#17355E', TEE = { fill: '#FFFDF6', shade: '#8C97C8', shadeOp: .7 }, FOLD = '#C9955C';
@@ -50,7 +50,9 @@ const feather = (x, y, rot, s = .5) => at(x, y, rot, s, bold(1 / s * U, () => ne
 // wind from the right with flecks of foam in it
 const gust = () => bold(U, () => [[[222, -300], [150, -330], [40, -352]], [[232, -232], [196, -240], [156, -234]], [[240, -84], [196, -92], [150, -84]], [[-128, -44], [-176, -40], [-236, -50]], [[-206, -196], [-226, -196], [-252, -202]]].map(p => line(p, 6, { color: '#DFF6F4', taper: [.05, .6], peak: .2 })).join('')) +
   [[196, -282, 9], [212, -272, 6], [150, -196, 8], [163, -188, 5], [206, -150, 10], [222, -141, 6], [-180, -254, 8], [-194, -247, 5], [-206, -120, 9], [-222, -112, 6]].map(([x, y, r]) => `<circle cx="${x + 1}" cy="${y + 3}" r="${r}" fill="#86CFE0"/><circle cx="${x}" cy="${y}" r="${r}" fill="#FFFDF6"/>`).join('');
-const HANDS = { pump, open: openHand, giggle: giggleHand, cup: cupHand, sill: sillHand, tray, nose: shared(noseHand, {}), whistle: shared(whistle, {}) };
+// a raised fist: three fingers rolled in, the thumb across them (the hand that holds the spatula, without the spatula)
+const clench = () => new Fig({ contour: 0 }).sub(grip('', { handle: null, tilt: 6, k: LW.k / .94, light: LW.light }), { s: .94 });
+const HANDS = { pump, clench, open: openHand, giggle: giggleHand, cup: cupHand, sill: sillHand, tray, nose: shared(noseHand, {}), whistle: shared(whistle, {}) };
 
 // p: see POSES. Drawn back to front: far arm (screen right), body, near arm, head, hands, water
 // mirror: the same person turned round, she looks to the left and the light stays where it is
@@ -73,7 +75,7 @@ function paint(p) {
     if (p.farHand?.front) hand(F, p.farHand, ef);
     if (p.more) p.more(F);
     for (const [x, flip, s, y] of p.ledge || []) put(T, U, sillHand, { x, y: y ?? -4, s: s || .56, flip });
-    if (p.point) { const q = p.point, a = you({ turn: q.turn }).wrist, e = [q.x + a[0] * q.s, q.y + a[1] * q.s]; if (q.arm) { arm(F, [...q.arm, e]); } put(T, U, shared(you, { wag: q.wag || 0, turn: q.turn }), q); }
+    if (p.point) { const q = p.point, o = { wag: q.wag, turn: q.turn }; arm(F, [...q.arm, ...wristOf([q.x, q.y], q.s, q.flip, o)]); put(T, U, shared(you, o), q); }
     if (p.hang) for (const h of p.hang) { const e = arm(T, h.arm, { cut: h.cut ?? .3 }); put(T, U, shared(hang, { sway: h.sway || 0 }), { x: e.x, y: e.y, rot: e.rot - 180, s: h.s || .48, flip: h.flip || 1 }); }
     const lx = bold(U, () => (p.fx ? p.fx() : ''));
     return `<g>${p.hang ? T : ''}<clipPath id="${id}"><path d="M-600-900H600V0H-600Z"/></clipPath><g clip-path="url(#${id})">${F}${lx}${p.water !== undefined ? sea(330, { seed: 2, sway: p.water }) : ''}${p.hang ? '' : T}</g></g>`;
@@ -112,15 +114,15 @@ export const POSES = {
   giggle_1: { body: { y: -4, sy: 1.02 }, farArm: [[42, -98], [92, -80], [94, -38], [46, -40]], farFront: 1, farHand: { kind: 'pump', turn: -8, s: .5 }, nearArm: [[-44, -98], [-96, -74], [-90, -104], [-46, -121]], nearFront: 1, nearHand: { kind: 'giggle', turn: -6, s: .47 },
     head: { mood: 'peek', x: -4, y: 0, rot: 3, x2: { swing: 4, fly: 6 } }, fx: () => swish([[[-104, -210], [-112, -220], [-116, -234]], [[-114, -190], [-126, -196], [-134, -206]]]) },
   // out loud: slaps the sill, points at you
-  gloat_0: { body: { x: -8, y: -2, rot: -4 }, nearArm: [[-52, -96], [-96, -108], [-128, -88], [-112, -52]], ledge: [[-118, -1, .6]], point: { x: 112, y: -52, s: .66, turn: -34, arm: [[36, -96], [84, -98], [124, -118]] },
+  gloat_0: { body: { x: -8, y: -2, rot: -4 }, nearArm: [[-52, -96], [-96, -108], [-128, -88], [-112, -52]], ledge: [[-118, -1, .6]], point: { x: 184, y: -82, s: .64, flip: -1, turn: -22, wag: -.3, arm: [[36, -96], [80, -96]] },
     head: { mood: 'laugh2', x: -24, y: -4, rot: -10, s: .54, x2: { jaw: 32, look: [.22, .26], drop: 6, tilt: 0, swing: 10, fly: 10, hat: [28, -344, 14], lock: 6 } }, fx: () => swish([[[-158, -36], [-168, -44], [-172, -58]], [[-162, -12], [-174, -14], [-184, -20]]]) },
-  gloat_1: { body: { x: -6, y: 5, rot: -1, sy: .97 }, nearArm: [[-50, -90], [-96, -114], [-130, -104], [-114, -76]], ledge: [[-120, -1, .6, -22]], point: { x: 104, y: -46, s: .66, turn: -34, wag: 1, arm: [[38, -90], [84, -90], [118, -110]] },
-    head: { mood: 'laugh', x: -20, y: 8, rot: -4, s: .54, x2: { jaw: 30, swing: -6, hat: [28, -334, 9], lock: -6 } }, fx: () => swish([[[72, -22], [66, -30], [64, -42]], [[150, -22], [158, -28], [162, -38]], [[-168, -26], [-176, -18], [-180, -6]], [[-74, -20], [-70, -12], [-70, -2]]]) + tearDrop(-122, -236, .5, -30) + tearDrop(108, -262, .44, 30) },
-  soaked_0: { body: { y: -6 }, farArm: [[42, -98], [100, -88], [126, -110], [122, -146]], farHand: { kind: 'pump', turn: 8 }, nearArm: [[-44, -98], [-104, -86], [-134, -108], [-122, -150]], nearHand: { hold: spatula, flip: -1, turn: -8 }, water: 0,
+  gloat_1: { body: { x: -6, y: 5, rot: -1, sy: .97 }, nearArm: [[-50, -90], [-96, -114], [-130, -104], [-114, -76]], ledge: [[-120, -1, .6, -22]], point: { x: 184, y: -76, s: .64, flip: -1, turn: -16, wag: .8, arm: [[38, -90], [80, -92]] },
+    head: { mood: 'laugh', x: -20, y: 8, rot: -4, s: .54, x2: { jaw: 30, swing: -6, hat: [28, -334, 9], lock: -6 } }, fx: () => swish([[[144, -74], [148, -62], [158, -52]], [[198, -118], [209, -112], [216, -100]], [[-168, -26], [-176, -18], [-180, -6]], [[-74, -20], [-70, -12], [-70, -2]]]) + tearDrop(-122, -236, .5, -30) + tearDrop(108, -262, .44, 30) },
+  soaked_0: { body: { y: -6 }, farArm: [[42, -98], [100, -88], [126, -110], [122, -146]], farHand: { kind: 'clench', turn: 8 }, nearArm: [[-44, -98], [-104, -86], [-134, -108], [-122, -150]], nearHand: { hold: spatula, flip: -1, turn: -8 }, water: 0,
     head: { mood: 'angry', x: 0, y: -22, rot: 4, x2: { water: .8, wet: 1, droop: 1, drop: 6, tideTilt: 6, fish: { x: 4, rot: -12, s: 1.05 } } }, fx: () => swish([[[-160, -216], [-168, -234], [-166, -254]], [[-174, -210], [-184, -232], [-182, -258]]]) + drops([[-98, -150, 0, .5], [150, -200, 30, .55], [96, -196, 14, .4], [-166, -168, -30, .45]]) },
-  soaked_1: { body: { y: 2 }, farArm: [[42, -92], [102, -78], [136, -100], [134, -132]], farHand: { kind: 'pump', turn: 14 }, nearArm: [[-44, -92], [-106, -84], [-142, -110], [-138, -154]], nearHand: { hold: spatula, flip: -1, turn: -14 }, water: 1,
+  soaked_1: { body: { y: 2 }, farArm: [[42, -92], [102, -78], [136, -100], [134, -132]], farHand: { kind: 'clench', turn: 14 }, nearArm: [[-44, -92], [-106, -84], [-142, -110], [-138, -154]], nearHand: { hold: spatula, flip: -1, turn: -14 }, water: 1,
     head: { mood: 'angry', x: 4, y: -14, rot: -3, x2: { jaw: 14, water: .8, wet: 1, droop: 1, drop: 8, tideTilt: -7, swing: 8, fish: { x: -6, y: -6, rot: 14, s: 1.05, bend: 5 } } }, fx: () => swish([[[-184, -212], [-196, -228], [-198, -248]], [[-196, -202], [-212, -220], [-216, -244]]]) + drops([[-90, -168, -10, .4], [164, -178, 40, .5], [108, -214, 10, .5], [-172, -140, -40, .5]]) },
-  cheer_0: { body: { y: 10, sy: .93 }, farFront: 1, farArm: [[42, -86], [108, -66], [146, -90], [140, -124]], farHand: { kind: 'pump', turn: 6, front: 1 }, nearArm: [[-44, -86], [-112, -66], [-152, -92], [-148, -126]], nearFront: 1, nearHand: { hold: spatula, flip: -1, turn: -10 },
+  cheer_0: { body: { y: 10, sy: .93 }, farFront: 1, farArm: [[42, -86], [108, -66], [146, -90], [140, -124]], farHand: { kind: 'clench', turn: 6, front: 1 }, nearArm: [[-44, -86], [-112, -66], [-152, -92], [-148, -126]], nearFront: 1, nearHand: { hold: spatula, flip: -1, turn: -10 },
     head: { mood: 'happy', x: -2, y: 16, rot: 4, sy: .97, x2: { swing: 0, fly: -4 } }, fx: () => '' },
   cheer_1: { body: { y: -20, sy: 1.06 }, farFront: 1, farArm: [[42, -116], [104, -114], [146, -150], [150, -196]], farHand: { kind: 'open', flip: -1, turn: 4, front: 1 }, nearArm: [[-44, -116], [-108, -114], [-150, -150], [-152, -200]], nearFront: 1, nearHand: { hold: spatula, flip: -1, turn: -4 },
     head: { mood: 'cheer', x: 0, y: -34, rot: -5, x2: { swing: 0, fly: 26, hat: [30, -388, 20], lock: 14 } }, fx: () => swish([[[-186, -238], [-194, -256], [-192, -276]], [[196, -226], [206, -244], [206, -264]]]) },
@@ -142,9 +144,9 @@ export const POSES = {
 POSES.start = { body: { y: -16, sy: 1.05 }, farArm: [[42, -112], [104, -104], [146, -136], [148, -180]], farHand: { kind: 'open', flip: -1, turn: 10 }, nearArm: [[-44, -112], [-102, -106], [-142, -136], [-144, -178]], nearHand: { kind: 'open', flip: 1, turn: -10 },
   head: { mood: 'panic', x: 2, y: -26, rot: 4, x2: { swing: 0, fly: 28, hat: [34, -404, 22], lock: 22, drop: -12, tilt: -10 } }, fx: () => swish([[[-206, -222], [-216, -238], [-220, -258]], [[210, -224], [220, -240], [224, -260]], [[-176, -288], [-184, -306], [-184, -324]], [[182, -290], [190, -308], [190, -326]]]) };
 // a small fist, but a very angry one
-POSES.fist_0 = { body: { x: -4, y: -2, rot: -2 }, farArm: [[40, -96], [100, -98], [142, -126], [138, -168]], farHand: { kind: 'pump', turn: 2, front: 1, s: .56 }, nearArm: [[-50, -92], [-96, -106], [-128, -86], [-112, -50]], ledge: [[-116, -1, .58]],
+POSES.fist_0 = { body: { x: -4, y: -2, rot: -2 }, farArm: [[40, -96], [100, -98], [142, -126], [138, -168]], farHand: { kind: 'clench', turn: 2, front: 1, s: .56 }, nearArm: [[-50, -92], [-96, -106], [-128, -86], [-112, -50]], ledge: [[-116, -1, .58]],
   head: { mood: 'angry', x: -10, y: 2, rot: 5, x2: { swing: 6, fly: 6, hat: [22, -336, 8], lock: 8 } }, fx: () => swish([[[186, -204], [196, -220], [196, -240]], [[200, -184], [214, -198], [218, -216]], [[112, -254], [106, -268], [108, -284]]]) };
-POSES.fist_1 = { body: { x: -2, y: 5, rot: 1, sy: .97 }, farArm: [[42, -90], [104, -80], [146, -98], [142, -138]], farHand: { kind: 'pump', turn: 20, front: 1, s: .56 }, nearArm: [[-48, -88], [-96, -100], [-128, -82], [-112, -50]], ledge: [[-116, -1, .58]],
+POSES.fist_1 = { body: { x: -2, y: 5, rot: 1, sy: .97 }, farArm: [[42, -90], [104, -80], [146, -98], [142, -138]], farHand: { kind: 'clench', turn: 20, front: 1, s: .56 }, nearArm: [[-48, -88], [-96, -100], [-128, -82], [-112, -50]], ledge: [[-116, -1, .58]],
   head: { mood: 'angry', x: -4, y: 13, rot: 9, x2: { jaw: 16, swing: -6, fly: -4, hat: [22, -330, 6], lock: -6 } }, fx: () => swish([[[178, -152], [188, -168], [188, -188]], [[196, -134], [208, -148], [210, -166]]]) };
 // the first frame of the toss with the eyes shut
 POSES.blink = { ...POSES.cook_0, head: { ...POSES.cook_0.head, x2: { ...POSES.cook_0.head.x2, shut: 'blink' } } };

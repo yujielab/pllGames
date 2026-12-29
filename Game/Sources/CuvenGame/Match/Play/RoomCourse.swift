@@ -14,6 +14,8 @@ final class RoomCourse: Course {
         case silent
         /// It has been announced, in ten seconds it is here.
         case near
+        /// It is here, and waits until nothing of mine is on its way to the burger that has to make room.
+        case called
         /// On my board, whoever has won it.
         case cooking
         case over
@@ -21,6 +23,10 @@ final class RoomCourse: Course {
     private var gold: (order: Order, state: Gold)?
     /// Place of the order that has made room for the golden one. The burger I had begun waits in `Kitchen.parked` with everything on it.
     private var aside: Int?
+    /// Two orders change places only while the hands are free: how long that has waited already, nil = nothing is to be exchanged. And for how long the new burger still takes nothing.
+    private var due: Double?, settling = 0.0
+    /// The longest wait for busy hands, and the seconds after an exchange in which crates, bottles and burger only shake: what was meant for the old burger does not land on the new one.
+    private static let patience = 4.0, settles = 0.7
     private var count = 4, second = 11, hasTurned = false, hasMusic = false, isTuned = false, leader: Side?
     /// What the room has reported and nobody has been told yet; after a break the parcels leave one after the other.
     private var news: [RoomClient.Event] = [], rest = 0.0
@@ -86,7 +92,7 @@ final class RoomCourse: Course {
         rest -= dt; while rest <= 0, !news.isEmpty, result == nil { hear(news.removeFirst()) }
         guard result == nil, let g = client.room?.g else { return }
         if isRunning { coach.watch(table.kitchen, dt) }
-        watchLines(); callGold(g); readRoom(g); startFlight(); guide()
+        watchLines(); callGold(g); exchange(dt); readRoom(g); startFlight(); guide()
         sinceFace += dt; client.pose(act: sinceFace < Table.tease ? Act.teases.rawValue : act.rawValue, layers: table.kitchen.layers.count, patties: table.kitchen.spots.count { $0 != nil })
         if table.clock >= length { settle(dt) }
         if news.isEmpty, let r = g.res, r.why != .time || sinceBell >= Self.breath { finish(r) }
@@ -148,27 +154,46 @@ final class RoomCourse: Course {
         guard let p = aside, let o = table.kitchen.parked?.order, table.kitchen.unpark() else { aside = nil; return next() }
         aside = nil; place = p; table.next = coming; match.say(.order(o, golden: false)); match.flush()
     }
-    /// The golden order lies on both boards at once: what I have begun is set aside with everything on it.
+    /// The golden order is announced on both boards at once.
     private func callGold(_ g: Wire.Game) {
         guard isRunning, let call = gold, call.state == .silent || call.state == .near else { return }
         if call.state == .silent, now >= g.gold.at - rules.golden.notice, now < g.gold.at { gold?.state = .near; match.say(.goldenSoon) }
         guard now >= g.gold.at else { return }
         guard g.gold.w < 0 else { gold?.state = .over; return }
-        gold?.state = .cooking; his.isGold = true; table.rivalOrder = call.order; table.golden = (call.order, true)
-        match.say(.goldenCalls(call.order)); aside = place; place = Referee.golden; table.kitchen.park(); match.flush()
-        table.next = coming; table.kitchen.begin(call.order); match.say(.order(call.order, golden: true))
+        gold?.state = .called; due = 0; his.isGold = true; table.rivalOrder = call.order; match.say(.goldenCalls(call.order))
+    }
+    /// It lies on my board: what I have begun is set aside with everything on it.
+    private func bringGold(_ o: Order) {
+        gold?.state = .cooking; table.golden = (o, true)
+        if table.kitchen.order != nil { aside = place; table.kitchen.park(); match.flush() }
+        place = Referee.golden; table.next = coming; table.kitchen.begin(o); match.say(.order(o, golden: true))
+    }
+    /// The moment for the exchange: no finger is at work, nothing hangs on hook or bottle, and no finished burger waits for its bell.
+    private func exchange(_ dt: Double) {
+        settling -= dt
+        guard let waited = due, isRunning else { return }
+        let k = table.kitchen, isGold = gold?.state == .called, isFree = match.hands.isFree && k.load == nil && k.waiting == nil && !k.isComplete
+        guard isFree || waited > (isGold ? Self.patience : 1) else { due = waited + dt; return }
+        due = nil; settling = Self.settles
+        if isGold, let g = gold { bringGold(g.order) } else { takeUp() }
+    }
+    /// While two burgers change places, and a moment after it, a finger on crates, bottles, burger or bell makes them shake and nothing else. Only a finished burger may be rung at once.
+    func allows(_ p: Place) -> Bool {
+        guard settling > 0 || due != nil && table.kitchen.order == nil else { return true }
+        return switch p { case .crate, .burgerTop: false; case .bell: table.kitchen.isComplete; default: true }
     }
     private func winGold(_ s: Side) {
-        guard table.golden != nil || gold?.state == .over else { return }
+        guard table.golden != nil || gold?.state == .over || gold?.state == .called else { return }
+        if gold?.state == .called { gold?.state = .over; due = nil; if table.kitchen.order == nil { next() } }                  // gone before it lay on my board
         table.golden = nil; match.say(.goldenWon(s))
     }
     func kitchen(_ e: Kitchen.Event) { hints?.hears(e) }
     func served(_ s: Kitchen.Served) {
-        hints?.knows(.bell); coach.served(s)
+        hints?.knows(.bell); hints?.served(); coach.served(s)
         client.serve(order: place, quality: s.quality)
         if place == Referee.golden { gold?.state = .over; table.golden = nil }
         if client.state != .online { table.parcels += 1; match.say(.parked) }
-        takeUp()
+        if gold?.state != .called, aside == nil { next() } else { due = due ?? 0 }                       // the hand is still on the bell
     }
 
     /// Whoever swims with two ducks or more is shown the crate he needs next, and a beginner whatever he does not find by himself.

@@ -30,7 +30,7 @@ extension RoomScreen {
         switch way {
         case .retry, .here: if preview != nil { preview = .sample("opening", me: state.me.chef) } else { flow.knockAgain() }
         case .own: flow.openRoom()
-        case .computer: flow.warmUp()
+        case .computer, .practice: flow.warmUp()
         case .settings: flow.openSettings()
         case .update: flow.openStore()
         }
@@ -39,9 +39,9 @@ extension RoomScreen {
     /// A tap on my own cook makes a face at my friend, a flick to the side brings the next cook. A tap on my friend's cook is a finger in his cheek. The burger hops, the gull complains.
     func feel(_ f: Finger) {
         let isMine = f.start.x < plan.middle, isBurger = abs(f.start.x - plan.middle) < 150 * plan.unit && f.start.y < window.height / 2 - 60 * plan.unit
-        let isNabs = drop.goal == 0 && !thief.hasIt && CGRect(x: -62, y: 0, width: 124, height: 235).contains(nabs.node.convert(f.start, from: self))
+        let isNabs = drop.goal == 0 && !thief.hasIt && CGRect(x: -95, y: -35, width: 190, height: 150).contains(nabs.node.convert(f.start, from: self))
         if f.phase == .down {
-            wake(); services.feel(.tap); if glass.isWet { glass.wipe(); return sound("ui_page", 0.5, 1.3) }; 
+            wake(); services.feel(.tap); if glass.isWet { glass.wipe(); return sound("ui_page", 0.5, 1.3) }
             if isNabs { nabs.squeeze(0.8); sound("gull_call_\(Int.random(in: 0 ... 1))", 0.7, .random(in: 1 ... 1.15)); fx.burst(.feathers, at: f.point, power: 0.6) }
             else if isBurger, drop.goal == 0 { hopBurger(byMe: true) }
             else if isMine { mine.pat() } else if teasing.pokes() { tease(Teasing.poke) }

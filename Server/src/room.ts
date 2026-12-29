@@ -365,7 +365,8 @@ export class Room extends DurableObject<Env> {
     }
     if (s.e.offer) d.push({ at: s.e.offer.until + T.slow, hard: false, run: () => { this.crown(-1); this.tellRoom(); } }); // the heartbeat of the phones is exact enough
     if (!this.isHere(0) && !this.isHere(1)) d.push({ at: s.left + T.idle, hard: true, run: () => this.close() });
-    else for (const x of SEATS) if (s.gone[x] !== null && s.seats.some((p) => p?.rdy)) d.push({ at: s.gone[x] + T.blink, hard: false, run: () => { for (const p of s.seats) if (p) p.rdy = false; this.tellRoom(); } });
+    // Only whoever is away loses his "ready". The one who is still there keeps it, and his friend finds it when he comes back.
+    for (const x of SEATS) if (s.gone[x] !== null && s.seats[x]?.rdy) d.push({ at: s.gone[x] + T.blink, hard: false, run: () => { s.seats[x]!.rdy = false; this.tellRoom(); } });
     return d;
   }
   /** Works off everything that is due, the oldest first. */

@@ -1,4 +1,4 @@
-// Paper that talks: speech balloon with a loose tail, the yellow note for newcomers, the dots of a page row. Used by the menus.
+// Paper that talks: speech balloon with a loose tail, the dots of a page row. Used by the menus.
 import { C, cel, Fig, INK, soft, line, shine, ellipse, rrect, dab, clip, at } from '../../lib/toon.mjs';
 const PAPER = '#FFFDF6', f = v => +v.toFixed(2);
 
@@ -17,16 +17,6 @@ export function tail(up = false) {
   const t = up ? 5.5 : 10, ink = `M-45,${t}C-36,${t} -30,${t + 3} -30,${t + 10}C-30,31 -42,45 -63,53C-67,55 -65,60 -60,60C-33,61 4,52 20,31C28,19 30,${t + 1} 44,${t}V0H-45Z`;
   const paper = `M-44,-6V0C-33,0 -24,2 -23,12C-22,27 -34,43 -53,54C-28,53 0,43 13,25C20,14 23,0 39,0V-6Z`;
   return (up ? '<g transform="scale(1 -1)">' : '<g>') + `<path d="${ink}" fill="${INK}"/><path d="${paper}" fill="${PAPER}"/></g>`;
-}
-/** Yellow note on a brass nail, 216 x 96, lower edge torn, corner curled, a painted arrow that points up at what hangs above it. (0, 0) = the nail; free for words: x -96 ... 50, y 14 ... 70. */
-export function note() {
-  const x = 108, d = C([[-x, -16, 'c'], [-40, -19], [40, -16], [x - 2, -20, 'c'], [x + 1, 26], [x - 3, 60, 'c'], [x - 24, 81, 'c'], [60, 78], [38, 83, 's'], [16, 77], [-8, 82, 's'], [-34, 77], [-60, 83, 's'], [-84, 78], [-x + 3, 80, 'c'], [-x - 2, 34]]);
-  const curl = C([[x - 24, 81, 'c'], [x - 22, 68], [x - 25, 57, 'c'], [x - 13, 61], [x - 3, 60, 'c']]);
-  const brush = p => line(p, 9.5, { color: '#D8402E', taper: [0, .7] }), arrow = brush([[75, -3], [77, 22], [71, 46], [54, 62]]) + brush([[75, -4], [66, 7], [55, 19]]) + brush([[75, -4], [84, 5], [94, 15]]);
-  return soft(`<path d="${d}" transform="translate(6 11)" fill="#17355E" opacity=".34"/>`, 6) + new Fig({ contour: 3.8, dx: 1.8, dy: 3 })
-    .part(d, { fill: '#FFD34F', shade: '#D98B1F', glow: '#FFF0A8', shadeOp: .5, sx: 7, sy: 9, lx: 6, ly: 6, blur: 8, w: 4.8, detail: `<path d="M-${x} 2H${x}" stroke="#F0B32E" stroke-width="3" opacity=".6"/>` })
-    .part(curl, { fill: '#FFF0A8', shade: '#D98B1F', sx: 3, sy: 4, blur: 3, w: 4, contour: 1 }) + arrow +
-    `<ellipse cx="3" cy="5" rx="12" ry="10" fill="${INK}" opacity=".3"/>` + cel(ellipse(0, 0, 12), { fill: '#FFC93C', shade: '#C26A17', glow: '#FFF2B0', sx: 3, sy: 4, blur: 2, w: 4 }) + shine(-3.6, -4, 3.6, 2.6);
 }
 /** One stroke of the brush below a small word, 200 wide, stretchable. */
 export const underline = () => line([[-100, .6], [-52, -1.4], [8, 1.2], [64, -.6], [100, .8]], 4.6, { color: '#17355E', taper: [.45, .2], peak: .3 });

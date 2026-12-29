@@ -21,3 +21,15 @@ export function door() {
   const bars = [bar(-2), bar(84)].map(b => back(b, 6, 1, 2.6) + P(b, '#E9D3A8') + clip(b, line([[-60, -2], [60, 2]], 4, { color: '#FFF2D2' })) + edge(b, 5)).join('');
   return g.def + back(d) + P(d, planks[0]) + clip(d, o) + edge(d, 6.5) + bars + back(rim, 5, 1, 2.4) + P(rim, '#E2B04A') + edge(rim, 5) + P(hole, g.fill) + clip(hole, line([[-18, -48], [4, -70]], 8, { color: '#FFFFFF', taper: [.2, .2], opacity: .8 })) + edge(hole, 5) + `<circle cx="42" cy="34" r="8.5" fill="#E2B04A" stroke="${INK}" stroke-width="4.5"/>` + shine(39, 31, 2.6, 2.6, 0, .9);
 }
+
+// bits of the house that fly off when it breaks: a plank of its wall, a piece of the frame with a nail in it, a slate of the roof; 0, 0 = the middle
+export function splinter(i) {
+  const [d, mid, light, dark] = [
+    [C([[-62, -13, 'c'], [48, -15, 'c'], [66, -9, 'c'], [52, -3, 'c'], [64, 5, 'c'], [46, 14, 'c'], [-48, 14, 'c'], [-66, 8, 'c'], [-52, 2, 'c'], [-70, -5, 'c']]), '#79BFB4', '#C5EEE2', '#4E938F'],
+    [C([[-42, -10, 'c'], [36, -12, 'c'], [50, -4, 'c'], [38, 1, 'c'], [48, 10, 'c'], [-36, 12, 'c'], [-50, 4, 'c'], [-38, -2, 'c']]), '#E0B071', '#FBE3B4', '#A9713F'],
+    [C([[-30, -20, 'c'], [26, -23, 'c'], [30, 14, 'c'], [10, 23, 'c'], [-4, 17, 'c'], [-26, 21, 'c']]), '#55688C', '#8FA3C4', '#36456A'],
+  ][i];
+  const grain = [0, 1, 2].map(k => line([[-46 + 22 * k, -6 + 7 * hash(k + 3 * i)], [-14 + 24 * k, -5 + 8 * hash(k + 5 * i)]], 3.2, { color: k % 2 ? light : dark, taper: [.3, .3], opacity: .85 })).join('');
+  const nail = i === 1 ? line([[22, -4], [27, -30]], 5.5, { color: INK }) + line([[22, -4], [26.4, -27]], 2, { color: '#B9C4D6' }) + `<ellipse cx="27.4" cy="-31" rx="6.4" ry="3" transform="rotate(12 27.4 -31)" fill="#B9C4D6" stroke="${INK}" stroke-width="3"/>` : '';
+  return back(d, 7, 1.6, 3) + P(d, mid) + clip(d, line([[-70, -11], [66, -13]], 6, { color: light, taper: [.6, .6], opacity: .8 }) + grain) + edge(d, 5.5) + nail;
+}

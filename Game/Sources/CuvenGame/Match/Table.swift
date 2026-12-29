@@ -120,6 +120,8 @@ public final class Table {
     public var clock = -4.0
     /// Seconds until the final bell.
     public var left = 180.0
+    /// The last bell has rung or a shop is under water: nobody shows anybody what to touch any more.
+    public internal(set) var isOver = false
     /// -1...1 seen from me: 1 = the rival's shop is under water, -1 = mine is. Jumps with every burger; the parts smooth it themselves.
     public var tide = 0.0
     public var serves: (me: Int, rival: Int) = (0, 0)

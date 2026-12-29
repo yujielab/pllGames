@@ -19,13 +19,3 @@ export function crown(mood) {
   const F = MOODS[mood], [lx, ly] = [2, -100 + (HIGH[mood] || 0)], [a, b] = spin([lx * HEAD.s, ly * HEAD.s], HEAD.rot, [0, 0]), p = spin([HEAD.x + a, HEAD.y + b], F.tilt || 0, N);
   return [Math.round(1536 - p[0]), Math.round(p[1]), -(HEAD.rot + (F.tilt || 0)), Math.round(228 * HEAD.s)];
 }
-// middle between the eyes, for the two that blink in the dark
-export const EYES = (() => { const [a, b] = spin([-40 * HEAD.s, -22 * HEAD.s], HEAD.rot, [0, 0]); return [Math.round(1536 - HEAD.x - a), Math.round(HEAD.y + b)]; })();
-// the friend who is not here yet: one flat shape against the evening sun, with a warm rim on the side of the sun (behind him)
-export function shadow() {
-  const id = uid('sh'), box = 'filterUnits="userSpaceOnUse" x="-200" y="-100" width="1500" height="1400" color-interpolation-filters="sRGB"', solid = '<feColorMatrix in="SourceAlpha" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 -1.2" result="a"/>';
-  const rim = `<filter id="${id}r" ${box}>${solid}<feOffset in="a" dx="7.5" dy="4" result="b"/><feMorphology in="b" operator="erode" radius="1.2" result="c"/><feComposite in="a" in2="c" operator="out" result="d"/><feFlood flood-color="#FFB27A"/><feComposite in2="d" operator="in"/></filter>`;
-  const flat = `<filter id="${id}f" ${box}>${solid}<feOffset in="a" dx="7.5" dy="4" result="b"/><feComposite in="a" in2="b" operator="in" result="c"/><feFlood flood-color="#2A1F52"/><feComposite in2="c" operator="in"/></filter>`, thin = `<filter id="${id}t" ${box}>${solid}<feFlood flood-color="#2A1F52"/><feComposite in2="a" operator="in"/></filter>`;
-  const all = () => `<ellipse cx="${NOSE[0] - 398}" cy="${NOSE[1] + 106}" rx="34" ry="22"/>` + body() + head('grin', { noWsk: true });      // the ellipse closes the slit between the tips of the ruff and the shoulder
-  return rim + flat + thin + `<g filter="url(#${id}t)">${head('grin', { only: 'wsk' })}</g><g filter="url(#${id}r)">${all()}</g><g filter="url(#${id}f)">${all()}</g>`;
-}

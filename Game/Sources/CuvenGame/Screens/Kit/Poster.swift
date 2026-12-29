@@ -25,6 +25,16 @@ final class Poster: Button {
     private static let nail = 135.0
     /// Size of the chosen poster and of the others: six percent between them.
     private static let near = 1.04, far = 0.98
+    /// Half the width of the paper, and how far its lower corners hang below the nails.
+    private static let half = 165.0, depth = 704.0
+    /// Half the width when `c` is chosen.
+    func reach(_ c: Chef) -> Double { Self.half * (c == chef ? Self.near : Self.far) }
+    /// How far from this one its neighbour on the right hangs when `c` is chosen: wherever the two lean towards each other, no edge comes to lie on the other.
+    /// The shadow of the chosen one falls to the right and needs room, too.
+    func distance(to next: Poster, chosen c: Chef) -> Double {
+        let lean = (reach(c) * tilt - next.reach(c) * next.tilt) / Self.half
+        return reach(c) + next.reach(c) + max(lean * Self.depth, -lean * 22) + (c == chef ? 21 : c == next.chef ? 10 : 7)
+    }
 
     init(_ c: Chef, tilt: Double, services: any Services, action: @escaping @MainActor () -> Void) {
         chef = c; self.tilt = tilt; self.services = services; swing = Spring(tilt, frequency: 0.82, damping: 0.12); clock = Double(c.rawValue) * 1.7
@@ -67,7 +77,7 @@ final class Poster: Button {
         guard let text else { hang.childNode(withName: name)?.run(.sequence([.group([.fadeOut(withDuration: 0.16), .scale(to: 1.25, duration: 0.16)]), .removeFromParent()])); hang.childNode(withName: name)?.name = nil; return }
         guard hang.childNode(withName: name) == nil else { return }
         let n = SKNode(), side = mine ? -1.0 : 1; n.name = name; n.zPosition = mine ? 5.6 : 5.4; n.position = CGPoint(x: 80 * side, y: -424); n.zRotation = mine ? 0.075 : -0.06
-        let word = Lettering(text, size: 37, color: Palette.hex(mine ? 0xB01824 : 0x1B559A), face: .hand, maxWidth: 124); word.node.zPosition = 0.1
+        let word = Lettering(text, size: 37, color: Palette.hex(mine ? 0xB01824 : 0x1B559A), face: .hand, maxWidth: mine ? 124 : 130); word.node.zPosition = 0.1
         n.addChild((mine ? Sprite.posterMine : .posterHis).node(scale: 0.9)); n.addChild(word.node); hang.addChild(n)
         if calm { n.alpha = 0; n.run(.fadeIn(withDuration: 0.25)); return }
         n.setScale(2.1); n.alpha = 0; n.run(.group([.fadeIn(withDuration: 0.07), .sequence([SKAction.scale(to: 0.9, duration: 0.12).eased(Ease.into), .on { [weak self] _ in self?.swing.velocity += 0.2 * side; self?.stretch.velocity += 0.5 }, SKAction.scale(to: 1, duration: 0.22) { Ease.back($0, 3) }])]))

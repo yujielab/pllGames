@@ -3,7 +3,8 @@ import SpriteKit
 
 /// One arrow board of the signpost. It hangs on its two nails: a finger presses it flat against the post and makes it swing, the wind moves it a little.
 final class ArrowSign: Button {
-    struct Look { let board: Sprite, down: Sprite, nail: CGPoint, area: CGRect, tilt: Double, size: CGFloat, room: CGFloat, text: SKColor, rim: SKColor, shift: CGFloat }
+    /// `drop` = how far the word stands below the middle, for a board whose nails are close to it.
+    struct Look { let board: Sprite, down: Sprite, nail: CGPoint, area: CGRect, tilt: Double, size: CGFloat, room: CGFloat, text: SKColor, rim: SKColor, shift: CGFloat; var drop: CGFloat = 0 }
     /// Size of the whole board; it is multiplied with the little pop when it appears.
     var zoom: CGFloat = 1 { didSet { setScale(max(0.001, pop.value) * zoom) } }
     private let hinge = SKNode(), board: SKSpriteNode, word: Lettering, look: Look, seed: Double, services: any Services
@@ -24,6 +25,8 @@ final class ArrowSign: Button {
     }
     required init?(coder aDecoder: NSCoder) { nil }
 
+    /// It hangs there, or is just about to.
+    var isUp: Bool { pop.goal == 1 }
     /// Slaps onto the post or the wall and swings out.
     func appear(push: Double = 5) { pop.goal = 1; if calm { pop.jump(to: 1); setScale(zoom) } else { angle.velocity = seed > 1.5 ? -push : push } }
     /// Is simply there, and swings back from this angle.
@@ -33,7 +36,7 @@ final class ArrowSign: Button {
 
     private func place(_ down: Bool) {
         board.show(down ? look.down : look.board)
-        word.node.position = CGPoint(x: look.shift - look.nail.x + (down ? Self.sink.dx : 0), y: -look.nail.y - 2 + (down ? Self.sink.dy : 0))
+        word.node.position = CGPoint(x: look.shift - look.nail.x + (down ? Self.sink.dx : 0), y: -look.nail.y - 2 - look.drop + (down ? Self.sink.dy : 0))
     }
     /// The whole board goes in at once, the side under the finger a little more; the rest is swinging.
     override func pressed(_ on: Bool) {
@@ -50,7 +53,7 @@ final class ArrowSign: Button {
 }
 
 /// The post on the pier with the three ways into the game. It falls from the sky, sticks in the planks and trembles; the boards slap onto it one after the other.
-/// Newcomers find a yellow note below the lowest board. Units: art units, origin = foot of the post.
+/// Newcomers find a fourth, yellow board at the bottom. Units: art units, origin = foot of the post.
 final class Signpost {
     let node = SKNode()
     let signs: [ArrowSign], note: FirstNote?
@@ -76,12 +79,12 @@ final class Signpost {
         for (b, t) in zip(signs, spoken) { b.label = s.say(t) }
         let post = Sprite.post.node(); pole.addChild(post); node.addChild(pole)
         for (i, p) in [CGPoint(x: -14, y: 484), CGPoint(x: -2, y: 340), CGPoint(x: -14, y: 212)].enumerated() { signs[i].position = p; signs[i].zPosition = CGFloat(3 - i); screen.add(signs[i], to: pole) }
-        if let note { note.position = CGPoint(x: -4, y: 112); note.zPosition = 4; screen.add(note, to: pole); note.hopped = { [weak self] in self?.signs[2].shove(1.6) } }
+        if let note { note.sign.position = CGPoint(x: -4, y: 95); note.sign.zPosition = 4; screen.add(note.sign, to: pole); note.hopped = { [weak self] in self?.signs[2].shove(1.6) } }
         node.isHidden = true
     }
     func enter(after s: Double) { wait = s }
     /// Stands there already; the breaker has just gone over it, and the boards swing out.
-    func stand() { fall = 0; next = signs.count; for (i, s) in signs.enumerated() { s.stand(i % 2 == 0 ? 0.1 : -0.1) }; note?.stand() }
+    func stand() { fall = 0; next = signs.count; for (i, s) in signs.enumerated() { s.stand(i % 2 == 0 ? 0.1 : -0.1) }; note?.sign.stand(-0.12) }
 
     func update(_ dt: Double) {
         clock += dt
@@ -95,9 +98,9 @@ final class Signpost {
         }
         if fall == 0, next < signs.count, clock > 0.16 + 0.1 * Double(next) {
             signs[next].appear(); tremble.velocity += next % 2 == 0 ? 0.5 : -0.5; services.play("land_\(3 - next)", volume: 0.5, rate: 1, pan: 0.4); next += 1
-            if next == signs.count { note?.run(.sequence([.wait(forDuration: 0.35), .call { [weak self] in self?.note?.appear(); self?.services.play("ui_page", volume: 0.5, rate: 1.3, pan: 0.4) }])) }
+            if next == signs.count { note?.sign.run(.sequence([.wait(forDuration: 0.35), .call { [weak self] in self?.note?.sign.appear(push: 4); self?.services.play("ui_page", volume: 0.5, rate: 1.3, pan: 0.4) }])) }
         }
         tremble.step(dt); pole.zRotation = calm ? 0 : tremble.value * 0.35
-        signs.forEach { $0.update(dt) }; note?.update(dt)
+        signs.forEach { $0.update(dt) }; note?.update(dt, calm: calm)
     }
 }

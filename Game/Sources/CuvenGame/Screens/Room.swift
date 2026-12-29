@@ -122,8 +122,7 @@ public final class RoomScreen: Screen {
     public override func layout() {
         plan = RoomPlan(window, isTall: hint.isTall(size: 14 * window.grow, width: 236 * window.grow)); let p = plan!, w = window
         backdrop.layout(w); fx.unit = max(0.45, p.unit); fx.layout(w)
-        let low = -160 * p.grow, high = w.height + 160 * p.grow
-        set("head", p.headline, from: CGPoint(x: p.middle, y: high), scale: p.headlineScale, tilt: 0.02)
+        let low = -160 * p.grow
         set("hint", p.hint, from: CGPoint(x: p.middle, y: low)); hint.fit(width: p.ticketScale * 432, size: 14 * p.grow)
         for (k, b, at, s) in [("share", share!, p.share, p.shareSize), ("warm", warm!, p.warm, p.warmSize), ("ready", ready!, p.ready, p.readySize), ("other", other!, p.ready, p.readySize)] { b.resize(width: s.width, height: s.height); set(k, at, from: CGPoint(x: at.x, y: low)) }
         leave.resize(width: p.leaveSize.width, height: p.leaveSize.height); set("leave", p.leave, from: CGPoint(x: -p.leaveSize.width, y: p.leave.y))
@@ -139,10 +138,12 @@ public final class RoomScreen: Screen {
     /// All hats stay below the headline; Minnow's paper hat stands higher than the others, and toppings on a head stand higher still. The burger goes down with the noses as far as its barrel allows, Nabs the whole way.
     private func placeCooks(_ dt: Double = 1) {
         guard let p = plan else { return }
-        let sink = p.sink(top: max([mine.chef, his.chef].contains(.cook) ? 412 : 370, state.pile.map { 395 + 13 * CGFloat($0.of.count) } ?? 0)); guard sink != noses || mine.sink != sink else { return }
+        let sink = p.sink(top: highest); guard sink != noses || mine.sink != sink else { return }
         noses = abs(sink - noses) < 0.5 ? sink : noses + (sink - noses) * CGFloat(min(1, dt * 8)); mine.sink = noses; his.sink = noses; low = min(noses, 24)
-        let top = Sprite.duelBurger.mark("gull")?.point ?? CGPoint(x: 3, y: 218); nabs.node.position = CGPoint(x: top.x, y: top.y - (noses - low))
+        let top = Sprite.duelBurger.mark("gull")?.point ?? CGPoint(x: 3, y: 218); nabs.node.position = CGPoint(x: top.x, y: top.y - DuelGull.step - (noses - low))
     }
+    /// Highest point of a hat, or of the pile on a head.
+    private var highest: CGFloat { max([mine.chef, his.chef].contains(.cook) ? 412 : 370, state.pile.map { 395 + 13 * CGFloat($0.of.count) } ?? 0) }
     private func placeTicket() {
         let isSmall = !isApart || notice != nil, p = plan!
         set("score", p.corner, from: CGPoint(x: p.corner.x, y: window.height + 120 * p.grow), scale: p.cornerScale, tilt: -0.05)
@@ -169,6 +170,7 @@ public final class RoomScreen: Screen {
 
     func arrange(first: Bool) {
         let two = !isApart, t = first ? 0.25 : 0, isOpen = state.line == .fine || state.line == .lost
+        if let p = plan { let sign = p.sign(top: highest); set("head", sign.at, from: CGPoint(x: p.middle, y: window.height + 160 * p.grow), scale: sign.scale, tilt: 0.02) }
         func show(_ k: String, _ on: Bool, _ after: Double) { props[k]?.show(on, after: on ? after : 0) }
         show("head", true, t); show("leave", !isLeaving, t + 0.1); count(); show("score", isCounting && !isLeaving, t + 0.2); show("ticket", !isCounting && !isLeaving && (notice == nil || state.door == .mineIsOld), t + 0.1); show("card", notice != nil, t + 0.15)
         show("hint", !two && isOpen && notice == nil, t + 0.3); show("share", !two && isOpen && notice == nil, t + 0.25); show("warm", !two && notice == nil, t + 0.35)
@@ -188,11 +190,13 @@ public final class RoomScreen: Screen {
     private func stand() {
         let far = notice == nil ? plan?.apart ?? 300 : plan?.apartClosed ?? 400
         func place(_ isMe: Bool) -> CGFloat {
-            guard let a = arrival else { return isApart ? far : 0 }
-            return a.left <= 0 ? 0 : a.isMine != isMe || !isMe && (invited == nil || his.awaited != nil) ? far : isMe ? far + 150 : 1200
+            guard let a = arrival else { return isApart ? far : Self.pressed }
+            return a.left <= 0 ? Self.pressed : a.isMine != isMe || !isMe && (invited == nil || his.awaited != nil) ? far : isMe ? far + 150 : 1200
         }
         mine.distance = place(true); his.distance = place(false)
     }
+    /// Nose against nose they press each other flat, a little nearer than in the painting.
+    private static let pressed: CGFloat = -26
     /// All words that depend on the state.
     private func speak(atOnce: Bool = false) {
         let s = 13 * plan.grow
@@ -210,15 +214,15 @@ public final class RoomScreen: Screen {
         case .fine: break
         }
         if let n = notice { return n.head }
-        guard let f = state.friend else { return RoomWords.wait }
+        guard let f = state.friend else { return state.door == .hisIsOld ? RoomWords.holdOld : RoomWords.wait }
         return !f.isHere ? RoomWords.hold : state.isStarting ? RoomWords.start : state.me.isReady ? RoomWords.hisTurn : f.isReady ? RoomWords.myTurn : Say.Title.name
     }
     /// The same as a full sentence, for VoiceOver.
     private var sentence: Phrase { notice?.text ?? (state.line == .lost ? RoomWords.lostLong : state.line == .fine && state.friend == nil ? Say.Room.wait : headline) }
     private var friendLine: Phrase {
-        guard let f = state.friend else { return state.door == .hisIsOld ? RoomWords.updating : hasLeft ? RoomWords.gone : RoomWords.empty }
+        guard let f = state.friend else { return state.door == .hisIsOld || state.line == .closed(.updateFriend) ? RoomWords.updating : hasLeft ? RoomWords.gone : RoomWords.empty }
         if arrival?.isMine == false { return RoomWords.coming }
-        return !f.isHere ? f.isElsewhere ? RoomWords.away : RoomWords.offline : f.isReady ? f.chef.name : f.isMean ? RoomWords.mean : f.isLearning ? RoomWords.learning : RoomWords.choosing
+        return !f.isHere ? f.isElsewhere ? RoomWords.away : RoomWords.offline : f.isReady ? f.chef.name : f.isMean ? RoomWords.mean : f.isLearning ? RoomWords.learning : f.isAtResult ? RoomWords.atResult : RoomWords.choosing
     }
 
     // MARK: Changes
@@ -307,7 +311,7 @@ public final class RoomScreen: Screen {
         Textures.shared.prepare(Chef.allCases.flatMap(\.duel.all).map(\.name)) {}
     }
     public override func update(_ dt: Double) {
-        clock += dt; playMusic(dt); teasing.step(dt); alone = isApart && notice == nil ? alone + dt : 0
+        flow.client?.stand(.room); clock += dt; playMusic(dt); teasing.step(dt); alone = isApart && notice == nil ? alone + dt : 0
         let now = newest; if now != state { change(from: state, to: now) }
         let wasApart = isApart; absent = state.friend?.isHere == false ? absent + dt : 0
         if isApart != wasApart { placeTicket(); arrange(first: false); speak() }

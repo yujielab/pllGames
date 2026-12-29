@@ -5,11 +5,11 @@ import SpriteKit
 public final class HelpSheet: Screen {
     static let captions = [
         Phrase("一点就放肉。旗子到星星，翻面。", "Tap for a patty. Flag at the star? Flip it."),
-        Phrase("按住食材，晃到正中间就松手。", "Press a crate, let go over the middle."),
-        Phrase("摇铃喂大浪，潮水冲对面！", "Ring the bell to push the tide their way."),
+        Phrase("按住食材，晃到正中间就松手。", "Hold a crate, let go over the middle."),
+        Phrase("摇铃喂大浪，潮水冲对面！", "Ring! Feed the wave! It floods them!"),
         Phrase("好汉堡攒恶作剧。点它，送过去！", "Cook well, get pranks. Tap to send one."),
         Phrase("轮到你倒霉？赶走、擦掉、抓稳！", "Pranked? Shoo it, wipe it, hold on!"),
-        Phrase("先淹掉对面的店，就赢了！", "Flood the other shop first and you win!"),
+        Phrase("淹掉对面，到点领先也赢！", "Flood them or lead at 0:00 to win!"),
     ]
     private static let more = Phrase("下一页", "Next page"), before = Phrase("上一页", "Previous page"), show = Phrase("带我做一遍", "Show me how")
     /// Size of the letters as a part of the width of a picture, and the longest line as a multiple of the letters: Chinese sentences are short, so they get large letters and break at the comma.
@@ -48,9 +48,16 @@ public final class HelpSheet: Screen {
             return min(wide / 506, tall / (410 + 480 * share * lines), 0.62 * 1.1)
         }
         let six = fit(rows: 2), three = fit(rows: 1); perPage = six > three * 0.8 || six * 480 > 210 ? 6 : 3; page = min(page, pages - 1)
-        let k = perPage == 6 ? six : three, letters = max(13, min(22, 480 * k * share)), rows = CGFloat(perPage / 3)
-        let text = panels.map { $0.layout(k, letters: letters, line: min(500 * k, line * letters)) }.max() ?? 0, cell = CGSize(width: 506 * k + gap, height: 410 * k + letters * 0.45 + text)
-        sheet.layout(width: 3 * cell.width - gap + 2 * edge, height: 34 * g + rows * cell.height + (rows - 1) * gap * 0.7 + 14 * g + foot + 20 * g)
+        let rows = CGFloat(perPage / 3); var k = perPage == 6 ? six : three, cell = CGSize.zero, tall: CGFloat = 0
+        // The letters have a smallest size. Where that makes the sentences too high for the window, the pictures give way, never the board below; and where the height decides, a sentence may be wider than its picture.
+        for _ in 0 ..< 4 {
+            let letters = max(13, min(22, 480 * k * share)), column = max(506 * k + gap, min((W - 2 * edge + gap) / 3, 506 * k + 4 * gap))
+            let text = panels.map { $0.layout(k, letters: letters, line: min(column - gap - 6 * k, line * letters)) }.max() ?? 0
+            cell = CGSize(width: column, height: 410 * k + letters * 0.45 + text); tall = 34 * g + rows * cell.height + (rows - 1) * gap * 0.7 + 14 * g + foot + 20 * g
+            guard tall > H + 1 else { break }
+            k -= (tall - H) / (410 * rows)
+        }
+        sheet.layout(width: 3 * cell.width - gap + 2 * edge, height: tall)
         pitch = window.width + 40; strip = -Double(page) * pitch
         let top = sheet.size.height / 2 - 34 * g
         for (i, p) in panels.enumerated() {

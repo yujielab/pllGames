@@ -15,15 +15,15 @@ const tailFin = (b = 0, k = 1) => { const y = (v, u) => v * k + b * u * u; const
 const armFin = (F, x, y, rot, s = 1, flip = 1) => { const G = new Fig({ contour: 4, dx: 0, dy: 0 }); G.part(C([[-4, -18, 's'], [30, -36], [66, -34], [80, -18, 's'], [70, -6], [90, 4], [86, 22, 's'], [68, 22], [66, 40], [46, 44, 's'], [22, 32], [-4, 18, 's']]), finO([[[12, -10], [38, -20], [64, -20]], [[14, 2], [44, 4], [74, 10]], [[10, 10], [30, 22], [48, 32]]])); F.sub(G, { x, y, rot, sx: s, sy: s * flip }); };
 
 // face, in a frame that looks to the RIGHT (flip -1 turns it). Eyes sit high on the head, the grin runs up into the cheek.
-function face(h, H, { look = [.3, .4], mood = 'grin', open = 1, lids = [.3, .1], brow = 0 }) {
+function face(h, H, { look = [.3, .4], mood = 'grin', open = 1, lids = [.3, .1], brow = 0, spin = 0 }) {
   let s = ''; const [e1, e2] = h([[-34, -46], [44, -52]]), f = H.flip, LC = '#A9C3FB';
   if (mood === 'laugh') s += [[-34, -40, 40, 60], [44, -46, 34, 56]].map(([x, y, a, b]) => cel(ellipse(...h([[x, y]])[0], a, b * .9), { fill: LC, shade: '#7C8CE4', glow: '#EEF3FF', sx: 6, sy: 8, lx: 5, ly: 5, blur: 6, w: 5.6 }) + line(h([[x - a * .8, y + 16], [x, y - 12], [x + a * .8, y + 16]]), 11, { taper: [.5, .5] })).join('');
-  else s += eye(e1[0], e1[1], 82, 116, { rot: 6 * -f, look: [look[0] * f, look[1]], lid: lids[0], lidRot: -9 * f, lidColor: LC, line: 5.6, pw: .46, ph: .46 }) + eye(e2[0], e2[1], 74, 108, { rot: 12 * -f, look: [look[0] * f, look[1]], lid: lids[1], lidRot: 7 * f, lidColor: LC, line: 5.6, pw: .48, ph: .47 });
-  s += line(h([[-84, -104 + brow * 6], [-40, -128 - brow * 8], [4, -112]]), 20, { taper: [.3, .6] }) + line(h([[34, -120], [70, -138 + brow * 10], [104, -112 + brow * 12]]), 19, { taper: [.6, .3] });
+  else s += eye(e1[0], e1[1], 82, 116, { rot: 6 * -f + spin, look: [look[0] * f, look[1]], lid: lids[0], lidRot: -9 * f, lidColor: LC, line: 5.6, pw: .46, ph: .46 }) + eye(e2[0], e2[1], 74, 108, { rot: 12 * -f + spin, look: [look[0] * f, look[1]], lid: lids[1], lidRot: 7 * f, lidColor: LC, line: 5.6, pw: .48, ph: .47 });
+  s += line(h([[-86, -95 + brow * 7], [-42, -119 - brow * 5], [2, -103]]), 19, { taper: [.3, .6] }) + line(h([[32, -110], [69, -126 + brow * 6], [104, -100 + brow * 10]]), 18, { taper: [.6, .3] });
   if (mood === 'gasp') { const m = h([[92, 30]])[0]; return s + new Fig({ contour: 3, dx: 1.6, dy: 2.4 }).part(ellipse(m[0], m[1], 30, 36 * open), { ...LIP, sx: 5, sy: 6, lx: 5, ly: 5, blur: 4, w: W, over: shine(m[0] - 10, m[1] - 26 * open, 9, 4, -20) }) + cel(ellipse(m[0] + 3 * f, m[1], 14, 19 * open), { fill: '#6B1D2E', w: 5 }); }
   const o = open, top = [[-66, 0], [-26, 20], [24, 26], [78, 14], [112, -14]], low = [[108, 26 + 10 * o], [70, 46 + 34 * o], [14, 44 + 40 * o], [-34, 30 + 20 * o]];
   const md = C(h([[...top[0], 's'], ...top.slice(1, 4), [...top[4], 's'], ...low]));
-  s += `<path d="${md}" fill="none" stroke="${INK}" stroke-width="36" stroke-linejoin="round"/>` + `<path d="${md}" fill="none" stroke="${LIP.fill}" stroke-width="24.500" stroke-linejoin="round"/>` + line(h([[-58, 46 + 16 * o], [-6, 76 + 40 * o], [60, 72 + 36 * o]]), 9, { color: '#D4405A', taper: [.1, .1] }) + line(h([[-48, -8], [-14, 8], [30, 12]]), 6, { color: '#FFD3C4', taper: [.1, .1] });
+  s += `<path d="${md}" fill="none" stroke="${INK}" stroke-width="36" stroke-linejoin="round"/>` + `<path d="${md}" fill="none" stroke="${LIP.fill}" stroke-width="24.500" stroke-linejoin="round"/>` + line(h([[-50, 24 + 14 * o], [-30, 37 + 20 * o], [15, 51 + 40 * o], [70, 52 + 34 * o], [98, 38 + 17 * o]]), 7, { color: '#D4405A', taper: [.6, .6] }) + line(h([[-48, -8], [-14, 8], [30, 12]]), 6, { color: '#FFD3C4', taper: [.1, .1] });
   s += cel(md, { fill: '#6B1D2E', w: W - .6, detail: dab(C(h([[-80, -16, 'c'], [-26, 14], [24, 18], [84, 4], [126, -30, 'c'], [118, 16], [78, 40], [22, 50], [-30, 42]])), '#FFFDF6') + line(h([[-50, 26], [-24, 41], [22, 50], [78, 40], [114, 18]]), 4.6, { taper: [1, 1] }) + `<path d="${C(h([[-20, 120], [-6, 66 + 8 * o], [30, 58 + 8 * o], [66, 66 + 8 * o], [90, 120]]))}" fill="#F0656A" stroke="${INK}" stroke-width="5"/>` });
   if (mood === 'nyah') { const T = h([[2, 78], [10, 58], [40, 54], [66, 62], [80, 88], [92, 122], [90, 152, 's'], [64, 164], [36, 148], [20, 112]]); s += cel(C(T), { fill: '#F0656A', shade: '#C23A58', glow: '#FFA5A0', sx: 7, sy: 8, lx: 6, ly: 6, blur: 5, w: W - .6, ink: C([...T.slice(3), T[0]], false) }) + line(h([[38, 74], [54, 104], [62, 134]]), 5, { color: '#B82F50', taper: [.1, .1] }); }
   return s + line(h([[-78, -10], [-88, 6], [-78, 24]]), 6.5, { taper: [.2, .2] });
@@ -51,6 +51,15 @@ const FL = [
   { spine: [[-190, -36, 74], [-126, -20, 112], [-20, 26, 104], [90, 24, 66], [176, -40, 26]], tail: -46, turn: -26, arm: [40, 1], tilt: -6, mood: 'grin', open: 1.15, lids: [.34, .06], brow: 1 }];
 export const flyFish = i => wet([[[-232, -70, 14, 70], [-120, -170, 11, 30], [60, -140, 12, 70], [40, 116, 12, 120]], [[-222, 66, 13, 100], [-60, -152, 13, 40], [96, -84, 11, 60], [110, 118, 13, 130]]][i]) + fish(FL[i]) +
   [[260, -86, 190, 10], [288, 66, 150, 8], [214, -140, 110, 7]].map(([x, y, l, w]) => line([[x, y + (i ? 14 : 0)], [x + l / 2, y + (i ? 14 : 0) - 3], [x + l, y + (i ? 14 : 0)]], w, { color: '#fff', taper: [.3, 0], peak: .2 })).join('');
+// He tumbles through the air, eight pictures for one turn, each 45 degrees further against the clock (0 head left, 2 head down, 4 on his back, 6 head up). The very fish that lands afterwards: the same line, the same grin; the game shows him 1.5 times as large, so he is drawn smaller here.
+export const TS = .39;
+const TP = [
+  { spine: [[-190, -10, 78], [-128, -12, 107], [-16, -12, 101], [92, 10, 68], [162, 62, 26]], tail: 40, turn: 22, arm: [-30, 1] },
+  { spine: [[-186, 12, 78], [-126, 0, 105], [-16, -16, 101], [90, 0, 68], [156, 58, 26]], tail: 52, turn: 34, arm: [26, 1] }];
+export function turnFish(i) {
+  const a = -45 * i * D, c = Math.cos(a), n = Math.sin(a), { spine, ...o } = TP[i % 2], grin = i < 4;
+  return fish({ ...o, spine: spine.map(([x, y, w]) => [x * c - y * n, x * n + y * c, w]), spin: -45 * i, tilt: 4, mood: grin ? 'grin' : 'nyah', open: grin ? 1.12 : 1, lids: grin ? [.06, .06] : [.3, .05], look: [.1, .3], brow: 1 });
+}
 // four beats: belly down with both ends up, S, arched like a bridge, S the other way
 const FP = [
   { spine: [[-178, -196, 70], [-138, -146, 104], [-34, -92, 92], [92, -88, 60], [176, -158, 24]], tail: 40, turn: -14, arm: [-10, 1], tilt: -12, mood: 'nyah', open: .95, lids: [.32, .05], brow: 1 },

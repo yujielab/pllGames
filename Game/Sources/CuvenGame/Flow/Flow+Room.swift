@@ -83,7 +83,7 @@ extension Flow {
         stage.present(QuestionSheet(why, [.init(Say.Net.toRoom, isMain: true) { [weak self] in self?.isWilling = true; if !(self?.stage.screen is RoomScreen) { self?.backToRoom() } }]))
     }
     private static let calledOff = Phrase("朋友先撤了，这局不算。", "Your friend called it off. This match doesn’t count.")
-    private static let powerCut = Phrase("码头刚才停电了，这局不算。", "The pier had a power cut. This match doesn’t count.")
+    private static let powerCut = Phrase("码头刚才停电了，这局不算。", "The pier lost power. This match doesn’t count.")
 
     /// The room is closed for me in the middle of a match, and no screen of the room is open that could say why.
     func explain(_ why: RoomClient.Reason) {

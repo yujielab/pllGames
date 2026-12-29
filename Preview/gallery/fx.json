@@ -40,6 +40,7 @@
   "fx_wave_flees": [["do", "match"], ["wait", "5"], ["do", "moment incoming wave"], ["wait", "2.2"], ["do", "moment countered wave"], ["wait", "0.75"]],
   "fx_send_wave_rears": [["do", "match"], ["wait", "5"], ["do", "moment send wave"], ["wait", "2.45"]],
   "fx_fish_number": [["do", "match"], ["wait", "5"], ["do", "moment incoming fish 5"], ["wait", "2.0"]],
+  "fx_fish_times": [["do", "match"], ["wait", "5"], ["do", "moment incoming fish"], ["wait", "2.2"], ["tap", "515,560"], ["wait", "0.15"]],
   "fx_fish_deflates": [["do", "match"], ["wait", "5"], ["do", "moment incoming fish 3"], ["wait", "2.3"], ["do", "moment suffered fish"], ["wait", "1.05"]],
   "fx_blow": [["do", "match"], ["wait", "5"], ["do", "moment incoming fish"], ["wait", "2.3"], ["do", "moment suffered fish"], ["wait", "0.02"]],
   "fx_crash_gull_fish": [["do", "match"], ["wait", "5"], ["do", "moment send fish"], ["wait", "0.3"], ["do", "moment incoming gull"], ["wait", "0.7"], ["do", "moment crash gull fish"], ["wait", "0.34"]],

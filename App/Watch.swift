@@ -1,6 +1,7 @@
 #if DEBUG
 import CuvenGame
 import SpriteKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// Eyes for the tests on the simulator (`.github/lab.sh`), never part of the finished game. Launch arguments, they stand before "-debug":
 ///   -fresh          like on a new phone: nothing is saved yet
@@ -9,6 +10,7 @@ import SpriteKit
 ///   -frames         how evenly the pictures come: one line for every part of the game, and one for every picture that keeps the player waiting
 ///   -goon           nobody is there to press "Keep playing": a break in practice ends by itself after four seconds
 ///   -orders <file>  every new line of this file is done at once, like the commands behind "-debug"; two words more: quit (give the match up), to-room
+/// With -log or -net it also tells where every finger comes down (TOUCH), when the game goes to sleep and wakes up (PHASE), and whether it ever stands still although it should run (STILL).
 ///   -net            the way to the friend: every change of the room, and once a second in a match what this phone believes the tide to be
 final class Watch: NSObject {
     private static let words = ProcessInfo.processInfo.arguments
@@ -24,12 +26,15 @@ final class Watch: NSObject {
     private let file = Watch.word(after: "-probe"), isCounting = Watch.words.contains("-frames"), goesOn = Watch.words.contains("-goon"), orders = Watch.word(after: "-orders"), tellsRoom = Watch.words.contains("-net")
     private var start = 0.0, last = 0.0, nextLook = 0.0, nextLine = 0.0, played = 0.0
     private var done = 0, line = "", second = 0
+    private let spy = Spy(target: nil, action: nil), listens = Watch.word(after: "-log") != nil || Watch.words.contains("-net")
+    private var touches = 0, place = CGPoint.zero, time = 0.0, moved = 0.0, isStill = false
     private var scene = "", since = 0.0, pictures = 0, late = 0, longest = 0.0
 
     /// nil when nobody has asked for anything.
     init?(_ s: Stage) {
         stage = s; super.init()
-        guard file != nil || isCounting || goesOn || orders != nil || tellsRoom else { return nil }
+        guard file != nil || isCounting || goesOn || orders != nil || tellsRoom || listens else { return nil }
+        spy.told = { [weak self] t in self?.touched(t) }
         if tellsRoom { print("SERVER \(Flow.home)") }
         CADisplayLink(target: self, selector: #selector(look)).add(to: .main, forMode: .common)
     }
@@ -37,12 +42,27 @@ final class Watch: NSObject {
         let now = l.timestamp; if start == 0 { start = now; print("WATCH \(Date().timeIntervalSince1970)") }
         if isCounting { count(now) }
         if tellsRoom { tellRoom() }
+        if listens { stands(now) }
         last = now; guard now >= nextLook else { return }
         nextLook = now + 0.1
-        if let file { try? Probe.state(stage).write(toFile: file, atomically: true, encoding: .utf8) }
+        if listens, spy.view == nil { stage.view?.window?.addGestureRecognizer(spy) }
+        // the last finger and the size of the glass go with it, so that a test can see whether its finger has come down where it was meant to
+        if let file { try? (Probe.state(stage).dropLast() + ",\"touch\":[\(touches),\(place.x),\(place.y)],\"size\":[\(stage.window.width),\(stage.window.height)]}").write(toFile: file, atomically: true, encoding: .utf8) }
         if let orders { obey(orders) }
         if stage.sheets.isEmpty { played = now } else if goesOn, now - played > 4, Probe.scene(stage) == "cooking" { played = now; print("BREAK ended at \(seconds(now - start)) s"); _ = stage.goBack() }
         fflush(nil)                                                                         // a line that waits in memory helps nobody
+    }
+    private func touched(_ t: UITouch) {
+        place = t.location(in: t.window); touches += 1; let all = t.window?.bounds.size ?? .zero, d = t.window?.screen
+        print("TOUCH \(clock) \(touches): \(Int(place.x)) \(Int(place.y)) in \(Int(all.width)) x \(Int(all.height)), on \(t.view.map { "\(type(of: $0))" } ?? "nothing"), display \(d.map { "\(Int($0.nativeBounds.width)) x \(Int($0.nativeBounds.height))" } ?? "none")")
+    }
+    func phase(_ what: String) { print("PHASE \(clock) \(what), view \(stage.view?.isPaused == false ? "runs" : "is stopped"), scene \(stage.isPaused ? "is stopped" : "runs"), game time \(stage.time)"); fflush(nil) }
+    /// The game runs when its own clock goes. Nobody notices a view that has stopped for good more surely than this.
+    private func stands(_ now: Double) {
+        if stage.time != time || now - last > 0.5 {
+            if isStill { isStill = false; print("STILL no longer, after \(seconds(now - moved)) s") }
+            time = stage.time; moved = now
+        } else if !isStill, now - moved > 1 { isStill = true; phase("(nothing has moved for a second)"); print("STILL \(clock) while \(UIApplication.shared.applicationState == .active ? "active" : "away"): the game time stands at \(stage.time)") }
     }
     private func obey(_ path: String) {
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return }
@@ -76,5 +96,11 @@ final class Watch: NSObject {
     }
     private func ms(_ s: Double) -> Int { Int((s * 1000).rounded()) }
     private func seconds(_ s: Double) -> Double { (s * 10).rounded() / 10 }
+
+    /// Sees every finger before anybody has done something with it, and never keeps one.
+    private final class Spy: UIGestureRecognizer {
+        var told: ((UITouch) -> Void)?
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { touches.forEach { told?($0) }; state = .failed }
+    }
 }
 #endif

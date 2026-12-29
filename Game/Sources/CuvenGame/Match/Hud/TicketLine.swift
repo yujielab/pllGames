@@ -81,9 +81,9 @@ final class TicketLine {
         if let c = coming, c.isGold { coming = nil; c.unroll(1); c.unclip(); c.node.removeFromParent(); return c.node }
         current?.lose(); return nil
     }
-    /// The final bell: the first wave tears everything off the rope.
+    /// The final bell: the first wave tears everything off the rope, and the coin of a golden order that never came goes with its ticket.
     func leave() {
-        isGone = true; let u: CGFloat = plan.isRegular ? 1 : 0.7, s = plan.side
+        isGone = true; let u: CGFloat = plan.isRegular ? 1 : 0.7, s = plan.side; if isCounting { isCounting = false; loose.add(coin, speed: CGVector(dx: -s * 760 * u, dy: 520 * u), spin: s * 9, fall: 1500 * u) }
         for (t, x, y, turn) in [(current, 640, 620, 6.5), (coming, 900, 430, 8)] as [(OrderTicket?, CGFloat, CGFloat, CGFloat)] {
             guard let t else { continue }
             t.unroll(1); t.unclip(); t.node.zPosition = 34; loose.add(t.node, speed: CGVector(dx: -s * x * u, dy: y * u), spin: s * turn, fall: 1500 * u)

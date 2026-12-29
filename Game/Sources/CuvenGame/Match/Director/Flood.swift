@@ -51,8 +51,9 @@ final class Flood {
             height.goal = 0; node = s.node(z: 2); place = [0.13, 0.36, 0.6, 0.79, 0.93][i]; start = [0.5, 0.95, 0.7, 1.25, 1.05][i]; lean = [0.16, -1.15, 0.1, 2.9, -0.2][i]; phase = Double(i) * 1.7; isLying = i == 1; node.isHidden = true
         }
         func update(_ dt: Double, surface: CGFloat, window: CGSize, unit: CGFloat) {
-            time += dt; guard time > start else { return }
-            let y = height.step(dt); node.isHidden = false; node.setScale(unit * 0.95); node.zRotation = lean + 0.12 * sin(time * 1.6 + phase)
+            time += dt; guard time > start else { return }; node.bathe()
+            // in a narrow window the eyes of the big wave look over the water where the first one floats
+            let y = height.step(dt), place = place < 0.2 && window.width < 1.6 * window.height ? 0.255 : place; node.isHidden = false; node.setScale(unit * 0.95); node.zRotation = lean + 0.12 * sin(time * 1.6 + phase)
             node.position = CGPoint(x: window.width * place + 16 * unit * sin(time * 0.7 + phase), y: surface + (y + (isLying ? 6 : -8) + 9 * sin(time * 2.1 + phase)) * unit)
         }
     }

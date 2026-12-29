@@ -45,9 +45,9 @@ export function open({ p = .3, look = [.75, .75] } = {}) {
   const l = K.lip([[-160, -174, 8], [-86, -210, 28], [10, -246, 37], [108, -258, 36], [186, -238, 28], [236, -188, 15]], { fade: [0, .24] }); o += l.art + K.fringe(l.t, { grow: 1.1, len: 34, w: 10 }) + K.garland([[-178, -204], [-112, -206], [-30, -228], [28, -246]], 15, p);
   return o + drops([[250, -256, 6], [280, -222, 4], [214, -292, 5], [300, -176, 3.4]]) + K.brows(E, [[-14, -8], [-16, -8]]);
 }
-/** Mouth shut: the lip lies on the jaw, whose upper edge is the line of the mouth. jaw = [[x, y], ...] from the left corner to the right one. */
-function shut(b, E, { p, squash = 1, lift = 0, jaw, face, cheeks = [], over = '', hand = '', tip = 0, len = 26 }) {
-  const Y = y => y * squash + lift, h = K.hollow(p), n = jaw.length, sp = [[-168, Y(-100), 14], [-96, Y(-100), 48], [16, Y(-90), 68], [122, Y(-64), 62], [204, Y(-26), 42], [240, Y(12) + tip, 20]];
+/** Mouth shut: the lip lies on the jaw, whose upper edge is the line of the mouth. jaw = [[x, y], ...] from the left corner to the right one; `up` = how much higher the whole mouth sits, so that the water in front does not cover it. */
+function shut(b, E, { p, squash = 1, lift = 0, up = 0, jaw: drawn, face, cheeks = [], over = '', hand = '', tip = 0, len = 26 }) {
+  const Y = y => y * squash + lift, h = K.hollow(p), jaw = drawn.map(([x, y]) => [x, y - up]), n = jaw.length, sp = [[-168, Y(-100), 14], [-96, Y(-100), 48], [16, Y(-90), 68], [122, Y(-64), 62], [204, Y(-26), 42], [240, Y(12) + tip, 20]];
   let o = b.open + K.mounds(E, { melt: 40 }) + h.art + b.close + K.shoulderFoam(p) + K.backFoam(b.S, p, { b: .66 }) + K.eyes(E, face), r = '';
   // the puffed upper lip: from the middle of the sheet down to the line of the mouth, with lines of flow in between
   const low = (k, y1 = 66) => jaw.map(([x, y], i) => [lerp(x, lerp(-120, 190, i / (n - 1)), Math.abs(k) * .4), k > 0 ? lerp(y, y1, k) : lerp(y, K.lineY(sp, x) + 10, -k)]);
@@ -56,8 +56,8 @@ function shut(b, E, { p, squash = 1, lift = 0, jaw, face, cheeks = [], over = ''
   // the jaw, with two or three lines of flow that follow the smile
   const bot = [[jaw[n - 1][0] + 18, jaw[n - 1][1] + 40], [150, 62], [10, 70], [-110, 56], [jaw[0][0] - 18, jaw[0][1] + 40]];
   r += K.melt(K.mass(C([[...jaw[0], 'c'], ...jaw.slice(1, -1), [...jaw[n - 1], 'c'], ...bot]), { ribs: [low(.2), low(.42), low(.64)], light: '#BFF6E8', mid: '#58CBD1', dark: '#2590B0' }), [[jaw[0][0] - 16, 34, 56, 60]]);
-  o += K.sunk(r, 44) + line(jaw, 9, { taper: [.35, .35], peak: .5 }) + [[0, 1], [n - 1, -1]].map(([i, s]) => { const [x, y] = jaw[i]; return line([[x + 6 * s, y - 22], [x - 9 * s, y - 6], [x - 5 * s, y + 15]], 7.5, { taper: [.2, .2] }); }).join('');
-  for (const [x, y, s = 1] of cheeks) o += K.blush(x, y, 36 * s, 24 * s, .72);
+  o += K.sunk(r, 44); for (const [x, y, s = 1] of cheeks) o += K.blush(x, y, 36 * s, 24 * s, .72);                                    // the blush lies in the water, the ink of the mouth over it
+  o += line(jaw, 9, { taper: [.35, .35], peak: .5 }) + [[0, 1], [n - 1, -1]].map(([i, s]) => { const [x, y] = jaw[i]; return line([[x + 6 * s, y - 22], [x - 9 * s, y - 6], [x - 5 * s, y + 15]], 7.5, { taper: [.2, .2] }); }).join('');
   return o + over + (hand ? K.sunk(hand, 46) : '') + K.footFoam(p) + K.garland([[-172, Y(-132)], [-96, Y(-146)], [0, Y(-156)], [86, Y(-138)]], 14, p);
 }
 const LOW = [[-560, 14, 'c'], [-466, -4], [-376, -38], [-296, -82], [-230, -118], [-184, -150]];
@@ -75,7 +75,7 @@ export function gape({ p = .1, look = [.7, .55] } = {}) {
 /** The lip has slammed shut. */
 export function gulp({ p = .5 } = {}) {
   const E = [{ x: -86, y: -164, w: 112, h: 90, rot: 0 }, { x: 26, y: -170, w: 97, h: 82, rot: 7 }], b = K.body(sweep(E, LOW), slope(E, [[122, -134], [190, -90]]), p);
-  return shut(b, E, { p, squash: .8, jaw: [[-160, -34], [-128, -6], [-50, 10], [50, 16], [150, 12], [214, -6]], face: { shut: 'tight' }, cheeks: [[-140, 8, .8]], over: `<g transform="translate(60 14)">${W.burst(1)}</g>`, len: 40 }) + K.brows(E, [[0, 14], [-2, 14]]);
+  return shut(b, E, { p, squash: .8, up: 26, jaw: [[-160, -34], [-128, -6], [-50, 10], [50, 16], [150, 12], [214, -6]], face: { shut: 'tight' }, cheeks: [[-146, -42, 1]], over: `<g transform="translate(60 14)">${W.burst(1)}</g>`, len: 40 }) + K.brows(E, [[0, 14], [-2, 14]]);
 }
 /** Up it goes: the neck stretches while the lump goes down. */
 export function swallow({ p = .62 } = {}) {
@@ -88,14 +88,14 @@ export function lump() { return K.melt(K.mass(C([[-78, 40], [-70, -6], [-40, -38
 export function chew(i, { p = .2 } = {}) {
   const E = [{ x: -72, y: i ? -206 : -194, w: i ? 94 : 100, h: i ? 116 : 104, rot: i ? 2 : -5 }, { x: 20, y: i ? -210 : -198, w: i ? 80 : 86, h: i ? 104 : 94, rot: i ? 9 : 2 }], b = K.body(sweep(E, TAIL), slope(E, [[104, -170], [180, -110]]), p);
   const J = i ? [[-134, -44], [-96, -2], [-20, 6], [60, -10], [140, -12], [206, -56]] : [[-162, -72], [-126, -26], [-54, 4], [40, 12], [120, 16], [186, -6]];
-  return shut(b, E, { p, jaw: J, face: { shut: 'joy' }, cheeks: [i ? [186, -34, .9] : [-150, -36, 1.1]] }) + K.brows(E, i ? [[-14, -8], [-8, -8]] : [[-6, -8], [-14, -8]]);
+  return shut(b, E, { p, up: 42, jaw: J, face: { shut: 'joy' }, cheeks: [i ? [186, -66, .9] : [-150, -70, 1.1]] }) + K.brows(E, i ? [[-14, -8], [-8, -8]] : [[-6, -8], [-14, -8]]);
 }
 /** Two burgers at once: it thinks with both cheeks full, and the jaw goes from one side to the other. Without eyes: the game puts the living ones there. `look` = with eyes, for a sheet. */
 export function munch(i, { p = .2, look } = {}) {
   const l = i ? 0 : 1, r = 1 - l, E = [{ x: -66, y: -250 - 6 * i, w: 90, h: 130, rot: i ? 1 : -3 }, { x: 20, y: -255 - 6 * i, w: 76, h: 116, rot: i ? 9 : 5 }], b = K.body(sweep(E, TAIL), slope(E, [[112, -190], [196, -120]]), p), h = K.hollow(p);
   // two cheeks like a hamster, the lip in between
   const ball = [[-236 - 26 * l, -50], [-216 - 24 * l, -118 - 20 * l], [-160 - 6 * l, -160 - 24 * l], [-92, -150 - 14 * l], [-20, -146], [48, -146], [118, -150 - 14 * r], [180 + 8 * r, -154 - 26 * r], [236 + 26 * r, -108 - 18 * r], [250 + 28 * r, -42], [228, 18], [160, 40], [66, 34], [-4, 38], [-92, 46], [-178, 44], [-228, 8]];
-  const m = [[-30, -40], [-12, -56], [14, -34], [40, -54], [66, -34], [92, -52], [112, -38]].map(([x, y]) => [x + (i ? 30 : -22), y + (i ? -14 : 8)]), A = m[0], Z = m[m.length - 1];
+  const m = [[-30, -40], [-12, -56], [14, -34], [40, -54], [66, -34], [92, -52], [112, -38]].map(([x, y]) => [x + (i ? 30 : -22), y - 46 + (i ? -14 : 8)]), A = m[0], Z = m[m.length - 1];
   const ribs = [[-200, -150], [-236, -84], [-240, -16], [-190, 36], [-110, 44]].map(([x, y]) => [[x, y], [lerp(x, A[0], .5), lerp(y, A[1], .5) + (y < A[1] ? -24 : 22)], [lerp(x, A[0], .84), lerp(y, A[1], .84)]]).concat([[204, -154], [250, -92], [252, -20], [200, 32], [120, 38]].map(([x, y]) => [[x, y], [lerp(x, Z[0], .5), lerp(y, Z[1], .5) + (y < Z[1] ? -24 : 22)], [lerp(x, Z[0], .84), lerp(y, Z[1], .84)]])).concat([[[-60, -150], [-16, -112], [10, -76]], [[90, -152], [66, -112], [54, -76]]]);
   let o = b.open + K.mounds(E, { melt: 40 }) + h.art + b.close + K.shoulderFoam(p) + (look ? K.eyes(E, { look, pw: .36, ph: .33 }) : '');
   o += K.sunk(K.melt(K.mass(C(ball), { ribs, rim: [[-228 - 26 * l, -68], [-206 - 24 * l, -126 - 20 * l], [-156 - 6 * l, -152 - 24 * l], [-96, -142 - 14 * l]], glowAt: [-120, -110, 90, 60] }), [[-246, 8, 70, 80], [-170, 62, 120, 40]]), 44);
@@ -107,7 +107,7 @@ export function munch(i, { p = .2, look } = {}) {
 export function bliss({ p = .4, lick = true } = {}) {
   const E = [{ x: -70, y: -208, w: 98, h: 116, rot: -4 }, { x: 22, y: -213, w: 84, h: 104, rot: 5 }], b = K.body(sweep(E, TAIL), slope(E, [[104, -174], [180, -112]]), p);
   const T = K.tongue([[92, 26], [84, 4], [108, -8], [138, -26], [160, -54], [168, -84], [186, -96], [206, -80], [204, -42], [184, -8], [152, 18], [120, 32]], [[112, 10], [146, -8], [172, -40], [182, -72]]);
-  return shut(b, E, { p, jaw: [[-154, -74], [-124, -26], [-60, 8], [30, 20], [120, 8], [180, -30], [206, -76]], face: { shut: 'joy' }, cheeks: [[-152, -44, 1.1]], over: lick ? T : '' }) + K.brows(E, [[-12, -8], [-14, -8]]);
+  return shut(b, E, { p, jaw: [[-154, -74], [-124, -26], [-60, 8], [30, 20], [120, 8], [180, -30], [206, -76]], up: 50, face: { shut: 'joy' }, cheeks: [[-152, -84, 1.1]], over: lick ? `<g transform="translate(0 -50)">${T}</g>` : '' }) + K.brows(E, [[-12, -8], [-14, -8]]);
 }
 /** Cheeks full, eyes wide: it holds, it holds ... */
 export function full({ p = .7, wob = 0 } = {}) {
@@ -155,9 +155,9 @@ export function hic({ p = .8 } = {}) {
 /** Proud of itself: a row of foam white teeth, one brow up. */
 export function grin({ p = .35 } = {}) {
   const E = [{ x: -70, y: -212, w: 94, h: 122, rot: -2 }, { x: 18, y: -217, w: 80, h: 110, rot: 6 }], b = K.body(sweep(E, TAIL), slope(E, [[104, -180], [180, -114]]), p);
-  const J = [[-162, -84], [-128, -26], [-64, 6], [28, 18], [120, 4], [186, -36], [214, -88]], up = [[214, -88], [180, -66], [116, -40], [28, -30], [-60, -38], [-122, -58], [-162, -84]], d = C([[...J[0], 'c'], ...J.slice(1, -1), [...J[6], 'c'], ...up.slice(1, -1)]);
+  const UP = 44, J = [[-162, -84], [-128, -26], [-64, 6], [28, 18], [120, 4], [186, -36], [214, -88]], up = [[214, -88], [180, -66], [116, -40], [28, -30], [-60, -38], [-122, -58], [-162, -84]], d = C([[...J[0], 'c'], ...J.slice(1, -1), [...J[6], 'c'], ...up.slice(1, -1)]);
   const teeth = `<path d="${d}" fill="#FFFDF6"/>` + clip(d, blur(`<path d="${C(up, false)}" fill="none" stroke="#9FC4DA" stroke-width="16"/>`, 5) + [-116, -78, -38, 4, 46, 88, 128, 164, 194].map(x => line([[x, -90], [x + (x - 24) * .03, 24]], 3.6, { color: '#4C6C8C' })).join('')) + `<path d="${d}" fill="none" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/>`;
-  return shut(b, E, { p, jaw: J, face: [{ lid: .36, lidRot: 8, look: [.1, .35], under: .16 }, { lid: .22, lidRot: 4, look: [-.1, .3], under: .14 }], cheeks: [[-160, -46, .9]], over: teeth + K.shine(-86, -26, 8, 5, 20, .9) }) + K.brows(E, [[8, 14], [-26, -14]]);
+  return shut(b, E, { p, up: UP, jaw: J, face: [{ lid: .36, lidRot: 8, look: [.1, .35], under: .16 }, { lid: .22, lidRot: 4, look: [-.1, .3], under: .14 }], cheeks: [[-160, -46 - UP, .9]], over: `<g transform="translate(0 ${-UP})">${teeth}${K.shine(-86, -26, 8, 5, 20, .9)}</g>` }) + K.brows(E, [[8, 14], [-26, -14]]);
 }
 /** Pardon me: a hand before the mouth, the eyes far away. */
 export function pardon({ p = .55 } = {}) {

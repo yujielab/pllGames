@@ -20,8 +20,13 @@ const water = (d, y0, y1, stops) => { const g = grad(stops.map(([o, c, a]) => [o
 const flowLines = (n, seed, top, bot, colors, op = [.35, .7], lean = 0) => { const r = rng(seed); let o = ''; for (let i = 0; i < n; i++) { const x = R(r, -HWID + 40, HWID - 40), a = top(x), b = bot(x), v0 = R(r, 0, .5), v1 = Math.min(.98, v0 + R(r, .3, .6)), w = R(r, 2, 8), sp = 1 + .16 * lean; o += P(tube([[x, lerp(a, b, v0), .5], [x * lerp(1, sp, .35) + R(r, -5, 5), lerp(a, b, lerp(v0, v1, .35)), w * .8], [x * lerp(1, sp, .7) + R(r, -7, 7), lerp(a, b, lerp(v0, v1, .7)), w], [x * sp, lerp(a, b, v1), .6]]).d, colors[Math.floor(r() * colors.length)], R(r, ...op)); } return o; };
 const cut = (d, body) => clip(d, body);
 
+// The wall stands in the sea: clumps of foam of very different size lie around its foot, loose strings float in front of them, and the water below shows it once more, short and broken.
+const foot = (base, i) => { const r = rng(61 + i), X = xs(60, -HWID + 26, HWID - 26); let o = foamLine(X.map(x => [x, base(x) - 7]), 13, 4);
+  for (let x = -HWID + 40; x < HWID - 60;) { const l = Math.min(R(r, 70, 250), HWID - 40 - x), q = R(r, 15, 34) * (.45 + .55 * env(x, 5)), y = R(r, -4, 13); o += clumps(Array.from({ length: 8 }, (_, j) => { const a = x + l * j / 7; return [a, base(a) + y + 9 * Math.sin(j / 7 * Math.PI)]; }), q, Math.floor(r() * 900), { step: 9, up: 9, dn: 8 }); x += l + R(r, -14, 46); }
+  for (let k = 0; k < 9; k++) { const x = R(r, -700, 620), l = R(r, 60, 190), y = R(r, 30, 52); o += foamLine(Array.from({ length: 6 }, (_, j) => [x + l * j / 5, base(x + l * j / 5) + y + 5 * Math.sin(j * 1.3)]), R(r, 3.5, 6.5), Math.floor(r() * 90) + 1); } return o; };
+const mirror = (base, i) => { const r = rng(71 + i); let o = ''; for (let k = 0; k < 74; k++) { const v = r(), x = R(r, -720, 720) * (1 - .22 * v), l = R(r, 60, 210) * (1 - .5 * v), y = base(x) + 12 + 66 * v; o += P(dab(x, y, l, R(r, 5, 11) * (1 - .45 * v), r), ['#1B7D9E', '#2FA7BD', '#8FE6DC', '#DDF8EF'][Math.floor(r() * 3.6)], .74 - .46 * v); } return fx('e1', o); };
 function rising(i) {                                     // 0: wall of water stands up behind the counter; 1: its lip folds over towards us
-  const H = [268, 372][i], sd = [2.2, 3.1][i], cr = x => -H * Math.pow(env(x, 2.4), .72) * (1 + .13 * wob(x, sd)) - 6, base = x => 12 + 8 * wob(x, 5.5), X = xs(46), top = X.map(x => [x, cr(x)]), bot = X.map(x => [x, base(x)]).reverse(), d = C([...top, ...bot]);
+  const H = [268, 372][i], sd = [2.2, 3.1][i], cr = x => -H * Math.pow(env(x, 2.4), .72) * (1 + .13 * wob(x, sd)) - 6, base = x => 6 + 10 * wob(x, 5.5) + 26 * Math.pow(env(x, 2.4), .8), X = xs(46), top = X.map(x => [x, cr(x)]), bot = X.map(x => [x, base(x)]).reverse(), d = C([...top, ...bot]);
   let o = `<g transform="translate(6 10)">${mul(blur(P(C([...X.map(x => [x, base(x) - 26]), ...X.map(x => [x, base(x) + 18]).reverse()]), '#2A5C80', .55), 9))}</g>`;
   o += water(d, -H, 16, i ? [[0, '#7FE3CF', 1], [.3, '#2CA9B8', 1], [.62, '#145F88', 1], [.9, '#1D83A2', 1], [1, '#45BBC6', .96]] : [[0, '#A6EFDC', 1], [.34, '#4EC6CC', 1], [.72, '#1F89A8', 1], [1, '#2FA7BD', .96]]);
   o += cut(d, fx('e1', flowLines(150, 21, cr, base, ['#A4EEDB', '#49C8CB', '#0F5F86', '#7FDDD6', '#D2F8EA'], [.3, .62], -.5)) + glow(-240, -H * .72, 420, H * .4, '#D8FFE6', .55));
@@ -38,7 +43,7 @@ function rising(i) {                                     // 0: wall of water sta
     o += fingers(L) + clumps(X.map(x => [x, cr(x)]), 32, 7, { step: 10, up: 22, dn: 18 });
     const dr = []; for (let k = 0; k < 26; k++) { const x = R(r, -700, 700); dr.push([x, cr(x) - R(r, 24, 84), R(r, 4, 11)]); } o += drops(dr);
   }
-  return o + foamLine(X.map(x => [x, base(x) - 4]), 11, 4);
+  return mirror(base, i) + o + foot(base, i);
 }
 function slam() {                                        // 2: it lands. Crown of spray at the back, glove-like foam front
   const X = xs(50), back = x => -96 * Math.pow(env(x, 3), .7) * (1 + .35 * wob(x, 4.4)), front = x => (292 + 46 * wob(x, 1.7) + 20 * Math.sin(x * .034)) * Math.pow(env(x, 4.5), .55), d = C([...X.map(x => [x, back(x)]), ...X.map(x => [x, front(x)]).reverse()]), r = rng(17);

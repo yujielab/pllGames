@@ -17,7 +17,8 @@ final class OctoSigns: Gag {
         size = isMine ? p.size * 1.05 : sc.unit * CGFloat(Scenery.far) * 1.2
         home = isMine ? CGPoint(x: p.at.x + (197 * 1.05 - 128) * p.size * way, y: sc.edge + 6 * p.size) : sc.shift(sc.shop, 60 * way, -66)
         behind.addChild(artist); node.addChild(line); line.isHidden = true
-        words = sc.balloon(Say.Joke.masterpiece, from: CGPoint(x: home.x + (299 * Self.small + 130) * size * way, y: home.y + 170 * size), side: way)
+        words = sc.balloon(Say.Joke.masterpiece, from: CGPoint(x: home.x + (299 * Self.small + 130) * size * way, y: home.y + 170 * size), side: way, face: sc.face(-75 ... 130, 20 ... 240, at: home, size, looks: -way),
+                           also: [sc.face(-138 ... 138, -90 ... 90, at: middle, size, looks: 1)])
     }
     /// The middle of the signature. The brush starts at its outer end.
     private var middle: CGPoint { CGPoint(x: home.x + (149 * Self.small - 197) * size * way, y: home.y + Self.high * size) }

@@ -37,6 +37,8 @@ final class Bone {
     private var coin = Faller(1, gravity: 1500, bounce: 0.45), turn = 0.0
     /// Seconds after it was put down until it falls into the water, and until it is under.
     let stays: Double; static let falls = 0.34
+    /// Here it lies beside his feet, and here nothing may cover it.
+    static func spot(_ s: Scenery, _ p: Perch) -> CGRect { s.face(-255 ... -105, -170 ... -80, at: p.at, p.size, looks: p.side) }
     init(at p: CGPoint, size z: CGFloat, side d: CGFloat, stays t: Double) { place = p; size = z; side = d; stays = t; coin.speed = 270; node.isHidden = true }
 
     /// `t` = seconds since it was put down.

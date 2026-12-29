@@ -27,7 +27,7 @@ final class Victor {
     }
     private func stand(_ dt: Double, _ s: Sprite, _ chef: Chef, _ unit: CGFloat, at p: CGPoint, isLeft: Bool, isCalm: Bool, turn: Double) {
         time += dt; height.goal = 0; let h = isCalm ? 0 : height.step(dt), q = isCalm ? 0 : stretch.step(dt), flip: CGFloat = chef.looks.looksRight == isLeft ? 1 : -1
-        node.isHidden = false; node.alpha = isCalm ? min(1, time * 2) : 1; picture.show(s); hat.isCalm = isCalm; hat.sit(on: s); hat.step(dt)
+        node.isHidden = false; node.alpha = isCalm ? min(1, time * 2) : 1; picture.show(s); hat.isCalm = isCalm; hat.sit(on: s); hat.step(dt); picture.bathe()
         picture.position = CGPoint(x: p.x, y: p.y + 380 * min(0.08, h) * unit); picture.xScale = flip * unit * (1 - 0.14 * q); picture.yScale = unit * (1 + 0.2 * q); picture.zRotation = isCalm ? 0 : turn
     }
 }

@@ -43,6 +43,16 @@ extension RoomClient {
         layer = i; if isSynced { send(.hat(match: r.m, i)) }
     }
 
+    // MARK: Where we are
+
+    /// Tells my friend where I am between two matches. Call it as often as you like, best once per frame: it is sent when it changes.
+    public func stand(_ p: Wire.Place) { if room?.isPlaying == false { pose(act: p.rawValue, layers: 0, patties: 0) } }
+    /// Where my friend is. As long as he has not said it he is where the last match has left him.
+    public var friendPlace: Wire.Place { Wire.Place(rawValue: friendPose.a) ?? (room?.ph == .result ? .result : .room) }
+    /// Tells him that I have the lesson first, at which step of how many I am, or that I am done with it.
+    public func learn(_ on: Bool, step: Int = 0, of all: Int = 0) { pose(act: (on ? Wire.Place.lesson : .room).rawValue, layers: on ? step : 0, patties: on ? all : 0) }
+    public var isFriendLearning: Bool { friendPlace == .lesson }
+
     // MARK: Teasing
 
     /// My cook makes a face: 0 tongue out, 1 laughs, 2 shows off. 3 = I poke my friend, 5 = I shake off the water, 6 = I make the burger between us hop.

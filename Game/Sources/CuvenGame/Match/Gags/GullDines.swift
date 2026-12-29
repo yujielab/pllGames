@@ -18,7 +18,7 @@ final class GullDines: Gag {
             side = -out; size = sc.unit * CGFloat(Scenery.far) * 1.15; seat = sc.shift(sc.shop, -190 * out, -26); from = e.place; start = e.size
         } else { side = out; size = p.size; seat = CGPoint(x: p.at.x, y: sc.edge + 3 * p.size); from = sc.door(to: p.at.x); start = sc.unit * CGFloat(Scenery.far) }
         (e == nil && !sc.isTight ? node : behind).addChild(bird)
-        words = sc.balloon(Say.Joke.compliments, from: CGPoint(x: seat.x + (e == nil ? 172 : 90) * size * side, y: seat.y + (e == nil ? 160 : 210) * size), side: e == nil ? side : -out)
+        words = sc.balloon(Say.Joke.compliments, from: CGPoint(x: seat.x + (e == nil ? 172 : 90) * size * side, y: seat.y + (e == nil ? 160 : 210) * size), side: e == nil ? side : -out, face: sc.face(-145 ... 60, 60 ... 280, at: seat, size, looks: side))
     }
     func still() { sit(Sprite.gullDine[1], 0) }
 

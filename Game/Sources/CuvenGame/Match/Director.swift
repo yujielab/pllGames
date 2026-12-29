@@ -11,7 +11,7 @@ public final class Director: MatchPart {
     private var gullet: Gullet?, isReady = false
     private var frame: BayFrame, time = 0.0
     /// Closer when the water is high, and leaning to the side to which it runs. When the clock has run out the camera holds its breath.
-    private var close = Spring(0, frequency: 0.5, damping: 0.9), lean = Spring(0, frequency: 0.4, damping: 0.7), breath = 1.0, isHeld = false
+    private var close = Spring(0, frequency: 0.5, damping: 0.9), lean = Spring(0, frequency: 0.4, damping: 0.7), aside = Spring(0, frequency: 1.1, damping: 1), breath = 1.0, isHeld = false
     /// Seconds since the final bell, and where the camera was at that moment.
     private var end: Finale?
     private struct Finale { var time = 0.0, isKnockOut: Bool, winner: Side? }
@@ -28,8 +28,8 @@ public final class Director: MatchPart {
     }
     public func update(_ dt: Double) {
         time += dt; rig.strength = table.isCalm ? 0 : 1; end?.time += dt
-        close.goal = table.isHighTide ? 1 : 0; lean.goal = table.tide; let c = close.step(dt), l = lean.step(dt), sway = (0.6 + 0.6 * c) * breath; if isHeld { breath = max(0, breath - dt / 0.3) }
-        var shot = CameraRig.Shot(x: 7 * sin(time * 0.31) * sway, y: 4 * sin(time * 0.43 + 1) * sway + 6 * c, zoom: 1.006 + 0.006 * breath * sin(time * 0.27) + 0.03 * c, roll: -0.009 * l + 0.0035 * sin(time * 0.5) * sway), stance = CameraRig.Shot.rest
+        close.goal = table.isHighTide ? 1 : 0; lean.goal = table.tide; aside.goal = rig.aside; let c = close.step(dt), l = lean.step(dt), sway = (0.6 + 0.6 * c) * breath; if isHeld { breath = max(0, breath - dt / 0.3) }
+        var shot = CameraRig.Shot(x: 7 * sin(time * 0.31) * sway + aside.step(dt), y: 4 * sin(time * 0.43 + 1) * sway + 6 * c, zoom: 1.006 + 0.006 * breath * sin(time * 0.27) + 0.03 * c, roll: -0.009 * l + 0.0035 * sin(time * 0.5) * sway), stance = CameraRig.Shot.rest
         if table.clock < 0, end == nil {
             let o = Opening(bay: frame)
             shot = .mix(o.shot(at: table.clock), shot, Ease.ramp(table.clock, -0.34, 0)); stance = o.counter(at: table.clock)
@@ -61,9 +61,9 @@ public final class Director: MatchPart {
             victor.node.zPosition = 8; if t > Last.comes { victor.cheer(dt, chef: table.me, window: table.window, isLeft: side > 0, laughs: t > Last.laughs, isCalm: calm) }
         case (true, _):
             // it rises right behind my planks, they give way, and we are in. While it is dark the camera finds its last place: there is only water where my kitchen was
-            let isIn = t > Last.inside, isOut = t > Last.dark, down = Ease.into(Ease.ramp(t, 0.25, Last.inside)), zoom = 1.2; dig()
+            let isIn = t > Last.inside, isOut = t > Last.dark, down = Ease.into(Ease.ramp(t, 0.25, Last.inside)), zoom = min(1.2, max(0.9, w / 690)); dig()
             stance = isIn ? away : Shot(y: -frame.below(1) * down, roll: -0.05 * down)
-            if isOut { shot = Shot(x: x + side * 0.1 * w / zoom, y: y - 62 + (1 - 2 * Self.surface) * h / zoom, zoom: zoom) } else if isIn { shot = Shot(x: x * 0.85, y: y * 0.85 + 20, zoom: 1.3 + 0.2 * Ease.ramp(t, Last.inside, Last.dark)) }
+            if isOut { shot = Shot(x: x + side * min(0.1 * w / zoom, w / zoom - WavePath(table.window, table.layout).reach(-1, .rest) - 22 / Double(frame.unit)), y: y - 62 + (1 - 2 * Self.surface) * h / zoom, zoom: zoom) } else if isIn { shot = Shot(x: x * 0.85, y: y * 0.85 + 20, zoom: 1.3 + 0.2 * Ease.ramp(t, Last.inside, Last.dark)) }
             gullet?.update(dt, at: t - Last.inside, shuts: Last.dark - Last.inside, opens: Last.burp - Last.inside, isCalm: calm)
             if isOut || calm { flood.update(dt, goal: Self.surface, isAtOnce: true, isCalm: calm) }
             victor.node.zPosition = 2.5; if t > Last.burp + 0.25 { victor.swim(dt, chef: table.me, excuse: table.say(Say.Curtain.excuse["\(table.me)"] ?? Say.Curtain.pardon), surface: Self.surface * table.window.height, window: table.window, isLeft: side < 0, isCalm: calm) }
@@ -71,7 +71,7 @@ public final class Director: MatchPart {
             // nothing moves until the wave has made up its mind. Then it falls
             let d = -(rig.fall ?? table.falls), hasFallen = d >= 0, pair = Opening.pair(frame)
             switch e.winner {
-            case .me: let k = Ease.inOut(Ease.ramp(d, -0.26, 0.2)); shot = .mix(shot, pair, k); stance = .mix(.rest, away, k)
+            case .me: let k = Ease.inOut(Ease.ramp(d, -0.26, 0.2)); shot = .mix(shot, Opening.pair(frame, aside: 0.34), k); stance = .mix(.rest, away, k)
             case nil: if hasFallen { shot.zoom *= 1 - 0.06 * Ease.out(Ease.ramp(d, 0, 0.8)) }
             default:
                 // the water covers the lens, runs off, and he laughs

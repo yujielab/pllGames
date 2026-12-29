@@ -56,12 +56,29 @@ public final class MatchScreen: Screen {
     // MARK: What happens
 
     func say(_ m: Moment) {
-        if case .thrown(let k, _, _, leg: 0) = m, !(course is RoomCourse) { table.flown[k, default: 0] += 1 }                  // a room gives every flight its number
+        switch m {
+        case .thrown(let k, _, _, leg: 0) where !(course is RoomCourse): table.flown[k, default: 0] += 1                       // a room gives every flight its number
+        case .opening: table.isOver = false
+        case .zero, .timeUp, .knockOut: table.isOver = true
+        default: break
+        }
         table.parts.forEach { $0.moment(m) }
     }
     /// Tells what the kitchen has done since the last call. Runs right after every touch, so that the answer is in the next picture.
     func flush() {
-        while !table.kitchen.events.isEmpty { let list = table.kitchen.events; table.kitchen.events = []; for e in list { say(.kitchen(e)); course.kitchen(e) } }
+        while !table.kitchen.events.isEmpty {
+            let list = table.kitchen.events; table.kitchen.events = []
+            for e in list { if case .waitsForBeef = e, sendBack() { continue }; say(.kitchen(e)); course.kitchen(e) }
+        }
+    }
+    /// The meat is due, and what hangs on the hook is not the layer that follows it: it goes home at once, with the cross. Only the right one waits for the meat.
+    private func sendBack() -> Bool {
+        let k = table.kitchen, at = table.point(.hook)
+        guard let f = k.load?.food, f != Chain.above(k), table.kitchen.undo() == nil else { return false }
+        say(.kitchen(.wrong(layer: k.layers.count, food: f)))
+        let cross = Sprite.markWrong.node(scale: 1.5 * table.fx.unit, z: 40); cross.position = at; table.fx.front.addChild(cross)
+        cross.run(.sequence([.pop(duration: 0.25), .wait(forDuration: 0.5), .fadeOut(withDuration: 0.15), .removeFromParent()]))
+        return true
     }
     func ring() {
         let r = table.kitchen.ring(); flush()
@@ -114,7 +131,7 @@ public final class MatchScreen: Screen {
         guard let d = table.defence else { return }
         if let o = d.outcome, !isAnswered {
             isAnswered = true; table.deal(d.flight)
-            if o == .countered { say(.countered(d.kind, by: .me)) } else {
+            if o == .countered { hands.beat(d.kind); say(.countered(d.kind, by: .me)) } else {
                 if case .stolen(let l) = table.kitchen.suffer(d.kind, guarded: table.guarded) { table.loot = l } else { table.loot = nil }
                 say(.suffered(d.kind, by: .me)); flush()
             }

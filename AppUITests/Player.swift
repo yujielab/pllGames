@@ -8,12 +8,15 @@ nonisolated struct Glass: Decodable {
     struct Load: Decodable { var stage: String, food: String?, offset: Double? }
     struct Token: Decodable { var kind: String, full: Bool }
     struct Raid: Decodable { var kind: String, age: Double?, open: Bool }
-    struct Boxes: Decodable { var spots: [[Double]], tokens: [[Double]], crates: [String: [Double]], bell: [Double], burger: [Double] }
+    struct Boxes: Decodable { var spots: [[Double]], tokens: [[Double]], crates: [String: [Double]], bell: [Double], burger: [Double], menu: [Double]? }
     struct Match: Decodable {
         var running: Bool, clock: Double?, tide: Double?, serves: [Int], order: String?, spots: [Patty?], tray: Int, layers: [String?], wanted: String?, complete: Bool, stunned: Bool
         var load: Load?, floats: [Token], boxes: Boxes, defence: Raid?, intruder: [Double]?
     }
     var screen: String, sheets: [String], buttons: [Sign], match: Match?
+    /// How many fingers have come down so far, and where the last one was. The size of the window.
+    var touch: [Double]?
+    var size: [Double]?
 }
 
 /// A player with one finger who looks before he touches. Taps, holds and the home button come from the system as from a hand; a button is found by the name that VoiceOver reads.
@@ -39,11 +42,11 @@ nonisolated struct Glass: Decodable {
         zh = chinese; heard = said.count; try? FileManager.default.removeItem(atPath: glassFile)
         app.launchArguments = ["-AppleLanguages", zh ? "(zh-Hans)" : "(en)", "-AppleLocale", zh ? "zh_CN" : "en_US", "-log", gameFile, "-probe", glassFile] + flags + (debug.map { ["-debug", $0] } ?? [])
         if device != "duo" { XCUIDevice.shared.orientation = .landscapeLeft }                    // the inner display of the folding phone lies on its side by itself
-        app.launch(); note("started \(debug ?? "") \(flags.joined(separator: " ")) in \(zh ? "Chinese" : "English")")
+        app.launch(); belief = .zero; note("started \(debug ?? "") \(flags.joined(separator: " ")) in \(zh ? "Chinese" : "English")")
     }
     /// Pictures that were read from the disk in the middle of the game are a mistake too.
     func end() {
-        for l in said.dropFirst(heard).split(separator: "\n") where l.hasPrefix("LATE") { fail(String(l)) }
+        for l in said.dropFirst(heard).split(separator: "\n") where l.hasPrefix("LATE") || l.hasPrefix("STILL") && l.contains("while active") { fail(String(l)) }
         app.terminate(); note("end")
     }
     private var said: String { (try? String(contentsOfFile: gameFile, encoding: .utf8)) ?? "" }
@@ -75,8 +78,14 @@ nonisolated struct Glass: Decodable {
     private func checkNames() {
         var lost: [String] = [], nameless = 0, words: [String] = []
         for _ in 0 ..< 5 {                                                                     // the game renews its list for VoiceOver once a second
-            let all = found, labels = Set(all.map(\.label)), signs = glass?.buttons.filter { $0.on && !$0.label.isEmpty } ?? []
-            lost = signs.map(\.label).filter { !labels.contains($0) }; nameless = all.count { [.button, .switch, .toggle].contains($0.elementType) && $0.label.isEmpty }
+            let all = found, g = glass; var signs = g?.buttons.filter { $0.on && !$0.label.isEmpty } ?? []
+            if let m = g?.match, m.running, g?.sheets.isEmpty == true { signs.append(.init(label: zh ? "菜单" : "Menu", box: m.boxes.menu ?? [], on: true)) }       // the wheel is painted by the kitchen, but it must have a name
+            lost = signs.compactMap { s in
+                let same = all.filter { $0.label == s.label }; if same.isEmpty { return s.label }
+                guard s.box.count == 4 else { return nil }; let (x, y) = Self.middle(s.box)
+                return same.contains { abs($0.frame.midX - x) < 20 && abs($0.frame.midY - y) < 20 } ? nil : "\(s.label) at \(Int(x)) \(Int(y)), only at \(same.map { "\(Int($0.frame.midX)) \(Int($0.frame.midY))" })"
+            }
+            nameless = all.count { [.button, .switch, .toggle].contains($0.elementType) && $0.label.isEmpty }
             words = all.dropFirst().map(\.label).filter { !$0.isEmpty }
             if lost.isEmpty, nameless == 0 { break }
             pause(0.6)
@@ -86,7 +95,8 @@ nonisolated struct Glass: Decodable {
         if nameless > 0 { fail("\(nameless) buttons without a name") }
     }
     /// The whole tree of elements into the notes, for whoever has to find out what is wrong.
-    func tree() { note(app.debugDescription) }
+    func tree() { trees += 1; if trees <= 2 { note(app.debugDescription) } }
+    private var trees = 0
     /// Apple's own check of names and sizes of what can be touched. Only a note: it reads painted words too.
     func audit() {
         try? app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .elementDetection]) { [self] issue in
@@ -96,18 +106,68 @@ nonisolated struct Glass: Decodable {
 
     // MARK: Touching
 
-    private func point(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: x, dy: y)) }
+    // The test tool sometimes takes the phone for upright although the game lies on its side: after the home screen, and on the inner display of the folding phone. Then every place has to be turned here.
+    private enum Way: CaseIterable { case straight, left, right, over }
+    private var belief = CGSize.zero, way = Way.straight, isClosed = false
+    /// How big the tool takes the game to be, and what that probably means.
+    private func look() {
+        belief = app.frame.size; let lies = (glass?.size).map { $0[0] > $0[1] } ?? true
+        way = !lies || belief.width >= belief.height ? .straight : device == "duo" ? .right : .left
+    }
+    /// The place in the tool's eyes of a place in the game.
+    private func turned(_ x: Double, _ y: Double, _ way: Way) -> (Double, Double) {
+        switch way { case .straight: (x, y); case .left: (belief.width - y, x); case .right: (y, belief.height - x); case .over: (belief.width - x, belief.height - y) }
+    }
+    private func point(_ x: Double, _ y: Double) -> XCUICoordinate {
+        let p = turned(x, y, way); return app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: p.0, dy: p.1))
+    }
+    /// A finger, and the game tells where it has come down. From one finger that went astray one can see how the tool holds the phone; then it comes once more.
+    @discardableResult private func tap(_ x: Double, _ y: Double) -> Bool {
+        if belief.width < 1 { look() }
+        for _ in 0 ..< 6 {
+            let before = glass?.touch?.first ?? 0, sent = turned(x, y, way); point(x, y).tap()
+            for _ in 0 ..< 12 { if let t = glass?.touch, t[0] > before { break }; pause(0.05) }
+            let all = Way.allCases, next = all[(all.firstIndex(of: way)! + 1) % all.count], how = "the finger for \(Int(x)) \(Int(y)), sent to \(Int(sent.0)) \(Int(sent.1)) \(way) in \(belief),"
+            if let t = glass?.touch, t[0] > before, abs(t[1] - x) < 16, abs(t[2] - y) < 16 { return true }
+            if app.frame.size != belief { let old = belief; look(); note("   \(how) did not arrive: the tool saw \(old), now \(belief), next \(way)"); continue }
+            guard let t = glass?.touch, t[0] > before else { note("   LOST: \(how) never came down in the game"); way = next; continue }
+            way = all.first { let p = turned(t[1], t[2], $0); return $0 != way && abs(p.0 - sent.0) < 16 && abs(p.1 - sent.1) < 16 } ?? next
+            note("   ASTRAY: \(how) came down at \(Int(t[1])) \(Int(t[2])), next \(way)")
+        }
+        if device == "duo", !isClosed, let old = glass?.size {                                   // the last resort: played on the small display
+            isClosed = true; hinge(0); wait("the closed phone", 15) { (glass?.size).map { $0[0] < old[0] - 50 } ?? false }; pause(2); screen = nil; look(); return false
+        }
+        fail("no finger reaches \(Int(x)) \(Int(y))"); return false
+    }
+    /// A test has no hand for the hinge: `.github/lab.sh` reads this line and folds the phone.
+    func hinge(_ angle: Int) { note("HINGE \(angle)") }
+    /// From the home screen, or another app, back into the game.
+    func comeBack() {
+        app.activate(); wait("the game is in front again", 12) { app.state == .runningForeground }
+        if device != "duo" { XCUIDevice.shared.orientation = .landscapeLeft }
+        pause(0.5); look(); note("   back in the game, the tool sees \(belief), so the finger goes \(way)")
+    }
     private static func middle(_ b: [Double]) -> (Double, Double) { (b[0] + b[2] / 2, b[1] + b[3] / 2) }
-    func touch(_ box: [Double]) { let (x, y) = Self.middle(box); point(x, y).tap() }
+    /// Beside something of the system that lies on the game: the game never hears of it.
+    func poke(_ x: Double, _ y: Double) { point(x, y).tap() }
+    func touch(_ box: [Double]) { let (x, y) = Self.middle(box); tap(x, y) }
     func hold(_ box: [Double], _ seconds: Double) { let (x, y) = Self.middle(box); point(x, y).press(forDuration: seconds) }
 
-    /// A finger on the thing with this name, on the middle of the place that VoiceOver knows.
+    /// A finger on the thing with this name. The game says where its buttons are; whether VoiceOver knows them at the same place is asked once at every step (`checkNames`). What the game does not tell is looked for in VoiceOver's list.
     @discardableResult func press(_ chinese: String, _ english: String, whole: Bool = false, within s: Double = 10) -> Bool {
-        let word = zh ? chinese : english
+        let word = zh ? chinese : english, wasClosed = isClosed, isIt = { (l: String) in whole ? l == word : l.contains(word) }
+        func finger(_ x: Double, _ y: Double) -> Bool { note("press \(word) at \(Int(x)) \(Int(y))"); return tap(x, y) || isClosed != wasClosed && press(chinese, english, whole: whole, within: s) }       // a phone that has just been closed has its buttons elsewhere
+        for _ in 0 ..< (word == "菜单" || word == "Menu" ? 1 : 30) {
+            if let b = glass?.buttons.first(where: { $0.on && isIt($0.label) }) { let (x, y) = Self.middle(b.box); return finger(x, y) }
+            pause(0.1)
+        }
         let e = app.descendants(matching: .any).matching(NSPredicate(format: whole ? "label == %@" : "label CONTAINS %@", word)).firstMatch
-        guard e.waitForExistence(timeout: s) else { fail("nothing here is called \(word)"); picture("missing"); tree(); return false }
-        let f = e.frame; note("press \(word) at \(Int(f.midX)) \(Int(f.midY))\(e.isHittable ? "" : ", the system calls it covered")")
-        point(Double(f.midX), Double(f.midY)).tap(); return true
+        guard e.waitForExistence(timeout: s) else {
+            fail("nothing here is called \(word)"); picture("missing"); tree()
+            if word == "菜单" || word == "Menu", let b = match?.boxes.menu { let (x, y) = Self.middle(b); return finger(x, y) }                // the name is missing, but the wheel is there
+            return false
+        }
+        let f = e.frame; return finger(Double(f.midX), Double(f.midY))
     }
     /// What VoiceOver says behind the name: on or off.
     func value(_ chinese: String, _ english: String) -> String? {
@@ -128,7 +188,7 @@ nonisolated struct Glass: Decodable {
             if let d = m.defence, d.open, (d.age ?? -1) >= -0.2 {
                 if d.kind == "wave" { note("   holds on to the wave"); hold(m.boxes.burger, 2.6); continue }
                 if d.kind == "ink" { note("   wipes the ink"); wipe(); continue }
-                if let p = m.intruder { note("   shoos the \(d.kind)"); point(p[0], p[1]).tap(); continue }
+                if let p = m.intruder { note("   shoos the \(d.kind)"); tap(p[0], p[1]); continue }
             }
             if let i = flags.firstIndex(where: { $0 >= 0.94 }), !(m.spots[i]?.stage == "second" && m.tray >= 3) { touch(m.boxes.spots[i]); note("   patty \(i): \(m.spots[i]?.stage ?? "") \(flags[i])"); pause(0.2); continue }
             if m.complete { touch(m.boxes.bell); note("   rings for \(m.order ?? "")"); pause(0.3); continue }
@@ -145,7 +205,7 @@ nonisolated struct Glass: Decodable {
         fail("cooked \(Int(seconds)) s in vain for: \(what)"); return false
     }
     private func wipe() {
-        let w = Double(app.frame.width), h = Double(app.frame.height)
+        guard let s = glass?.size else { return }; let w = s[0], h = s[1]
         for y in [0.35, 0.6] { point(w * 0.2, h * y).press(forDuration: 0.02, thenDragTo: point(w * 0.8, h * (y + 0.1))) }
     }
 

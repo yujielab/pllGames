@@ -24,6 +24,13 @@ export function flag(level = .5, target = 2, { hit = false } = {}) {
 
 // ---------- plate: round board with a check paper, x 610-930, y about 912-1025 ----------
 export const PLATE = [770, 957];                                          // where the stack stands
+// the check paper under a burger: a crooked square, bigger than the board; three corners hang over the rim
+function check(F, X, Y) {
+  const A = [X - 146, Y - 6], B = [X + 8, Y - 48], D = [X + 151, Y + 4], E = [X - 14, Y + 57], q = (u, v) => [0, 1].map(i => A[i] * (1 - u) * (1 - v) + B[i] * u * (1 - v) + D[i] * u * v + E[i] * (1 - u) * v);
+  const paper = C([[...A, 's'], q(.33, -.012), q(.66, .014), [...B, 's'], q(1.01, .4), q(.985, .7), [...D, 's'], q(.7, 1.02), q(.34, .985), [E[0] + 9, E[1] - 3, 's'], [E[0] - 10, E[1] - 2, 's'], q(-.014, .7), q(.012, .35)]);
+  let ch = ''; const n = 11; for (let i = 0; i < n; i += 2) { const a = i / n, b = (i + 1) / n; ch += `<path d="${poly([q(a, -.1), q(b, -.1), q(b, 1.1), q(a, 1.1)])}" fill="#FF5E4C" opacity=".6"/><path d="${poly([q(-.1, a), q(1.1, a), q(1.1, b), q(-.1, b)])}" fill="#FF5E4C" opacity=".6"/>`; }
+  return F.edge(paper, 3).raw(soft(dab(paper, '#5E3A3A', .55).replace('<path', '<path transform="translate(3 6)"'), 3), cel(paper, { fill: '#FFFEFA', shade: '#B9849A', shadeOp: .45, sx: 5, sy: 5, blur: 3.5, w: 4, detail: ch, over: soft(dab(C([[X - 60, Y + 41], [X - 14, Y + 45], [X + 40, Y + 42], [X + 20, Y + 80], [X - 40, Y + 80]]), '#8A3A56', .2), 2) }));
+}
 // isGold: the board on which the golden order is built
 export function plate(isGold = false) {
   const [X, Y] = [770, 963], F = new Fig({ contour: 4 }), rx = 158, ry = 46, T = 13, G = isGold === true;
@@ -33,13 +40,11 @@ export function plate(isGold = false) {
   // beads along the rim of the golden one
   if (G) for (let i = 0; i < 17; i++) { const a = Math.PI * (.075 + .85 * i / 16), x = X + Math.cos(a) * (rx - 1), y = Y + Math.sin(a) * ry + T * .62; F.raw(dab(ellipse(x + .8, y + 1.2, 6.2, 5.4), INK), dab(ellipse(x, y, 4.6, 4), '#FFE27A'), shine(x - 1.4, y - 1.4, 1.5, 1.1)); }
   if (!G) F.raw(line([[X - 147, Y + 15], [X - 121, Y + 34], [X - 73, Y + 48]], 4, { color: '#FFF0CF', taper: [.3, .2] }));
-  // check paper: a crooked square, bigger than the board; three corners hang over the rim
-  const A = [X - 146, Y - 6], B = [X + 8, Y - 48], D = [X + 151, Y + 4], E = [X - 14, Y + 57], q = (u, v) => [0, 1].map(i => A[i] * (1 - u) * (1 - v) + B[i] * u * (1 - v) + D[i] * u * v + E[i] * (1 - u) * v);
-  const paper = C([[...A, 's'], q(.33, -.012), q(.66, .014), [...B, 's'], q(1.01, .4), q(.985, .7), [...D, 's'], q(.7, 1.02), q(.34, .985), [E[0] + 9, E[1] - 3, 's'], [E[0] - 10, E[1] - 2, 's'], q(-.014, .7), q(.012, .35)]);
-  let ch = ''; const n = 11; for (let i = 0; i < n; i += 2) { const a = i / n, b = (i + 1) / n; ch += `<path d="${poly([q(a, -.1), q(b, -.1), q(b, 1.1), q(a, 1.1)])}" fill="#FF5E4C" opacity=".6"/><path d="${poly([q(-.1, a), q(1.1, a), q(1.1, b), q(-.1, b)])}" fill="#FF5E4C" opacity=".6"/>`; }
-  F.edge(paper, 3).raw(soft(dab(paper, '#5E3A3A', .55).replace('<path', '<path transform="translate(3 6)"'), 3), cel(paper, { fill: '#FFFEFA', shade: '#B9849A', shadeOp: .45, sx: 5, sy: 5, blur: 3.5, w: 4, detail: ch, over: soft(dab(C([[X - 60, Y + 41], [X - 14, Y + 45], [X + 40, Y + 42], [X + 20, Y + 80], [X - 40, Y + 80]]), '#8A3A56', .2), 2) }));
+  check(F, X, Y);
   return shadow(ellipse(X + 12, Y + 24, rx + 6, ry + 2), 8, .55) + F;
 }
+// the paper alone, for a burger that has to wait beside the board
+export const napkin = () => shadow(ellipse(782, 974, 128, 38), 7, .5) + check(new Fig({ contour: 4 }), 770, 963);
 // contact shadow of the burger on the paper
 export const stackShadow = ([x, y] = PLATE) => `<g style="mix-blend-mode:multiply">${soft(dab(ellipse(x + 10, y + 7, 122, 20), '#8A3A46', .75), 6)}</g>`;
 

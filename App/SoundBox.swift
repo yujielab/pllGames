@@ -1,5 +1,6 @@
 import AVFoundation
 import UIKit
+import os
 
 /// Plays the sounds of `App/Sounds`: short effects, endless loops and music. It knows the names, the levels and what the game wants to hear.
 /// `Mixer` adds everything up on the thread of the loudspeaker, `Loudspeaker` talks to the system on a queue of its own: no call of this class makes a picture wait.
@@ -42,15 +43,14 @@ final class SoundBox: NSObject {
     }
     /// Something took the loudspeaker away and has not given it back. A call that was answered from the banner reports its end only when it is over, while the game goes on: so we ask ourselves, once a second at most.
     private func revive() {
-        let now = CACurrentMediaTime()
-        if isActive, now - mixer.heard > 0.5, now - lastTry > 0.9 { start(anew: true) }
+        if isActive, CACurrentMediaTime() - mixer.heard > 0.5, speaker.mayWake { start(anew: true) }
     }
 
     // The system calls these four, some of them from threads of its own.
     @objc private nonisolated func restart() {
         Task { @MainActor in
             if CACurrentMediaTime() - self.lastTry > 0.2 { self.start(anew: true) }                 // twice in a moment is once
-            self.after(1) { self.revive() }
+            for s in [1.0, 3] { self.after(s) { self.revive() } }
         }
     }
     @objc private nonisolated func interrupted(_ n: Notification) {
@@ -132,7 +132,7 @@ final class SoundBox: NSObject {
     }
     private func fetch(_ name: String) {
         guard let k = Self.pieces.firstIndex(of: name), !isLoaded.contains(name), isLoading.insert(name).inserted else { return }
-        Task { await Self.unpack(k, onto: mixer); isLoading.remove(name); isLoaded.insert(name) }
+        Task { if await Self.unpack(k, onto: mixer) { isLoaded.insert(name) }; isLoading.remove(name) }
     }
     /// Ten seconds of music are more than a megabyte: only what plays, what follows and what played before stays in memory (the menu of the practice goes back and forth).
     private func tidy() {
@@ -165,8 +165,9 @@ final class SoundBox: NSObject {
         let x = d.suffix(8).reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
         return Mixer.Tape(samples: nil, count: Int(x & 0xF_FFFF_FFFF), channels: Int(x >> 41 & 7) + 1, rate: Double(x >> 44))
     }
-    @concurrent private static func unpack(_ k: Int, onto mixer: Mixer) async {
-        if let url = Bundle.main.url(forResource: pieces[k], withExtension: "flac") { _ = tape(url) { mixer.put($0, at: k, ready: $1) } }
+    @concurrent private static func unpack(_ k: Int, onto mixer: Mixer) async -> Bool {
+        guard let url = Bundle.main.url(forResource: pieces[k], withExtension: "flac") else { return false }
+        return tape(url) { mixer.put($0, at: k, ready: $1) } != nil
     }
 }
 
@@ -174,11 +175,17 @@ final class SoundBox: NSObject {
 private nonisolated final class Loudspeaker: @unchecked Sendable {
     private let queue = DispatchQueue(label: "loudspeaker", qos: .userInteractive), mixer: Mixer
     private var engine: AVAudioEngine?
+    /// Orders to wake that are not carried out yet, when the last one was, and whether the engine has run since.
+    private let orders = OSAllocatedUnfairLock(initialState: (open: 0, done: 0.0, runs: false))
 
     init(_ m: Mixer) { mixer = m; queue.async { m.prepare() } }
 
+    /// Finding wireless headphones can take a second or two: who is still waking up is not woken once more, and who has just got up is given time for the first sample.
+    var mayWake: Bool { orders.withLock { $0.open == 0 && CACurrentMediaTime() - $0.done > ($0.runs ? 2.5 : 0.9) } }
+
     /// Lets the loudspeaker ask for samples.
     func wake(anew: Bool) {
+        orders.withLock { $0.open += 1 }
         queue.async { [self] in
             let session = AVAudioSession.sharedInstance()
             if anew { engine?.stop(); engine = nil }
@@ -190,6 +197,7 @@ private nonisolated final class Loudspeaker: @unchecked Sendable {
             mixer.set(others: session.secondaryAudioShouldBeSilencedHint)                                                        // music of another app: known before our first note
             let e = engine ?? build(); engine = e
             if !e.isRunning { try? e.start() }
+            let runs = e.isRunning; orders.withLock { $0.open -= 1; $0.done = CACurrentMediaTime(); $0.runs = runs }
         }
     }
     func rest() { queue.async { [self] in engine?.pause() } }

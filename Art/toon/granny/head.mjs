@@ -146,14 +146,28 @@ export const mouths = {
       cel(C([[-58, 98 + j * .7], [-30, 88 + j * .7], [4, 98 + j * .7], [6, 126 + j], [-10, 150 + j], [-34, 154 + j], [-52, 136 + j]]), { fill: '#FF8790', shade: '#C93A55', sx: 6, sy: 8, blur: 4, w: 4.8, over: line([[-26, 104 + j * .7], [-28, 122 + j], [-26, 138 + j]], 4, { color: '#C93A55', taper: [.8, .1], peak: .2 }) });
   },
 };
-// the wrung hank of wet hair: origin = where it comes out under the cap (near ear). k = 1 twisted harder
-export const HANK = [[-44, -14, 34], [6, -8, 40], [44, 34, 33], [48, 92, 17], [30, 136, 27], [4, 176, 17]];
-export function hank(k = 0) {
-  const H = new Fig({ contour: 4 }), t = tube([[-44, -14, 32], [4, -10, 40], [42 + k * 4, 34, 33 - k * 2], [46 + k * 4, 92, 18 - k * 2], [28, 150, 29 + k * 3], [-6 - k * 6, 214, 18], [-22 - k * 14, 254 + k * 4, 28], [-38 - k * 20, 300 + k * 6, 8]]);
-  H.part(t.d, { fill: SIL, shade: SIL_S, glow: '#fff', sx: 7, sy: 8, blur: 5, w: 5, over: [.1, .19, .28, .37, .46, .55, .64, .73, .82, .9].map(q => line([t.at(q).l, t.at(q + .04).p, t.at(q + .085).r], 6.5, { color: SWIRL, taper: [.2, .2] })).join('') }); return H;
+// ---------- wet hair, wrung out like a towel ----------
+const WET = { fill: '#D3D9F0', shade: '#7480C0', glow: '#F6F8FF' };
+// n flat strands twisted round the line `axis` ([x, y, half width]...). The seams run ALONG the hair in a long S from one edge to the other, never in rings across it: rings make an elephant's trunk.
+// turns = how often it is twisted on this length, ph = where the twist starts
+export function twist(F, axis, { n = 3, turns = 1.6, ph = 0, w = 4.6 } = {}) {
+  const t = tube(axis, { cap0: 0, cap1: 0 }), TAU = 2 * Math.PI, A = TAU / n, Q = Math.PI / 2, a0 = ph * TAU, us = Array.from({ length: 91 }, (_, i) => i / 90);
+  const P = (u, s) => { const q = t.at(u); return [0, 1].map(i => q.p[i] + (q.r[i] - q.l[i]) / 2 * s); };
+  const edge = (u, side) => { let v = (side * Q - a0 - turns * TAU * u) / A; v = 2 * (v - Math.round(v)); return side * (1.08 - .24 * v * v); };      // every strand bulges, a notch where two meet
+  const run = (c, from, to) => Array.from({ length: 13 }, (_, i) => from + (to - from) * i / 12).map(q => [(q - c - a0) / (turns * TAU), q]).filter(([u]) => u >= 0 && u <= 1);
+  let deep = '', seams = '', gleam = '';
+  for (let i = -Math.ceil(turns * n) - 2 * n; i <= 2 * n; i++) {
+    const s = run(i * A + A / 2, -Q, Q); if (s.length > 2) { deep += dab(poly([...s.map(([u, q]) => P(u, Math.sin(q) * .9)), ...s.slice().reverse().map(([u, q]) => P(u, Math.sin(Math.min(Q, q + A * .34)) * 1.1))]), '#8E99D0', .62); seams += line(s.map(([u, q]) => P(u, Math.sin(q) * .88)), w * .95, { taper: [.85, .3], peak: .35 }); }
+    const h = run(i * A + A * .12, -Q * .72, Q * .5); if (h.length > 3) gleam += line(h.map(([u, q]) => P(u, Math.sin(q))), w * .7, { color: '#fff', taper: [.2, .1], peak: .4 });
+  }
+  F.part(poly([...us.map(u => P(u, edge(u, -1))), ...us.slice().reverse().map(u => P(u, edge(u, 1)))]), { ...WET, sx: 4, sy: 5, lx: 3, ly: 4, blur: 3, w, over: deep + gleam + seams });
 }
+// a pointed wet end that has come loose, [x, y, half width]...
+export const tip = (F, pts, w = 4.6) => F.part(tube([...pts.slice(0, -1), [...pts[pts.length - 1], 1.4]], { cap0: 0, cap1: 1 }).d, { ...WET, sx: 4, sy: 4, lx: 3, ly: 3, blur: 2.5, w, contour: 2.4, over: line(pts.map(([x, y]) => [x + 1, y]), w * .6, { color: SWIRL, taper: [.6, .1], peak: .3 }) });
+// a point of the figure in the coordinates of its head h = { x, y, rot, s }
+export const inHead = ({ x, y, rot, s }) => ([px, py, r]) => { const a = -rot * Math.PI / 180, u = px - x, v = py - y, p = [(u * Math.cos(a) - v * Math.sin(a)) / s, (u * Math.sin(a) + v * Math.cos(a)) / s]; return r === undefined ? p : [...p, r / s]; };
 // ---------- the whole head ----------
-export function head({ mouth = 'grin', j = 9, mo = {}, eyes = 'open', ey = {}, near = {}, far = {}, by = 0, brN = 0, brF = 0, up = 0, capRot = 0, out = 0, drop: dy = 0, lag = [0, 0], cl = [0, 0], gog = 'up', hair = 'curl', fx = 0, fy = 0, blushK = 1, cap = true, onCap = null, wilt = 0, angry = 0, pearl = true, puff = 0, specs = null, brC, gale = 0, fl } = {}) {
+export function head({ mouth = 'grin', j = 9, mo = {}, eyes = 'open', ey = {}, near = {}, far = {}, by = 0, brN = 0, brF = 0, up = 0, capRot = 0, out = 0, drop: dy = 0, lag = [0, 0], cl = [0, 0], gog = 'up', hair = 'curl', fx = 0, fy = 0, blushK = 1, cap = true, onCap = null, wilt = 0, angry = 0, pearl = true, puff = 0, specs = null, brC, gale = 0, fl, wrung = null } = {}) {
   const F = new Fig({ contour: 4 }), T = up < -20, wet = hair !== 'curl' && hair !== 'gale', G1 = hair === 'gale';
   const farC = [[-106, 34, 18, 340], [-136, 16, 19, 290], [-116, 2, 24, 300], [-146, -20, 23, 310], [-126, -44, 28, 320]], nearC = [[98, 48, 18, 200], [130, 38, 20, 150], [148, 4, 24, 190], [110, 14, 23, 160], [146, -38, 27, 200], [114, -26, 27, 170]];
   const sway = y => { const k = Math.max(0, Math.min(1, (y + 70) / 110)); return [cl[0] * k, cl[1] * (.35 + .65 * k)]; };
@@ -170,6 +184,7 @@ export function head({ mouth = 'grin', j = 9, mo = {}, eyes = 'open', ey = {}, n
   const nearHair = new Fig({ contour: 4 });
   const pe = hair === 'wrung' ? [106, 52] : [112 + out + cl[0] * 1.5, 74 + out + (wet ? 6 : 0) + cl[1]];
   if (pearl) nearHair.part(ellipse(...pe, 11.5, 12.5), { fill: '#FFF7EC', shade: '#C9A6B8', sx: 4, sy: 5, blur: 3, w: 4.5, over: shine(pe[0] - 4, pe[1] - 5, 3.6, 2.6, -20) });
+  if (hair === 'wrung') { if (wrung) wrung(nearHair); tip(nearHair, [[104, -72, 8], [117, -44, 9], [121, -12, 9.5], [110, 14, 9], [90, 14, 8], [83, -3, 7], [94, -13, 5], [102, -5]]); }      // the twisted rope comes out under the cap; one curl at the temple has kept its shape
   if (hair === 'limp') { if (cap) for (const [x, y, l, r, b, h] of [[104, -34, 86, 15, 4, 1], [146, -52, 74, 16, 14, 1], [126, -42, 112, 16, 6, 1]]) limp(nearHair, x, y, l + cl[1], r, b + cl[0], h); }
   else if (G1) for (const [p, w, r, a] of [[[[92, 44], [140, 40], [184, 52], [220, 42]], 14, 15, 100], [[[96, -62], [150, -86], [200, -78], [250, -100]], 18, 19, 90], [[[98, 16], [150, 4], [204, 18], [252, 2]], 18, 18, 110], [[[98, -24], [156, -38], [216, -26], [276, -44]], 20, 21, 80]]) stream(nearHair, p, w, r, a);
   else if (hair === 'curl') for (const [x, y, r, a] of nearC) { const s = sway(y); roll(nearHair, x + out + s[0], y + out * .3 + s[1], r, a + cl[0], 1); }

@@ -4,10 +4,11 @@ import SpriteKit
 /// The one place for news of a match: a card on two ropes falls into the middle of the bay, says one thing and is pulled up again after a second and a half. A golden one for the golden order, one cut like a wave for the high tide.
 final class SkySign {
     enum Look { case gold, tide }
-    let node = SKNode()
+    /// The ropes, and the card while it moves, hang behind bar and clock; `front` = above everything that is thrown: as long as the card hangs still, no ink lies on it.
+    let node = SKNode(), front = SKNode()
     private final class Board {
-        let node: SKNode, rays: SKNode?, head: SKNode, picture: SKNode, size: CGFloat; var age = 0.0, end: Double, swing = Spring(0, frequency: 0.9, damping: 0.16)
-        init(_ n: SKNode, _ e: Double, _ k: CGFloat, _ l: SKNode, _ p: SKNode, _ r: SKNode?) { node = n; end = e; size = k; head = l; picture = p; rays = r }
+        let node: SKNode, ropes: SKNode, rays: SKNode?, head: SKNode, picture: SKNode, size: CGFloat; var age = 0.0, end: Double, swing = Spring(0, frequency: 0.9, damping: 0.16)
+        init(_ n: SKNode, _ o: SKNode, _ e: Double, _ k: CGFloat, _ l: SKNode, _ p: SKNode, _ r: SKNode?) { node = n; ropes = o; end = e; size = k; head = l; picture = p; rays = r }
     }
     private var boards: [Board] = [], plan: HudPlan?
     /// The card hits the end of its ropes, then the picture lands on it, then the word is there; at the end it leaves.
@@ -15,20 +16,20 @@ final class SkySign {
     /// How long a card hangs there from its first to its last frame.
     static let news = 1.5, notice = 2.0
 
-    func layout(_ p: HudPlan) { plan = p; boards.forEach { $0.node.removeFromParent() }; boards = [] }
+    func layout(_ p: HudPlan) { plan = p; boards.forEach { $0.node.removeFromParent(); $0.ropes.removeFromParent() }; boards = [] }
     /// `word` = a painted word, `text` = letters in its place when nobody has painted it. `note` = the small line below. `picture` = drawn for the place at the left end of the card. `shines` = golden rays turn behind it.
     func show(_ look: Look, word: Sprite? = nil, text: String = "", note: String, picture: SKNode, shines: Bool = false, for seconds: Double = SkySign.news) {
         guard let p = plan else { return }
-        clear(); let s: Sprite = look == .gold ? .cardGold : .cardTide, k = min(p.news.width / s.width, p.news.height / s.height), n = SKNode(), head = SKNode(), figure = SKNode(), color = look == .gold ? Palette.hex(0x74300A) : Palette.cream
+        clear(); let s: Sprite = look == .gold ? .cardGold : .cardTide, k = min(p.news.width / s.width, p.news.height / s.height), n = SKNode(), ropes = SKNode(), head = SKNode(), figure = SKNode(), color = look == .gold ? Palette.hex(0x74300A) : Palette.cream
         n.addChild(s.node(scale: k, z: 1)); func spot(_ name: String) -> Mark { s.mark(name) ?? Mark(0, 0, 0, 360) }
         let a = spot("word"), b = spot("note"), c = spot(look == .gold ? "burger" : "buoy")
-        if let word { head.addChild(word.node(scale: k * min(1, a.width / word.width))) } else { head.addChild(Lettering(text, size: 74 * k, color: color, maxWidth: a.width * k).node) }
+        if let word { head.addChild(word.node(scale: 0.88 * k * min(1, a.width / word.width))) } else { head.addChild(Lettering(text, size: 74 * k, color: color, maxWidth: a.width * k).node) }
         let line = Lettering(note, size: max(p.isRegular ? 15 : 12, 44 * k), color: color, face: .hand, outline: look == .gold ? nil : (Palette.seaDeep, 1), maxWidth: b.width * k)
-        for (l, m, z) in [(head, a, 3), (line.node, b, 2), (figure, c, 4)] as [(SKNode, Mark, CGFloat)] { l.position = CGPoint(x: m.x * k, y: m.y * k); l.zPosition = z; n.addChild(l) }; picture.setScale(k * picture.xScale); figure.addChild(picture)
+        for (l, m, z) in [(head, a, 3), (line.node, b, 2), (figure, c, 4)] as [(SKNode, Mark, CGFloat)] { l.position = CGPoint(x: m.x * k, y: m.y * k); l.zPosition = z; n.addChild(l) }; picture.setScale(k * picture.xScale); figure.addChild(picture); if word != nil { head.position.y += 5; line.node.position.y -= 5 }
         // as many pieces of rope as it needs up to the edge of the window
-        for m in [spot("rope_left"), spot("rope_right")] { for i in 0 ... Int((p.window.height - p.news.midY) / (196 * k)) { n.addChild(Sprite.rope.node(at: CGPoint(x: m.x * k, y: (m.y + 196 * CGFloat(i + 1)) * k), scale: k, z: 0.5)) } }
+        for m in [spot("rope_left"), spot("rope_right")] { for i in 0 ... Int((p.window.height - p.news.midY) / (196 * k)) { ropes.addChild(Sprite.rope.node(at: CGPoint(x: m.x * k, y: (m.y + 196 * CGFloat(i + 1)) * k), scale: k, z: 0.5)) } }
         let rays: SKNode? = shines ? Sprite.rayBurst.node(scale: k * 0.62, z: -1) : nil; if let rays { n.addChild(rays) }
-        n.position = CGPoint(x: p.news.midX, y: p.window.height + 200 * k); node.addChild(n); boards.append(Board(n, seconds, k, head, figure, rays))
+        n.position = CGPoint(x: p.news.midX, y: p.window.height + 200 * k); ropes.position = n.position; node.addChild(ropes); node.addChild(n); boards.append(Board(n, ropes, seconds, k, head, figure, rays))
     }
     /// The bay is needed for something else: up with it.
     func clear() { for b in boards { b.end = min(b.end, b.age + Self.leave) } }
@@ -40,8 +41,9 @@ final class SkySign {
             if into >= 1, t < Self.fall { b.swing.value = 1; b.swing.velocity = -6 }; b.swing.step(dt)
             b.node.position = CGPoint(x: p.news.midX, y: p.news.midY + (isCalm ? 0 : up * CGFloat(1 - into * into + Ease.into(out)) - 10 * k * CGFloat(into >= 1 ? sin(min(1, (b.age - Self.fall) / 0.16) * .pi) : 0))); b.node.alpha = isCalm ? CGFloat(min(into * 2, 1 - out)) : 1
             b.node.zRotation = isCalm ? 0 : CGFloat(into < 1 ? 0.1 : 0.1 * b.swing.value + 0.008 * sin(b.age * 2.4)); b.rays?.zRotation = isCalm ? 0 : -CGFloat(b.age * 0.17)
+            b.ropes.position = b.node.position; b.ropes.zRotation = b.node.zRotation; b.ropes.alpha = b.node.alpha; let place = into >= 1 && out <= 0 ? front : node; if b.node.parent !== place { b.node.removeFromParent(); place.addChild(b.node) }
             for (n, when) in [(b.picture, Self.figure), (b.head, Self.word)] { let e = Ease.ramp(b.age, when.from, when.to); n.isHidden = !isCalm && e <= 0; n.setScale(isCalm ? 1 : CGFloat(max(0.02, Ease.back(e, 3)))) }
-            if out >= 1 { b.node.removeFromParent() }
+            if out >= 1 { b.node.removeFromParent(); b.ropes.removeFromParent() }
         }
         boards.removeAll { $0.node.parent == nil }
     }

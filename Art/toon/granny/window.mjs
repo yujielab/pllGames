@@ -2,10 +2,10 @@
 // spillGranny(frame): the part of the flood that runs over the front of the sill (belongs to 'soaked').
 // windowGranny(pose, frame) with pose cook 0-3, soaked 0-1, cheer 0-1, ouch 0, blink 0 (cook 0 with the eyes shut), start 0 (somebody has poked her), fist 0-1 (just you wait, young man). The pictures in which she talks to you are in shop.mjs.
 import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, poly, sw, at, put, bold, uid, flipLight } from './ink.mjs';
-import { head, FOAM, YEL, YEL_S, CORAL, G, star, roll, limp } from './head.mjs';
+import { head, FOAM, YEL, YEL_S, CORAL, G, star, roll, limp, twist, tip, inHead } from './head.mjs';
 import { MOODS } from './moods.mjs';
 import { wet, APR, FOLD, hibiscus, poncho, pocket, arm, shaka, palmUp } from './body.mjs';
-import { fist, pump, openHand, sillHand } from './hands.mjs'; import * as H from '../../lib/hands.mjs';
+import { pump, openHand, sillHand, clasp } from './hands.mjs'; import * as H from '../../lib/hands.mjs';
 import { spatula, spatulaToss, patty, drop, juice, sea } from './props.mjs';
 export const U = .66, HS = .6;
 export const placed = {};                                   // where the last head was put, for the mark 'crown'
@@ -51,12 +51,16 @@ const POSE = {
   soaked(F, T, n) {
     trunk(F, { dy: n ? -2 : 2 });
     arm(F, n ? [[-60, -92], [-116, -86], [-146, -108], [-140, -142]] : [[-60, -92], [-112, -84], [-136, -100], [-126, -124]]);
-    arm(F, [[60, -92], [116, -80], [152, -116], [n ? 134 : 128, n ? -172 : -176]]);
+    // the hair leaves the cap as one twisted rope, runs through the fist and ends in wet points
+    const h = { x: n ? -6 : -2, y: n ? -20 : -14, rot: n ? -7 : -3 }, c = n ? [134, -186] : [131, -182], lean = n ? -52 : -46, rot = n ? -27 : -22, q = n ? .88 : 1, on = (l, r) => [c[0] + Math.sin(lean * Math.PI / 180) * l, c[1] - Math.cos(lean * Math.PI / 180) * l, r];
+    const rope = [[50, -232, 8], [74, -219 - n * 6, 12 * q], [92, -214 - n * 5, 12.5 * q], on(28, 7.4), [...c, 7.2], on(-28, 8 * q), [163, -146, 9.5 * q], [165, -126, 8.5], [161, -102, 5.5], [153, -88, 1.5]], ends = [[[164, -134, 4], [169, -116, 5], [172, -102, 3.4], [173, -94]]];
+    const R = new Fig(), hair = (S, f = p => p) => { for (const e of ends) tip(S, e.map(f)); twist(S, rope.map(f), { turns: n ? 2.4 : 1.7, ph: n ? .35 : .1 }); }; hair(R);
+    arm(F, [[60, -92], [100, -70], [131, -84], [c[0] - 74 * .58 * Math.sin(rot * Math.PI / 180), c[1] + 48]]);
     cape(F, { dy: n ? -4 : 0, l: -18, r: -22, sway: n ? .1 : -.1 });
-    hd(F, 'soaked', { x: n ? -6 : -2, y: n ? -20 : -14, rot: n ? -7 : -3, j: n ? 24 : 10, lag: n ? [-3, 4] : [3, -2], hair: 'wrung', angry: n ? 2.2 : 1, onCap: C => crab(C, 60, -206, n) });
+    hd(F, 'soaked', { ...h, j: n ? 24 : 10, lag: n ? [-3, 4] : [3, -2], hair: 'wrung', wrung: S => hair(S, inHead({ x: h.x, y: h.y - 164, rot: h.rot, s: HS })), angry: n ? 2.2 : 1, onCap: C => crab(C, 60, -206, n) });
     put(F, U, pump, { x: n ? -142 : -126, y: n ? -144 : -126, rot: n ? -16 : 6, s: .6, flip: -1 });
-    wring(F, n ? 124 : 118, n ? -204 : -208, n);
-    const w = n ? 1 : -1; return swish(n ? [[[-186, -186], [-196, -206], [-194, -228]], [[-176, -214], [-182, -230], [-178, -246]]] : [[[-164, -196], [-172, -212], [-168, -228]], [[-176, -166], [-186, -182], [-186, -200]]]) + (n ? drop(-112, -236, -30, .5) + drop(-184, -126, -70, .4) + drop(108, -128, 30, .5) + drop(168, -132, -34, .45) + drop(92, -152, 48, .36) : drop(-170, -146, -50, .5) + drop(106, -138, 14, .5));
+    clasp(F, R, { x: c[0], y: c[1], lean, rot, s: .58, u: U });
+    const w = n ? 1 : -1; return swish(n ? [[[-186, -186], [-196, -206], [-194, -228]], [[-176, -214], [-182, -230], [-178, -246]]] : [[[-164, -196], [-172, -212], [-168, -228]], [[-176, -166], [-186, -182], [-186, -200]]]) + (n ? drop(-112, -236, -30, .5) + drop(-184, -126, -70, .4) + drop(104, -134, 26, .5) + drop(172.2, -216, 40, .45) + drop(92, -158, 48, .36) : drop(-170, -146, -50, .5) + drop(97, -147, 14, .45));
   },
   // hang loose: shaka in one hand, spatula in the other
   cheer(F, T, n) {
@@ -110,13 +114,6 @@ export function bell() {                                            // grip at 0
   return F;
 }
 const tooth = () => new Fig({ contour: 2.6 }).part(C([[-13, -13, 's'], [0, -10], [13, -13, 's'], [14, 2], [10, 18, 's'], [3, 8], [-3, 8], [-10, 18, 's'], [-14, 2]]), { fill: '#FFC229', shade: '#C9780E', glow: '#FFF3B0', sx: 4, sy: 4, lx: 3, ly: 3, blur: 2, w: 3.4 }).raw(star(-3, -4, 11));
-// the wrung hank of hair with a gloved fist round it, water squirts out below
-function wring(F, x, y, n) {
-  const k = n ? 7 : 0;
-  put(F, U, () => { const H = new Fig({ contour: 4 }), hair = { fill: '#F3F4FB', shade: '#8E98CC', glow: '#fff', sx: 6, sy: 6, blur: 4, w: 4.8 }, t = tube([[-96, -60, 30], [-50, -84, 34], [0, -64, 27], [24, -8, 15], [18, 46, 26], [2 - k, 92, 24], [-14 - k * 2, 132, 9]]);
-    H.part(t.d, { ...hair, over: [.12, .23, .34, .45, .6, .7, .8, .9].map(q => line([t.at(q).l, t.at(q + .045).p, t.at(q + .1).r], 7, { color: '#6E78B4', taper: [.2, .2] })).join('') }); return H; }, { x, y, s: .58 });
-  put(F, U, () => fist(''), { x: x + 11, y: y + 30, rot: n ? 14 : 4, s: .58 });
-}
 export function crab(F, x, y, n, rot = 12, s = 1) {
   const c = { fill: '#FF8A4C', shade: '#C23A2E', glow: '#FFD9A0', sx: 5, sy: 6, lx: 4, ly: 4, blur: 3, w: 4.6 }, A = new Fig({ contour: 3.6 }), u = n ? -8 : 4;
   for (const d of [-1, 1]) { A.part(tube([[26 * d, 4, 6], [46 * d, -6, 6], [50 * d, -22 + u * d, 6]]).d, c); A.part(C([[44 * d, -24 + u * d], [36 * d, -44 + u * d], [46 * d, -58 + u * d, 'c'], [52 * d, -42 + u * d, 'c'], [64 * d, -54 + u * d, 'c'], [66 * d, -36 + u * d], [56 * d, -22 + u * d]]), c);

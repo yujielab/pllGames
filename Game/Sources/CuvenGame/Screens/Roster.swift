@@ -10,6 +10,10 @@ public final class RosterScreen: Screen {
     /// Whose balloon it is.
     private weak var speaker: Poster?
     private let wall = SKNode(), head = SKNode()
+    /// Where the four hang from left to right. Whoever is chosen comes forward and is larger, and the others make room for him.
+    private var places = [Spring](repeating: Spring(0, frequency: 2.6, damping: 0.5), count: RosterScreen.order.count)
+    /// Size of the posters, how much farther than necessary they hang apart, and the middle of their row.
+    private var size = 1.0, spare = 0.0, middle = 0.0
     private var chosen = Chef.cuven, friend: Chef?, said: [Chef: Int] = [:], clock = 0.0, fall = Spring(1, frequency: 1.6, damping: 0.45)
     /// Seconds until the balloon goes, until somebody on the wall loses patience, and what is about to be said.
     private var hush = 0.0, patience = 11.0, coming: (wait: Double, poster: Poster, text: Phrase, voice: Int)?
@@ -34,19 +38,30 @@ public final class RosterScreen: Screen {
     }
     public override func layout() {
         backdrop.layout(window)
-        // Everything hangs in the middle of the window, also when only one side has a camera in it.
-        let u = window.cover, f = window.free, half = (min(window.width / 2 - f.minX, f.maxX - window.width / 2)) / u - 10
+        let u = Double(window.cover), f = window.free
         // The board at the bottom is at least 52 points high and stays above the bar of the system; the posters take what is left.
-        let k = max(1, 53 / (118 * u)), y = -540 + max(window.safe.bottom / u, 8) + 66 * k
-        // Reckoned with the chosen poster, the largest one, and its shadow: it touches neither the headline nor the board below.
-        let top = 346.0, size = min(1, half / 672, (top - (y + 59 * k) - 4) / 762), step = 333 * size + max(0, min(95, (half - 672 * size) / 2))
+        let k = max(1, 53 / (118 * u)), y = -540 + max(window.safe.bottom / u, 34) + 66 * k
+        // Reckoned with the chosen poster, the largest one, and its shadow: it touches neither the headline nor the board below. The row fits whoever is chosen.
+        let top = 346.0, half = Double(f.width) / 2 / u - 8, need = Self.order.map { row($0.0).half }.max() ?? 1
+        size = min(1, half / need, (top - (y + 59 * k) - 4) / 762); spare = max(0, min(95, (half - need * size) / 2))
+        // It hangs in the middle of the window, also when only one side has a camera in it. There a bare edge of paper may reach a little way under it, more does not fit: then the row moves aside.
+        let wide = (need * size + 1.5 * spare) * u, from = Double(window.width) / 2 - wide, to = from + 2 * wide
+        middle = (max(0, Double(f.minX) - 14 - from) - max(0, to - Double(f.maxX) - 14)) / u
         // In an upright window the width decides: what is left of the height is shared out above the posters, below them and below the board.
         let rest = max(0, top - (y + 59 * k) - 4 - 762 * size) / 3; done.zoom = k; done.position = CGPoint(x: 0, y: y + rest)
-        stack(); for (i, p) in posters.enumerated() { p.setScale(size); p.position = CGPoint(x: (Double(i) - 1.5) * step - 2, y: top - rest + [5, -7, -1, -9][i]) }
+        stack(); arrange(); for (i, p) in posters.enumerated() { places[i].jump(to: places[i].goal); p.setScale(size); p.position = CGPoint(x: places[i].value, y: top - rest + [5, -7, -1, -9][i]) }
         home.resize(50 * min(1.25, window.grow)); home.position = window.point(f.minX + 36 * min(1.3, window.grow), f.minY + 36 * min(1.3, window.grow))
         bubble?.node.removeFromParent(); bubble = nil
     }
 
+    /// The middles of the four when `c` is chosen, and half the width of their row, at full size.
+    private func row(_ c: Chef) -> (places: [Double], half: Double) {
+        var x = 0.0, list = [0.0]
+        for (a, b) in zip(posters, posters.dropFirst()) { x += a.distance(to: b, chosen: c); list.append(x) }
+        let left = -(posters.first?.reach(c) ?? 0), right = x + (posters.last?.reach(c) ?? 0)
+        return (list.map { $0 - (left + right) / 2 }, (right - left) / 2)
+    }
+    private func arrange() { for (i, x) in row(chosen).places.enumerated() { places[i].goal = middle + x * size + (Double(i) - 1.5) * spare } }
     /// From left to right, the chosen one in front; every poster has ten steps of depth for itself.
     private func stack() { for (i, p) in posters.enumerated() { p.zPosition = p.isChosen ? 60 : 10 + 10 * CGFloat(i) } }
 
@@ -58,7 +73,7 @@ public final class RosterScreen: Screen {
         if let b = bubble, !b.isComplete, speaker === p { p.cheer(); return b.finish() }
         patience = 12; let isNew = c != chosen
         if isNew {
-            chosen = c; posters.forEach { $0.isChosen = $0.chef == c }; stack(); flow.pick(c)
+            chosen = c; posters.forEach { $0.isChosen = $0.chef == c }; stack(); arrange(); flow.pick(c)
             services.play("ui_stamp", volume: 0.8, rate: 1, pan: 0); showStamps()
         } else { services.play("poke_\(Int.random(in: 0 ... 1))", volume: 0.7, rate: .random(in: 0.94 ... 1.08), pan: 0) }
         // Chosen: he shows off. Poked again: he squeaks, and has something to say about it.
@@ -91,6 +106,7 @@ public final class RosterScreen: Screen {
     }
     public override func update(_ dt: Double) {
         clock += dt; backdrop.update(dt); posters.forEach { $0.update(dt) }; done.update(dt); watchFriend()
+        for i in posters.indices { if services.reduceMotion { places[i].jump(to: places[i].goal) } else { places[i].step(dt) }; posters[i].position.x = places[i].value }
         fall.goal = 0; if services.reduceMotion { fall.jump(to: 0) }; fall.step(dt); head.position.y = 450 + fall.value * 330
         if clock > 0.95, clock - dt <= 0.95 { showStamps(); services.play("ui_stamp", volume: 0.5, rate: 1, pan: 0); if let p = posters.first(where: { $0.isChosen }) { say(p.chef.remarks[0], p, after: 0.6, voice: 2); said[p.chef] = 0 } }
         if let s = leaving { leaving = s - dt; if s > 0, s - dt <= 0 { leave() }; return }

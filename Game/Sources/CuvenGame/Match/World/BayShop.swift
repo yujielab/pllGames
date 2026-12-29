@@ -34,13 +34,15 @@ final class BayShop {
     func shut(_ on: Bool) { shutter.close(on); if on { cook.isDucked = true } }
     /// Water shoots up along its front, `x` from -1 to 1.
     func splash(_ x: CGFloat, scale: CGFloat, after d: Double = 0) { spray.play(at: CGPoint(x: x * 290, y: Self.surface[stage] - 36), scale: scale, after: d) }
-    /// The mouth of the big wave comes up round it and lifts it out of the water as it was on its best day.
-    func scoop() {
-        isCaught = true; stage = 0; change = 1; shutter.close(false); cook.isDucked = false; cook.isWet = false; for n in houses { n.show(.shop[0]) }; for n in ledges { n.show(.shopLedge[0]) }
-        for n in [houses[0], ledges[0]] { n.alpha = 1 }; for n in [houses[1], ledges[1]] { n.isHidden = true }; shutter.dress(.shop[0]); bob.value = -34; bob.velocity = 420
+    /// The mouth of the big wave comes up round it and lifts the wreck out of the water.
+    func scoop() { isCaught = true; shutter.close(false); cook.isDucked = false; wear(.shopWreck, nil); bob.value = -34; bob.velocity = 420 }
+    /// The last water comes at once: from one frame to the next it lies there up to its roof, or stands dry. Whoever calls this hides the change behind a splash.
+    func settle(isWreck: Bool) { let s = isWreck ? 4 : 0; if s != stage { stage = s; ebb = 0; wear(.shop[s], .shopLedge[s]) } }
+    private func wear(_ house: Sprite, _ ledge: Sprite?) {
+        change = 1; for n in houses { n.show(house); n.alpha = 1 }; for n in ledges { if let l = ledge { n.show(l) }; n.alpha = 1 }; ledges[0].isHidden = ledge == nil; houses[1].isHidden = true; ledges[1].isHidden = true; shutter.dress(house)
     }
     /// The mouth is shut.
-    func leave() { hull.isHidden = true; smoke.node.isHidden = true }
+    func leave() { hull.isHidden = true; smoke.node.isHidden = true; shutter.hung.isHidden = true }
 
     /// Upper limits of the stages. The water must pass one clearly before the picture changes.
     private static let steps = [0.1, 0.32, 0.56, 0.8]
@@ -52,11 +54,11 @@ final class BayShop {
         let low = stage == 0 ? 0 : Self.steps[stage - 1], high = stage == 4 ? 1 : Self.steps[stage]
         afloat.goal = [0, 0.18, 0.55, 0.85, 1][stage]; depth.goal = stage < 2 ? 0 : 9 * Ease.ramp(tide, low, high); let f = afloat.step(dt) * heave, d = depth.step(dt)
         let rock = isCalm ? 0 : f * (3.4 * sin(time * 1.45) + 1.8 * sin(time * 2.7 + 1)) + bob.step(dt), turn = isCalm ? 0 : f * 0.013 * sin(time * 0.95 + 0.6) + 0.03 * lean.step(dt)
-        hull.position.y = rock - d; hull.zRotation = turn
+        hull.position.y = rock - d; hull.zRotation = turn; shutter.hung.position = hull.position; shutter.hung.zRotation = turn
         if !shutter.isDown, shutter.closed < 0.3 { cook.isDucked = false }
         cook.isWet = stage >= 2; cook.update(dt, act: act, isCalm: isCalm); cook.node.zPosition = cook.isOutside ? 3.6 : 1
         let half: CGFloat = cook.plate.at.x < 0 ? -1 : 1, sea = stage > 2 ? Self.surface[stage] : nil
-        for n in [sill.node, ducks.node] { n.position.x = (n === sill.node ? 104 : -58) * half; n.isHidden = shutter.closed > 0.6 }; sill.update(dt, water: sea, isCalm: isCalm); ducks.update(dt, side: -half, water: sea, isCalm: isCalm); cook.spill.isHidden = cook.spill.isHidden || shutter.closed > 0.6; cook.node.isHidden = shutter.closed > 0.6
+        for n in [sill.node, ducks.node] { n.position.x = (n === sill.node ? 104 : -58) * half; n.isHidden = shutter.closed > 0.6 }; sill.update(dt, water: sea, isCalm: isCalm); ducks.update(dt, side: -half, water: sea, isCalm: isCalm); cook.spill.isHidden = cook.spill.isHidden || isCaught || shutter.closed > 0.6; cook.node.isHidden = shutter.closed > 0.6
         shutter.update(dt, isCalm: isCalm); spray.update(dt); splat.update(dt)
         smoke.update(dt, at: hull.convert(Self.pipe[stage], to: node), isOn: !isCaught && shutter.closed == 0)
     }

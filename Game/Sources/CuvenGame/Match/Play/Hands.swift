@@ -34,6 +34,10 @@ final class Hands {
     private static let flick = 0.5, far: CGFloat = 24
     /// So long after a hit the place around the thief is dead: the second tap of a double tap shall not reach the food under him.
     private static let echo = 0.35
+    /// So long after gull or fish have left through my finger taps on burger and meat do nothing: whoever has just drummed on the animal would take his burger apart.
+    private static let drum = 0.8
+    /// A finger that has been down for so long only rests there.
+    private static let rests = 1.5
     /// Time between the calculation of a picture and the moment in which the eye sees it.
     private static let glass = 0.025
     private static let most = 5
@@ -48,6 +52,8 @@ final class Hands {
     private var early: [(place: Place, id: Int)] = []
     /// Where the thief was hit and for how long that place is dead. Seconds until the burger can be taken apart again after wave and fish.
     private var dead = (at: CGPoint.zero, kind: Prank.gull, left: 0.0), locked = 0.0
+    /// Seconds in which the fingers may still drum on an animal that is gone.
+    private var drumming = 0.0
     /// False before the bell, in the lesson between two steps, and after the end.
     var isOpen = false { didSet { if isOpen, !oldValue { start() } else if !isOpen, oldValue { letGo() } } }
 
@@ -61,6 +67,13 @@ final class Hands {
     /// Fingers that hold on when the big wave comes. A tap is enough for players who do not want to hold.
     var holding: Int { touches.count + (match.flow.profile.tapsTwice && (latched != nil || sinceTap < 0.7) ? 1 : 0) }
 
+    /// Nobody is at work: no finger is down, or what is down only rests there.
+    var isFree: Bool {
+        latched == nil && touches.values.allSatisfy { t in if case .food = t.grip { false } else { match.stage.now - t.finger.time > Self.rests } }
+    }
+    /// Gull or fish have been sent home.
+    func beat(_ p: Prank) { if p == .gull || p == .fish { drumming = Self.drum } }
+
     // MARK: From the glass
 
     func touch(_ f: Finger) {
@@ -71,7 +84,7 @@ final class Hands {
         }
     }
     func update(_ dt: Double) {
-        sinceTap += dt; dead.left -= dt; locked = isRaided ? Self.echo : locked - dt
+        sinceTap += dt; dead.left -= dt; drumming -= dt; locked = isRaided ? Self.echo : locked - dt
         for (id, t) in touches where t.grip == .unsure && match.stage.now - t.finger.time > Self.patience { press(at: t.finger.start, id: id, t.finger) }
         if latched != nil, table.kitchen.load == nil, table.kitchen.waiting == nil { press(crate: latched!, false); latched = nil }
         for (id, t) in touches { if case .food(let old) = t.grip, let o = t.over, match.stage.now - o.since >= Self.rest { swap(id, old, for: o.food) } }
@@ -85,6 +98,7 @@ final class Hands {
         if place == .menu { hold(.menu, .menu, f.id); return }
         if dead.left > 0, distance(f.point, dead.at) <= match.pranks.reach { again(f.point); return }
         if isIntruder(at: f.point), hasLanded || isHisBody(f.point) || !isOnControl(f.point) { hit(f); return }
+        if isDeaf(place) { again(f.point); return }
         if isInked, place != .bell {
             if case .crate? = place, !match.flow.profile.tapsTwice { touches[f.id]?.isInky = true } else { touches[f.id]?.grip = .unsure; return }
         }
@@ -96,7 +110,7 @@ final class Hands {
         switch t.grip {
         case .unsure: if f.travel >= Self.wipe { startWipe(f) }
         case .wipe: match.rub(from: last, to: f.point)
-        case .idle: if isIntruder(at: f.point) { hit(f) } else if isInked, f.travel >= Self.wipe { startWipe(f) }
+        case .idle: if isNear, isIntruder(at: f.point) { hit(f) } else if isInked, f.travel >= Self.wipe { startWipe(f) }
         case .intruder: if !isIntruder(at: f.point) { touches[f.id]?.grip = .idle }          // it can hit him again when it comes back
         case .float(let i): slide(f, box: table.layout.tokens[i], .float(i))
         case .menu: slide(f, box: table.layout.menu, .menu)
@@ -178,13 +192,13 @@ final class Hands {
         guard let place else { return match.nothing(at: p) }
         guard isOpen else { return tooEarly(place, id) }
         if place == .burgerTop, isBurgerSafe { return }                                          // it holds against the wave
-        guard match.course.allows(place) else { return match.say(.refused(.nothing, place)) }
+        guard match.course.allows(place) else { return match.say(.refused(table.isLesson ? .nothing : .busy, place)) }
         act(place, id: id, f)
     }
     private func act(_ place: Place, id: Int, _ f: Finger?) {
         switch place {
         case .spot(let i): hold(.spot(i), place, id); guard_(); tap(i)
-        case .float(let i): hold(.float(i), place, id); if !table.floats[i].isFull { match.say(.refused(.notYet, place)) }
+        case .float(let i): hold(.float(i), place, id); if table.arePranksOver { match.say(.refused(.busy, place)) } else if !table.floats[i].isFull { match.say(.refused(.notYet, place)) }
         case .crate(let food): match.flow.profile.tapsTwice ? tapCrate(food, id, f) : holdCrate(food, id)
         case .bell: hold(.bell, .bell, id); match.ring()
         case .burgerTop: hold(.burger, .burgerTop, id)
@@ -228,12 +242,14 @@ final class Hands {
     // MARK: Pranks
 
     private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
-    /// Points from the middle of gull or fish to the finger, from the moment on in which a touch can startle them. `Defence` decides what it is worth.
+    /// Points from the middle of gull or fish to the finger, as soon as they have left the other shop. `Defence` decides what a touch is worth.
     private func toHim(_ p: CGPoint) -> CGFloat? {
-        guard let d = table.defence, d.kind == .gull || d.kind == .fish, d.outcome == nil, d.age > -0.6 else { return nil }
+        guard let d = table.defence, d.kind == .gull || d.kind == .fish, d.outcome == nil else { return nil }
         return match.pranks.point(.intruder).map { distance(p, $0) }
     }
     private func isIntruder(at p: CGPoint) -> Bool { toHim(p).map { $0 <= match.pranks.reach } ?? false }
+    /// He is about to land: from now on a finger that slides over him means him.
+    private var isNear: Bool { (table.defence?.age ?? -1) > -0.6 }
     /// Nobody can miss what he aims at when he taps the thief himself, whatever lies under him.
     private func isHisBody(_ p: CGPoint) -> Bool { (table.defence?.age ?? -1) > -0.45 && toHim(p).map { $0 <= match.pranks.reach * 0.6 } ?? false }
     /// While he is still on his way the control beside him comes first, else a flip of a patty would be lost.
@@ -241,7 +257,13 @@ final class Hands {
     private var isInked: Bool { table.defence.map { $0.kind == .ink && $0.age >= 0 } ?? false }
     /// Wave or fish are coming: fingers on the burger hold on or hit, and none of them takes it apart.
     private var isRaided: Bool { table.defence.map { ($0.kind == .wave || $0.kind == .fish) && $0.age > -0.6 && $0.outcome == nil } ?? false }
-    private var isBurgerSafe: Bool { isRaided || locked > 0 }
+    private var isBurgerSafe: Bool { isRaided || locked > 0 || drumming > 0 }
+    /// Burger and meat, right after the animal that sat there has gone.
+    private func isDeaf(_ p: Place?) -> Bool {
+        guard drumming > 0 else { return false }
+        if case .spot(let i)? = p { return table.kitchen.spots[i] != nil }
+        return p == .burgerTop
+    }
 
     private func hit(_ f: Finger) {
         touches[f.id]?.grip = .intruder; touches[f.id]?.hasHit = true

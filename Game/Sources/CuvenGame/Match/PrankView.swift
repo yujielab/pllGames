@@ -145,8 +145,11 @@ public final class PrankView: MatchPart, InkKeeper {
 
     func stain(_ side: Side) -> Stain? { (side == .me ? coming : going).lazy.compactMap(\.biggest).first }
     public func point(_ p: Place) -> CGPoint? { p == .intruder ? coming.lazy.compactMap(\.target).first : nil }
-    /// How far a finger may be from the intruder and still hit it, in points.
-    public var reach: CGFloat { max(64, 170 * scene.unit) }
+    /// How far a finger may be from the intruder and still hit it, in points: less while it is still small and far away, so that it takes no touch that was meant for something else.
+    public var reach: CGFloat {
+        let near = max(64, 170 * scene.unit), size = coming.lazy.filter { $0.target != nil }.first?.size ?? scene.unit
+        return max(40, near * min(1, size / scene.unit))
+    }
     /// A finger rubs over the glass: from, to in window points. Returns what `Defence.rub` wants to hear: blots count, not the way of the finger, and
     /// with the last of the five all the ink is gone.
     @discardableResult public func rub(from a: CGPoint, to b: CGPoint) -> Double {

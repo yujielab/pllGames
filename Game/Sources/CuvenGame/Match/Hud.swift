@@ -11,8 +11,8 @@ public final class Hud: MatchPart {
     private let bar = DuelBar(), cooks = [BarCook(.me), BarCook(.rival)], clock = BuoyClock(), star = LeadStar(), wheel = MenuWheel()
     private let loose = LooseThings(), tickets: TicketLine, rack: FloatRack, sign = SkySign(), missing = MissingSign(), card = ServedCard(), fire = FireWord(), bell = LastBell()
     private var plan: HudPlan, soon: [(left: Double, run: (Hud) -> Void)] = []
-    /// Seconds since this screen has begun. `rang` = when my last burger left the board, `landing` = when the last swell of each side hits.
-    private var now = 0.0, rang = -9.0, landing = [-9.0, -9.0]
+    /// Seconds since this screen has begun. `rang` = when my last burger left the board, `landing` = when the last swell of each side hits, `lostUntil` = so long the card hangs that tells me who has won the golden order.
+    private var now = 0.0, rang = -9.0, landing = [-9.0, -9.0], lostUntil = -9.0
     /// What the bar shows from the verdict on: the water of the winner fills it.
     private var held: Double?
     /// Seconds until the line that comes next hops again for somebody who stands still.
@@ -23,9 +23,9 @@ public final class Hud: MatchPart {
         for (n, z) in [(rack.node, 2), (tickets.node, 12), (loose.node, 44)] as [(SKNode, CGFloat)] { n.zPosition = z; counter.addChild(n) }
         for (n, z) in [(bar.node, 50), (clock.node, 57), (cooks[0].node, 60), (cooks[1].node, 60), (star.node, 71)] as [(SKNode, CGFloat)] { n.zPosition = z; roof.addChild(n) }
         for (n, z) in [(counter, 0), (sign.node, 48), (missing.node, 47), (roof, 0), (wheel.node, 72), (fire.node, 84), (bell.node, 86)] as [(SKNode, CGFloat)] { n.zPosition = z; node.addChild(n) }
-        table.fx.front.addChild(card.node); card.node.zPosition = 76
+        table.fx.front.addChild(card.node); card.node.zPosition = 76; table.fx.front.addChild(sign.front); sign.front.zPosition = 74
         bar.starts = { [weak self] in self?.starts($0, $1) }; bar.hits = { [weak self] in self?.hits($0, $1) }; star.lands = { [weak self] in self?.takesLead($0) }
-        for c in cooks { c.drips = { [weak self] p in guard let self else { return }; table.fx.drip(Sprite.dripWater, at: p, size: 0.7, inFront: true) } }
+        for c in cooks { c.drips = { [weak self] p in guard let self, bell.gone <= 0 else { return }; table.fx.drip(Sprite.dripWater, at: p, size: 0.7, inFront: true) } }
         tickets.lands = { [weak self] in self?.play("ticket", 0.45, rate: 1.12) }; fire.slams = { [weak self] in self?.slam(at: $0) }; bell.slams = { [weak self] in self?.boom(at: $0) }
     }
     public func layout() {
@@ -49,9 +49,9 @@ public final class Hud: MatchPart {
         star.update(dt, tide: t, middle: plan.clock.at, plan: plan, isCalm: calm); tickets.update(dt, isCalm: calm); rack.update(dt, isCalm: calm); loose.update(dt, window: plan.window, isCalm: calm)
         sign.update(dt, isCalm: calm); missing.update(dt, isCalm: calm); card.update(dt, isCalm: calm) { play("rung_\([5, 7, 8][$0])", 0.45); table.services.feel(.tap) }; fire.update(dt, clock: table.clock, isCalm: calm); bell.update(dt, isCalm: calm); help(dt)
     }
-    /// The bar drops in with the first pictures of the opening; after a knock-out it leaves again. The rope with tickets and floats comes up with my counter. When the match runs already, all of it is there at once.
+    /// The bar drops in with the first pictures of the opening; when it is decided who has won it leaves again. The rope with tickets and floats comes up with my counter. When the match runs already, all of it is there at once.
     private func enter(_ isCalm: Bool) {
-        let c = table.clock, high = plan.window.height - plan.clock.at.y + 130 * plan.clock.unit, out = bell.gone(isCalm), frame = BayFrame(plan.window, table.layout)
+        let c = table.clock, high = plan.window.height - plan.clock.at.y + 130 * plan.clock.unit, out = bell.gone, frame = BayFrame(plan.window, table.layout)
         roof.position.y = isCalm ? 0 : high * CGFloat(1 - Ease.back(Ease.ramp(c, -3.62, -3.04), 1.2) + max(-0.1, Ease.windUp(out, 1.6))); roof.alpha = isCalm ? CGFloat(min(Ease.ramp(c, -3.7, -3.3), 1 - out)) : 1; roof.isHidden = out >= 1
         let s = isCalm ? CameraRig.Shot.rest : Opening(bay: frame).counter(at: c), m = CGPoint(x: plan.window.width / 2, y: plan.window.height / 2)
         counter.isHidden = !isCalm && c < -1; counter.setScale(s.zoom); counter.position = CGPoint(x: m.x * (1 - s.zoom) + s.x * frame.unit, y: m.y * (1 - s.zoom) + s.y * frame.unit); tickets.lift = max(0, -counter.position.y); rack.lift = tickets.lift
@@ -72,7 +72,7 @@ public final class Hud: MatchPart {
         case .order(let o, let gold): tickets.begin(o, gold: gold); if table.clock > 0.1 { play("ticket", 0.8) }; if gold { table.services.feel(.golden) }
         case .missing(let row): tickets.miss(row); missing.show(word(.wordMissingZh, .wordMissingEn), over: CGPoint(x: plan.ticket.midX, y: plan.ticket.maxY), width: plan.ticket.width)
         case .posted: rang = now
-        case .served(let s): rang = now; tickets.serve(); card.show(s, plan: plan, in: table)
+        case .served(let s): rang = now; tickets.serve(); card.show(s, plan: plan, in: table); if lostUntil > now + 0.4 { sign.clear(); lostUntil = -9; after(ServedCard.slip) { $0.tellLost() } }
         case .pushed(let s, let q, let a, _): push(s, q, a)
         case .goldenSoon: goldIsNear()
         case .goldenCalls: goldCalls()
@@ -83,7 +83,7 @@ public final class Hud: MatchPart {
         case .floatFull(let i, _): rack.ring(i)
         case .touch(.float(let i), let on): rack.press(i, on); if on { table.services.feel(.soft) }
         case .touch(.menu, let on): wheel.press(on); if on { play("ui_tap", 0.5) }
-        case .refused(_, .float(let i)): rack.rattle(i)
+        case .refused(_, .float(let i)): if table.arePranksOver { rack.knock(i) } else { rack.rattle(i) }
         case .poked(let p): poked(p)
         case .teased(let s): cook(s).tease(); if s == .me { play("voice_\(table.me)_0", 0.7) }
         case .thrown(_, let by, let slot, let leg): if by == .rival { sign.clear() } else if leg == 0, let slot { rack.empty(slot); feel(.me, .happy, 1) }
@@ -141,7 +141,7 @@ public final class Hud: MatchPart {
     private func goldIsNear() {
         sign.show(.gold, word: word(.wordGoldenZh, .wordGoldenEn), note: table.say(Self.goldSoon), picture: Sprite.cardBurger.node(), for: SkySign.notice)
         play("coin", 0.9); table.services.feel(.soft)
-        let notice = Double(table.kitchen.rules.golden.notice) / 1000; for n in 1 ... 3 { after(notice - Double(n)) { hud in guard hud.table.golden == nil else { return }; hud.tickets.count(); hud.play("coin", 0.45, rate: 1 + 0.06 * Double(3 - n)) } }
+        let notice = Double(table.kitchen.rules.golden.notice) / 1000; for n in 1 ... 3 { after(notice - Double(n)) { hud in guard hud.table.golden == nil, hud.bell.time == nil else { return }; hud.tickets.count(); hud.play("coin", 0.45, rate: 1 + 0.06 * Double(3 - n)) } }
     }
     private func goldCalls() {
         sign.show(.gold, word: word(.wordGoldenZh, .wordGoldenEn), note: rest(Say.Match.golden), picture: Sprite.cardBurger.node(), shines: true); play("golden")
@@ -156,10 +156,15 @@ public final class Hud: MatchPart {
         after(max(0, (s == .me ? rang + 0.9 : landing[1]) - now)) { hud in if hud.bell.time == nil { hud.celebrate(s) } }
     }
     private func celebrate(_ s: Side) {
-        let port = plan.portholes[s == .me ? 0 : 1].at, u = plan.bar.unit, face = (s == .me ? table.me : table.rival).looks.happy.node(scale: 1.7), from = table.point(.bigWave); if s == .me { play("golden_won") } else { play("lead_down", 0.7) }
-        sign.show(.gold, text: table.say(s == .me ? Self.mine : Self.his), note: table.say(s == .me ? Self.huge : faster), picture: face, shines: s == .me)
+        let port = plan.portholes[s == .me ? 0 : 1].at, u = plan.bar.unit, from = table.point(.bigWave); if s == .me { play("golden_won"); sign.show(.gold, text: table.say(Self.mine), note: table.say(Self.huge), picture: table.me.looks.happy.node(scale: 1.7), shines: true) } else { play("lead_down", 0.7); tellLost() }
         for k in 0 ..< 6 { after(0.08 * Double(k)) { hud in hud.table.fx.fly(Sprite.goldCoin.node(scale: u * 0.9), from: from, to: port, height: (60 + 40 * CGFloat(k % 3)) * u, duration: 0.6, turns: s == .me ? -1 : 1, shrink: 0.6) { [weak hud] in hud?.cook(s).hop(); hud?.table.fx.burst(.spark, at: port, power: 0.5, inFront: true) } } }
         after(0.6) { $0.cook(s).glow(2); $0.feel(s, .happy, 2.2); $0.feel(s.other, .panic, 1.2) }
+    }
+
+    /// 没抢到！ never hangs beside the grade of a burger of mine: first what that one was worth, then the news. Rung while the card hangs there, the card goes and comes back.
+    private func tellLost() {
+        let wait = rang + ServedCard.slip - now; if wait > 0 { return after(wait) { $0.tellLost() } }; guard bell.time == nil else { return }
+        lostUntil = now + SkySign.news; sign.show(.gold, text: table.say(Self.his), note: table.say(faster), picture: table.rival.looks.happy.node(scale: 1.7))
     }
 
     // MARK: Beginning and end
@@ -172,18 +177,18 @@ public final class Hud: MatchPart {
     /// A shop is under water. For a tenth of a second nothing moves, then the boards make room: the picture belongs to the wave until its mouth is shut.
     private func drown(winner w: Side) {
         guard bell.time == nil else { return }
-        bar.settle(); sign.clear(); card.clear(); bell.strike(isKnockOut: true, winner: w, word: word(.wordWashedZh, .wordWashedEn), isWide: table.services.language == .en); after(0.1) { $0.clearRope() }
+        soon = []; bar.settle(); sign.clear(); card.clear(); bell.strike(isKnockOut: true, winner: w, word: word(.wordWashedZh, .wordWashedEn), isWide: table.services.language == .en); after(0.1) { $0.clearRope() }
     }
     private func clearRope() { tickets.leave(); rack.leave(loose); play("ui_whoosh", 0.6, rate: 1.3) }
     /// 0:00, in the same frame on both phones: the whistle, the ringing clock, one word. What still rolls in the tube rolls on. Nobody knows yet who has won, and nothing up here tells it: both cooks stare down at the wave.
     private func timeIsUp() {
         guard bell.time == nil else { return }
-        sign.clear(); card.clear(); bell.strike(isKnockOut: false, winner: nil, word: word(.wordTimeZh, .wordTimeEn), isWide: false); clock.toll(); play("whistle_end"); play("buoy", 0.9); after(0.06) { $0.clearRope() }
+        soon = []; sign.clear(); card.clear(); bell.strike(isKnockOut: false, winner: nil, word: word(.wordTimeZh, .wordTimeEn), isWide: false); clock.toll(); play("whistle_end"); play("buoy", 0.9); after(0.06) { $0.clearRope() }
         for c in cooks { c.isWatching = true; c.feel(.calm, for: .infinity) }
     }
-    /// The verdict is in. The wave looks at the one and at the other, and whoever it looks at is frightened; then it falls, and now the bar knows it too.
+    /// The verdict is in. The wave looks at the one and at the other, and whoever it looks at is frightened; then it falls, now the bar knows it too and makes room for the face of the wave.
     private func verdict(_ w: Side?) {
-        let falls = table.falls
+        let falls = table.falls; bell.decide(in: falls)
         for (s, from, to) in [(w?.other ?? .me, 1.65, 1.08), (w ?? .rival, 1.08, 0.6)] as [(Side, Double, Double)] { after(falls - from) { $0.feel(s, .panic, .infinity) }; after(falls - to) { $0.feel(s, .calm, .infinity) } }
         after(falls) { hud in for s in [Side.me, .rival] { hud.cook(s).isWatching = false; if s != w { hud.feel(s, .wet, .infinity); hud.cook(s).hurt(1) } }; if let w { hud.held = w == .me ? 1 : -1 } }
         if let w { after(falls + 0.35) { $0.feel(w, .happy, .infinity); $0.cook(w).hop() } }

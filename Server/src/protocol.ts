@@ -12,7 +12,7 @@ export const RATE = { perSecond: 8, burst: 40 }; // messages per connection; aft
 export const TIMES = {
   idle: 900_000, // a room closes so long after the last phone has left
   keep: 180_000, // outside a match somebody else may take the place of a phone that has been gone for so long
-  blink: 10_000, // gone for so long outside a match takes "ready" back
+  blink: 10_000, // whoever is gone for so long outside a match loses his "ready"; his friend keeps his own
   quiet: 12_000, // no word for so long outside a match = gone; a phone says something every 4 s
   silent: 5_000, // the same during a match, where a phone says something every second
   hat: 18_000, // so long after the end of a match the winner may choose what the loser gets on his head: for half of it he sees how the match ended
@@ -44,7 +44,8 @@ export type Up =
   /** c = the phone's own clock, returned unchanged. */
   | { t: "ping"; c: number }
   /** What the friend sees of my shop, and the heartbeat: a = what I do 0...31, b = layers on the bun 0...15, g = patties on the griddle 0...4.
-   *  In the lesson: a = 8, b = the step I am at, g = how many there are, up to 15. */
+   *  In the lesson: a = 8, b = the step I am at, g = how many there are, up to 15. Between two matches: a = 9 I am still at the result, 10 I am in the room,
+   *  where I may change my cook. */
   | { t: "pose"; c: number; a: number; b: number; g: number }
   /** Cook, and how many lucky ducks I wear; more than the pond has are not given. Takes "ready" back, unless only the ducks are others. */
   | { t: "pick"; ch: number; aid: number }

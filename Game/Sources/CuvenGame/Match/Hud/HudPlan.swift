@@ -20,9 +20,9 @@ struct HudPlan {
     let ticket: CGRect, coming: CGRect, hidden: CGFloat
     /// Height of the middle of that rope.
     let rope: CGFloat
-    /// The one place for the news of a match: the middle of the window, between the clock and that rope.
+    /// The one place for the news of a match: right under the clock, between it and that rope.
     let news: CGRect
-    /// Where a burger gets its word: right above the bell, in one of the two free places there, beside the shop of the friend or beside the bar.
+    /// Where a burger gets its word: right above the bell, in one of the two free places there, beside the shop of the friend or beside the bar. Both end where the bell begins.
     let bell: CGPoint, praise: [CGRect]
     /// The bay between the bar and my counter: room for a big word that leaves the kitchen free.
     let bay: CGRect
@@ -43,9 +43,9 @@ struct HudPlan {
         hooks = zip(floats, hang).map { CGPoint(x: $0.at.x, y: $1 ? line : w.height + 8) }; isLong = !(hang.first ?? true)
         ticket = up(l.ticket); coming = up(l.nextTicket); hidden = max(0, mirrored ? ticket.maxX - coming.minX : coming.maxX - ticket.minX)
 
-        let under = clock.at.y - 112 * clock.unit; news = CGRect(x: w.width * 0.32, y: line + 4, width: w.width * 0.36, height: max(56, under - line - 8))
-        let free = (left: w.safe.left + 4, right: w.width - w.safe.right - 4, low: CGFloat(l.bell.y) - 6); bell = w.point(CGFloat(l.bell.midX), CGFloat(l.bell.y))
-        praise = [(l.rival, 8, CGFloat(l.bar.maxY) + 34), (l.bar, 10, w.safe.top + 4)].map { b, gap, top in
+        let under = clock.at.y - 112 * clock.unit; news = CGRect(x: clock.at.x - w.width * 0.18, y: line + 4, width: w.width * 0.36, height: max(56, under - line - 8))
+        let ding = KitchenPlan(l, w).bell, free = (left: w.safe.left + 4, right: w.width - w.safe.right - 4, low: w.height - ding.at.y - 15 * ding.unit - 3); bell = CGPoint(x: ding.at.x, y: w.height - free.low)
+        praise = [(l.rival, 8, CGFloat(l.bar.maxY) + 34), (l.bar, 7, w.safe.top + 3)].map { b, gap, top in
             let x0 = mirrored ? free.left : CGFloat(b.maxX) + gap, x1 = mirrored ? CGFloat(b.x) - gap : free.right; return CGRect(x: x0, y: w.height - free.low, width: max(40, x1 - x0), height: max(40, free.low - top))
         }
         bay = CGRect(x: w.safe.left + 10, y: line, width: w.width - w.safe.left - w.safe.right - 20, height: max(60, w.height - CGFloat(l.bar.maxY) - line))

@@ -181,7 +181,7 @@ public final class ResultScreen: Screen {
         rematch.turn(to: state.line == .lost ? .lost : state.me.isReady && !story.isPractice ? .waiting : .ask, calm: calm); showFriend(); buildDucks(); showDucks()
     }
     /// Two layers lie on somebody's head: everybody knows what comes next.
-    private static let stake = Phrase("谁输谁戴面包盖！", "Loser wears the lid!")
+    private static let stake = Phrase("谁输谁戴面包盖！", "Loser wears the bun!")
     /// He has said yes and waits for me.
     func wants(_ s: RoomState) -> Bool { !story.isPractice && s.line == .fine && s.friend?.isReady == true && s.friend?.isHere == true && !s.me.isReady }
     /// What his cook says then: the bare words of the board he has just pressed if he has lost, else he dares me.

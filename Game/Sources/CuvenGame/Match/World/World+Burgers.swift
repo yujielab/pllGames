@@ -44,7 +44,7 @@ extension World {
         let size = size(amount), k = Self.step(amount)
         after(max(0, bite?.left ?? 0) + 0.02) { [self] in
             // he sees whom the burp is meant for: nothing flies in his ladle any more, and right before the wind he ducks
-            acting.play(.braces)
+            acting.play(.braces); rears(at: .rival)
             sea.wave.burp(to: .rival, quality: quality, golden: golden, amount: amount) { [weak self] in
                 guard let self else { return }; if sea.wave.isSilent { return land() }
                 if amount < Self.none { land(); comesBack(); return }
@@ -59,13 +59,18 @@ extension World {
         let isSaved = table.isSaved; shop.sill.take(); shop.ducks.cheer(); acting.play(.serves(throwsAfter: Self.thrown)); wave.expect(in: Self.eaten)
         if amount >= Self.none { after(lands - [1.04, 1.44][k]) { [self] in play("tide_back_\(k)") } }
         toss(Toss.Way(from: { plate.at }, to: { wave.mouth }, start: plate.width / 262, end: 0.2, height: 70, duration: Self.eaten - Self.thrown, turns: 1), after: Self.thrown) { [weak self] in
-            wave.swallow(quality, golden: golden, by: .rival)
+            wave.swallow(quality, golden: golden, by: .rival); self?.rears(at: .me)
             wave.burp(to: .me, quality: quality, golden: golden, amount: amount) {
                 guard let self else { return }; if wave.isSilent { return land() }
                 if amount < Self.none { land(); self.hitsHim(); return }
                 let size = self.size(amount); self.sea.send(Surge.Trip(from: wave.mouth, to: self.frame.strand, start: 0.6 * size, end: 1.5 * size, duration: max(0.36, hit - self.time)), arrive: { land(); self.acting.play(.cheers(isGolden: golden || isSaved, leads: self.takesLead(.rival))) })
             }
         }
+    }
+    /// A burp makes the big wave rear up. In a narrow window it would lose an eye or half of its mouth: the camera looks that way as long as it lasts.
+    private func rears(at side: Side) {
+        let p = WavePath(table.window, table.layout), edge = Double(frame.half.width) + p.toRival * Double(frame.sill.x), lacks = p.reach(water.value, side == .me ? .mouth : .eyes) + 22 / Double(frame.unit) - edge
+        rears += 1; let id = rears; rig?.aside = -p.toRival * min(170, max(0, lacks)); after(1.5) { [self] in if id == rears { rig?.aside = 0 } }
     }
     /// How large a swell is. At high tide every burger pushes harder.
     private func size(_ amount: Double) -> Double { min(1.35, 0.75 + 1.3 * amount) * (table.isHighTide ? 1.25 : 1) }
@@ -112,4 +117,11 @@ extension World {
         guard amount >= Self.none else { return }
         edge.slap(at: frame.sill.x + frame.strand.x, power: 0.62 + 1.2 * amount); rig?.shake(0.28 + 0.9 * amount); table.services.feel(.blow, strength: min(1, 0.4 + 2 * amount))
     }
+}
+
+extension WavePath {
+    /// The far end of the big wave: its brows at rest, its eyes when it burps at him, its mouth when the burp is meant for me. In units of its picture from its foot.
+    enum End: Double { case rest = 140, eyes = 269, mouth = 318 }
+    /// From the sill to that end, in units.
+    func reach(_ tide: Double, _ e: End) -> Double { let a = at(max(-1, min(1, tide))); return -toRival * a.x + e.rawValue * a.scale }
 }

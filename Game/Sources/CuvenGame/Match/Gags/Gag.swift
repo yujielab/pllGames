@@ -51,26 +51,55 @@ extension Scenery {
         return max(0.7, 0.35 + Double(t.count) / (isChinese ? 7 : 17) - Self.linger)
     }
     static let linger = 0.22
-    /// A few words out of somebody's mouth in a drawn balloon. It covers neither the bar nor the names and the face of the friend, and the clock only if there is no other way: a long line is broken, and the balloon comes down a little, until it fits. It never lies over the one who speaks.
-    /// `mouth` = where the tail points, best a little beside the face; `side` = where the balloon lies if nothing is in its way.
-    func balloon(_ p: Phrase, from mouth: CGPoint, side: CGFloat) -> Bubble {
-        let l = table.layout, w = table.window, size: CGFloat = l.isRegular ? 21 : 15, plan = HudPlan(l, w), text = table.say(p), roof = w.height - CGFloat(l.bar.maxY) - 2
+    /// The face of whoever speaks, in the window. `x` and `y` in units of his drawing, which looks to the left; `looks` = 1 when he looks to the right.
+    func face(_ x: ClosedRange<CGFloat>, _ y: ClosedRange<CGFloat>, at p: CGPoint, _ size: CGFloat, looks: CGFloat) -> CGRect {
+        let a = p.x - x.lowerBound * size * looks, b = p.x - x.upperBound * size * looks
+        return CGRect(x: min(a, b), y: p.y + y.lowerBound * size, width: abs(a - b), height: (y.upperBound - y.lowerBound) * size)
+    }
+    /// Eyes and brows of the big wave, as it rolls with this water: the liveliest thing in the picture.
+    var gaze: CGRect {
+        let l = table.layout, u = BayFrame(table.window, l).unit, p = WavePath(table.window, l).at(table.tide), k = CGFloat(p.scale) * u
+        return CGRect(x: shop.x + CGFloat(p.x) * u - 100 * k, y: shop.y + CGFloat(p.y - 36) * u + 104 * k, width: 200 * k, height: 222 * k)
+    }
+    /// What no balloon may cover: the eyes of the wave, the clock, the bar with its portraits and names, the friend's face, the steering wheel, and what hangs or stands above my counter: floats, bell and crane.
+    private var walls: [CGRect] {
+        let l = table.layout, w = table.window, plan = HudPlan(l, w), c = plan.clock
         func up(_ b: Box) -> CGRect { CGRect(x: CGFloat(b.x), y: w.height - CGFloat(b.maxY), width: CGFloat(b.w), height: CGFloat(b.h)) }
-        let c = plan.clock, ring = CGRect(x: c.at.x - 80 * c.unit, y: c.at.y - 114 * c.unit, width: 160 * c.unit, height: 130 * c.unit)
-        let walls = [up(l.menu), CGRect(x: cook.x - 52 * unit, y: cook.y - 60 * unit, width: 104 * unit, height: 150 * unit)] + plan.portholes.map { CGRect(x: $0.at.x - 78 * $0.unit, y: $0.at.y - 98 * $0.unit, width: 156 * $0.unit, height: 220 * $0.unit) }
-        var best: (shift: CGFloat, y: CGFloat, line: CGFloat, cost: CGFloat) = (0, mouth.y, size * 13, .infinity)
+        var all = [gaze, up(l.menu), up(l.bar), up(l.bell).insetBy(dx: 0.2 * CGFloat(l.bell.w), dy: 0), CGRect(x: c.at.x - 80 * c.unit, y: c.at.y - 114 * c.unit, width: 160 * c.unit, height: 130 * c.unit),
+                   CGRect(x: cook.x - 52 * unit, y: cook.y - 60 * unit, width: 104 * unit, height: 150 * unit)]
+        all += plan.portholes.map { CGRect(x: $0.at.x - 78 * $0.unit, y: $0.at.y - 98 * $0.unit, width: 156 * $0.unit, height: 176 * $0.unit) } + l.tokens.filter { $0.y < l.counterTop - 12 }.map(up)
+        if !l.isRegular { let a = l.isMirrored ? 0 : CGFloat(l.burger.x) - 20, b = l.isMirrored ? CGFloat(l.burger.maxX) + 20 : w.width; all.append(CGRect(x: a, y: edge, width: b - a, height: 36 * unit)) }
+        return all
+    }
+    /// A few words out of somebody's mouth in a drawn balloon. It lies where it covers nothing that lives: beside the mouth, in the free sky over the head, or low over the water; a long line is broken for that. nil = there is no such place, then the picture has to be funny enough.
+    /// `mouth` = where the tail points, best a little beside the face; `side` = where the balloon lies if nothing is in its way. `also` = what should stay free too, if it can be done.
+    func balloon(_ p: Phrase, from mouth: CGPoint, side: CGFloat, face: CGRect, also: [CGRect] = []) -> Bubble? {
+        let l = table.layout, w = table.window, size: CGFloat = l.isRegular ? 21 : 15, text = table.say(p), walls = self.walls + [face], roof = w.height - (l.isRegular ? 28 : 13)
+        var best: (tip: CGPoint, shift: CGFloat, line: CGFloat, up: Bool, cost: CGFloat) = (mouth, 0, size * 13, true, .infinity)
+        // the tail may end anywhere along his face, but the mouth is best; and rather not on his belly
+        var tips = [mouth]; let body = CGRect(x: face.minX, y: edge, width: face.width, height: max(1, face.minY - edge))
+        for q in stride(from: 0 as CGFloat, through: 1, by: 0.25) {
+            tips.append(CGPoint(x: face.minX + face.width * q, y: face.maxY + 2)); for x in [face.minX - 3, face.maxX + 3] { tips.append(CGPoint(x: x, y: face.minY + face.height * q)) }
+        }
         for line in [size * 13, size * 8, size * 6.4] {
-            let box = Bubble(text, size: size, width: line).size, half = box.width / 2, want = mouth.x + side * (half - size)
-            for down in stride(from: 0 as CGFloat, through: 44, by: 4) {
-                let y = min(mouth.y, roof - box.height) - down, near = walls.filter { $0.minY < y + box.height && $0.maxY > y + box.height * 0.36 }
-                var spots = [want, w.free.minX + half + 2, w.free.maxX - half - 2]; for b in near { spots += [b.minX - half - 2, b.maxX + half + 2] }
-                for x in spots where abs(x - mouth.x) <= half - 0.65 * size && (x - want) * side >= -0.7 * size && x - half >= w.free.minX + 2 && x + half <= w.free.maxX - 2 && !near.contains(where: { $0.minX < x + half && $0.maxX > x - half }) {
-                    let isLate = ring.intersects(CGRect(x: x - half, y: y + box.height * 0.36, width: 2 * half, height: box.height * 0.64))
-                    let cost = abs(x - want) + 1.2 * (mouth.y - y) + (line < size * 9 ? 10 : 0) + (isLate ? 45 : 0); if cost < best.cost { best = (x - mouth.x, y, line, cost) }
+            // width, height, scale of the ink and length of the tail, as `Bubble` reckons them
+            let all = Bubble(text, size: size, width: line).size, half = all.width / 2; var high = all.height; for _ in 0 ..< 6 { high = all.height - 54 * min(size / 28, high / 146, all.width / 236) }
+            let k = min(size / 28, high / 146, all.width / 236), room = max(0, half - 108 * k)
+            for tip in tips {
+                for step in stride(from: -half + 0.65 * size, through: half - 0.65 * size, by: 5) {
+                    let long = max(1, min(1.35, (abs(step) - room) / (56 * k))), root = 56 * k * long * (step < 0 ? -1 : 1), x = max(root - room, min(root + room, step))
+                    for isUp in [true, false] {
+                        let box = CGRect(x: tip.x + x - half, y: isUp ? tip.y + 54 * k * long : tip.y - 54 * k * long - high, width: 2 * half, height: high)
+                        guard box.minX >= w.free.minX + 2, box.maxX <= w.free.maxX - 2, box.maxY <= roof, box.minY >= edge + 3, case let ink = box.insetBy(dx: 2, dy: 2), !walls.contains(where: ink.intersects) else { continue }
+                        var cost = 0.8 * hypot(tip.x - mouth.x, tip.y - mouth.y) + 0.3 * abs(tip.x + x - mouth.x - side * (half - size)) + (isUp ? 0 : 12) + (line < size * 9 ? 10 : 0)
+                        for (b, dear) in [(body, 1.0)] + also.map({ ($0, 2.0) }) { let c = ink.intersection(b); if !c.isNull, c.height > 0 { cost += dear * (30 + 120 * c.width * c.height / (box.width * box.height)) } }
+                        if cost < best.cost { best = (tip, step, line, isUp, cost) }
+                    }
                 }
             }
         }
-        let b = Bubble(text, size: size, width: best.line, shift: best.shift); b.node.position = CGPoint(x: mouth.x, y: best.y); b.node.zPosition = 9; return b
+        guard best.cost < .infinity else { return nil }
+        let b = Bubble(text, size: size, width: best.line, up: best.up, shift: best.shift); b.node.position = best.tip; b.node.zPosition = 9; return b
     }
 }
 

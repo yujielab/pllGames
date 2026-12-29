@@ -1,4 +1,5 @@
 // Packs the browser version into one folder that needs no server of its own: node Preview/publish.mjs <PreviewHost.wasm of a release build> <out folder> [--scale .75]
+// With wasm-opt (npm i binaryen; WASM_OPT=<its path>, or in the PATH) the program gets a third smaller, that takes two and a half minutes more.
 // The pictures of a group lie on a few WebP sheets, all effects in one MP3, every piece of music in its own. Nothing in it is loaded from elsewhere. Practice only: a page has no line to a friend.
 import { createRequire } from 'node:module'
 import { execFileSync, spawn } from 'node:child_process'
@@ -15,6 +16,20 @@ const SCALE = option('scale', .75), QUALITY = option('quality', 88), GAP = 4, WI
 if (!wasm || !out) throw new Error('publish.mjs <PreviewHost.wasm> <out folder>')
 rmSync(out, { recursive: true, force: true }); for (const d of ['art', 'sound', 'font', 'page']) mkdirSync(join(out, d), { recursive: true })
 const kb = (f) => Math.round(statSync(join(out, f)).size / 1024), run = (list, n, f) => { let i = 0; return Promise.all(Array.from({ length: n }, async () => { while (i < list.length) await f(list[i++]) })) }
+
+// MARK: The program, beside all the rest
+
+function bare(b) {                                                               // without names and notes for debuggers: a quarter of the size
+  let p = 8; const keep = [b.subarray(0, 8)]
+  while (p < b.length) { const from = p, id = b[p++]; let n = 0, s = 0; for (;;) { const x = b[p++]; n += (x & 127) * 2 ** s; s += 7; if (x < 128) break } p += n; if (id) keep.push(b.subarray(from, p)) }
+  return Buffer.concat(keep)
+}
+const game = join(out, 'game.wasm'); writeFileSync(game, bare(readFileSync(wasm)))
+const smaller = new Promise((ok, bad) => {
+  const may = ['bulk-memory', 'sign-ext', 'nontrapping-float-to-int', 'mutable-globals', 'multivalue', 'reference-types', 'tail-call', 'extended-const'].map((f) => '--enable-' + f)
+  const p = spawn(process.env.WASM_OPT ?? 'wasm-opt', ['-Os', ...may, game, '-o', game], { stdio: ['ignore', 'inherit', 'inherit'] })
+  p.on('error', () => { console.log('no wasm-opt here: the program stays as large as it is'); ok() }); p.on('close', (c) => c ? bad(new Error('wasm-opt')) : ok())
+})
 
 // MARK: Pictures
 
@@ -83,19 +98,14 @@ await run(readdirSync(S).filter((f) => f.endsWith('.flac')), 3, async (f) => {
   music[n] = { file: `sound/${n}.mp3`, start: p / 2 / rate, length: a.length / 2 / rate }; await mp3(o, 2, rate, music[n].file, 2)
 })
 
-// MARK: The game itself, letters and the page
+// MARK: Letters and the page
 
-function bare(b) {                                                               // without names and notes for debuggers: a quarter of the size
-  let p = 8; const keep = [b.subarray(0, 8)]
-  while (p < b.length) { const from = p, id = b[p++]; let n = 0, s = 0; for (;;) { const x = b[p++]; n += (x & 127) * 2 ** s; s += 7; if (x < 128) break } p += n; if (id) keep.push(b.subarray(from, p)) }
-  return Buffer.concat(keep)
-}
-writeFileSync(join(out, 'game.wasm'), bare(readFileSync(wasm)))
 for (const f of readdirSync(join(root, 'App/Fonts'))) copyFileSync(join(root, 'App/Fonts', f), join(out, 'font', f))
 for (const f of ['host.js', 'audio.js']) copyFileSync(join(here, 'web', f), join(out, f))
 for (const f of readdirSync(join(here, 'site'))) copyFileSync(join(here, 'site', f), join(out, f))
 for (const n of ['logo', 'layer_bun_bottom', 'layer_patty', 'layer_cheddar', 'layer_lettuce', 'layer_tomato', 'layer_bun_top', 'sign_coral', 'sign_cream']) if (art[n]) await sharp(join(root, 'App/Art.xcassets', art[n].url.replace(/^\/art\//, '').split('?')[0])).webp({ quality: 90, alphaQuality: 100, smartSubsample: true }).toFile(join(out, 'page', n + '.webp'))
+await smaller
 const files = {}; for (const d of ['', 'art', 'sound', 'font']) for (const f of readdirSync(join(out, d))) if (statSync(join(out, d, f)).isFile() && !/\.(html|js)$/.test(f)) files[d ? `${d}/${f}` : f] = statSync(join(out, d, f)).size
-writeFileSync(join(out, 'contents.js'), `// Written by Preview/publish.mjs: what lies where, and how large every file is.\nexport const files = ${JSON.stringify(files)}\nexport const sheets = ${JSON.stringify(sheets)}\nexport const effects = { file: 'sound/effects.mp3', marks: ${JSON.stringify(marks)} }\nexport const music = ${JSON.stringify(music)}\n`)
+writeFileSync(join(out, 'contents.js'), `// Written by Preview/publish.mjs: what lies where, and how large every file is; so many pixels of a sheet stand for one unit of the drawing.\nexport const FINE = ${2 * SCALE}\nexport const files = ${JSON.stringify(files)}\nexport const sheets = ${JSON.stringify(sheets)}\nexport const effects = { file: 'sound/effects.mp3', marks: ${JSON.stringify(marks)} }\nexport const music = ${JSON.stringify(music)}\n`)
 const sum = (p) => Math.round(Object.entries(files).filter(([f]) => f.startsWith(p)).reduce((a, [, n]) => a + n, 0) / 1024)
 console.log(`${Object.keys(files).length + 4} files; game ${kb('game.wasm')} KB (packed ${Math.round(gzipSync(readFileSync(join(out, 'game.wasm'))).length / 1024)}), ${jobs.length} sheets ${sum('art')} KB, effects ${kb('sound/effects.mp3')} KB, music ${sum('sound/music')} KB, letters ${sum('font')} KB`)

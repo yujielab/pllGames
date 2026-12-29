@@ -1,6 +1,9 @@
-// The two white eyes in the dark shape of a cook who has not come yet. Middle between the eyes at 0, 0; they look to the right, to the other cook. 0 open, 1 shut.
-import { C, dab, line } from '../../lib/toon.mjs';
-const DARK = '#2A1F52', LIGHT = '#FFFDF0', EGG = (w, h) => C([[0, -h / 2], [w * .4, -h * .3], [w / 2, h * .1], [w * .3, h * .44], [0, h / 2], [-w * .3, h * .44], [-w / 2, h * .1], [-w * .4, -h * .3]]);
-const EYES = [[-40, 3, 62, 96, -3], [38, -3, 54, 88, 4]];
-export const shadowEyes = i => EYES.map(([x, y, w, h, r]) => `<g transform="translate(${x} ${y}) rotate(${r})">` + (i ? line([[-w * .46, 0], [-w * .22, h * .13], [w * .12, h * .15], [w * .48, 0]], 11, { color: LIGHT, taper: [.5, .5], peak: .5 })
-  : dab(EGG(w, h), LIGHT) + `<ellipse cx="${w * .17}" cy="${h * .1}" rx="${w * .23}" ry="${h * .25}" fill="${DARK}"/><ellipse cx="${w * .1}" cy="${h * .01}" rx="${w * .075}" ry="${h * .07}" fill="#fff"/>`) + '</g>').join('');
+// The two white eyes in the dark shape of a cook who has not come yet. Middle between the eyes at 0, 0; they look to the right, to the ticket with the room number and to the other cook. 0 open, 1 shut.
+// The lids are of the violet of the shape (toon/keel/friend.mjs), one a little lower than the other: somebody who waits, reads the number and does not trust it yet.
+import { C, dab, line, uid } from '../../lib/toon.mjs';
+const DARK = '#2A1F52', LIGHT = '#FFFDF0', LID = '#4B376F', EDGE = '#8A6CB4', EGG = (w, h) => C([[0, -h / 2], [w * .4, -h * .3], [w / 2, h * .1], [w * .3, h * .44], [0, h / 2], [-w * .3, h * .44], [-w / 2, h * .1], [-w * .4, -h * .3]]);
+const EYES = [[-38, 3, 62, 96, -3, .3, 5], [36, -3, 52, 88, 4, .2, 9]];                                             // x, y, width, height, tilt, how far the lid hangs, tilt of the lid
+export const shadowEyes = i => EYES.map(([x, y, w, h, r, lid, t]) => { const id = uid('se'), Y = -h / 2 + h * lid, d = EGG(w, h), slope = Math.tan(t * Math.PI / 180) * w;
+  return `<g transform="translate(${x} ${y}) rotate(${r})">` + (i ? line([[-w * .46, 0], [-w * .22, h * .13], [w * .12, h * .15], [w * .48, 0]], 11, { color: LIGHT, taper: [.5, .5], peak: .5 })
+    : dab(d, LIGHT) + `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})"><path d="M${-w} ${Y + 7}Q0 ${Y - 3} ${w} ${Y + 7 + slope}V${Y + 24}H${-w}Z" fill="#B9A7CE" opacity=".55"/><ellipse cx="${w * .24}" cy="${h * .1}" rx="${w * .235}" ry="${h * .25}" fill="${DARK}"/><ellipse cx="${w * .15}" cy="${h * .02}" rx="${w * .08}" ry="${h * .07}" fill="#fff"/>
+      <path d="M${-w} ${-h}H${w}V${Y + slope * .6}Q0 ${Y - 11} ${-w} ${Y}Z" fill="${LID}"/></g>` + line([[-w * .5, Y - h * .02 - 1], [0, Y - 6 + slope * .3], [w * .5, Y - 1 + slope * .55]], 6, { color: EDGE, taper: [.4, .4], peak: .5 })) + '</g>'; }).join('');

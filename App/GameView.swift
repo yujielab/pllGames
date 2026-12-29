@@ -77,9 +77,32 @@ final class GameController: UIViewController {
         guard let stage else { link = url; return }
         Game.open(url.absoluteString, stage)
     }
-    func active(_ on: Bool) { services.active(on); stage?.active(on); game.isPaused = !on; if on { becomeFirstResponder() } }
+    func active(_ on: Bool) {
+        services.active(on); stage?.active(on)
+        #if DEBUG
+        watch?.phase(on ? "active" : "inactive")
+        #endif
+        if on { becomeFirstResponder(); awake() }
+    }
+    /// SpriteKit stops the view by itself when the game leaves the front, and on the return it gives back the value from before. So nobody else touches `isPaused`: whoever did so a moment too early
+    /// would have his "stopped" given back, and the game would stand still for good. After every return it is looked after all the same.
+    private func awake() {
+        Task {
+            for s in [0, 0.1, 0.5, 2] as [Double] {
+                try? await Task.sleep(for: .seconds(s))
+                guard UIApplication.shared.applicationState == .active else { continue }
+                if game.isPaused { game.isPaused = false }
+                if let stage, stage.isPaused { stage.isPaused = false }
+            }
+        }
+    }
     /// The app has really gone to the background or comes back from there. A banner, a call or the control centre only calls `active`.
-    func asleep(_ on: Bool) { stage?.asleep(on) }
+    func asleep(_ on: Bool) {
+        stage?.asleep(on)
+        #if DEBUG
+        watch?.phase(on ? "asleep" : "awake")
+        #endif
+    }
     override func didReceiveMemoryWarning() { super.didReceiveMemoryWarning(); Textures.shared.forget() }
 
     // MARK: Pace
@@ -117,6 +140,13 @@ private final class GameSKView: SKView {
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); measure(); changed?() }
     /// On the iPad the three window buttons lie in the upper left corner. What the game shows there begins below them.
     override var safeAreaInsets: UIEdgeInsets { var e = super.safeAreaInsets; e.top = max(e.top, controls); return e }
+    // What VoiceOver, Voice Control, Switch Control and the tests find on the glass is the list of the game (`Reader`). SpriteKit would answer with all its nodes, and those have no wheel in a match.
+    private var parts: [Any]?
+    override var accessibilityElements: [Any]? { get { parts } set { parts = newValue } }
+    override var automationElements: [Any]? { get { parts } set {} }
+    override func accessibilityElementCount() -> Int { parts?.count ?? 0 }
+    override func accessibilityElement(at index: Int) -> Any? { parts.flatMap { $0.indices.contains(index) ? $0[index] : nil } }
+    override func index(ofAccessibilityElement element: Any) -> Int { parts?.firstIndex { $0 as AnyObject === element as AnyObject } ?? NSNotFound }
     private func measure() {
         guard #available(iOS 26, *), traitCollection.userInterfaceIdiom == .pad else { return }
         controls = 0; controls = edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top

@@ -14,7 +14,7 @@ final class FishRaid: Caper {
 
     /// `from` = where it lay when the other cook sent it back; nil = he has just thrown it.
     init(_ s: Scenery, from p: CGPoint?, leg: Int, age: Double) {
-        self.s = s; self.leg = leg; body = Fish(leg); start = p ?? s.shift(s.shop, s.table.layout.isMirrored ? -150 : 150, 10); air = Beat(age); count = Tally(leg, s)
+        self.s = s; self.leg = leg; body = Fish(leg); start = p ?? s.shift(s.shop, s.table.layout.isMirrored ? -150 : 150, 10); air = Beat(age); count = p.map { Tally(leg, at: s.shift($0, 0, 30), s, far: true) }
         for n in [shadow, body.node] { node.addChild(n) }; if let c = count { node.addChild(c.node) }
         s.play("fish_fly", x: start.x, rate: Fish.pitch(leg)); s.fx.burst(.puff, at: start, power: 0.9)
     }
@@ -25,25 +25,27 @@ final class FishRaid: Caper {
     var size: CGFloat { abs(body.node.yScale) }
     var cue: (gesture: ShowingHand.Gesture, at: CGPoint)? { tail == nil && jump.isDown && air.now > -0.45 ? (.tap, s.shift(board, 0, 60)) : nil }
     var foot: CGPoint { body.node.position }
-    var target: CGPoint? { tail == nil && air.now > -0.6 ? middle : nil }
+    /// From the moment it has left the other shop: whoever is too early sees it jump over his finger.
+    var target: CGPoint? { tail == nil && air.now > 0.1 - s.flight(leg) ? middle : nil }
     var isDecided: Bool { tail != nil }
     func strike() { air.jump(to: 0) }
-    func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(0); last = foot; s.fx.hush(.prank); count?.leave() }
+    func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(0); last = foot; s.fx.hush(.prank) }
 
     func update(_ dt: Double) {
         air.step(dt); tail?.step(dt)
         if let k = tail { if ending == .countered { dive(k.now / 0.7, from: last); isOver = k.now > 0.7 } else { slap(k) } } else { come(dt) }
-        count?.follow(body, dt)
+        count?.update(dt)
     }
     /// Through the air, over a finger that is too early, and down on the board.
     private func come(_ dt: Double) {
         let isSafe = s.table.defence?.isStartled ?? false, t = air.now
-        if isSafe, jump.isDown, !s.isCalm { jump = Faller(1, gravity: 4400, bounce: 0); jump.speed = 1300; turned = 0; s.fx.burst(.water, at: middle, power: 0.8) }
+        if isSafe, jump.isDown, !s.isCalm { jump = Faller(1, gravity: 4400, bounce: 0); jump.speed = 1300; turned = 0; s.fx.burst(.water, at: middle, power: 0.8 * size / full) }
         jump.step(dt); turned += dt
         if t >= 0, jump.isDown, landed == nil { landed = t; land() }
         if let l = landed { flop(t - l, since: l) } else { fly(t) }
         guard !jump.isDown || isSafe else { return }
-        body.turn(turned * 1.4, turned * 0.42); body.node.position.y = min(max(body.node.position.y, s.roof - 100 * s.unit), body.node.position.y + CGFloat(jump.height) * s.unit); body.scale(full, 0); body.node.alpha = s.isCalm ? 0.5 : 1
+        let now = landed == nil ? size : full, y = body.node.position.y                                  // far away it is small, and so is its jump
+        body.turn(turned * 1.4, turned * 0.42); body.node.position.y = min(max(y, s.roof - 100 * s.unit), y + CGFloat(jump.height) * s.unit * now / full); body.scale(now, 0); body.node.alpha = s.isCalm ? 0.5 : 1
     }
     private func fly(_ t: Double) {
         let u = s.unit, flight = s.flight(leg), p = Ease.clamp(1 + t / flight), g = s.glide(p), way = Arc.toss(start, board, high: 300 * u, wide: (start.x < s.shop.x ? -260 : 260) * u).below(s.roof)
@@ -54,7 +56,7 @@ final class FishRaid: Caper {
     }
     private func land() {
         let window = s.table.defence?.window ?? 1
-        s.play("fish_flop_0", x: board.x); s.table.services.feel(.thud); s.fx.burst(.water, at: board, power: 1.2); s.fx.burst(.dust, at: board, power: 0.7); if count == nil { s.order(Say.Match.fish, .fish, above: board, high: 250 * s.unit + 24, hold: max(0.4, window)) }
+        s.play("fish_flop_0", x: board.x); s.table.services.feel(.thud); s.fx.burst(.water, at: board, power: 1.2); s.fx.burst(.dust, at: board, power: 0.7); if leg == 0 { s.order(Say.Match.fish, .fish, above: board, high: 250 * s.unit + 24, hold: max(0.4, window)) }
         if Fish.isFat(leg) { s.play("puff", x: board.x, rate: 1.2) }
     }
     /// It hops about, holds its breath and lifts the tail. `t` = seconds on the board, `late` = seconds that it has come down too late.

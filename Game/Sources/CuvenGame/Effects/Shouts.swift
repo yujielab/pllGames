@@ -42,6 +42,7 @@ final class Shouts {
     /// Somebody has to do something at once: a praise would stand in the way.
     var isOrdering: Bool { words.contains { $0.look == .prank && $0.age < $0.hold } }
     func hush(_ look: Effects.Shout) { for n in words where n.look == look { n.age = max(n.age, n.hold) } }
+    func hushNotes() { for n in notes { n.age = max(n.age, n.hold - 0.2) } }
     func note(_ text: String, at p: CGPoint, color: SKColor, hold: Double, in fx: Effects) {
         if let old = notes.first(where: { $0.text == text && $0.age < $0.hold }) { old.age = min(old.age, 0.1); return }
         let w = fx.window, size: CGFloat = w.height > 560 ? 24 : 18, longest = min(w.width * 0.3, size * 11), isLong = LetterRow.width(text, font: Face.sign.font(for: text).name, size: size) > longest

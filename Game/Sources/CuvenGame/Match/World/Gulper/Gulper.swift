@@ -5,8 +5,8 @@ import SpriteKit
 final class Gulper {
     enum Pose: Equatable { case rolls, gape, open, gulp, swallow, chew(Int), munch(Int), bliss, full, burp(Int), bleh(Int), hic, grin, pardon, pat(Int) }
 
-    /// Where the eyes and brows of a drawing are: from ... to beside the foot (+ = the way it looks), and how high above it.
-    struct Head { let from: Double, to: Double, top: Double }
+    /// Where the face of a drawing is: eyes and brows from ... to beside the foot (+ = the way it looks), the top of the brows above it, the lowest line of the mouth, and how far mouth or tongue reach ahead.
+    struct Head { let from: Double, to: Double, top: Double, low: Double, reach: Double }
 
     let node = SKNode(), face = WaveFace()
     /// Its stomach, over the picture and under the eyes. Whatever shines through its skin is hung in here, and is flattened and turned with it.
@@ -50,22 +50,24 @@ final class Gulper {
         case .pat(let i): Sprite.gulperPat[i % 2]
         }
     }
+    /// An open mouth may stand in the water with its lower lip, a shut one has to be seen as a whole. Of the rolling wave it is the eyes.
     var head: Head {
         switch pose {
-        case .rolls: Head(from: -112, to: 72, top: 322)
-        case .gape: Head(from: -140, to: 49, top: 362)
-        case .open: Head(from: -174, to: 15, top: 396)
-        case .gulp: Head(from: -152, to: 85, top: 246)
-        case .swallow: Head(from: -103, to: 77, top: 396)
-        case .chew: Head(from: -132, to: 73, top: 308)
-        case .munch: Head(from: -113, to: 60, top: 358)
-        case .bliss, .pardon: Head(from: -129, to: 74, top: 310)
-        case .full: Head(from: -99, to: 107, top: 430)
-        case .burp: Head(from: -213, to: -10, top: 318)                                  // its brows may go behind the clock, they are only pressed down
-        case .bleh: Head(from: -133, to: 64, top: 322)
-        case .hic: Head(from: -108, to: 84, top: 436)
-        case .grin: Head(from: -127, to: 68, top: 326)
-        case .pat: Head(from: -110, to: 92, top: 396)
+        case .rolls: Head(from: -112, to: 72, top: 322 + face.lift, low: 150, reach: 130)
+        case .gape: Head(from: -140, to: 49, top: 369, low: 24, reach: 206)
+        case .open: Head(from: -174, to: 15, top: 404, low: 32, reach: 290)
+        case .gulp: Head(from: -132, to: 76, top: 246, low: 7, reach: 215)
+        case .swallow: Head(from: -103, to: 77, top: 406, low: 42, reach: 175)
+        case .chew: Head(from: -132, to: 73, top: 316, low: 24, reach: 218)
+        case .munch: Head(from: -113, to: 60, top: 358 + face.lift, low: 57, reach: 262)
+        case .bliss: Head(from: -129, to: 74, top: 317, low: 26, reach: 222)
+        case .pardon: Head(from: -129, to: 74, top: 317, low: 10, reach: 182)
+        case .full: Head(from: -99, to: 107, top: 439, low: 66, reach: 250)
+        case .burp: Head(from: -232, to: -10, top: 370, low: 22, reach: 290)
+        case .bleh: Head(from: -133, to: 64, top: 327, low: 0, reach: 228)
+        case .hic: Head(from: -108, to: 84, top: 447, low: 60, reach: 160)
+        case .grin: Head(from: -127, to: 68, top: 332, low: 24, reach: 240)
+        case .pat: Head(from: -110, to: 92, top: 416, low: 40, reach: 310)
         }
     }
     /// Middle of the mouth, or of what is left of it when it is shut, beside and above the foot.
@@ -109,9 +111,9 @@ final class Gulper {
             let u = t / Self.turnTime; turning = t + dt; if u >= 0.5 { side = heading }
             broad = max(0.2, abs(1 - 2 * Ease.clamp(u))); if u >= 1 { turning = nil; stretch.value = 1.16 }
         }
-        let tall = max(0.4, stretch.value), h = tall > room ? room + 0.25 * (tall - room) : tall, shake = tremble * sin(time * 71)
+        let tall = max(0.4, stretch.value), h = tall > room ? room + 0.1 * (tall - room) : tall, free = max(0, (room - h) * head.top), shake = tremble * sin(time * 71)
         node.yScale = h; node.xScale = side * broad * (1 + 0.6 * (1 - h)) * (1 + 0.012 * shake)
-        node.zRotation = side * lean.value + 0.008 * shake; node.position = CGPoint(x: -side * shift.value + 3 * shake, y: max(-20, hop.value))
+        node.zRotation = side * lean.value + 0.008 * shake; node.position = CGPoint(x: -side * shift.value + 3 * shake, y: max(-20, min(hop.value, free + 0.1 * (hop.value - free))))
         face.update(dt, side: side)
         lumpAge += dt; let u = lumpAge / 0.55; lump.isHidden = u >= 1
         if u < 1 {

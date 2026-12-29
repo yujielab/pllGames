@@ -29,7 +29,8 @@ final class GullRaid: Caper {
     var middle: CGPoint { bird.position }
     var size: CGFloat { abs(bird.yScale) }
     var cue: (gesture: ShowingHand.Gesture, at: CGPoint)? { tail == nil && tease == nil && air.now > -0.45 ? (.tap, s.shift(perch, 0, -20)) : nil }
-    var target: CGPoint? { tail == nil && air.now > -0.6 ? s.shift(bird.position, 0, -40) : nil }
+    /// From the moment he has left the other shop: whoever is too early sees him dodge.
+    var target: CGPoint? { tail == nil && air.now > 0.1 - s.flight() ? CGPoint(x: bird.position.x, y: bird.position.y - 40 * size) : nil }
     var rebound: CGPoint? { ending == .countered && tail?.hits(Swatter.hit) == true ? last : nil }
     var isDecided: Bool { tail != nil }
     func strike() { air.jump(to: 0) }
@@ -97,11 +98,11 @@ final class GullRaid: Caper {
 
     /// Missed! He hops out of the finger's way, sticks out his tongue at it for as long as nobody can hit him, and comes back.
     private func dodge(_ dt: Double) {
-        let isSafe = s.table.defence?.isStartled ?? false, w = s.table.window, u = s.unit, from = bird.position
+        let isSafe = s.table.defence?.isStartled ?? false, w = s.table.window, u = size, from = bird.position
         if isSafe, tease == nil {
             let left = from.x - w.safe.left, right = w.width - w.safe.right - from.x, need = 320 * u
             aside = right < need ? -1 : left < need ? 1 : (call?.x ?? 0) > from.x ? -1 : 1
-            tease = Beat(0); s.fx.burst(.feathers, at: from, power: 0.5, inFront: true); s.fx.burst(.puff, at: from, power: 1.1)
+            tease = Beat(0); s.fx.burst(.feathers, at: from, power: 0.5 * u / s.unit, inFront: true); s.fx.burst(.puff, at: from, power: 1.1 * u / s.unit)
         }
         if !isSafe { tease = nil }
         hop.goal = isSafe ? 1 : 0; hop.step(dt); tease?.step(dt)

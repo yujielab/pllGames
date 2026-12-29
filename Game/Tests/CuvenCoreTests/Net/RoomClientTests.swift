@@ -210,6 +210,24 @@ import Testing
         a.client.ready(true); b.client.ready(true); room.run(1); let m = a.events.count; #expect(!a.client.tease(0)); room.say(Wire.Down.tease(1).text, to: 0); room.run(0.5); #expect(a.events.count == m)
     }
     /// Two pranks meet in the air, and nobody has to answer them. Afterwards both phones still know exactly how long something can be thrown: for the one who has saved himself
+    /// I ask for another match while my friend is in another app: my wish waits for him, he hears of it as soon as he is back, and one tap of his starts the match.
+    @Test func wishWaits() {
+        let (a, b) = match(); b.client.giveUp(); room.run(2); b.isAsleep = true; room.run(1); a.client.ready(true); room.run(90)
+        #expect(a.client.isReady && a.client.room?.ph == .result && a.client.room?.seats[1]?.on == false)
+        let before = b.events.count; b.isAsleep = false; room.run(2)
+        #expect(Array(b.events.dropFirst(before)) == [.lost, .back, .friendReady(true)] && b.client.room?.seats[0]?.rdy == true && !b.client.isReady)
+        b.client.ready(true); room.run(2); #expect(a.client.room?.isPlaying == true && b.client.room?.isPlaying == true)
+    }
+    /// Between two matches my friend knows where I am: still at the result, in the room, or in the lesson. During a match nobody asks.
+    @Test func places() {
+        let (a, b) = pair(); #expect(a.client.friendPlace == .room)
+        b.client.learn(true, step: 2, of: 9); room.run(0.5); #expect(a.client.friendPlace == .lesson && a.client.friendPose.b == 2)
+        b.client.learn(false); room.run(0.5); #expect(a.client.friendPlace == .room)
+        a.client.ready(true); b.client.ready(true); room.run(6); b.client.pose(act: 3, layers: 2, patties: 1); b.client.stand(.room); room.run(0.5); #expect(a.client.friendPose == Wire.Pose(a: 3, b: 2, g: 1))
+        a.client.giveUp(); room.run(1); #expect(a.client.friendPlace == .result && b.client.friendPlace == .result)                // nobody has said a word about it yet
+        b.client.stand(.result); room.run(0.5); #expect(a.client.friendPlace == .result)
+        a.isAsleep = true; room.run(1); b.client.stand(.room); room.run(1); a.isAsleep = false; room.run(2); #expect(a.client.friendPlace == .room)
+    }
     /// What lies on the board at the final bell counts as rung at that very moment, although the first frame after it comes a little later. Both do it, one after the other.
     @Test func lastBite() {
         let (a, b) = match(), end = a.client.room?.g?.dur ?? 0

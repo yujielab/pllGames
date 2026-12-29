@@ -1,6 +1,7 @@
 // light.mjs: the light on our own pier, as white masks that the game tints for its three keys (clear morning, golden hour, storm) and lays over the planks of counter.mjs.
 // Units of the counter. deck_sun: 0, 0 = on the rope, above the middle of the burger; deck_shade: 0, 0 = on the rope, middle of the plate; deck_pool: its middle.
 import * as B from '../paint.mjs';
+import { tube } from '../../../lib/toon.mjs';
 const { rng, R, C, P, fx, blur, grad, flat, dab, poly, lerp, uid } = B;
 const W = '#fff';
 
@@ -41,9 +42,26 @@ export function shade(x0 = -1300, x1 = 1300) {
 export function pool(r = 126) {
   const q = uid('pl'); return `<radialGradient id="${q}">${Array.from({ length: 13 }, (_, i) => { const t = i / 12; return `<stop offset="${t.toFixed(3)}" stop-color="#fff" stop-opacity="${(Math.pow(1 - t * t, 1.7) * (1 - .28 * t)).toFixed(3)}"/>`; }).join('')}</radialGradient><circle r="${r}" fill="url(#${q})"/>`;
 }
-/** The shadow that a wall of water throws ahead of itself on the planks: straight above, seven round lobes of foam below, all of them different. 0, 0 = middle of the upper edge. */
+/** The shadow that the breaking crest throws ahead of itself on the planks: its own outline with claws of foam and drops in front, darkest at the rope, brushed out towards the edge. 0, 0 = middle of the upper edge.
+ *  The game stretches it downwards about 1.6 times as much as sideways, so claws and drops are drawn that much lower than they look. */
 export function billow() {
-  const wide = [178, 262, 196, 306, 206, 296, 196], notch = [246, 268, 236, 272, 240, 276, 232, 262], fat = [.36, .41, .34, .4, .38, .39, .35]; let x = 820, d = `M-820,0H820V${notch[7]}`;
-  for (let i = 6; i >= 0; i--) { const w = wide[i], a = notch[i + 1], b = notch[i], h = w * fat[i] * 1.34, k = i % 2 ? .06 : -.02; d += `C${x + w * .07},${a + h * (1 + k)} ${x - w * 1.07},${b + h * (1 - k)} ${x - w},${b}`; x -= w; }
-  return `<path d="${d}Z" fill="#fff"/>`;
+  const r = rng(77), Q = 1.6, m = uid('bw'), area = 'x="-840" y="-20" width="1680" height="460"', X = Array.from({ length: 169 }, (_, i) => -840 + i * 10);
+  // the edge of the lip hangs in round bellies, none like the other: [where two of them meet, how low they meet, how deep the belly to the right of it hangs, where the belly is lowest]
+  const B = [[-930, 262, 40, .55], [-706, 250, 62, .4], [-404, 272, 30, .62], [-236, 256, 66, .5], [96, 246, 44, .66], [306, 270, 60, .38], [634, 252, 44, .58], [872, 262, 40, .5], [1000, 262, 0, .5]];
+  const lip = x => { let i = 0; while (i < B.length - 2 && x > B[i + 1][0]) i++; const [x0, a, q, c] = B[i], [x1, b] = B[i + 1], t = Math.min(1, Math.max(0, (x - x0) / (x1 - x0))), u = t < c ? .5 * t / c : .5 + .5 * (t - c) / (1 - c); return lerp(a, b, t) + q * Math.pow(Math.sin(Math.PI * u), .8) + 6 * Math.sin(x * .037) + 3 * Math.sin(x * .091 + 1); };
+  const slope = x => (lip(x + 14) - lip(x - 14)) * Q / 28;
+  // a claw of foam: thick at the root, bent like a hook, with a round tip
+  const claw = (x, y, a, l, w, bend) => { const S = []; let px = x, py = y * Q, q = a * Math.PI / 180; for (let i = 0; i <= 6; i++) { S.push([px, py, w * [2.1, 1.5, 1.12, .94, .84, .78, .7][i]]); px += Math.cos(q) * l / 6; py += Math.sin(q) * l / 6; q += bend * (.5 + i * .34) * Math.PI / 180; } return [tube(S, { cap1: 1 }).d, S[6]]; };
+  let claws = '', dr = ''; const drop = (x, y, a, b) => { dr += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${a.toFixed(1)}" ry="${b.toFixed(1)}" transform="rotate(${R(r, -30, 30).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`; };
+  for (let i = 0; i < B.length - 1; i++) { const [x0, , q] = B[i], x1 = B[i + 1][0], side = i % 2 ? 1 : -1, n = Math.round((x1 - x0) / 50);
+    for (let k = 0; k < n; k++) { const t = (k + .5 + R(r, -.2, .2)) / n, x = x0 + (x1 - x0) * t; if (Math.abs(x) > 806) continue; const mid = Math.sin(Math.PI * t), big = [.62, 1, .5, .84, .42][(k + i * 2) % 5], l = (30 + 84 * mid) * big * R(r, .9, 1.15) + 14, w = (9 + 6.5 * mid) * (.6 + .46 * big), nrm = 90 + Math.atan(slope(x)) * 180 / Math.PI * .8, [d, e] = claw(x, lip(x) - 9, nrm - side * 10, l, w, side * R(r, 9, 15)); claws += `<path d="${d}"/>`;
+      if (big > .55 && r() < .8) { const c = Math.cos(nrm * Math.PI / 180), v = Math.sin(nrm * Math.PI / 180), g = R(r, 24, 40); drop(e[0] + c * g, e[1] + v * g, w * R(r, .5, .72), w * R(r, .55, .85)); if (r() < .5) drop(e[0] + c * g * 1.9 + R(r, -16, 16), e[1] + v * g * 1.9, w * R(r, .24, .4), w * R(r, .26, .44)); } } }
+  const rim = poly([[-900, -40], ...X.map(x => [x, lip(x)]), [900, -40]]), core = poly([[-900, -40], ...X.map(x => [x, lip(x) - 30 - 9 * Math.sin(x * .021 + 2) - 5 * Math.sin(x * .058)]), [900, -40]]);
+  // brushed out: strokes along the edge carry the dark into the thin rim and the thin rim into the dark, and light comes through the water higher up
+  let on = '', off = '', thin = ''; const along = (x, up, l, w) => P(flat(x, lip(x) - up, l, w, Math.max(-15, Math.min(15, Math.atan(slope(x) / Q) * 180 / Math.PI)) + R(r, -3, 3), r, { rag: 1.6, taper: .5 }), '#fff', 1);
+  for (let i = 0; i < 90; i++) on += along(R(r, -830, 830), R(r, 14, 30), R(r, 44, 110), R(r, 4, 10));
+  for (let i = 0; i < 80; i++) off += along(R(r, -830, 830), R(r, 34, 62), R(r, 40, 120), R(r, 3, 8));
+  for (let i = 0; i < 40; i++) thin += along(R(r, -820, 820), R(r, 70, 165), R(r, 90, 200), R(r, 6, 13));
+  const deep = grad([[0, W, 1], [.45, W, .94], [.8, W, .84], [1, W, .74]], 0, 0, 0, 400, true), dark = (body, q) => `<g opacity="${q}" style="filter:brightness(0)">${body}</g>`;
+  return `${deep.def}<mask id="${m}" maskUnits="userSpaceOnUse" ${area}><rect ${area} fill="#000"/><g opacity=".6">${fx('e1', P(rim, W) + `<g fill="#fff" transform="scale(1 ${1 / Q})">${claws}${dr}</g>`)}</g>${fx('e1', P(core, W))}<g opacity=".8">${fx('silkH', on)}</g>${dark(fx('silkH', off), .34)}${dark(fx('silkH', thin), .13)}</mask><g mask="url(#${m})"><rect x="-822" y="0" width="1644" height="420" fill="${deep.fill}"/></g>`;
 }

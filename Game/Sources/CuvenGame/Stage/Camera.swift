@@ -42,6 +42,8 @@ public final class CameraRig {
     public var strength = 1.0
     /// Seconds until the big wave drops on the loser, below zero after it. The bay counts them, the camera moves by them. nil = no verdict yet.
     public var fall: Double?
+    /// Units by which the bay asks the camera to look aside, because something there would be cut by the edge of the window.
+    public var aside = 0.0
     /// Called when all sheets have been placed, for those that have to close up with their neighbours.
     public var placed: () -> Void = {}
     private var layers: [Layer] = [], near: [(node: SKNode, middle: CGPoint, unit: CGFloat)] = [], trauma = 0.0, seed = 0.0

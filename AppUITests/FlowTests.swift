@@ -37,7 +37,7 @@ nonisolated final class FlowTests: XCTestCase {
         p.step("cooking", after: 0)
 
         XCUIDevice.shared.press(.home); p.pause(5); p.picture("home")
-        p.app.activate(); p.wait("the game is back", 12) { p.app.state == .runningForeground }
+        p.comeBack()
         p.step("back-from-home", after: 1.2); p.note("   on top: \(p.glass?.sheets ?? []), clock \(p.match?.clock ?? -1)")
         if p.glass?.sheets.last == "MatchMenu" { p.press("接着打", "Keep playing") }
         let a = p.match?.clock ?? 0; p.wait("the match goes on", 8) { p.glass?.sheets.isEmpty == true && (p.match?.clock ?? 0) > a + 0.5 }
@@ -118,7 +118,7 @@ nonisolated final class FlowTests: XCTestCase {
     func closeShare() {
         let words = zh ? ["关闭", "取消", "完成"] : ["Close", "Cancel", "Done"]
         if let b = (["header.closeButton"] + words).lazy.map({ self.app.buttons[$0].firstMatch }).first(where: { $0.exists }) { note("closes the share sheet with \(b.label)"); b.tap() } else {
-            note("no button to close the share sheet: a tap beside it"); touch([4, 4, 8, 8])
+            note("no button to close the share sheet: a tap beside it"); poke(8, 8)
         }
         pause(1.5); if isSharing { note("still there: pulls it down"); app.swipeDown(velocity: .fast); pause(1.5) }
         if isSharing { fail("the share sheet does not go away"); tree() }

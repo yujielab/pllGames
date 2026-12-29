@@ -12,7 +12,7 @@ final class GullBaths: Gag {
     init(_ sc: Scenery, _ sd: Side) {
         s = sc; side = sd; let p = Perch(sc); out = p.side; let isMine = sd == .me; leaves = Self.speaks + sc.hold(Say.Joke.mind); length = leaves + 0.5
         size = isMine ? p.size * 1.1 : sc.unit * CGFloat(Scenery.far) * 1.2; stop = isMine ? CGPoint(x: p.at.x + 44 * p.size * out, y: sc.edge + 12 * p.size) : sc.shift(sc.shop, -60 * out, -74)
-        behind.addChild(tub); words = sc.balloon(Say.Joke.mind, from: CGPoint(x: stop.x + (isMine ? 150 : -110) * size * out, y: stop.y + (isMine ? 128 : 190) * size), side: isMine ? out : -out)
+        behind.addChild(tub); words = sc.balloon(Say.Joke.mind, from: CGPoint(x: stop.x + (isMine ? 150 : -110) * size * out, y: stop.y + (isMine ? 128 : 190) * size), side: isMine ? out : -out, face: sc.face(-125 ... 95, 75 ... 305, at: stop, size, looks: out))
     }
     func still() { tub.position = stop; tub.squash(size, 0, flipped: out > 0) }
 

@@ -6,21 +6,23 @@ enum RoomWords {
     /// On the big board: one or two words, dots follow while something is awaited. VoiceOver says the long sentences of `Say`.
     static let opening = Phrase("正在开门", "Opening"), wait = Phrase("等朋友来", "Waiting"), hold = Phrase("等朋友回来", "Hold on"), lost = Phrase("正在重连", "Reconnecting"), start = Phrase("开打！", "Here we go!")
     static let lostLong = Phrase("掉线了，正在连回来。", "Offline. Reconnecting.")
+    /// My friend is at the door with an older game.
+    static let holdOld = Phrase("等朋友更新", "Hold on")
     /// One of us is ready: whose turn it is.
     static let myTurn = Phrase("就等你了！", "Your turn!"), hisTurn = Phrase("就差朋友了", "Friend’s turn")
     /// Under a name plate.
-    static let mean = Phrase("刚学会使坏！", "Just learnt to be mean!")
+    static let mean = Phrase("刚学会使坏！", "Just learned to prank!")
     /// For VoiceOver only.
     static let duck = Phrase("幸运小鸭：带上它，出餐更有劲", "Lucky duck: bring it along for a stronger push")
-    static let empty = Phrase("还没来", "Not here yet"), gone = Phrase("走了", "Left"), choosing = Phrase("还在挑厨师", "Still choosing"), away = Phrase("走开了", "Stepped out"), learning = Phrase("在学做汉堡，马上来", "In a quick lesson"), coming = Phrase("马上来", "On the way"), offline = Phrase("掉线了", "Offline"), updating = Phrase("在更新游戏", "Updating the game")
+    static let empty = Phrase("还没来", "Not here yet"), gone = Phrase("走了", "Left"), choosing = Phrase("还在挑厨师", "Still choosing"), atResult = Phrase("还在看结果", "Still at the result"), away = Phrase("走开了", "Stepped out"), learning = Phrase("在学做汉堡，马上来", "In a quick lesson"), coming = Phrase("马上来", "On the way"), offline = Phrase("掉线了", "Offline"), updating = Phrase("正在更新", "Updating")
     /// On the strip under the ticket.
     static let elsewhere = Phrase("朋友切到别的 App 了，马上回来", "Your friend is in another app. Back any second."), noSignal = Phrase("朋友没信号，房间给你们留着", "No signal over there. The room stays open.")
-    static let left = Phrase("朋友走了，可以再发一次", "Your friend left. Send it again?"), hisOld = Phrase("朋友要先更新，房间给你们留着", "Friend must update. Room stays open.")
+    static let left = Phrase("朋友走了，可以再发一次", "Your friend left. Invite again?"), hisOld = Phrase("朋友要先更新，房间给你们留着", "Friend must update. Room stays open.")
     /// The coral board while he is away, and the message it sends: he is in the chat, so it finds him, and the link brings him back.
-    static let call = Phrase("喊朋友回来", "Call your friend")
-    static let calling = Phrase("我到码头了，就差你！快回来开打，房间号 {code}\n{link}", "I’m on the pier, only you are missing! Come back and cook. Room code {code}\n{link}")
+    static let call = Phrase("喊朋友回来", "Ping your friend")
+    static let calling = Phrase("我到码头了，就差你！快回来开打，房间号 {code}\n{link}", "I’m on the pier. Where are you? Come back and cook. Room code {code}\n{link}")
     /// The noses meet because I have come in, not my friend.
-    static let met = Phrase("碰头了！", "There you are!")
+    static let met = Phrase("碰头了！", "Head to head!")
     static let friendReady = Phrase("朋友准备好了", "Your friend is ready")
     /// Who is ready cannot change his cook any more.
     static let first = Phrase("先点「换厨师」", "Tap “Change chef” first")

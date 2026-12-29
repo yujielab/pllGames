@@ -5,7 +5,7 @@
 //   portFace(who, mood)     bust in the brass porthole of the duel bar (ring 102 wide), origin = middle of the ring; { blink: true } with the eyes shut
 import { INK, C, cel, Fig, line, dab, ellipse, poly, tube, soft, uid, at, put, bold } from './ink.mjs';
 import { torso, arm, head, held, swish, HS, U, portrait } from './chefs.mjs';
-import { fist, pump, openHand, pointOut, sillHand, plateHand } from './hands.mjs';
+import { fist, pump, clench, openHand, pointOut, sillHand, plateHand } from './hands.mjs';
 import { spatula, spatulaToss, ladle, ladleToss, patty, drop, juice, sea, handBell, star } from './props.mjs';
 import { burger } from '../result/food_burger.mjs';
 import { lines as cream } from '../keel/window.mjs';
@@ -59,7 +59,7 @@ export function act(who = 'cuven', pose = 'cook', i = 0, { water = 330 } = {}) {
         { body: [0, -4, -1], far: [[56, -96], [114, -88], [140, -112], [130, -146]], near: [[-46, -96], [-106, -76], [-144, -94], [-142, -124]], hd: { x: -2, y: -22, rot: -5, act: { ear: [-10, 8], fish: 16, snork: 7, mouth: 'grit', chin: -4, look: [.15, .05], brow: [7, 3], hat: { y: -5 } }, k: { ear: [8, -8], wsk: -9, fish: -14, snork: -7, mouth: 'grit', chin: 4, look: [-.2, .1], brow: [7, -3], hat: { y: -5 } } } }][i];
       chef(F, T, who, { ...f, mood: 'soaked' }, i);
       const a = f.far.at(-1), b = f.near.at(-1);
-      hand(F, pump, [a[0], a[1] + 1], i ? 6 : 14); hand(F, () => fist(held(tool, -62, 0, .94)), [b[0], b[1] + 2], i ? -6 : -12, .56, -1);
+      hand(F, clench, [a[0], a[1] + 1], i ? 6 : 14, .58); hand(F, () => fist(held(tool, -62, 0, .94)), [b[0], b[1] + 2], i ? -6 : -12, .56, -1);
       const g = drop;
       over = sea(water, { seed: cu ? 2 : 0, bob: i ? 1 : -.4 });
       fx = bold(U, () => (i ? lines([P([[170, -182], [178, -200], [176, -220]])]) + g(108 * d, -218, 8 * d, .55) + g(-104 * d, -150, -10 * d, .5) + g(-172 * d, -178, -26 * d, .62) + g(166 * d, -128, 30 * d, .5) :
@@ -69,7 +69,7 @@ export function act(who = 'cuven', pose = 'cook', i = 0, { water = 330 } = {}) {
         { body: [0, -9], far: [[56, -92], [106, -98], [136, -136], [128, -178]], near: [[-46, -90], [-100, -100], [-142, -138], [-138, -180]], hd: { x: -4, y: -10, rot: -9, act: { ear: [20, -20], hat: { y: -16, rot: -5 }, brow: [-8, -4] }, k: { ear: [-12, 12], wsk: 16, hat: { y: -12, rot: 5 }, brow: [-8, 4] } } }][i];
       chef(F, T, who, { ...f, mood: 'cheer' }, i);
       const a = f.far.at(-1), b = f.near.at(-1);
-      hand(F, cu ? pump : openHand, [a[0], a[1] - 1], i ? 12 : -4, cu ? .62 : .56, -1);
+      hand(F, cu ? clench : openHand, [a[0], a[1] - 1], i ? 12 : -4, cu ? .6 : .56, cu ? 1 : -1);
       hand(F, () => fist(held(tool, -62, 0, .94)), [b[0], b[1] + 2], i ? -13 : 2, .56, -1);
       fx = i ? bold(U, () => lines([P([[-164, -140], [-172, -122], [-172, -102]]), P([[164, -142], [172, -124], [172, -104]]), P([[-150, -128], [-155, -116], [-154, -100]]), P([[150, -130], [155, -118], [154, -102]])])) : '';
     } else if (pose === 'ouch') {
@@ -91,7 +91,7 @@ export function act(who = 'cuven', pose = 'cook', i = 0, { water = 330 } = {}) {
         { body: [10, 3, 5], front: [[48, -90], [106, -78], [144, -98], [136, -136]], hd: { x: 0, y: 13, rot: 10, act: { ear: [-8, 8], chin: 4, hat: { y: 4, rot: 2 }, brow: [5, 4] }, k: { ear: [6, -6], wsk: -9, chin: 6, hat: { y: 5, rot: -2 }, brow: [5, -4] } } }][i];
       chef(F, T, who, { ...f, near: [[-46, -88], [-100, -98], [-138, -74], [-126, -48]], mood: 'angry' }, i);
       const e = f.front[3];
-      hand(T, sillHand, [-116, -4], 0, .62, -1); hand(T, pump, [e[0], e[1] + 1], i ? 20 : 2, .62);
+      hand(T, sillHand, [-116, -4], 0, .62, -1); hand(T, clench, [e[0], e[1] + 1], i ? 20 : 2, .62);
       fx = bold(U, () => lines(i ? [P([[186, -150], [194, -166], [194, -184]]), P([[92, -168], [86, -182], [88, -196]])] : [P([[176, -200], [186, -216], [186, -236]]), P([[190, -180], [204, -194], [208, -212]]), P([[76, -196], [70, -212], [72, -226]])]));
     } else {
       chef(F, T, who, { mood: 'happy', body: [0, -2, 1], far: [[56, -92], [108, -72], [146, -104], [136, -152]], near: [[-46, -90], [-100, -72], [-138, -84], [-134, -112]],

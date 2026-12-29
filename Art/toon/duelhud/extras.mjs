@@ -66,3 +66,7 @@ export function floatFoam(i) {
   const path = p => p.map((v, k) => `${k ? 'L' : 'M'}${v[0].toFixed(1)} ${v[1].toFixed(1)}`).join(''), rim = `${path(top)}${path(low.reverse()).replace('M', 'L')}Z`, ball = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".9"/><circle cx="${x - r * .3}" cy="${y - r * .3}" r="${r * .3}" fill="#BFF0F6"/>`;
   return `<path d="${rim}" transform="translate(0 5)" fill="#fff" opacity=".35"/><path d="${rim}" fill="#fff"/>` + ball(-30 + 5 * i, -9, 4.2) + ball(-21 + 5 * i, -7, 2.8) + ball(24 - 4 * i, -8.500, 3.4) + ball(12 + 3 * i, 9, 2.4);
 }
+/** The rope of a prank float as far as it has been earned: the same ring in bright yellow, without knots and loop. The game shows as much of it as it needs, clockwise from the top. Origin = middle of the disc. */
+export const floatLit = () => rope([...Array(25)].map((_, i) => [Math.cos(-Math.PI / 2 + i / 24 * Math.PI * 2) * 69, Math.sin(-Math.PI / 2 + i / 24 * Math.PI * 2) * 69]), 13, { contour: 2.8, fill: '#FFD42E', shade: '#F29A12' });
+/** Loop and knot of that ring alone: they lie over the place where the yellow rope begins and ends. The same origin. */
+export const floatCap = () => rope([[-9, -76], [-18.5, -86], [-13.5, -97], [1, -101], [15.5, -97], [19, -86], [10, -76]], 9, { contour: 2.6 }) + at(0, -73, 0, .7, knot(0, 0, 14, 0));

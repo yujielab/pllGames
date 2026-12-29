@@ -44,25 +44,23 @@ final class Fish {
     }
 }
 
-/// The how manieth flight this is: from the third one on the fish carries the number, for both of us.
+/// The rally: at every slap a short burst says how often the fish has flown by now, ×2, ×3, ×4, right where the hand has hit it.
 final class Tally {
+    /// Seconds.
+    private static let hold = 0.5
     let node = SKNode()
-    private let s: Scenery, letters: Lettering
-    private var age = 0.0, end: Double?
-    init?(_ leg: Int, _ s: Scenery) {
-        guard leg >= 2 else { return nil }
-        let size = max(26, 84 * pow(1.06, CGFloat(min(leg, 9) - 2)) * s.unit), color: SKColor = leg < 5 ? Palette.yellow : Palette.coral
-        self.s = s; letters = Lettering("\(leg + 1)", size: size, color: color, outline: (Palette.ink, size * 0.13), shadow: (Palette.ink, CGVector(dx: size * 0.04, dy: -size * 0.07)))
-        node.addChild(letters.node); node.zPosition = 8; node.setScale(0.001)
+    private let size: CGFloat, isCalm: Bool
+    private var age = 0.0
+    /// `far` = the other cook has slapped it, over there everything is smaller.
+    init(_ leg: Int, at p: CGPoint, _ s: Scenery, far: Bool) {
+        let plate = Sprite.burst[0].node(z: 0), letters = Lettering("×\(leg + 1)", size: 92, color: leg < 4 ? Palette.foam : Palette.coral, outline: (Palette.ink, 12), shadow: (Palette.ink, CGVector(dx: 4, dy: -6)))
+        size = far ? max(0.42 * s.unit, 0.24) : s.unit; isCalm = s.isCalm
+        letters.node.zPosition = 1; node.addChild(plate); node.addChild(letters.node); node.zPosition = 8
+        let w = s.table.window, half = plate.size.width / 2 * size + 4
+        node.position = CGPoint(x: min(max(p.x, w.free.minX + half), w.free.maxX - half), y: min(p.y, s.roof + 30 * s.unit - half)); update(0)
     }
-    /// The rally is over: it bursts.
-    func leave() { end = end ?? age }
-    /// Stays over the fish, never outside the window, and gets smaller with it, but not smaller than one can read.
-    func follow(_ fish: Fish, _ dt: Double) {
-        age += dt
-        let k = max(17 / letters.size, min(1, abs(fish.node.yScale) / s.unit * 0.9)), out = end.map { Ease.ramp(age, $0, $0 + 0.16) } ?? 0, pop = s.isCalm ? 1 : Ease.back(Ease.clamp(age / 0.2), 3.2)
-        let w = s.table.window, half = letters.width / 2 * k + 6, high = letters.size * 0.6 * k
-        node.position = CGPoint(x: min(max(fish.node.position.x, w.free.minX + half), w.free.maxX - half), y: min(fish.top + high, s.roof + 30 * s.unit - high))
-        node.setScale(max(0.001, k * CGFloat(pop * (1 + 0.5 * out)))); node.alpha = CGFloat(1 - out) * fish.node.alpha; node.zRotation = CGFloat(0.1 + sin(age * 15) * 0.07 * s.swing)
+    func update(_ dt: Double) {
+        age += dt; let out = Ease.ramp(age, Self.hold - 0.12, Self.hold); node.isHidden = age >= Self.hold
+        node.setScale(size * CGFloat(isCalm ? 1 : max(0.01, Ease.back(Ease.clamp(age / 0.14), 3)) * (1 + 0.35 * out))); node.alpha = CGFloat(1 - out); node.zRotation = isCalm ? 0 : CGFloat(0.1 - 0.16 * age)
     }
 }

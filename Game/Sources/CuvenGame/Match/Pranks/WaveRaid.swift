@@ -9,7 +9,7 @@ final class WaveRaid: Caper {
     private let crest = Sprite.roller[0].node(z: 1), water = Sprite.roller[2].node(z: 20), ring = Sprite.holdRing.node(z: 30), hands = Sprite.handsHold.node(z: 31), face = RollerFace()
     /// Lies over the kitchen: the shadow of the water, and a pool of sun around the ring.
     let shade = SKNode()
-    private let dark = Sprite.waveShade.node(z: 0), sun = Sprite.deckPool.node(z: 1)
+    private let dark: WaveShade, sun = Sprite.deckPool.node(z: 1)
     private var air: Beat, tail: Beat?, ending = Ending.suffered, isHolding = false, isHumming = false, grip = Spring(0, frequency: 5, damping: 0.45)
     /// When a finger has come down, by the clock of the wave, and how much of the time from there to the breaking of the water it has held on (0...1).
     private var since: Double?, squeeze = 0.0
@@ -17,8 +17,8 @@ final class WaveRaid: Caper {
     private var firm: Beat?, slip: Beat?
 
     init(_ s: Scenery, age: Double) {
-        self.s = s; air = Beat(age); behind.addChild(crest); behind.addChild(face.node); face.node.zPosition = 1.5; for n in [water, ring, hands] { node.addChild(n); n.isHidden = true }
-        for (n, c) in [(dark, 0x17284F), (sun, 0xFFE3A8)] as [(SKSpriteNode, UInt32)] { shade.addChild(n); n.color = Palette.hex(c); n.colorBlendFactor = 1 }; sun.blendMode = .screen; shade.isHidden = true
+        self.s = s; air = Beat(age); dark = WaveShade(s); behind.addChild(crest); behind.addChild(face.node); face.node.zPosition = 1.5; for n in [water, ring, hands] { node.addChild(n); n.isHidden = true }
+        shade.addChild(dark.node); shade.addChild(sun); sun.color = Palette.hex(0xFFE3A8); sun.colorBlendFactor = 1; sun.blendMode = .screen; shade.isHidden = true
     }
     var middle: CGPoint { CGPoint(x: crest.position.x, y: crest.position.y + 170 * crest.yScale) }
     var size: CGFloat { crest.xScale }
@@ -28,6 +28,7 @@ final class WaveRaid: Caper {
     var began: Double? { since }
     var isClose = false
     func strike() { air.jump(to: 0) }
+    func layout() { dark.cut() }
     func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(0); s.fx.hush(.prank) }
 
     /// Seconds to put a finger down.
@@ -49,10 +50,10 @@ final class WaveRaid: Caper {
     }
     /// It creeps over his hands from the rope down, slowly at first and then fast: its edge tells how long he still has. Held, the sun comes back.
     private func shadow() {
-        let t = air.now, w = s.table.window, p = Ease.ramp(t, -0.7, window), back = tail.map { Ease.ramp($0.now, 0, 0.25) } ?? 0, isGone = tail.map { ending == .suffered ? $0.now >= fall : $0.now > 0.25 } ?? false
+        let t = air.now, p = Ease.ramp(t, -0.7, window), back = tail.map { Ease.ramp($0.now, 0, 0.25) } ?? 0, isGone = tail.map { ending == .suffered ? $0.now >= fall : $0.now > 0.25 } ?? false
         shade.isHidden = t < -0.7 || isGone; guard !shade.isHidden else { return }
         let gone: Double = 1 - back, reach: Double = s.isCalm ? 1 : (0.18 + 0.82 * p * p) * gone, depth: Double = (s.isCalm ? 0.35 : 0.6) * (s.table.isHighTide ? 0.75 : 1), comes: Double = Ease.ramp(t, -0.7, -0.45), fades: Double = s.isCalm ? gone : 1
-        dark.position = foot; dark.xScale = w.width / 1600; dark.yScale = foot.y / 372 * CGFloat(reach); dark.alpha = CGFloat(depth * comes * fades)
+        dark.lie(reach, alpha: depth * comes * fades)
         sun.position = knot; sun.setScale(1.75 * s.unit); sun.alpha = 0.45 * CGFloat(p * (1 - back))
     }
     /// The wall of water: small at the other shop, then it towers behind my counter and trembles.
@@ -63,12 +64,15 @@ final class WaveRaid: Caper {
         if air.hits(-0.6) { s.table.services.feel(.coming) }
         if air.hits(-0.5) { s.order(Say.Match.wave, .wave, above: knot, high: 112 * 1.4 * s.unit + 34, hold: window + 0.5) }
         crest.isHidden = tail.map { $0.now >= fall } ?? false; face.node.isHidden = crest.isHidden; guard !crest.isHidden else { return }
-        crest.alpha = CGFloat(Ease.ramp(p, 0, 0.12)) * g.veil
-        crest.position = CGPoint(x: Ease.mix(s.shop.x, foot.x, near), y: Ease.mix(s.shop.y - 30 * u, foot.y, near))
+        crest.alpha = g.veil
         // it curls over when the time is up; when a finger has just come down it hangs there until the grip is decided
         let tremble = (0.02 * sin(t * 16) + 0.014 * up * sin(t * 47)) * s.swing, isCurled = tail != nil || left < 0.13
         let picture = Sprite.roller[isCurled ? 1 : 0], most = (s.table.window.height - foot.y - 6) / (picture.height * (1 - picture.anchor.y))         // the foam stays below the edge of the window
-        crest.show(picture); crest.xScale = wide * CGFloat(Ease.mix(0.2, 1, near)); crest.yScale = min(most, wide * CGFloat(Ease.mix(0.14, 0.74, near) + 0.4 * Ease.out(up))) * CGFloat(1 + tremble)
+        // over there it rises out of the sea up to his sill, and it grows on its way
+        let unit = Double(wide * Scenery.crest), sill = Double(s.shop.y - 30 * u - s.edge), comes: Double = s.isCalm ? 1 : Ease.out(Ease.ramp(p, 0, 0.16))
+        let grown: Double = Ease.mix(sill + 0.14 * unit, 0.74 * unit, near) + 0.4 * unit * Ease.out(up), x: Double = Ease.mix(Double(s.shop.x), Double(foot.x), near)
+        crest.show(picture); s.stand(crest, x: CGFloat(x), top: s.edge + CGFloat(grown * comes), wide: wide * CGFloat(Ease.mix(0.2, 1, near)))
+        crest.yScale = min(most, crest.yScale) * CGFloat(1 + tremble)
         face.ride(crest, curled: isCurled, at: board, tail != nil ? (ending == .suffered ? .gleeful : .hurt) : squeeze > 0.33 ? .startled : left < 0.4 ? .gleeful : .sly, dt, calm: s.isCalm)
         if t > -0.4, tail == nil, air.every(1 / 7, from: -0.4) { s.fx.drip(Sprite.dripWater, at: CGPoint(x: foot.x + .random(in: -0.45 ... 0.45) * s.table.window.width, y: foot.y + 330 * u * CGFloat(0.7 + 0.4 * up)), size: 1.1) }
     }

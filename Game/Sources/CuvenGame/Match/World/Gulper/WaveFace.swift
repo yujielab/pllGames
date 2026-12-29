@@ -24,6 +24,9 @@ final class WaveFace {
     /// The same in the two drawings in which it thinks with full cheeks.
     private static let thinks: [(near: (CGFloat, CGFloat, CGFloat), far: (CGFloat, CGFloat, CGFloat))] = [((-66, 250, 3), (20, 255, -5)), ((-66, 256, -1), (20, 261, -9))]
 
+    /// How far its brows have gone up, in units of the picture.
+    var lift: Double { max(0, near.up.value, far.up.value) }
+
     init() { node.addChild(taste); for e in [far, near] { node.addChild(e.node); node.addChild(e.brow) } }
 
     func sit(_ i: Int) { frame = i; taste.isHidden = false; near.sit(Self.seats[i].near); far.sit(Self.seats[i].far) }

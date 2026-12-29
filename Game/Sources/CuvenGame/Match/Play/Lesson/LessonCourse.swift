@@ -10,6 +10,7 @@ final class LessonCourse: Course {
     static let stack = Phrase("看单子：从下往上叠", "See the ticket? Stack it from the bottom up"), payback = Phrase("摇铃，泼回去！", "Ring the bell. Payback time!")
     // A friend is waiting in the room: the gull steals from his burger as well, over there on his phone.
     static let bored = Phrase("朋友等急了，送只海鸥过去！", "Your friend is getting bored. Send a gull!"), gone = Phrase("朋友的汉堡也没了！来真的！", "Your friend’s burger is gone, too! Now for real!")
+    static let again = Phrase("歪啦，再来一次！", "Crooked! Try once more!")
     // For players who tap twice instead of holding.
     static let tapCheese = Phrase("点一下芝士，吊车会送过去", "Tap the cheese: the crane takes it"), tapAgain = Phrase("晃到正中间，再点一下", "Tap again when it’s in the middle"), tapSauce = Phrase("点一下爪印瓶，挤满自己会停", "Tap the paw bottle. It stops by itself")
 
@@ -25,6 +26,8 @@ final class LessonCourse: Course {
     private var step = Step.hello, since = 0.0, view: LessonView!, skip: SignButton!
     /// Seconds without the right touch, and wrong ones in this step.
     private var idle = 0.0, slips = 0
+    /// How often a crooked cheese still goes back into its crate, and the seconds until it does: he learns the swing by doing it again, and nobody is kept here for ever.
+    private var retries = 2, goesBack: Double?, isCrooked = false
     /// The place on the griddle that the player has chosen.
     private var spot = 0
     /// The sentences that come when the last action has been seen, each so many seconds after the one before.
@@ -52,7 +55,7 @@ final class LessonCourse: Course {
     func opened() { view.speech.say(Self.watch) }
     func layout() {
         let w = table.window, g: CGFloat = table.layout.isRegular ? 1.2 : 1; skip.resize(width: 84 * g, height: 44 * g)
-        let x = w.free.maxX - 48 * g; skip.position = w.point(table.layout.isMirrored ? w.width - x : x, w.free.minY + 27 * g); view.layout()
+        skip.position = w.point(table.layout.isMirrored ? w.free.minX + 48 * g : w.free.maxX - 48 * g, w.free.minY + 27 * g); view.layout()
     }
     private func end(isSkipped: Bool) { guard !isOver else { return }; isOver = true; match.flow.learnt(isSkipped: isSkipped) }
 
@@ -91,7 +94,8 @@ final class LessonCourse: Course {
     func update(_ dt: Double) {
         if table.spot.isFree { _ = table.spot.take(.order, for: 60) }                   // the stage belongs to the teacher
         since += dt; sinceFace += dt; table.clock += table.clock < 0 && isHurried ? 3 * dt : dt
-        if let n = coming.first { if n.left > dt { coming[0].left -= dt } else { coming.removeFirst(); view.speech.say(n.phrase, clear: step == .bell ? table.layout.bell : nil) } }
+        if let n = coming.first { if n.left > dt { coming[0].left -= dt } else { coming.removeFirst(); view.speech.say(n.phrase, clear: step == .bell ? table.layout.bell : step == .prank ? table.layout.tokens[0] : nil) } }
+        if let t = goesBack { goesBack = t > dt ? t - dt : nil; if goesBack == nil { table.kitchen.undo(); match.flush() } }
         switch step {
         case .hello:
             if table.clock > -2.9, !hasSplashed { splash() }
@@ -130,7 +134,8 @@ final class LessonCourse: Course {
 
     /// The only control that works.
     private var control: Place? {
-        switch step {
+        guard goesBack == nil else { return nil }
+        return switch step {
         case .smash, .flip, .lift: .spot(spot)
         case .hold, .drop: .crate(.cheddar)
         case .sauce: .crate(.house)
@@ -182,7 +187,8 @@ final class LessonCourse: Course {
         case .pressed where step == .smash: praise(at: table.point(.spot(spot))); go(.flip); coming = [(0.45, Self.stack), (1.5, Say.Lesson.flip)]
         case .flipped where step == .flip: praise(at: table.point(.spot(spot))); go(.lift, after: 0.45)
         case .landed(_, .patty, _, _): praise(at: table.point(.burgerTop)); go(.hold, after: 0.5)
-        case .undone(.cheddar) where step == .drop: go(.hold)
+        case .undone(.cheddar) where step == .drop: go(.hold); if isCrooked, let words { isCrooked = false; coming = [(0, Self.again), (1.7, words)] }
+        case .landed(_, .cheddar, .crooked, _) where retries > 0: retries -= 1; isCrooked = true; goesBack = 0.6; view.speech.hush()
         case .landed(_, .cheddar, let how, _): if how != .crooked { praise(at: table.point(.burgerTop)) }; go(.sauce, after: 0.5)
         case .sauced(_, _, let amount): if amount < 0.6 { table.kitchen.undo(); idle = patience } else { praise(at: table.point(.burgerTop)); go(.bell, after: 0.5) }
         default: break

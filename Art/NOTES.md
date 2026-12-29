@@ -338,7 +338,8 @@ The near eye is 88 x 128, the far one 74 x 114. The pupil moves a quarter of the
 LIDS: 0 a little, 1 half, 2 nearly shut, 3 shut (blink, sleep), 4 sad, 5 cross, 6 joy, 7 pressed shut. Blink = 1, 3, 2 in 0.17 s.
 TONGUE: 0 inside, 1 the tip, 2 all of it, 3 licks the upper lip.
 
-HEIGHTS of the brows above the foot (what must fit below the bar): rolling 322, bliss and pardon 310, full 430, hic 436, burp 318, pat 396, munch 358. Middle of the mouth: open 72 94, burp 168 132, full 142 92, pat 104 200.
+HEIGHTS above the foot, top of the brows / lowest line of the mouth (`head` in Gulper.swift, measured in the pictures): rolling 322 / 150 (its eyes), gape 369, open 404, gulp 246 / 7, swallow 406 / 42, chew 316 / 24, munch 358 / 57, bliss 317 / 26, grin 332 / 24, full 439 / 66, hic 447 / 60, burp 370, bleh 327, pat 416. Middle of the mouth: open 72 94, burp 168 132, full 142 92, pat 104 200.
+ONE RULE for every pose, every mood and every window (WaveFit.swift): the brows end 4 points below bar, name plates and clock, the mouth ends above the water in front of my pier, and neither leaves the window at the side. The wave moves aside, up or down, and only then it makes itself smaller. So a shut mouth is drawn HIGH: nothing of it lower than 20 units above the foot (`up` in `shut`). The rule holds until the water has fallen at the end of the match.
 
 TIMING (seconds), all of it in WaveActing.swift:
 - a burger comes: licks its lip, opens 0.16 before it is there. Gulp 0.10 (flat), swallow 0.15 (tall, the lump runs down the back 0.55), then it chews 0.13 a drawing until the room has answered.

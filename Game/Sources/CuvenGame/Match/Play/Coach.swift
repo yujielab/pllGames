@@ -27,12 +27,12 @@ struct Coach {
     }
     private func words(_ f: Fault) -> Phrase {
         switch f {
-        case .late: Phrase("听到“叮”就翻，肉就不会黑。", "Flip on the ting and it won’t go black.")
+        case .late: Phrase("听到「叮」就翻，肉就不会焦。", "Flip on the ding and it won’t burn.")
         case .early: Phrase("等旗子爬到星星再翻。", "Wait until the flag reaches the star.")
-        case .crooked: Phrase("吊盘荡到正中再松手。", "Let go when the tray is in the middle.")
-        case .sauce: Phrase("酱要按满一整条。", "Hold the sauce until the line is full.")
+        case .crooked: Phrase("吊车晃到正中间再松手。", "Let go when the tray is in the middle.")
+        case .sauce: Phrase("酱要按满一整条。", "Squeeze until the line is full.")
         case .wrong: Phrase("放错了？点一下汉堡就拿掉。", "Wrong layer? Tap the burger to take it off.")
-        case .meat: Phrase("四个灶位都用上，就不用等肉。", "Use all four spots and you never wait.")
+        case .meat: Phrase("铁板放满四块，就不用等肉。", "Fill the griddle and you never wait.")
         }
     }
 }

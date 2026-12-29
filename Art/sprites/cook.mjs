@@ -5,7 +5,7 @@ import { overflow } from '../toon/chef/spill.mjs';
 import { sunk, crownSunk } from '../toon/chef/sunk.mjs';
 import { flipLight } from '../toon/chef/ink.mjs';
 import { minnowFace, faceCrown } from '../toon/chef/faces.mjs';
-import { minnowDuel, roomBody, roomFace, roomShadow, crownOf, onFace, NOSE, NECK } from '../toon/chef/duel.mjs';
+import { minnowDuel, roomBody, roomFace, crownOf, onFace, NOSE, NECK } from '../toon/chef/duel.mjs'; import { friend, EYES as FRIEND } from '../toon/keel/friend.mjs';
 import { ROOM } from '../toon/chef/duelhead.mjs';
 import { minnowWin, crownWin, minnowLose, crownLose } from '../toon/chef/full.mjs';
 export const sprites = {};
@@ -25,6 +25,6 @@ for (const i of [0, 1]) sprites[`cook_duel_${i}`] = { draw: () => minnowDuel(i),
 // the same in two parts: the head turns on the neck
 sprites.cook_duel_body = { draw: roomBody, box: [-60, 60, 900, 1110], at: NOSE, points: { neck: NECK } };
 for (const m of Object.keys(ROOM)) sprites[`cook_duel_head_${m}`] = { draw: () => roomFace(m), box: [180, 40, 640, 760], at: NECK, k: /^(grin|glare|blink)$/.test(m) ? 2 : 1.5, points: { crown: crownOf(m) } };   // three are seen all the time, the others are short (memory)
-sprites.cook_duel_shadow = { draw: roomShadow, box: [-60, 60, 900, 1110], at: NOSE, k: 1, points: { eyes: onFace('grin', 58, -178) } };
+sprites.cook_duel_shadow = { draw: () => friend('cook'), box: [-60, 60, 900, 1110], at: NOSE, k: 1, points: { eyes: FRIEND.cook } };
 for (const i of [0, 1, 2, 3]) sprites[`cook_win_${i}`] = { draw: () => minnowWin(i), box: [[-294, -602, 500, 638], [-332, -800, 502, 832], [-386, -836, 588, 864], [-374, -660, 600, 692]][i], points: { crown: crownWin(i).map(v => +v.toFixed(1)) } };
 for (const i of [0, 1]) sprites[`cook_lose_${i}`] = { draw: () => minnowLose(i), box: [-274, -452, 436, 484], at: [-22, 0], points: { crown: crownLose(i).map(v => +v.toFixed(1)) } };

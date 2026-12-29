@@ -7,7 +7,7 @@ import { sillHand } from './hands.mjs';
 import { drop, spatulaToss } from './props.mjs';
 import { burger } from '../result/food_burger.mjs';
 import * as H from '../../lib/hands.mjs';
-import { you } from '../cuven/you.mjs';
+import { you, wristOf } from '../cuven/you.mjs';
 // one of the common gloves; side -1 = the hand on the left side of the picture
 const hand = (T, fn, { x, y, rot = 0, s = .56, side = 1 }) => T.sub(fn({ k: U / s, light: side }), { x, y, rot, sx: s * side, sy: s });
 // a small feather of the thief: white, the tip dipped in black
@@ -16,15 +16,15 @@ const plume = () => { const w = { fill: '#FFFDF6', shade: '#A9A6CC', glow: '#fff
 export const TALK = {
   // HA! You! The finger comes out of the picture and down at the player, the other hand slaps the sill
   gloat(F, T, n) {
-    const d = n ? 5 : -3, X = n ? -152 : -160, Y = n ? -44 : -64, w = you({ turn: -34, wag: n ? .8 : -.4, k: U / .62, light: -1 });
+    const d = n ? 5 : -3, tip = n ? [-182, -168] : [-178, -172], o = n ? { turn: 6, wag: .8, bend: 106 } : { turn: 2, wag: -.4, bend: 110 }, s = .62;   // the finger lies above the foam that the wave throws over the left edge of the window
     trunk(F, { dy: n ? 4 : -2, dx: 20 });
     arm(F, n ? [[64, -84 + d], [118, -102], [170, -78], [146, -30]] : [[64, -84 + d], [114, -94], [152, -84], [144, -58]]);
-    arm(F, [[-30, -82 + d], [-78, -84 + d], [-128, Y - 62], [X - w.wrist[0] * .62 + 16, Y + w.wrist[1] * .62 + 6]]);
+    arm(F, [[-30, -82 + d], [-80, -86 + d], ...wristOf(tip, s, 1, o)]);
     cape(F, { dx: 20, dy: d, l: n ? -8 : -14, r: n ? 6 : -8, sway: n ? .16 : -.12 });
     hd(F, n ? 'gloat' : 'mock', { x: n ? 44 : 38, y: n ? 14 : 8, rot: n ? 14 : 7, s: HS * 1.06, j: n ? 46 : 30, lag: n ? [4, -8] : [3, 6], cl: n ? [-3, -8] : [2, 6], mo: { flap: n ? 10 : 0 }, ...(n ? { by: -32 } : {}) });
     put(T, U, () => sillHand(), { x: n ? 124 : 140, y: n ? -2 : -50, rot: n ? 0 : 22, s: .62 });
-    T.sub(w, { x: X, y: Y, sx: -.62, sy: .62 });
-    return swish(n ? [[[190, -34], [199, -44], [203, -57]], [[192, -12], [204, -18], [215, -29]], [[-206, -30], [-198, -16], [-186, -8]], [[-116, -34], [-110, -22], [-112, -8]]] : [[[196, -92], [202, -108], [198, -126]], [[216, -102], [223, -122], [219, -144]]]) + (n ? drop(-66, -262, -50, .46) + drop(182, -258, 50, .46) : '');
+    T.sub(you({ ...o, k: U / s }), { x: tip[0], y: tip[1], sx: s, sy: s });
+    return swish(n ? [[[190, -34], [199, -44], [203, -57]], [[192, -12], [204, -18], [215, -29]], [[tip[0] + 40, tip[1] + 2], [tip[0] + 36, tip[1] + 14], [tip[0] + 26, tip[1] + 24]], [[tip[0] - 14, tip[1] - 42], [tip[0] - 25, tip[1] - 36], [tip[0] - 32, tip[1] - 24]]] : [[[196, -92], [202, -108], [198, -126]], [[216, -102], [223, -122], [219, -144]]]) + (n ? drop(-66, -262, -50, .46) + drop(182, -258, 50, .46) : '');
   },
   // nyah nyah
   tease(F, T) {

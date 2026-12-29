@@ -12,7 +12,7 @@ export const deck = {
   // white masks, coloured by PierLight for the three keys
   deck_sun: { draw: one(L.sun), box: [-480, -2, 1000, 640], k: .75, mask: true }, deck_rim: { draw: one(L.fringe), box: [140, -2, 380, 640], k: .75, mask: true },
   deck_shade: { draw: one(() => L.shade()), box: [-1300, -14, 2600, 110], k: .75, mask: true }, deck_pool: { draw: () => L.pool(), box: [-128, -128, 256, 256], k: .5, mask: true },
-  wave_shade: { draw: () => L.billow(), box: [-840, 0, 1680, 420], k: .75, mask: true },       // coloured by Match/Pranks: it creeps over the planks before the big wave falls
+  wave_shade: { draw: one(L.billow), box: [-840, 0, 1680, 420], k: .75, mask: true },       // coloured by Match/Pranks: it creeps over the planks before the big wave falls
   // the flood
   deck_wet: { draw: one(() => F.wet()), box: [-420, 490, 2360, 620], at: [768, 500], k: .5, mask: true },
   deck_water: strip(F.water, -18, 220), deck_trace: strip(F.trace, 30, 170),

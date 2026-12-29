@@ -75,7 +75,7 @@ struct SoundTest {
 
         // the bell
         var t = CACurrentMediaTime(); music(box, "match", 0.02, "rush", -0.4); await wait(2)
-        check(ear, "match on the bell", "music_match", t + 0.6, zero: t + 0.4, level: 0.55); let first = ear.line(t, t + 0.5).firstIndex { abs($0) > 1e-5 } ?? -1; say("match on the bell: first sample \(f(Double(first) / 48 - 400, 2)) ms behind the clock")
+        check(ear, "match on the bell", "music_match", t + 0.6, zero: t + 0.4, level: 0.55); let first = ear.line(t, t + 0.5).firstIndex { abs($0) > 1e-5 } ?? -1; say("match on the bell: first sample \(f(Double(first) / 48 - 400, 2)) ms behind the clock; longest hole \(f(ear.hole(t, t + 1.8) * 1000, 2)) ms")
         // the tide, and the game says it again just behind it
         t = CACurrentMediaTime(); music(box, "match", 0.05, "rush", 147); await wait(3.02); music(box, "rush", 0.15, nil, CACurrentMediaTime() - t - 3); await wait(1.4)
         check(ear, "match into the rush", "music_match", t + 2.7, zero: t - 147, level: 0.55); check(ear, "match into the rush", "music_rush", t + 3.2, zero: t + 3, level: 0.65)
@@ -84,8 +84,15 @@ struct SoundTest {
         // the room says its time again and again
         t = CACurrentMediaTime(); music(box, "room", 0.3, nil, 10); await wait(0.6); for k in 0 ..< 12 { music(box, "room", 0.3, nil, CACurrentMediaTime() - t + 10 + (k % 2 == 0 ? 0.03 : -0.03)); await wait(0.2) }
         check(ear, "the room after 12 repeats", "music_room", CACurrentMediaTime() - 0.5, zero: t - 10, level: 0.58)
-        // practice: menu and back
-        t = CACurrentMediaTime(); music(box, "match", 0.15, "rush", 60); let zero = t - 60; await wait(1.2); check(ear, "in the middle", "music_match", t + 0.8, zero: t - 60, level: 0.55)
+        // in the middle of a piece that is not in memory any more: three times, while nobody else looks at the app
+        var zero = 0.0
+        for k in 0 ..< 3 {
+            music(box, "win", 0.05, "win_loop", 0); music(box, "room", 0.05, nil, 3); await wait(2.6); let wasGone = !box.isLoaded.contains("music_match")
+            t = CACurrentMediaTime(); music(box, "match", 0.15, "rush", 40 + Double(k) * 40); zero = t - 40 - Double(k) * 40; var there = -1.0
+            while CACurrentMediaTime() - t < 1.6 { if there < 0, box.isLoaded.contains("music_match") { there = CACurrentMediaTime() - t }; await wait(0.005) }
+            say("in the middle \(k): gone before \(wasGone), unpacked \(f(there * 1000, 0)) ms after the call, longest hole \(f(ear.hole(t, t + 1.4) * 1000, 2)) ms")
+            check(ear, "in the middle \(k), 0.4 s after the call", "music_match", t + 0.4, zero: zero, level: 0.55); check(ear, "in the middle \(k), 1 s after the call", "music_match", t + 1, zero: zero, level: 0.55)
+        }
         // the app goes away for two seconds
         t = CACurrentMediaTime(); timed("active()") { box.active(false) }; await wait(2); say("away: \(loud(ear.line(t + 0.5, t + 1.9)))"); let back = CACurrentMediaTime(); timed("active()") { box.active(true) }; await wait(2)
         let again = ear.line(back, back + 1.9).firstIndex { abs($0) > 1e-5 } ?? -1; check(ear, "back after two seconds", "music_match", back + 1.2, zero: zero, level: 0.55); say("first sound \(f(Double(again) / 48, 0)) ms after coming back")

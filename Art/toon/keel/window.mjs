@@ -6,7 +6,7 @@ import { pump, sillHand, fist } from '../rivals/hands.mjs';
 import { nose, whistle, hang, open } from '../../lib/hands.mjs';
 import { ladleToss, juice } from '../rivals/props.mjs';
 import { cap } from '../rivals/keel_head.mjs';
-import { you } from '../cuven/you.mjs';
+import { you, wristOf } from '../cuven/you.mjs';
 const W = 'keel', S0 = HS[W];
 // a glove of lib/hands.mjs: flip -1 = the hand on the left side of the picture
 const glove = (F, fn, { x, y, rot = 0, s = .6, flip = 1 }) => F.sub(fn({ k: U / s, light: flip }), { x, y, rot, sx: s * flip, sy: s });
@@ -85,14 +85,15 @@ const POSES = {
     return sill(F.toString()) + bold(U, () => juice(-138, -262, 4, 1.1)) + lines([[[-152, -286], [-154, -300], [-152, -316]], [[-124, -286], [-123, -302], [-126, -318]]], 2.4);
   },
   // HA! head thrown back, the finger comes right out of the picture at me; then he doubles up, eyes shut, and wags it
+  // the arm is up and the finger lies high: the wave throws its foam over the left edge of the window, at x -160 about 135 high, and white drowns in white
   gloat(i) {
-    const F = new Fig(), T = new Fig(), q = i ? .7 : .75, tip = i ? [-112, -44] : [-118, -58], w = [tip[0] - 56 * q, tip[1] - 147 * q];
-    F.sub(torso(W, G => { arm(G, W, i ? [[-46, -84], [-84, -96], [-124, -116], w] : [[-46, -88], [-86, -106], [-130, -138], w], { cut: .62 }); arm(G, W, i ? [[46, -84], [100, -94], [138, -70], [122, -46]] : [[46, -84], [112, -84], [136, -34], [88, -26]]); }), { x: i ? 8 : 14, y: i ? 4 : -4, rot: i ? -2 : 3 });
+    const F = new Fig(), T = new Fig(), q = .64, tip = i ? [-182, -168] : [-178, -170], o = i ? { turn: 6, wag: .8, bend: 106 } : { turn: 2, wag: -.4, bend: 110 }, body = i ? { x: 8, y: 4, rot: -2 } : { x: 14, y: -4, rot: 3 }, a = [...(i ? [[-46, -84], [-84, -90]] : [[-46, -88], [-92, -90]]), ...wristOf(tip, q, 1, o, body)];
+    F.sub(torso(W, G => { arm(G, W, a, { cut: .62 }); arm(G, W, i ? [[46, -84], [100, -94], [138, -70], [122, -46]] : [[46, -84], [112, -84], [136, -34], [88, -26]]); }), body);
     wear(F, `gloat_${i}`);
     if (!i) glove(T, o => hang({ sway: -.2, ...o }), { x: 104, y: -30, rot: 84, s: .54 });     // he holds his belly
-    glove(T, o => you({ wag: i ? 1 : -.3, turn: -34, ...o }), { x: tip[0], y: tip[1], s: q, flip: -1 });
+    glove(T, u => you({ ...o, ...u }), { x: tip[0], y: tip[1], s: q });
     if (i) put(T, U, sillHand, { x: 122, y: -4, s: .62 });
-    return sill(F + T.toString()) + lines(i ? [[[168, -34], [177, -44], [180, -56]], [[170, -16], [182, -20], [192, -28]], [[tip[0] - 34, tip[1] + 14], [tip[0] - 38, tip[1] + 26], [tip[0] - 50, tip[1] + 34]], [[tip[0] + 40, tip[1] - 18], [tip[0] + 46, tip[1] - 4], [tip[0] + 44, tip[1] + 12]]] : [[[164, -26], [176, -33], [184, -45]], [[168, -7], [182, -10], [194, -18]]]);
+    return sill(F + T.toString()) + lines(i ? [[[168, -34], [177, -44], [180, -56]], [[170, -16], [182, -20], [192, -28]], [[tip[0] + 40, tip[1] + 2], [tip[0] + 36, tip[1] + 14], [tip[0] + 26, tip[1] + 24]], [[tip[0] - 14, tip[1] - 42], [tip[0] - 25, tip[1] - 36], [tip[0] - 32, tip[1] - 24]]] : [[[164, -26], [176, -33], [184, -45]], [[168, -7], [182, -10], [194, -18]]]);
   },
 };
 // his cap alone, dry, straight; origin = middle of the edge that sits on the head, same units as he has at the window

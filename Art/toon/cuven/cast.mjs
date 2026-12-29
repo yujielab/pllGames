@@ -1,7 +1,8 @@
 // All pictures of Cuven that are drawn in this folder, for sprites/cuven.mjs. crown = the line above his brows on which a pile of toppings lies.
+import { friend, EYES as FRIEND } from '../keel/friend.mjs';
 import { headOn, crownOf, moods } from './roomhead.mjs';
 import { shadowEyes } from './shadoweyes.mjs';
-import { roomBody, roomShadow, tall, NECK, NOSE, EYES } from './roombody.mjs';
+import { roomBody, tall, NECK, NOSE } from './roombody.mjs';
 import { show } from './window.mjs';
 import { sunk } from './sunk.mjs';
 import { figure, mouth, MOUTH, PATCH } from './poster.mjs';
@@ -20,7 +21,7 @@ const ROOM = { box: [-130, 60, 960, 1130], at: NOSE };
 mine.cuven_duel_body = { ...ROOM, draw: () => tall(() => roomBody().toString()), points: { neck: NECK } };
 // the three he wears most of the time are finer than the short ones (memory)
 for (const m of moods) mine[`cuven_duel_head_${m}`] = { box: [-330, -480, 680, 760], k: /^(grin|glare|blink)$/.test(m) ? 2 : 1.5, draw: () => headOn(m).toString(), points: { crown: crownOf(m) } };
-mine.cuven_duel_shadow = { ...ROOM, k: 1, draw: () => roomShadow(headOn('grin')), points: { eyes: EYES, crown: move(crownOf('grin'), NECK) } };
+mine.cuven_duel_shadow = { ...ROOM, k: 1, draw: () => friend('cuven'), points: { eyes: FRIEND.cuven, crown: move(crownOf('grin'), NECK) } };
 // ---------- the window: he plays to the player ----------
 // the crown follows from where the head was put when the picture was drawn
 const spot = ([u, v]) => { const h = LAST.cuven, a = h.rot * Math.PI / 180, p = (u - h.px) * h.s, q = (v - h.py) * h.s; return [h.x + p * Math.cos(a) - q * Math.sin(a), h.y + p * Math.sin(a) + q * Math.cos(a)]; }, tenth = l => l.map(n => +n.toFixed(1));

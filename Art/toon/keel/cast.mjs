@@ -1,4 +1,5 @@
 // All pictures of Captain Keel that this folder draws. sprites/keel.mjs lays them over the older ones of the same name.
+import { friend, EYES as FRIEND } from './friend.mjs';
 import * as D from './duel.mjs';
 import { MOODS } from './duel_head.mjs';
 import { pose, face, hat, crown, looks, crowns as worn } from './window.mjs';
@@ -32,7 +33,7 @@ export const pictures = {
   ...heads,
   keel_duel_0: { box: [-130, 40, 1000, 1150], at: D.NOSE, points: { crown: D.crown('grin') }, draw: () => D.bust('grin') },
   keel_duel_1: { box: [-130, 40, 1000, 1150], at: D.NOSE, points: { crown: D.crown('glare') }, draw: () => D.bust('glare', {}, { t: 1 }) },
-  keel_duel_shadow: { box: [-130, 40, 1000, 1150], at: D.NOSE, k: 1, points: { eyes: D.EYES }, draw: () => D.shadow() },
+  keel_duel_shadow: { box: [-130, 40, 1000, 1150], at: D.NOSE, k: 1, points: { eyes: FRIEND.keel }, draw: () => friend('keel') },
 };
 // sprites of the group menus: the film poster (figure alone) and the three patches that lie over it (the talking ones begin below the eyes, so he can blink while he talks)
 export const inMenus = {

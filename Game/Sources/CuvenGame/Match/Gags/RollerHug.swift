@@ -25,7 +25,8 @@ final class RollerHug: Gag {
             foot = CGPoint(x: edge + out * max(abs(plate.at.x - edge) + 14 * plate.unit, Self.reach * size + 6), y: sc.edge)
         } else { size = sc.unit * CGFloat(Scenery.far) * 0.95; wide = sc.unit * 0.3; foot = sc.shift(sc.shop, 0, -58) }
         let layer = sd == .me ? behind : node; for n in [crest, face] + arms { layer.addChild(n) }
-        words = sc.balloon(Say.Joke.hug, from: CGPoint(x: foot.x - (sd == .me ? 190 : 280) * size * out, y: foot.y + (sd == .me ? 285 : 205) * size), side: -out)
+        words = sc.balloon(Say.Joke.hug, from: CGPoint(x: foot.x - (sd == .me ? 190 : 280) * size * out, y: foot.y + (sd == .me ? 285 : 205) * size), side: -out,
+                           face: sc.face(-155 ... 160, 63 ... 382, at: foot, size, looks: 1), also: [-1, 1].map { sc.face(420 ... 537, 206 ... 407, at: foot, size, looks: $0) })
     }
     func still() { pose(1, 1, 0) }
 

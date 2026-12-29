@@ -35,12 +35,14 @@ jobs:
           echo "pictures=$(grep -v '^#' .github/looks.txt | awk '$1 == "pictures" { print $2, $3 }' | jq -Rnc '[inputs | split(" ") | { device: .[0], lang: .[1] }]')" >> "$GITHUB_OUTPUT"
           echo "phones=$(grep -v '^#' .github/looks.txt | awk '$1 == "phones" { $1 = ""; print substr($0, 2) }' | jq -Rnc '[inputs | { args: . }]')" >> "$GITHUB_OUTPUT"
           echo "films=$(grep -v '^#' .github/looks.txt | awk '$1 == "films" { $1 = ""; print substr($0, 2) }' | jq -Rnc '[inputs | { args: . }]')" >> "$GITHUB_OUTPUT"
+          echo "safari=$(grep -v '^#' .github/looks.txt | awk '$1 == "safari" { l = $NF; $1 = ""; $NF = ""; sub(/^ +/, ""); sub(/ +$/, ""); print l "|" $0 }' | jq -Rnc '[inputs | split("|") | { lang: .[0], device: .[1] }]')" >> "$GITHUB_OUTPUT"
           echo "matches=$(grep -v '^#' .github/looks.txt | awk '$1 == "matches" { $1 = ""; print substr($0, 2) }' | jq -Rnc '[inputs | { args: . }]')" >> "$GITHUB_OUTPUT"
     outputs:
       pictures: ${{ steps.plan.outputs.pictures }}
       matches: ${{ steps.plan.outputs.matches }}
       phones: ${{ steps.plan.outputs.phones }}
       films: ${{ steps.plan.outputs.films }}
+      safari: ${{ steps.plan.outputs.safari }}
   pictures:
     name: ${{ matrix.device }} ${{ matrix.lang }}
     needs: game
@@ -122,3 +124,38 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'films-${{ strategy.job-index }}', path: films, retention-days: 7, compression-level: 1 }
+  site:
+    name: Pack the browser version
+    needs: game
+    if: needs.game.outputs.safari != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *code
+      - *tools
+      - *download
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg > /dev/null
+      - run: node Preview/publish.mjs Preview/.build/out/Products/Release-webassembly-wasm32/PreviewHost.wasm site --quality 76
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: site, retention-days: 3, compression-level: 0 }
+  safari:
+    name: Safari on ${{ matrix.device }} ${{ matrix.lang }}
+    needs: [game, site]
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.game.outputs.safari) }}
+    steps:
+      - *code
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v5
+        with: { name: site, path: site }
+      - run: node .github/safari.mjs site safari "${{ matrix.device }}" ${{ matrix.lang }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'safari-${{ strategy.job-index }}', path: safari, retention-days: 7 }

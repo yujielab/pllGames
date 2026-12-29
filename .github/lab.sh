@@ -37,11 +37,13 @@ fingers() {                                                              # quest
   prepare "$1"; run=$(ls build/Build/Products/*.xctestrun 2>/dev/null | head -1); [ -n "$run" ] || { echo "the tests were not built"; exit 1; }
   [ "$2" = duo ] && .github/hinge.sh "$id" 180                           # it starts closed; the game is played on the inner display
   weigh > "lab/$2-memory.txt" 2>/dev/null & eyes=$!
-  TEST_RUNNER_LAB="$PWD/lab" TEST_RUNNER_DEVICE=$2 TEST_RUNNER_SPEAK=$3 TEST_RUNNER_WHOLE=$4 limit $((900 - SECONDS)) xcodebuild test-without-building -xctestrun "$run" -destination "id=$id" -resultBundlePath fingers.xcresult \
+  (n=0; while sleep 0.5; do m=$(grep -c "HINGE" "lab/$2-steps.txt" 2>/dev/null); [ "${m:-0}" -gt $n ] && { n=$m; .github/hinge.sh "$id" "$(grep -oE "HINGE [0-9]+" "lab/$2-steps.txt" | tail -1 | cut -d' ' -f2)"; }; done) & hand=$!     # a test has no hand of its own to fold the phone
+  TEST_RUNNER_LAB="$PWD/lab" TEST_RUNNER_DEVICE=$2 TEST_RUNNER_SPEAK=$3 TEST_RUNNER_WHOLE=$4 limit $((980 - SECONDS)) xcodebuild test-without-building -xctestrun "$run" -destination "id=$id" -resultBundlePath fingers.xcresult \
     -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 > lab/xcodebuild.txt 2>&1
-  echo "xcodebuild says $?, after $SECONDS s"; kill $eyes 2>/dev/null
+  echo "xcodebuild says $?, after $SECONDS s"; kill $eyes $hand 2>/dev/null
   echo "memory of every start, MB: $(awk '$2 != p { if (p) printf "(highest %d)  ", top; p = $2 } { printf "%s ", $3; top = $4 } END { printf "(highest %d)", top }' "lab/$2-memory.txt" | cut -c1-1800)"
-  grep -hE "STEP|FAILED|started|closes|displays|on top" "lab/$2-steps.txt" | cut -c1-240; grep -hE "^Test Case.*(passed|failed)|error: -|crashed" lab/xcodebuild.txt | cut -c1-260 | sort -u | tail -40
+  grep -hE "STEP|FAILED|started|closes|displays|on top|back in the game|LOST|ASTRAY|HINGE" "lab/$2-steps.txt" | cut -c1-240; echo "fingers that came down: $(grep -ac "^TOUCH" "lab/$2-game.txt")"; grep -aE "^TOUCH" "lab/$2-game.txt" | head -4; grep -aE "^(PHASE|STILL)" "lab/$2-game.txt" | cut -c1-160 | tail -40
+  grep -hE "^Test Case.*(passed|failed)|error: -|crashed" lab/xcodebuild.txt | cut -c1-260 | sort -u | tail -40
   crashes; [ -s "lab/$2-steps.txt" ] || tail -60 lab/xcodebuild.txt
   ! grep -q FAILED "lab/$2-steps.txt" && grep -q "TEST.* SUCCEEDED" lab/xcodebuild.txt || exit 1
 }
@@ -54,14 +56,13 @@ film() {
   until_said() { for _ in $(seq $(($2 * 2))); do grep -q "$1" "$said" 2>/dev/null && return 0; sleep 0.5; done; echo "never heard: $1"; return 1; }
   record 3 film
   limit 60 xcrun simctl launch --stdout="$said" "$id" $bundle -AppleLanguages "(zh-Hans)" -fresh -frames -goon -debug "played;wait 8;practice;wait 3;practise normal;wait 4;bot .8 3"
-  until_said "SCENE cooking" 60; sleep 45; record 1 film-closed
+  until_said "SCENE cooking" 60; sleep 45
   echo "closes $(stamp)"; .github/hinge.sh "$id" 0; sleep 6; limit 40 xcrun simctl io "$id" screenshot --display=1 lab/film-closed.png >/dev/null 2>&1
-  echo "opens $(stamp)"; .github/hinge.sh "$id" 180; sleep 3; pkill -INT -f "recordVideo --display=1"; limit 40 xcrun simctl io "$id" screenshot --display=3 lab/film-opened.png >/dev/null 2>&1
+  echo "opens $(stamp)"; .github/hinge.sh "$id" 180; sleep 3; limit 40 xcrun simctl io "$id" screenshot --display=3 lab/film-opened.png >/dev/null 2>&1
   until_said "SCENE ResultScreen" 200; sleep 12; pkill -INT -f "recordVideo --display=3"; sleep 6
   grep -aE "^(WATCH|SCENE|HITCH|LATE|BREAK)" "$said" | tr -d '\r'; echo "the last line of every part:"; awk '/^SCENE/ { if (l) print l; l = "" } /^FRAMES/ { l = $0 } END { print l }' "$said"
-  for f in film film-closed; do [ -s lab/$f.mov ] && limit 200 ./build-film lab/$f.mov lab 1.5; done
-  for p in 1280x720 640x480; do limit 200 avconvert --preset Preset$p --source lab/film.mov --output lab/film-$p.mp4 --replace 2>&1 | tail -1; done
-  [ "$(du -sm lab/film.mov | cut -f1)" -gt 150 ] && [ -s lab/film-1280x720.mp4 ] && rm lab/film.mov; ls -la lab | grep -i film; echo "done after $SECONDS s"
+  limit 200 ./build-film lab/film.mov lab 1.5
+  ls -la lab | grep -i film; echo "done after $SECONDS s"
   crashes; grep -q "SCENE ResultScreen" "$said" || exit 1
 }
 # Two apps meet over the real server: an iPad opens a room, an iPhone comes with the six digits, both play, the iPhone goes home for six seconds, the iPad gives up, both are back in the room, the iPhone leaves.
@@ -74,19 +75,20 @@ friends() {
     local n="seen_$1"; for _ in $(seq $(($3 * 5))); do tail -n +$((${!n} + 1)) "lab/$1.txt" | grep -aqE "$2" && return 0; sleep 0.2; done
     echo "NEVER HEARD from the $1 in $3 s: $2"; wrong=1; return 1
   }
-  shot() { local w=$1; (limit 40 xcrun simctl io "${!w}" screenshot "lab/$2-$w.png" >/dev/null 2>&1; [ "$w" = phone ] && sips -r 270 "lab/$2-$w.png" >/dev/null 2>&1; sips -Z 1300 -s format jpeg -s formatOptions 80 "lab/$2-$w.png" --out "lab/$2-$w.jpg" >/dev/null 2>&1; rm -f "lab/$2-$w.png") & }
+  shot() { (limit 60 xcrun simctl io "${!1}" screenshot "lab/$2-$1.png" >/dev/null 2>&1) & }           # made small at the end: now the Mac has better things to do
   both() { shot pad "$1"; shot phone "$1"; wait; }
   for w in pad phone; do : > lab/$w-orders.txt; : > lab/$w.txt; done; mark
+  limit 90 xcrun simctl launch "$phone" com.apple.Preferences >/dev/null                                 # the first start of an app takes long: later it only has to come to the front
   limit 90 xcrun simctl launch --stdout="$PWD/lab/pad.txt" "$pad" $bundle -AppleLanguages "(zh-Hans)" -fresh -net -frames -orders "$PWD/lab/pad-orders.txt" -debug played
   limit 90 xcrun simctl launch --stdout="$PWD/lab/phone.txt" "$phone" $bundle -AppleLanguages "(en)" -fresh -net -frames -orders "$PWD/lab/phone-orders.txt" -debug played
   hear pad "^SCENE TitleScreen" 60; hear phone "^SCENE TitleScreen" 60; sleep 5; grep -ahE "^SERVER" lab/pad.txt lab/phone.txt
 
-  mark; tell pad open; hear pad "^ROOM .* online [1-9][0-9]{5}" 30; code=$(grep -aoE "online [1-9][0-9]{5}" lab/pad.txt | tail -1 | cut -d' ' -f2); sleep 2; shot pad 1-open; wait
+  mark; tell pad open; hear pad "^ROOM .* online [1-9][0-9]{5}" 30; code=$(grep -aoE "online [1-9][0-9]{5}" lab/pad.txt | tail -1 | cut -d' ' -f2); sleep 2; shot pad 1-open
   tell phone "code $code"; hear phone "^ROOM .* here[^/ ]*/here" 30; hear pad "^ROOM .* here[^/ ]*/here" 30; sleep 2; both 2-together
   mark; tell pad ready; sleep 4; hear phone "^ROOM .* play " 1 || tell phone ready
   for w in pad phone; do hear $w "^SCENE cooking" 30; done; tell phone "bot .7 3"; sleep 25; both 3-match
-  mark; limit 60 xcrun simctl launch "$phone" com.apple.Preferences >/dev/null; hear pad "^ROOM .*(away|elsewhere)" 15; sleep 3; shot pad 4-friend-away; wait; sleep 3
-  mark; limit 60 xcrun simctl launch "$phone" $bundle >/dev/null; for w in phone pad; do hear $w "^ROOM .* online .* here[^/ ]*/here" 20; done; sleep 2; both 5-back
+  mark; limit 60 xcrun simctl launch "$phone" com.apple.Preferences >/dev/null; hear pad "^ROOM .*(away|elsewhere)" 15; shot pad 4-friend-away; sleep 1
+  mark; limit 60 xcrun simctl launch "$phone" $bundle >/dev/null; hear pad "^ROOM .* online .* here[^/ ]*/here" 20; hear phone "^TIDE" 15; wait; sleep 2; both 5-back; wait; sleep 10; tail -n +$((seen_phone + 1)) lab/phone.txt | grep -aE "^(PHASE|STILL)" | cut -c1-160
   mark; tell pad quit; for w in pad phone; do hear $w "^ROOM .* result " 15; done; sleep 2; both 6-given-up; for w in pad phone; do hear $w "^SCENE ResultScreen" 30; done; sleep 8; both 7-result
   mark; tell pad to-room; tell phone to-room; for w in pad phone; do hear $w "^SCENE RoomScreen" 20; done; sleep 4; both 8-room-again
   mark; tell phone leave; hear pad "^ROOM .* (here[^/ ]*/empty|empty/here)" 15; hear phone "^SCENE TitleScreen" 15; sleep 3; both 9-left; tell pad leave; sleep 3
@@ -94,6 +96,7 @@ friends() {
   for s in nowhere.invalid 10.255.255.1; do
     mark; tell pad "server https://$s"; tell pad open; hear pad "^ROOM .* closed" 60; sleep 3; tell pad spoken; shot pad "no-server-$s"; wait; tell pad leave; sleep 3
   done
+  wait; for f in lab/*-p*.png; do sips -Z 1300 -s format jpeg -s formatOptions 80 "$f" --out "${f%.png}.jpg" >/dev/null 2>&1 && rm "$f"; done
   echo "WHAT BOTH SAW (seconds)"
   for w in pad phone; do grep -aE "^(ORDER|ROOM) " lab/$w.txt | sed "s/^/$w /"; done | sort -s -n -k3 | awk 'NR == 1 { t = $3 } { s = ($3 - t) / 1000; w = $1; k = $2; $1 = $2 = $3 = ""; printf "%8.2f %-6s%-6s%s\n", s, w, k, $0 }' | cut -c1-220 | tee lab/friends-times.txt
   echo "THE TIDE AT THE SAME SECOND OF THE ROOM"                         # TIDE epoch, room time in ms, "tide", tide, "serves", a/b, "trip", ms
@@ -108,13 +111,14 @@ friends() {
 release() {
   id=$(find_device "iPhone 17e")
   make() { xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -configuration Release -destination "generic/platform=$1" -derivedDataPath build CODE_SIGNING_ALLOWED=NO ${2:-} 2>&1 | grep -E "error|warning: " | sort -u | head -30; echo "$1: built after $SECONDS s"; }
+  make "iOS Simulator" "ARCHS=arm64"; b=build/Build/Products/Release-iphonesimulator/CuvenHamburger.app; [ -s $b/CuvenHamburger ] || { echo "no Release for the simulator"; exit 1; }
+  boot x release; limit 420 xcrun simctl bootstatus "$id" >/dev/null 2>&1; echo "awake after $SECONDS s"; limit 120 xcrun simctl install "$id" $b || exit 1
+  limit 90 xcrun simctl launch "$id" $bundle; sleep 15; limit 40 xcrun simctl io "$id" screenshot lab/release.png >/dev/null 2>&1; sips -r 270 -Z 1300 lab/release.png >/dev/null
+  limit 30 xcrun simctl terminate "$id" $bundle; echo "what the game has written down after its first start (hello = the server has answered; long secrets are covered):"
+  plutil -p "$(limit 30 xcrun simctl get_app_container "$id" $bundle data)/Library/Preferences/$bundle.plist" | sed -E 's/[A-Za-z0-9_-]{20,}/.../g' | cut -c1-200 | tee lab/release-defaults.txt | head -30
   make iOS; a=build/Build/Products/Release-iphoneos/CuvenHamburger.app; [ -s $a/CuvenHamburger ] || { echo "no Release for a device"; exit 1; }
   echo "host $(plutil -extract CuvenHost raw $a/Info.plist), version $(plutil -extract CFBundleShortVersionString raw $a/Info.plist), system $(plutil -extract MinimumOSVersion raw $a/Info.plist), $(lipo -archs $a/CuvenHamburger), privacy file $([ -f $a/PrivacyInfo.xcprivacy ] && echo there || echo MISSING), test code: $(nm $a/CuvenHamburger 2>/dev/null | grep -c 'CuvenHamburger5Watch') names"
   ditto -c -k --keepParent $a build/game.zip; du -sm $a build/game.zip; du -sm $a/* | sort -rn | head -8
-  boot x release; make "iOS Simulator" "ARCHS=arm64"; b=build/Build/Products/Release-iphonesimulator/CuvenHamburger.app; [ -s $b/CuvenHamburger ] || { echo "no Release for the simulator"; exit 1; }
-  limit 400 xcrun simctl bootstatus "$id" >/dev/null 2>&1; limit 120 xcrun simctl install "$id" $b || exit 1
-  limit 90 xcrun simctl launch "$id" $bundle; sleep 12; limit 40 xcrun simctl io "$id" screenshot lab/release.png >/dev/null 2>&1; sips -r 270 -Z 1300 lab/release.png >/dev/null
-  echo "what the game has written down after its first start (hello = the server has answered):"; limit 30 xcrun simctl spawn "$id" defaults read $bundle | tee lab/release-defaults.txt | cut -c1-300 | head -20
   crashes; echo "done after $SECONDS s"
 }
 # What SpriteKit really does (Game/Sources/CuvenGame/Facts.swift), as numbers and as a picture, and the screens of the game in Chinese
@@ -229,7 +233,6 @@ X
     codesign -s - -f $app 2>&1 | tail -1
   }
   one -O; wait; echo "built after $SECONDS s"; limit 120 xcrun simctl install "$id" $app || exit 1
-  (sleep 25; echo "memory: $(footprint "$(pgrep -f 'SoundTest.app/SoundTest' | head -1)" 2>/dev/null | grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B')") &
   limit 150 xcrun simctl launch --console-pty --terminate-running-process "$id" com.example.soundtest 2>&1 | tr -d '\r' | tee lab/sound-all.txt | grep SOUND
   find ~/Library/Logs/DiagnosticReports -name "SoundTest*" -newer .github/lab.sh -exec cp {} lab/ \; 2>/dev/null
   one -Onone; limit 120 xcrun simctl install "$id" $app && limit 60 xcrun simctl launch --console-pty --terminate-running-process "$id" com.example.soundtest load 2>&1 | tr -d '\r' | tee -a lab/sound-all.txt | grep SOUND

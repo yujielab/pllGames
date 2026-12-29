@@ -13,7 +13,9 @@ public final class World: MatchPart {
     /// Clouds right before the lens. The camera dives through them at the start, then they are taken away.
     private var haze: [CameraRig.Layer] = []
     private(set) var frame: BayFrame
-    private var water = Spring(0, frequency: 0.72, damping: 0.42)
+    private(set) var water = Spring(0, frequency: 0.72, damping: 0.42)
+    /// Burps that were large enough to be looked at.
+    var rears = 0
     /// Burgers in the air, on their way to the mouth of the wave or back again.
     let tosses = (0 ..< 3).map { _ in Toss() }
     /// What the burps and swells on their way will still move, by the number of the burger. The picture waits for them.
@@ -33,6 +35,8 @@ public final class World: MatchPart {
     /// Seconds since the final blow, below zero before it. Where the water stands when the big wave has decided. What it gives back.
     var end = -1.0, verdict: Double?, isLost = false
     let jetsam = Jetsam()
+    /// What shines through the belly of the big wave when it has his shop in it.
+    let lamp = BellyLamp()
     /// Smoke from the pipe of the shop that is in the big mouth.
     private let pipe = Chimney()
     var gentleman: Gentleman?
@@ -44,21 +48,21 @@ public final class World: MatchPart {
         self.rig = rig; acting.says = { [weak self] in self?.speak($0, volume: $1, rate: $2) }
         for (i, l) in sky.layers.enumerated() { layers.append(rig.add(l.node, depth: l.depth)); l.node.zPosition = CGFloat(i) }
         rig.node.addChild(light.node); light.node.zPosition = BaySky.behindLand; sea.back.addChild(light.sparks.node); light.sparks.node.zPosition = 0.6; shop.node.addChild(light.rays); light.rays.zPosition = -2; light.rays.position = CGPoint(x: 40, y: 90)
-        let air = SKNode(), jaw = SKNode(); for t in tosses { air.addChild(t.node) }; air.addChild(jetsam.node); air.addChild(pipe.node); jaw.addChild(sea.wave.behind)
-        for (n, d, z) in [(shop.node, 1, 20), (sea.back, 1.08, 40), (jaw, 1, 42), (sea.crest, 1.1, 50), (air, 1.1, 55), (sea.front, 1.5, 60)] as [(SKNode, Double, CGFloat)] { layers.append(rig.add(n, depth: d)); n.zPosition = z }
+        let air = SKNode(), jaw = SKNode(); for t in tosses { air.addChild(t.node) }; air.addChild(jetsam.node); air.addChild(pipe.node); jaw.addChild(sea.wave.behind); sea.wave.belly.addChild(lamp.node)
+        for (n, d, z) in [(shop.node, 1, 20), (sea.back, 1.08, 40), (jaw, 1, 42), (sea.crest, 1.1, 50), (shop.shutter.front, 1, 52), (air, 1.1, 55), (sea.front, 1.5, 60)] as [(SKNode, Double, CGFloat)] { layers.append(rig.add(n, depth: d)); n.zPosition = z }
         wave = layers.first { $0.node === sea.crest }; rig.node.addChild(edge.node); edge.node.zPosition = 70; rig.hold(edge.node, middle: .zero, unit: 1); rig.node.addChild(edge.awning); edge.awning.zPosition = 90
         for i in 0 ..< 3 { let n = SKNode(); n.zPosition = 75; n.addChild(Sprite.cloud[i].node(scale: [2.3, 2.6, 2.1][i])); haze.append(rig.add(n, depth: [1.7, 2.3, 2.9][i])) }
         rig.placed = { [sky] in sky.join() }
     }
     public func layout() {
         frame = BayFrame(table.window, table.layout); for l in layers { l.home = frame.sill }
-        shop.cook.wind = frame.isMirrored ? -1 : 1; sky.layout(frame); light.layout(frame); sea.layout(frame); edge.layout(frame, table.window, table.layout)
+        shop.cook.wind = frame.isMirrored ? -1 : 1; shop.shutter.aside = min(0, frame.half.width - frame.sill.x - BayShutter.reach - 22 / frame.unit); sky.layout(frame); light.layout(frame); sea.layout(frame); edge.layout(frame, table.window, table.layout)
         for (i, p) in [CGPoint(x: -0.75, y: -0.62), CGPoint(x: 0.5, y: -0.95), CGPoint(x: -0.1, y: 0.9)].prefix(haze.count).enumerated() { haze[i].home = Opening(bay: frame).beneath(p, depth: haze[i].depth) }
     }
 
     public func update(_ real: Double) {
         if end >= 0 { end += real }; let dt = end >= 0 && end < Last.still ? 0 : real                    // a knock-out: everything stands still for a blink
-        time += dt; later(dt); eat(dt); for t in tosses { t.update(dt) }; jetsam.update(dt); gentleman?.update(dt, isCalm: table.isCalm)
+        time += dt; later(dt); eat(dt); for t in tosses { t.update(dt) }; jetsam.update(dt); lamp.update(dt, isCalm: table.isCalm); gentleman?.update(dt, isCalm: table.isCalm)
         if let f = rig?.fall { rig?.fall = hasFallen ? f - dt : max(0.001, f - dt) }
         acting.update(dt); fear(dt); tide(); light.update(dt, isGolden: table.golden != nil || isGoldNear, isHighTide: table.isHighTide, isCalm: table.isCalm)
         water.goal = verdict ?? max(-1, min(1, table.tide - rolling.values.reduce(0, +))); water.frequency = table.brink == nil ? 0.72 : 1.8; water.damping = table.brink == nil ? 0.42 : 1; let t = water.step(dt)
@@ -67,7 +71,7 @@ public final class World: MatchPart {
         if abs(light.glow + 2 * light.gloom - lit) > 0.004 { lit = light.glow + 2 * light.gloom; sea.light = edge.light.color(.wave); shop.light = sea.light }
         // the sun comes back behind the winner. My own lamps stay out when I have lost
         let (gold, storm) = isLost ? (0, 1) : (light.glow, light.gloom); edge.light.update(dt, gold: gold, storm: storm, isCalm: table.isCalm); edge.flood.update(dt, tide: t, gold: gold, storm: storm, isCalm: table.isCalm)
-        shop.update(dt, tide: t, heave: swell, act: table.act, isCalm: table.isCalm)
+        shop.update(dt, tide: t, heave: swell, act: table.act, isCalm: table.isCalm); if isOver { shop.cook.node.bathe(); jetsam.node.bathe() }
         sea.ebb = isLost ? Ease.into(Ease.ramp(end, 0.2, 0.7)) : 0; if sea.update(dt, tide: t, heave: swell) { crash(t) }
         wave?.depth = sea.wave.depth; watch()
         if let p = sea.wave.pipe { smokes = p }; pipe.update(dt, at: smokes, isOn: sea.wave.pipe != nil); slapOver(dt, t); sign(dt); if table.clock > -2 || table.isCalm, !haze.isEmpty { for l in haze { rig?.remove(l) }; haze = [] }

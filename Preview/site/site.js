@@ -1,16 +1,16 @@
 // The page around the browser version: loads what the title needs, shows how far it is, and opens the game with the first tap (without a tap a browser plays no sound).
-import { files, sheets, effects, music } from './contents.js'
+import { files, sheets, effects, music, FINE } from './contents.js'
 import { start } from './host.js'
 
 const $ = (id) => document.getElementById(id), door = $('door'), canvas = $('game'), stack = $('stack'), bar = $('bar')
 const WORDS = {
-  zh: { start: '开始', full: '全屏玩', again: '再试一次', failed: '没下载完，网络断了一下。', tongue: 'English', aria: '换成英文' },
-  en: { start: 'Play', full: 'Full screen', again: 'Try again', failed: 'The download broke off.', tongue: '中文', aria: 'Switch to Chinese' },
+  zh: { start: '开始', full: '全屏玩', again: '再试一次', failed: '没下载完，网络断了一下。', turn: '横着拿手机玩！', tongue: 'English', aria: '换成英文' },
+  en: { start: 'Play', full: 'Full screen', again: 'Try again', failed: 'The download broke off.', turn: 'Hold your phone sideways!', tongue: '中文', aria: 'Switch to Chinese' },
 }
 const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { return null } }
 let lang = keep('page.lang') ?? (/^zh/i.test(navigator.language) ? 'zh' : 'en')
 function speak() {
-  const w = WORDS[lang]; document.documentElement.lang = lang; $('start').textContent = door.classList.contains('failed') ? w.again : w.start; $('full').textContent = w.full
+  const w = WORDS[lang]; document.documentElement.lang = lang; $('start').textContent = door.classList.contains('failed') ? w.again : w.start; $('full').textContent = w.full; $('turn').textContent = w.turn
   $('tongue').textContent = w.tongue; $('tongue').ariaLabel = w.aria; if (door.classList.contains('failed')) $('say').textContent = w.failed
 }
 $('tongue').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; keep('page.lang', lang); speak() }
@@ -64,7 +64,7 @@ function shape() {
   return { w: w / k, h: h / k, k, turned, pixels: dense * thrift }
 }
 let game = null, now = null, thrift = 1
-const place = (s) => { now = s; canvas.style.transform = s.turned ? `translateX(${innerWidth}px) rotate(90deg) scale(${s.k})` : `scale(${s.k})` }
+const place = (s) => { now = s; door.classList.toggle('upright', s.turned); canvas.style.transform = s.turned ? `translateX(${innerWidth}px) rotate(90deg) scale(${s.k})` : `scale(${s.k})` }
 const resize = () => { const s = shape(); place(s); game?.resize(s.w, s.h, [0, 0, 0, 0], s.pixels) }
 addEventListener('resize', resize); screen.orientation?.addEventListener?.('change', resize)
 const point = (e) => now.turned ? [e.clientY / now.k, (innerWidth - e.clientX) / now.k] : [e.clientX / now.k, e.clientY / now.k]
@@ -96,7 +96,7 @@ async function prepare() {
   try {
     code ??= bring('game.wasm', true).then((b) => b.arrayBuffer()).then((b) => WebAssembly.compile(b)).catch((e) => { code = null; throw e })
     await Promise.all([all(FIRST, true), document.fonts.load('20px Sign', '开始Play'), document.fonts.load('20px Word', '中文English')]); await code
-    done = total; show(); await new Promise((r) => setTimeout(r, 420)); stack.classList.add('whole'); door.classList.add('ready'); speak(); $('start').focus({ preventScroll: true })
+    done = total; show(); await new Promise((r) => setTimeout(r, 420)); stack.classList.add('whole'); door.classList.add('ready'); speak()
     ;(async () => { const rest = [...new Set([...THEN, ...Object.keys(files).filter((f) => /^(art|sound)\//.test(f))])]; await Promise.all([0, 1, 2].map(async () => { while (rest.length) await patient(rest.shift()).catch(() => {}) })) })()
   } catch (e) { console.warn(e.message); door.classList.add('failed'); $('say').textContent = WORDS[lang].failed; speak() }
 }
@@ -108,14 +108,19 @@ async function play(isFull) {
   const s = shape(); place(s); door.classList.add('gone')
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? ['calm 1'] : []
   game = await start(canvas, {
-    wasm: await code, sheets, bring: patient, fonts: 'font/', size: [s.w, s.h], scale: s.pixels, fine: Math.min(1, s.h / 1080 * s.pixels / FINE),
+    wasm: await code, sheets, bring: patient, fonts: 'font/', size: [s.w, s.h], scale: s.pixels, fine: fineness(),
     before: [`lang ${lang}`, 'trial 1', ...calm], sound: { ctx, bank: { bring: patient, effects, music } },
     open: (link) => { if (/^https:/.test(link)) Object.assign(document.createElement('a'), { href: link, target: '_blank', rel: 'noopener' }).click() },
   })
   game.run(); watch(); globalThis.game = game; setTimeout(() => door.remove(), 400)
 }
-/** So many pixels stand for one unit of the drawing in the sheets. */
-const FINE = files.fineness ?? 1.5
+/** On a phone or tablet the pictures are kept in memory as fine as its whole screen can show them, and no finer: a page may use far less memory there than an app. */
+function fineness() {
+  if (!isTouch) return 1
+  const high = Math.min(screen.width, screen.height) * Math.min(devicePixelRatio || 1, 2)
+  return Math.min(1, high / 1080 / FINE)
+}
 $('start').onclick = () => play(false); $('full').onclick = () => play(true)
-if (document.fullscreenEnabled && isTouch) $('full').hidden = false
-prepare()
+addEventListener('keydown', (e) => { if (['Enter', ' '].includes(e.key) && door.classList.contains('ready') && !document.activeElement?.closest?.('button')) play(false) })
+if (document.fullscreenEnabled) $('full').hidden = false
+resize(); prepare()

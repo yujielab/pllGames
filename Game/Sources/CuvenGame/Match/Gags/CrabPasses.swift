@@ -14,7 +14,7 @@ final class CrabPasses: Gag {
         if isMine {
             stop = CGPoint(x: p.at.x, y: sc.edge + 2 * p.size); start = CGPoint(x: out > 0 ? min(-130 * size, stop.x - 420 * size) : max(w.width + 130 * size, stop.x + 420 * size), y: stop.y); goal = CGPoint(x: out > 0 ? w.width + 140 * size : -140 * size, y: stop.y)
         } else { stop = sc.shift(sc.shop, -170 * out, -28); start = sc.shift(sc.shop, -60 * out, -28); goal = sc.shift(sc.shop, -330 * out, -60) }
-        behind.addChild(body); words = sc.balloon(Say.Joke.passing, from: CGPoint(x: stop.x + (isMine ? 118 : -60) * size * out, y: stop.y + (isMine ? 134 : 190) * size), side: isMine ? out : -out)
+        behind.addChild(body); words = sc.balloon(Say.Joke.passing, from: CGPoint(x: stop.x + (isMine ? 118 : -60) * size * out, y: stop.y + (isMine ? 134 : 190) * size), side: isMine ? out : -out, face: sc.face(-100 ... 100, 40 ... 225, at: stop, size, looks: 1))
     }
     func still() { body.show(Sprite.crab[3]); body.position = stop; body.squash(size, 0) }
 

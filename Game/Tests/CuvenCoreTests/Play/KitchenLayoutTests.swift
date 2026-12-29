@@ -17,7 +17,7 @@ import Testing
                     Window(w: 951, h: 669, top: 0, left: 0, bottom: 34, right: 84, corner: 0), Window(w: 678, h: 466, top: 0, left: 0, bottom: 21, right: 84, corner: 0),
                     Window(w: 1024, h: 768, top: 24, left: 0, bottom: 20, right: 0, corner: 0), Window(w: 1376, h: 1032, top: 24, left: 0, bottom: 20, right: 0, corner: 18),
                     Window(w: 1180, h: 820, top: 24, left: 0, bottom: 20, right: 0, corner: 18), Window(w: 1133, h: 744, top: 24, left: 0, bottom: 20, right: 0, corner: 18),
-                    Window(w: 590, h: 480, top: 0, left: 0, bottom: 20, right: 0, corner: 40)]
+                    Window(w: 590, h: 480, top: 0, left: 0, bottom: 20, right: 0, corner: 40)] + upright
         for w in stride(from: 584.0, through: 1400, by: 34) {
             for h in stride(from: 375.0, through: 1040, by: 35) where w > h && (w >= 652 || h >= 475) {
                 list.append(Window(w: w, h: h, top: 0, left: 0, bottom: 0, right: 0, corner: 0))
@@ -27,6 +27,8 @@ import Testing
         }
         return list
     }()
+    /// Tablets that are held upright.
+    static let upright = [(744.0, 1133.0), (768, 1024), (820, 1180), (834, 1210), (1024, 1366), (1032, 1376)].map { Window(w: $0.0, h: $0.1, top: 24, left: 0, bottom: 20, right: 0, corner: 18) }
     private func overlap(_ a: Box, _ b: Box) -> (x: Double, y: Double)? {
         let x = min(a.maxX, b.maxX) - max(a.x, b.x), y = min(a.maxY, b.maxY) - max(a.y, b.y); return x > 0.01 && y > 0.01 ? (x, y) : nil
     }
@@ -65,6 +67,10 @@ import Testing
             must(m.spots[0].maxY == m.spots[2].y && m.spots[0].h >= 60, "the rows of the griddle do not meet")
         }
         #expect(faults.isEmpty, "\(faults.map { "\($0.key): \($0.value)" }.sorted().joined(separator: "\n"))")
+    }
+    /// Held upright a tablet lies in the hands near its lower edge: no deck lies idle below the kitchen.
+    @Test func anUprightTabletHasItsKitchenLow() {
+        for v in Self.upright { let m = v.layout(mirrored: false), deck = v.h - m.spots[2].maxY; #expect(deck > 60 && deck < 100, "\(v): \(deck)") }
     }
     /// The clock must never touch the head of the cook over there, and his window stays free of the bell.
     @Test func theOtherShopStandsBesideTheClock() {

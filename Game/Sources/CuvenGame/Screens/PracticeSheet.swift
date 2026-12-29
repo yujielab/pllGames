@@ -7,13 +7,9 @@ public final class PracticeSheet: Screen {
     private var sheet: Sheet!, cards: [RivalCard] = [], lesson: SignButton!
     public override var pictures: [String] { ["hud"] + Chef.allCases.flatMap { [$0.looks.calm.name, $0.looks.happy.name] } }
 
-    /// The youngest for beginners, the surfer for everybody, the captain for the brave. Whoever I am myself is replaced by Cuven; only the captain plays against his own mirror.
-    private static func rival(_ s: PracticeNetwork.Skill, me: Chef) -> Chef {
-        switch s { case .easy: me == .cook ? .cuven : .cook; case .normal: me == .granny ? .cuven : .granny; case .hard: .keel }
-    }
     private static func boast(_ c: Chef) -> [Phrase] {
         switch c {
-        case .cook: [Phrase("我第二天上班，你第几天？", "It’s my second day. What’s yours?"), Phrase("规则我都写在手上了。", "I wrote the rules on my hand.")]
+        case .cook: [Phrase("我第一天上班，你也是？", "It’s my first day. You too?"), Phrase("规则我都写在手上了。", "I wrote the rules on my hand.")]
         case .cuven: [Phrase("我先替你尝一口，就一口。", "Let me taste yours first. One bite."), Phrase("要是我脚滑，算你赢。", "If I slip, you win. Deal?")]
         case .granny: [Phrase("乖，婆婆先让你三道浪。", "I’ll spare you three waves, dear."), Phrase("快点打，下午还有浪呢。", "Quick, the surf is up at three.")]
         case .keel: [Phrase("谁输了谁擦甲板。", "The loser scrubs my deck."), Phrase("赢我？分数是我打的。", "Beat me? I do the scoring here.")]
@@ -35,7 +31,7 @@ public final class PracticeSheet: Screen {
         let list: [(PracticeNetwork.Skill, Phrase)] = [(.easy, Say.Practice.easy), (.normal, Say.Practice.normal), (.hard, Say.Practice.hard)]
         let waiting = list.firstIndex { $0.0.rawValue == flow.profile.waving }, main = waiting ?? 0
         for (i, (skill, text)) in list.enumerated() {
-            let c = Self.rival(skill, me: flow.profile.chef), isNext = i == waiting, says = ((isNext ? Self.dare(c) : nil) ?? Self.boast(c).randomElement()).map(services.say) ?? ""
+            let c = Flow.face(of: skill, me: flow.profile.chef), isNext = i == waiting, says = ((isNext ? Self.dare(c) : nil) ?? Self.boast(c).randomElement()).map(services.say) ?? ""
             let card = RivalCard(i, skill, services.say(text), i == main ? .coral : .cream, c, line: says, flag: i != main ? nil : !isNext ? services.say(Self.start) : i == 1 ? nil : services.say(Self.next), isWaiting: isNext, services: services) { [weak self] in self?.flow.practise(skill, rival: c) }
             card.zPosition = CGFloat(1 + 4 * i); add(card, to: sheet.content); cards.append(card)
         }

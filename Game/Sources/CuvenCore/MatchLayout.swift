@@ -38,13 +38,16 @@ public struct MatchLayout: Sendable, Equatable {
         let big = H >= 560 && W >= 860; isRegular = big; isMirrored = mirrored; width = W; height = H
         var cw = big ? 80.0 : 62, ch = big ? 74.0 : 56; let bellW = big ? 160.0 : 124, bellH = big ? 84.0 : 58, gap = big ? 8.0 : 6, margin = big ? 8.0 : 4, face = big ? 64.0 : 40
         var l = left, r = W - right; if mirrored { (l, r) = (right, W - left) }                 // worked out for right-handers, turned over at the end
-        let t = top, b = H - bottom, bw = 3 * cw, rope = (H * (big ? 0.46 : 0.47)).rounded(); counterTop = rope; craneY = rope + 4
+        let t = top, b = H - bottom, bw = 3 * cw, high = min(b - (big ? 6 : 2), H - 8, H * 0.63 + 170 + ch / 2)
+        // an upright tablet is held further down: there the whole kitchen moves towards the hands, until 90 pt of deck are left below it
+        let low = max(0, min(b - 6, H - 90) - high) * (big ? max(0, min(1, (H - W) / 120)) : 1)
+        let rope = (H * (big ? 0.46 : 0.47) + low).rounded(); counterTop = rope; craneY = rope + 4
 
         // the two blocks of the thumbs
         let slack = max(0, r - l - 2 * margin - 2 * bw - 340)                                      // the middle keeps 340 pt, the rest moves the blocks towards the thumbs
         let thumbIn = big ? 200.0 : 180, wantL = max(0, thumbIn - bw / 2 - (l + margin)), wantR = max(0, (r - margin - bw) - (W - thumbIn - bw / 2)), sum = max(1, wantL + wantR), f = min(1, slack / sum)
         let lx = l + margin + wantL * f; var rx = r - margin - bw - wantR * f
-        let rb = min(b - (big ? 6 : 2), H - 8, H * 0.63 + 170 + ch / 2); var cratesTop = rb - 3 * ch                                 // all feet stand on wood
+        let rb = high + low; var cratesTop = rb - 3 * ch                                                 // all feet stand on wood
         // do the floats hang from the rope? A glass, and the loop of its net above it
         let hangs = big || cratesTop - rope >= 50, tk = big ? 76.0 : hangs ? 50 : 56, loop = 0.84 * tk
         // a tablet has room for a griddle up to a quarter larger and larger crates; then the next ticket hangs beside the griddle instead of above it
@@ -81,7 +84,7 @@ public struct MatchLayout: Sendable, Equatable {
         bar = Box(c - barW / 2, t + 6, barW, face); clock = Box(c - cs.0 / 2, t + face, cs.0, cs.1)
         let ry = t + (big ? 118 : 70), unit = min((rope - ry) / 322, 1.25 * H / 1080), half = 138 * unit                     // the cook is 222 units high, 100 of water lie before his sill
         let x = c + max(cs.0 / 2 + 70 * unit + (big ? 13 : 33), 0.41 * cs.0 + 118 * unit)                                    // so far beside the clock that it touches neither his cap nor what he holds up
-        rival = Box(max(c, min(x, bell.x + 24 - half)) - half, ry, 2 * half, 222 * unit)
+        rival = Box(max(c, min(x, bell.x + 24 - half)) - half, max(ry, rope - 322 * unit), 2 * half, 222 * unit)
         clockText = big ? 28 : 20; callText = big ? 32 : 22; labelText = big ? 13 : 11
         if mirrored { mirror() }
     }

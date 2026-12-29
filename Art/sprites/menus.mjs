@@ -42,6 +42,8 @@ export const sprites = {
   title_score: { draw: R.score, box: [-90, -40, 180, 150], k: 1.6 },
   post: { draw: () => signpost(), box: [1160, 330, 260, 700], at: [1270, 992] },
   post_coral: arrow({ tip: 'l', color: 'coral', seed: 3 }, 278, 122), post_sea: arrow({ tip: 'r', color: 'sea', seed: 8 }, 250, 108), post_cream: arrow({ tip: 'l', color: 'cream', seed: 12 }, 194, 92),
+  // the yellow board for newcomers below them: a button, not a pointer
+  post_sun: arrow({ tip: 'n', color: 'sun', seed: 21, nx: 0 }, 208, 76), post_sun_down: arrow({ tip: 'n', color: 'sun', seed: 21, nx: 0, down: true }, 208, 76),
   // pressed against the wall
   post_coral_down: arrow({ tip: 'l', color: 'coral', seed: 3, down: true }, 278, 122), post_sea_down: arrow({ tip: 'r', color: 'sea', seed: 8, down: true }, 250, 108), post_cream_down: arrow({ tip: 'l', color: 'cream', seed: 12, down: true }, 194, 92), headline_coral_down: arrow({ tip: 'r', color: 'coral', seed: 5, nx: 0, down: true }, 470, 118),
   headline_coral: arrow({ tip: 'r', color: 'coral', seed: 5, nx: 0 }, 470, 118), headline_cream: arrow({ tip: 'r', color: 'cream', seed: 5, nx: 0 }, 540, 116),

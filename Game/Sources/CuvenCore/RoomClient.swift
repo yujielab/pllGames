@@ -356,10 +356,6 @@ public enum LineEvent: Sendable, Equatable {
     /// What the friend sees of me, in the lobby as well as in the match. Call it as often as you like; it is sent when it changes, at most four times a second.
     public func pose(act: Int, layers: Int, patties: Int) { myPose = Wire.Pose(a: min(31, max(0, act)), b: min(15, max(0, layers)), g: min(15, max(0, patties))) }
 
-    /// Tells the friend in the room that I have the lesson first, at which step of how many I am, or that I am done with it.
-    public func learn(_ on: Bool, step: Int = 0, of all: Int = 0) { pose(act: on ? Wire.Pose.lesson : 0, layers: on ? step : 0, patties: on ? all : 0) }
-    public var isFriendLearning: Bool { friendPose.a == Wire.Pose.lesson }
-
     /// The token in this place has been thrown, but the room has not confirmed it yet.
     public func isPending(token: Int) -> Bool { queue.contains { if case .prank(_, _, let i) = $0.up { i == token } else { false } } }
     /// Place of the order that I have to cook now, including burgers the room does not know yet.

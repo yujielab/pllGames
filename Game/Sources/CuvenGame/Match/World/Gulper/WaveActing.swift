@@ -174,8 +174,10 @@ final class WaveActing {
     /// The great burp has letters: foam that rides on it and bursts on the wall that it hits.
     private func letters(_ p: Phrase) {
         guard let t = table, let from = breath.node.parent else { return }
-        let w = t.window, a = t.fx.front.convert(breath.mouth(ahead: 40, up: 10), from: from), b = t.fx.front.convert(breath.mouth(ahead: 330, up: 30), from: from)
-        t.fx.foam(t.say(p), from: a, to: CGPoint(x: min(max(b.x, w.safe.left + 8), w.width - w.safe.right - 8), y: b.y))
+        let w = t.window, big = t.layout.isRegular, a = t.fx.front.convert(breath.mouth(ahead: 40, up: 10), from: from), b = t.fx.front.convert(breath.mouth(ahead: 330, up: 30), from: from)
+        // on a phone smaller, and nowhere so high that it covers the two portraits
+        let size: CGFloat = big ? 96 : 76, top = w.height - t.layout.bar.y - (big ? 102 : 73) - 0.62 * max(24, size * t.fx.unit)
+        t.fx.foam(t.say(p), from: CGPoint(x: a.x, y: min(a.y, top)), to: CGPoint(x: min(max(b.x, w.safe.left + 20), w.width - w.safe.right - 20), y: min(b.y, top)), size: size)
     }
     /// A word on the side that is away from his shop, the other side belongs to the face of the cook: over its own back when it spits at him, above its tongue when it spits at us.
     /// `corner` = the lower corner of the room it may use, ahead of the mouth and above it.

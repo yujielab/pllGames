@@ -15,8 +15,8 @@ struct WavePath {
     let grows: Double
     /// For tide -1, -0.5, 0, 0.5, 1: middle of its face and its foot in units from the sill, and its scale.
     private var stops: [(x: Double, y: Double, scale: Double)] = []
-    /// What hangs at the top of the window, in units from the sill, y up: the bar, the two portraits with their names, the clock, and the edge of the window itself.
-    private var signs: [CGRect] = []
+    /// What hangs at the top of the window, in points, y up: first the edge of the window itself, then the bar, the two portraits with their names, and the clock.
+    private(set) var signs: [CGRect] = []
     /// Half of its face, the height of its brows above the foot, and how far lip and mouth reach from the middle of the face, in units of the picture.
     private static let half = 97.0, tall = 322.0, lip = 222.0, back = 188.0, mouth = 207.0
     /// From the foot to the middle of the face.
@@ -27,7 +27,7 @@ struct WavePath {
         let sill = (x: W / 2 + Double(f.sill.x) * u, y: H / 2 - Double(f.sill.y) * u)                                               // window points, y down, as in the layout
         let line = l.bar.y + (big ? 42 : 29), face = 57 * (big ? 0.60 : 0.43), arm = l.bar.w / 2 - face, tag = line + (big ? 60 : 44), rim = line + (big ? 26 : 18), ring = big ? 40.0 : 30, ringEnd = line + (big ? 98 : 70)
         for b in [Box(0, -H, W, H + 4), Box(l.bar.x, 0, l.bar.w, rim), Box(l.bar.midX - arm - face, 0, 2 * face, tag), Box(l.bar.midX + arm - face, 0, 2 * face, tag), Box(l.bar.midX - ring, 0, 2 * ring, ringEnd)] {
-            signs.append(CGRect(x: (b.x - sill.x) / u, y: (sill.y - b.maxY) / u, width: b.w / u, height: b.h / u))
+            signs.append(CGRect(x: b.x, y: H - b.maxY, width: b.w, height: b.h))
         }
         // from here on: distances from the sill to the side of the wave
         func far(_ x: Double) -> Double { dir * (sill.x - x) / u }
@@ -51,11 +51,5 @@ struct WavePath {
     func at(_ tide: Double) -> (x: Double, y: Double, scale: Double) {
         let u = max(0, min(3.999, (tide + 1) * 2)), i = Int(u), f = u - Double(i), a = stops[i], b = stops[i + 1]
         return (Ease.mix(a.x, b.x, f), Ease.mix(a.y, b.y, f), Ease.mix(a.scale, b.scale, f))
-    }
-    /// How tall an act may be, 1 = as drawn, so that the face stays below what hangs there. `foot` in units from the sill.
-    func room(for head: Gulper.Head, foot: CGPoint, scale: Double, side: Double) -> Double {
-        let a = Double(foot.x) + side * head.from * scale, b = Double(foot.x) + side * head.to * scale, x0 = min(a, b), x1 = max(a, b)
-        let low = signs.filter { Double($0.minX) < x1 && Double($0.maxX) > x0 }.map { Double($0.minY) }.min() ?? 999
-        return max(0.6, (low - Double(foot.y)) / (head.top * scale))
     }
 }

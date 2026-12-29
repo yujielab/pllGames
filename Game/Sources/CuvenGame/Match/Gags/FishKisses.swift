@@ -14,7 +14,7 @@ final class FishKisses: Gag {
             let p = Perch(sc); size = sc.unit * 0.8; board = CGPoint(x: p.at.x + (170 * size - 132 * p.size) * out, y: sc.edge + 6 * sc.unit); sea = CGPoint(x: board.x + 60 * sc.unit * out, y: sc.edge + 10 * sc.unit)
         } else { size = sc.unit * CGFloat(Scenery.far) * 1.1; board = sc.shift(sc.shop, -104 * out, 2); sea = sc.shift(board, -120 * out, -70) }
         behind.addChild(body); node.addChild(print); print.isHidden = true
-        words = sc.balloon(Say.Joke.kiss, from: CGPoint(x: board.x + (isMine ? 150 : -20) * size * out, y: board.y + 176 * size), side: isMine ? out : -out)
+        words = sc.balloon(Say.Joke.kiss, from: CGPoint(x: board.x + (isMine ? 150 : -20) * size * out, y: board.y + 176 * size), side: isMine ? out : -out, face: sc.face(-205 ... 0, 75 ... 195, at: board, size, looks: out))
     }
     /// Where his lips touch.
     private var lips: CGPoint { let m = Sprite.fishKiss.mark("lips") ?? Mark(-190, 120); return CGPoint(x: board.x + (m.x - 14) * size * turn, y: board.y + m.y * size) }

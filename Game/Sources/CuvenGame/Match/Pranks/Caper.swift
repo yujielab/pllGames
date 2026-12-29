@@ -97,6 +97,15 @@ struct Scenery {
     var roof: CGFloat { table.window.height - CGFloat(table.layout.bar.maxY) - 36 * unit }
     /// The back edge of my counter, where the water begins.
     var edge: CGFloat { table.window.height - CGFloat(table.layout.counterTop) }
+    /// Puts a roller into the sea. However far away it is, its foot stands behind my counter, which hides it: nothing shows below the water.
+    /// Only where a lot of open water lies between the shops, in an upright window, a small one stands further out on its foot of foam instead of growing into a tower.
+    /// `top` = where its crest is, `wide` = points per unit of its width.
+    func stand(_ roller: SKSpriteNode, x: CGFloat, top: CGFloat, wide: CGFloat) {
+        let high = min(top - edge, 2.2 * wide * Self.crest)
+        roller.position = CGPoint(x: x, y: top - high); roller.xScale = wide; roller.yScale = max(0.001, high / Self.crest)
+    }
+    /// Units from the foot of the roller to its crest.
+    static let crest = Sprite.roller[0].height * (1 - Sprite.roller[0].anchor.y)
     /// Free water behind my counter: between the crane, which waits over the board, and the bell.
     var gap: CGPoint {
         let l = table.layout, crane = CGFloat(l.burger.midX) + (l.isMirrored ? -44 : 44) * unit

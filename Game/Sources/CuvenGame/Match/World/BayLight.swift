@@ -1,5 +1,15 @@
 import SpriteKit
 
+extension Shade.Hour {
+    /// The colour with which the low sun lies on cooks and on everything that floats.
+    var sun: SKColor { let g = CGFloat(BayLight.stepped(gold, 4)); return SKColor(red: 1, green: 1 - 0.1 * g, blue: 1 - 0.22 * g, alpha: 1) }
+}
+extension SKNode {
+    /// Everything painted in here stands in the light of the hour.
+    func bathe() { guard Shade.hour.gold > 0 else { return }; bathe(Shade.hour.sun) }
+    private func bathe(_ c: SKColor) { if let s = self as? SKSpriteNode { s.color = c; s.colorBlendFactor = 1 }; for n in children { n.bathe(c) } }
+}
+
 /// The light over the bay. A match is one day: noon, gold while a golden order waits for its cook, a rosy evening after it, night with the high tide. In the end the lights go out, and the sun comes back with the burp.
 /// It lies behind the hills and the shop, so that land, cook and boards stay clear in front of it.
 final class BayLight {
@@ -58,11 +68,11 @@ final class BayLight {
         for n in [rose, gold, path, night, deep, ember, rays] { n.isHidden = n.alpha < 0.01 }; sparks.node.isHidden = g < 0.02
         rays.zRotation = isCalm ? 0 : 0.12 * time; rays.setScale(1.05 + 0.5 * f + (isCalm ? 0 : 0.03 * sin(time * 1.7))); if g > 0.02 { sparks.update(dt) }
     }
-    private static func stepped(_ s: Double) -> Double {
+    fileprivate static func stepped(_ s: Double, _ steps: Double = 10) -> Double {
         #if canImport(UIKit)
         s
         #else
-        (s * 10).rounded() / 10                                                             // the preview keeps a copy of a picture in every colour it has had
+        (s * steps).rounded() / steps                                                             // the preview keeps a copy of a picture in every colour it has had
         #endif
     }
     private static func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> SKColor {

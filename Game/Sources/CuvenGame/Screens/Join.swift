@@ -90,7 +90,7 @@ public final class JoinSheet: Screen {
             if preview == nil, r != .updateFriend { flow.client = nil }                                  // with an old friend it goes on knocking and enters by itself
             Self.misses = r == .noRoom ? Self.misses.filter { stage.now - $0 < 60 } + [stage.now] : Self.misses
             if case .slow(let s) = r { rest(Double(s)) } else if Self.misses.count >= 5 { rest(30) }
-            fields.refuse(calm: services.reduceMotion); services.play("ui_error", volume: 1, rate: 1, pan: 0); services.feel(.error)
+            if new.isKnocking { services.play("ui_page", volume: 0.7, rate: 1, pan: 0) } else { fields.refuse(calm: services.reduceMotion); services.play("ui_error", volume: 1, rate: 1, pan: 0); services.feel(.error) }
         } else if new == .found { fields.cheer(); services.play("ui_join", volume: 1, rate: 1, pan: 0); services.feel(.success) }
         refresh(); services.announce(services.say(state.words.with(["n": String(lastCount)])))
     }
@@ -112,7 +112,7 @@ public final class JoinSheet: Screen {
     // MARK: Showing it
 
     private func refresh() {
-        let isResting = { if case .resting = self.state { true } else { false } }(), isFresh = digits.isEmpty || state.isBad
+        let isResting = { if case .resting = self.state { true } else { false } }(), isFresh = digits.isEmpty || state.isBad || state.isKnocking
         fields.isBusy = state == .looking && !services.reduceMotion; if !state.isBad || isResting { fields.forget() }
         fields.show(isResting ? [] : digits, color: state.isBad ? CodeFields.red : state == .found ? CodeFields.green : CodeFields.ink, isOpen: !isResting, calm: services.reduceMotion)
         for (i, k) in keys.enumerated() { k.isUseful = !isResting && (i != 9 || !isFresh) && (i != 10 || !digits.isEmpty) && (i != 11 || state.isOpen) }
@@ -123,7 +123,10 @@ public final class JoinSheet: Screen {
     private func write() {
         words?.node.removeFromParent(); let g = window.grow
         if case .resting(let end) = state { lastCount = max(0, Int((end - stage.now).rounded(.up))) }
-        let l = Lettering(services.say(note?.text ?? state.words.with(["n": String(lastCount)])), size: 17 * g, color: state.isBad ? CodeFields.red : Palette.navy, face: .text, wrap: column - 10 * g)
+        // two lines at most: the ticket hangs below them
+        let text = services.say(note?.text ?? state.words.with(["n": String(lastCount)])), color = state.isBad ? CodeFields.red : Palette.navy
+        func line(_ size: CGFloat) -> Lettering { Lettering(text, size: size * g, color: color, face: .text, wrap: column - 6 * g) }
+        var l = line(17), size: CGFloat = 17; while l.lineCount > 2, size > 12.5 { size -= 0.5; l = line(size) }
         l.node.position = CGPoint(x: center + (state == .looking ? 12 * g : 0), y: -g); sheet.content.addChild(l.node); words = l
         glass.position = CGPoint(x: center - l.width / 2 - 8 * g, y: 6 * g - 10 * g)
     }

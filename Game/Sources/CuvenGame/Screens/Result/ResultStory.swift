@@ -44,13 +44,13 @@ public struct ResultStory: Equatable, Sendable {
         case "last": n < 2 ? Phrase("最后一秒翻盘！", "Snatched it in the last second!") : Phrase("最后 \(n) 秒翻盘！", "Snatched it with \(n) seconds left!")
         case "atlast": Phrase("连输 \(n) 局，终于赢了！", "Lost \(n) in a row. Then this!")
         case "level": Phrase("\(n) 比 \(n)，谁也别想走！", "\(n) all. Nobody goes home!")
-        case "turns": Phrase("浪头来回换了 \(n) 次边！", "The wave switched sides \(n) times!")
+        case "turns": Phrase("大浪来回换了 \(n) 次边！", "The wave switched sides \(n) times!")
         case "rally": Phrase("一条鱼来回飞了 \(n) 趟！", "One fish, \(n) flights!")
         case "crash": n < 2 ? Phrase("恶作剧空中撞车！", "Pranks collided mid-air!") : Phrase("空中相撞 \(n) 次！", "\(n) crashes in mid-air!")
         case "golden": Phrase("全靠那张金单！", "The golden order did it!")
         case "streak": Phrase("连出 \(n) 个神汉堡！", "\(n) superb burgers in a row!")
-        case "nabs": Phrase("海鸥叼走 \(n) 块肉，没给钱！", "The gull took \(n) patties. Unpaid!")
-        case "gold": n == 1 ? Phrase("1 个汉堡全是金勾！", "One burger, every tick gold!") : Phrase("\(n) 个汉堡全是金勾！", "\(n) burgers, every tick gold!")
+        case "nabs": Phrase("海鸥叼走 \(n) 块肉，没给钱！", "The gull took \(n) patties. No tip!")
+        case "gold": n == 1 ? Phrase("1 个汉堡全是金勾！", "One burger, all gold checks!") : Phrase("\(n) 个汉堡全是金勾！", "\(n) burgers, all gold checks!")
         case "close": Phrase("就差一片菜叶！", "By a lettuce leaf!")
         case "total": n == 0 ? nil : n == 1 ? Phrase("喂了 1 个，浪还没饱！", "One burger and still hungry!") : Phrase("喂了 \(n) 个，浪还没饱！", "\(n) burgers and still hungry!")
         default: nil
@@ -102,9 +102,9 @@ public struct ResultStory: Equatable, Sendable {
     /// What the computer's cook says after I have beaten him, as long as no friend has been here.
     var farewell: Phrase {
         switch loser {
-        case .cuven: Phrase("我歇会儿，|去找朋友打！", "I need a rest.|Go and fight a friend!")
+        case .cuven: Phrase("我歇会儿，|去找朋友打！", "I need a rest.|Go fight a friend!")
         case .keel: Phrase("我让着你的。|去找朋友试试！", "I let you win.|Try that on a friend!")
-        case .granny: Phrase("别欺负老太太，|去淹朋友的店！", "Leave an old lady alone, dear.|Go and flood a friend!")
+        case .granny: Phrase("别欺负老太太，|去淹朋友的店！", "Leave an old lady alone, dear.|Go flood a friend!")
         case .cook: Phrase("赢我不算，|去赢朋友！", "Beating me doesn’t count.|Beat a friend!")
         }
     }
@@ -113,7 +113,7 @@ public struct ResultStory: Equatable, Sendable {
     /// The whole result in one breath, for VoiceOver.
     func spoken(_ number: Int) -> Phrase {
         let first = headline ?? line(number), stop = first.en.last.map { "!?.".contains($0) } == true ? "" : "."
-        return Phrase("\(title.zh)\(first.zh)\(stop.isEmpty ? "" : "。")出餐 \(served[0]) 对 \(served[1])，最佳汉堡 \(best[0]) 对 \(best[1])，恶作剧 \(pranks[0]) 对 \(pranks[1])。", "\(title.en) \(first.en)\(stop) Served \(served[0]) to \(served[1]), best burger \(best[0]) to \(best[1]), pranks \(pranks[0]) to \(pranks[1]).")
+        return Phrase("\(title.zh)\(first.zh)\(stop.isEmpty ? "" : "。")出餐 \(served[0]) 对 \(served[1])，最佳汉堡 \(best[0]) 对 \(best[1])，恶作剧得手 \(pranks[0]) 对 \(pranks[1])。", "\(title.en) \(first.en)\(stop) Served \(served[0]) to \(served[1]), best burger \(best[0]) to \(best[1]), pranks \(pranks[0]) to \(pranks[1]).")
     }
     /// Pieces of music: one that ends, and the loop after it.
     var music: (first: String, then: String?) {

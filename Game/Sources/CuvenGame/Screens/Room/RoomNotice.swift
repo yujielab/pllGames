@@ -4,7 +4,8 @@ import CuvenCore
 enum RoomWay {
     /// Asks again under the same digits; the same from the device that I hold now.
     case retry, here
-    case own, computer, settings, update
+    /// `practice` = the same as `computer` for somebody who is online.
+    case own, computer, practice, settings, update
 
     var word: Phrase {
         switch self {
@@ -12,6 +13,7 @@ enum RoomWay {
         case .here: Phrase("在这台上玩", "Play here")
         case .own: Say.Join.own
         case .computer: Say.Net.offline
+        case .practice: Say.Title.practice
         case .settings: Say.Net.settings
         case .update: Say.Version.update
         }
@@ -34,13 +36,13 @@ struct RoomNotice {
         switch why {
         case .left: return nil
         case .offline: self.init(Phrase("没连上网", "No internet"), Say.Net.none, [.retry, .computer, .settings], detail: Say.Net.perm)
-        case .server: self.init(Phrase("停电了", "Power cut"), Say.Net.server, [.retry, .computer])
+        case .server: self.init(Phrase("停电了", "Blackout"), Say.Net.server, [.retry, .computer])
         case .full: self.init(Phrase("客满了", "Full house"), Say.Join.full, [.own, .retry])
         case .noRoom: self.init(Phrase("没找到", "Not found"), Say.Join.wrong, [.own])
         case .expired: self.init(Phrase("关门了", "Closed"), Phrase("这间房关门了。再开一间，把新号码发给朋友。", "This room has closed. Open a new one and send your friend the new code."), [.own])
         case .updateMine: self.init(Self.update, Say.Version.mine, [.update])
-        case .updateFriend: self.init(Self.update, Say.Version.friend, [.computer])                              // the phone knocks again by itself
-        case .slow: self.init(Phrase("歇一会儿", "Take a break"), Say.Join.many, [.computer])
+        case .updateFriend: self.init(RoomWords.holdOld, Say.Version.friend, [.practice])                                     // the phone knocks again by itself
+        case .slow: self.init(Phrase("歇一会儿", "Take a break"), Say.Join.many, [.practice])
         case .replaced: self.init(Phrase("换设备了", "Moved over"), Say.Net.elsewhere, [.here])
         }
     }

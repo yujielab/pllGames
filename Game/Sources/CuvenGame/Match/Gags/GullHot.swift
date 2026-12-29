@@ -11,7 +11,8 @@ final class GullHot: Gag {
 
     init(_ sc: Scenery, from e: Exit) {
         s = sc; from = e; let p = Perch(sc); stand = p; sinks = Self.wet + 0.06 + sc.hold(Say.Joke.hot); length = sinks + 0.4; node.addChild(bird)
-        words = sc.balloon(Say.Joke.hot, from: CGPoint(x: p.at.x + 158 * p.size * p.side, y: sc.edge + 128 * p.size), side: p.side)
+        words = sc.balloon(Say.Joke.hot, from: CGPoint(x: p.at.x + 158 * p.size * p.side, y: sc.edge + 128 * p.size), side: p.side,
+                           face: sc.face(-80 ... 110, 60 ... 240, at: CGPoint(x: p.at.x + 40 * p.size * p.side, y: sc.edge + 22 * p.size), p.size, looks: p.side))
     }
     /// His belly in the sea behind the edge of my pier.
     private var sea: CGPoint { CGPoint(x: stand.at.x + 40 * stand.size * stand.side, y: s.edge + 22 * stand.size) }

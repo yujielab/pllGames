@@ -28,7 +28,7 @@ public enum JoinState: Equatable, Sendable {
         }
     }
 
-    /// The sentence under the digits, and whether it is bad news.
+    /// The sentence under the digits.
     var words: Phrase {
         switch self {
         case .typing: Phrase("点朋友发的链接最快，也可以输房间号", "Quickest: tap your friend’s link. Or type the code")
@@ -59,5 +59,7 @@ public enum JoinState: Equatable, Sendable {
         }
         return nil
     }
-    var isBad: Bool { switch self { case .failed, .resting: true; default: false } }
+    /// The digits are right, but my friend has to bring his game up to date first. The phone goes on knocking and enters by itself.
+    var isKnocking: Bool { self == .failed(.updateFriend) }
+    var isBad: Bool { if isKnocking { return false }; switch self { case .failed, .resting: return true; default: return false } }
 }

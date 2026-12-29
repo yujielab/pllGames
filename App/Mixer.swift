@@ -31,10 +31,12 @@ nonisolated final class Mixer: @unchecked Sendable {
     }
     private let inbox = OSAllocatedUnfairLock(initialState: Inbox())
 
-    func hit(_ h: Hit) { inbox.withLock { if $0.hits.count < 64 { $0.hits.append(h) } } }
+    /// Somebody has divided by zero: one sample that is no number would silence everything behind it.
+    private static func sane(_ x: Float) -> Float { x > 0 ? min(x, 4) : 0 }
+    func hit(_ h: Hit) { inbox.withLock { if $0.hits.count < 64, h.volume > 0 { $0.hits.append(h) } } }
     func add(loop: Endless) -> Int { inbox.withLock { $0.loops.append(loop); return $0.loops.count - 1 } }
     func loop(_ k: Int, volume: Float, rate: Float) { inbox.withLock { $0.loops[k].volume = volume; $0.loops[k].rate = rate } }
-    func play(_ first: Piece?, then next: Piece?, zero: Double?, fade: Double) { inbox.withLock { $0.tune = Tune(id: $0.tune.id + 1, first: first, next: next, zero: zero, fade: fade) } }
+    func play(_ first: Piece?, then next: Piece?, zero: Double?, fade: Double) { inbox.withLock { $0.tune = Tune(id: $0.tune.id + 1, first: first, next: next, zero: zero.flatMap { $0.isFinite ? $0 : nil }, fade: fade) } }
     func set(sound: Float, music: Float) { inbox.withLock { $0.sound = sound; $0.music = music } }
     /// Another app plays music: ours gives way.
     func set(others: Bool) { inbox.withLock { $0.others = others } }
@@ -106,13 +108,13 @@ nonisolated final class Mixer: @unchecked Sendable {
     }
 
     private func take(_ i: inout Inbox, _ time: Double) {
-        for k in 0 ..< i.hits.count { begin(i.hits[k]) }                                          // by number: a copy of the list would take memory
+        if !isFresh { for k in 0 ..< i.hits.count { begin(i.hits[k]) } }                          // by number: a copy of the list would take memory. What was meant for a moment that is over stays silent
         if !i.hits.isEmpty { i.hits.removeAll(keepingCapacity: true) }
         ringCount = min(i.loops.count, Self.ringLimit)
-        for k in 0 ..< ringCount { let e = i.loops[k]; rings[k].tape = e.tape; rings[k].step = Self.step(e.tape, e.rate); rings[k].volume.aim(e.volume, in: 0.03) }
+        for k in 0 ..< ringCount { let e = i.loops[k]; rings[k].tape = e.tape; rings[k].step = Self.step(e.tape, e.rate); rings[k].volume.aim(Self.sane(e.volume), in: 0.03) }
         for k in 0 ..< 16 { shelf[k] = i.shelf[k]; ready[k] = i.ready[k] }
-        let m = i.others ? 0 : i.music
-        sound.aim(i.sound, in: 0.03); duckedUntil = i.duckedUntil; hushedUntil = i.hushedUntil
+        let m = i.others ? 0 : Self.sane(i.music)
+        sound.aim(Self.sane(i.sound), in: 0.03); duckedUntil = i.duckedUntil; hushedUntil = i.hushedUntil
         if isFresh { isFresh = false; music = Fader(now: m, goal: m) } else { music.aim(m, in: m < music.goal ? 0.1 : 0.4) }
         if i.tune.id != tuneID {
             tuneID = i.tune.id; change(i.tune, time)
@@ -142,7 +144,7 @@ nonisolated final class Mixer: @unchecked Sendable {
         var best = 0, least = Double.infinity
         for i in 0 ..< Self.voiceCount { let v = voices[i], rest = v.isOn ? (Double(v.tape.count) - v.place) / v.step + (v.place < 8000 ? 1e6 : 0) : -1; if rest < least { least = rest; best = i } }      // a free one, else the one that is nearly over, never one that has just begun
         if voices[best].isOn { stolen += 1; let k = Self.voiceCount + stolen % 4; voices[k] = voices[best]; voices[k].isLeaving = true }
-        let angle = Double(1 + min(1, max(-1, h.pan))) * .pi / 4, k = h.volume * Float(2).squareRoot()                                  // in the middle both sides have the full level
+        let angle = Double(1 + min(1, max(-1, h.pan))) * .pi / 4, k = Self.sane(h.volume) * Float(2).squareRoot()                                  // in the middle both sides have the full level
         voices[best] = Voice(tape: h.tape, step: Self.step(h.tape, h.rate), left: k * Float(cos(angle)), right: k * Float(sin(angle)), isOn: true)
     }
 
@@ -191,7 +193,7 @@ nonisolated final class Mixer: @unchecked Sendable {
                 t.fade = 0.4
             }
         }
-        for i in 0 ..< Self.partCount where parts[i].isOn { if parts[i].hasBegun { parts[i].volume.aim(0, in: t.fade) } else { parts[i].isOn = false } }          // set for the bell, and there will be no bell
+        for i in 0 ..< Self.partCount where parts[i].isOn { if parts[i].hasBegun { parts[i].volume.aim(0, in: max(0.02, t.fade)) } else { parts[i].isOn = false } }          // set for the bell, and there will be no bell
         lead = -1; follower = nil
         guard let f = t.first else { return }
         var best = 0; for i in 0 ..< Self.partCount where !parts[i].isOn || (parts[best].isOn && parts[i].volume.now < parts[best].volume.now) { best = i; if !parts[i].isOn { break } }

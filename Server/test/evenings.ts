@@ -187,3 +187,47 @@ export async function collide(): Promise<void> {
   await sound("collide", a.code);
   a.stop(); b.stop();
 }
+
+/** One asks for another match while his friend looks at another app: the wish waits for him, however long that takes. Only whoever is away himself loses his own. */
+export async function wish(): Promise<void> {
+  const [a, b] = await pair(tune({ match: { length: 6_000, highTide: 5_000, knockoutFrom: 6_000 } }, { times: { blink: 1_000, quiet: 60_000 } }));
+  await a.until(() => a.over && b.over, 14_000);
+  a.o.mute = b.o.mute = true; // from here on they say only what stands here
+  const wants = (x: Bot) => x.room!.seats[x.you]!.rdy, says = (x: Bot, place: number) => x.push({ t: "pose", c: 1, a: place, b: 0, g: 0 });
+  const leave = async (...who: Bot[]) => { for (const x of who) x.background(); if (who.length === 1) await a.until(() => !a.friend!.on, 1_000); };
+  const back = async (...who: Bot[]) => { const n = who.map((x) => x.rooms.length); for (const x of who) x.foreground(); await a.until(() => who.every((x, i) => x.rooms.length > n[i]!) && together(a, b), 3_000); };
+
+  b.ready();
+  await a.until(() => a.friend?.rdy, 1_000);
+  await leave(b);
+  await sleep(1_200);
+  says(a, 9); // any word lets the room look at its watch
+  const lost = await a.until(() => !a.friend!.rdy, 1_000);
+  await back(b);
+  check("wish", "whoever goes away for longer loses his own wish to go on", lost && !wants(b) && !a.friend!.rdy && a.room!.ph === "result");
+
+  a.ready();
+  await b.until(() => b.friend?.rdy, 1_000);
+  await leave(a, b);
+  await sleep(1_500);
+  await back(a, b);
+  check("wish", "also when both were away", !wants(a) && !b.friend!.rdy);
+
+  await leave(b);
+  a.ready();
+  await sleep(1_500);
+  says(a, 9);
+  await sleep(1_500);
+  says(a, 10);
+  await sleep(200);
+  const kept = wants(a), heard = b.heardLast.get("pose")?.length ?? 0;
+  await back(b);
+  await b.until(() => (b.heardLast.get("pose")?.length ?? 0) > heard, 1_000);
+  const found = b.friend!.rdy && !wants(b) && b.room!.ph === "result", place = (b.heardLast.get("pose")?.at(-1) as { a: number } | undefined)?.a;
+  b.ready();
+  const isOn = await a.until(() => a.matches.length === 2 && b.matches.length === 2, 2_000);
+  check("wish", "whoever is still there keeps his, and his friend finds it and starts with one tap", kept && found && isOn, { kept, found, isOn });
+  check("wish", "he also hears at once where the other one is", place === 10, place);
+  await sound("wish", a.code);
+  a.stop(); b.stop();
+}

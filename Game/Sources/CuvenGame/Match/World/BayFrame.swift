@@ -12,7 +12,7 @@ struct BayFrame {
     let counter: CGFloat
     /// Half of the window in units.
     let half: CGSize
-    /// Top of my kitchen, the arm of the bell, above the middle of the window.
+    /// Top of my kitchen above the middle of the window: the arm of the bell or, upright, the crane on its rope.
     let rise: CGFloat
     /// The layout for left hands: bell and crates stand on the left.
     let isMirrored: Bool
@@ -36,7 +36,7 @@ struct BayFrame {
         let clear = min(CGFloat(l.clock.w) / 2 + 70 * u, (CGFloat(l.rival.w) / 2 - Self.window * u) * 0.85), free = CGFloat(l.clock.midX) + CGFloat(l.clock.w) * 0.41 + 118 * u
         unit = u; half = CGSize(width: w.width / 2 / u, height: w.height / 2 / u)
         counter = half.height - edge / u; let x = max(CGFloat(l.rival.midX) + clear, free); sill = CGPoint(x: x / u - half.width, y: counter + Self.water)
-        rise = (w.height / 2 - CGFloat(l.bell.y - 0.6 * l.bell.h)) / u
+        rise = (w.height / 2 - min(CGFloat(l.bell.y - 0.6 * l.bell.h), edge - 50)) / u
         near = max(w.height / 1080, w.width * 1.04 / 2350) / u
         let isRight = l.bell.midX > l.burger.midX; isMirrored = !isRight; let bell = CGFloat(isRight ? l.bell.x : l.bell.maxX), room = w.width - CGFloat(l.bell.maxX)
         let left = CGFloat(l.bar.x), right = w.width - CGFloat(l.bar.maxX), isThere = abs(right - left) < 2 ? isRight : right > left

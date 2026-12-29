@@ -15,7 +15,7 @@ final class InkEyes: Gag {
         home = sd == .me ? CGPoint(x: sc.gap.x, y: sc.edge + 4 * sc.unit) : sc.shift(sc.shop, -168 * toShop, -66); size = sc.unit * (sd == .me ? 0.9 : CGFloat(Scenery.far) * 1.25)
         turn = st.node.position.x > home.x ? -1 : 1; eyes = BlotEyes(scale: sd == .me ? 1.15 : 1.9)
         (sd == .me ? behind : node).addChild(octopus); for d in drops { d.isHidden = true; node.addChild(d) }; st.node.addChild(eyes.node)
-        let isMine = sd == .me; words = sc.balloon(Say.Joke.finishing, from: CGPoint(x: home.x + 92 * size * (isMine ? toShop : -toShop), y: home.y + (isMine ? 96 : 130) * size), side: isMine ? toShop : -toShop)
+        let isMine = sd == .me; words = sc.balloon(Say.Joke.finishing, from: CGPoint(x: home.x + 92 * size * (isMine ? toShop : -toShop), y: home.y + (isMine ? 96 : 130) * size), side: isMine ? toShop : -toShop, face: sc.face(-90 ... 80, 0 ... 210, at: home, size, looks: 1))
     }
     /// It lives as long as the blot does.
     var end: Double { stain.node.parent == nil || stain.node.isHidden ? length : 9 }

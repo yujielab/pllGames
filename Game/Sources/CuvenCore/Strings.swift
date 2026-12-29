@@ -46,7 +46,7 @@ public enum Say {
         /// on the stub of the ticket; the whole ticket copies the message
         public static let copy = Phrase("复制", "Copy")
         /// replaces room.how for 3 s
-        public static let copied = Phrase("复制好了，去粘贴给朋友", "Copied. Paste it to your friend")
+        public static let copied = Phrase("复制好了，去粘贴给朋友", "Copied. Now paste it in a chat")
         /// under the ticket
         public static let how = Phrase("朋友点链接就进来，或输这六个数字", "Your friend taps the link or types these six digits")
         /// on the empty side
@@ -92,7 +92,7 @@ public enum Say {
         /// message
         public static let full = Phrase("这间房已经有两个人了。", "This room already has two players.")
         /// keypad grey, counts down
-        public static let many = Phrase("试得太多了，{n} 秒后再来。", "Too many tries. Back in {n} seconds.")
+        public static let many = Phrase("试得太多了，{n} 秒后再来。", "Too many tries. Wait {n} seconds.")
         /// button at join.full
         public static let own = Phrase("我来约朋友", "Start my own")
         /// question if a link is opened during a match
@@ -112,9 +112,9 @@ public enum Say {
         /// at the hook while a load waits for the beef
         public static let beef = Phrase("先放肉！", "Patty first!")
         /// at the missing row
-        public static let missing = Phrase("还没齐", "Not done yet!")
+        public static let missing = Phrase("还没齐", "Not done!")
         /// under the bell, 2 s
-        public static let again = Phrase("再摇一次就这样出餐", "Ring again to serve anyway")
+        public static let again = Phrase("再摇一次，直接出餐", "Ring again to serve anyway")
         /// the words for the four grades, best first
         public static let superb = Phrase("神了！", "Superb!")
         public static let good = Phrase("不错！", "Good!")
@@ -165,7 +165,7 @@ public enum Say {
         /// step 3
         public static let lift = Phrase("再到星星，点一下起锅", "At the star again, tap to take it off")
         /// step 4
-        public static let hold = Phrase("按住芝士，吊车会送过去", "Press and hold the cheese!")
+        public static let hold = Phrase("按住芝士，先别松手！", "Hold the cheese, don’t let go yet!")
         /// step 5, same touch
         public static let drop = Phrase("晃到正中间就松手", "Let go when it’s in the middle")
         /// step 6
@@ -175,7 +175,7 @@ public enum Say {
         /// step 8
         public static let gull = Phrase("海鸥来偷肉，点一下赶走！", "A thief! Tap to shoo him away!")
         /// step 9, no touch needed
-        public static let tide = Phrase("大浪吃香了，就去淹对面！淹了就赢！", "A well-fed wave floods their shop. That’s how you win!")
+        public static let tide = Phrase("大浪吃得香，就去淹对面！淹了就赢！", "A well-fed wave floods their shop. That’s how you win!")
         /// step 10
         public static let prank = Phrase("做得好就攒恶作剧。点它，送过去！", "Good burgers earn a prank. Tap to send it!")
         /// step 11
@@ -183,13 +183,13 @@ public enum Say {
         /// only after the first mistake
         public static let undo = Phrase("放错了？点一下汉堡，拿掉最上面那层", "Wrong layer? Tap the burger to take it off")
         /// only at the first wave
-        public static let brace = Phrase("大浪来了，按住屏幕别松手！", "Big wave! Press anywhere and hold on!")
+        public static let brace = Phrase("巨浪来了，按住屏幕别松手！", "Big wave! Press anywhere and hold on!")
         /// only at the first ink
-        public static let ink = Phrase("看不见了？用力擦！", "Can’t see? Rub it off!")
+        public static let ink = Phrase("看不见了？用力擦！", "Can’t see? Wipe it!")
         /// after three wrong touches in one step
         public static let bright = Phrase("往亮的地方点！", "Tap where it’s bright!")
         /// only after the first crash of two pranks
-        public static let shield = Phrase("恶作剧还能当盾牌：迎面扔过去！", "Pranks are shields, too: throw yours at theirs!")
+        public static let shield = Phrase("恶作剧飞来？用你的撞掉它！", "Prank coming? Knock it down with yours!")
         /// top right, 72 x 44 pt
         public static let skip = Phrase("跳过", "Skip")
     }
@@ -207,13 +207,13 @@ public enum Say {
         /// after 20 s
         public static let friendGone = Phrase("朋友没能回来，这局不算。", "Your friend couldn’t get back. This match doesn’t count.")
         /// after 20 s
-        public static let meGone = Phrase("你离开太久了，这局不算。", "You were away too long. This match doesn’t count.")
+        public static let meGone = Phrase("断线太久了，这局不算。", "The line was gone too long. This match doesn’t count.")
         /// button at both
         public static let toRoom = Phrase("回房间", "Back to the room")
         /// result screen
         public static let friendGaveUp = Phrase("朋友认输了，你赢了！", "Your friend gave up. You win!")
         /// card
-        public static let none = Phrase("看看 Wi-Fi 或流量开了没有。", "Check Wi-Fi or mobile data.")
+        public static let none = Phrase("看看 Wi-Fi 或流量开了没有。", "Check Wi-Fi or cell data.")
         /// second line on the same card, iPhones sold in mainland China
         public static let perm = Phrase("别的 App 能上网？去「设置」打开本游戏的「无线数据」。", "Other apps are online? Allow wireless data for this game in Settings.")
         /// cream button
@@ -233,7 +233,7 @@ public enum Say {
         /// coral button, opens the App Store
         public static let update = Phrase("去更新", "Update")
         /// card in the room
-        public static let friend = Phrase("朋友的游戏要先更新，房间给你们留着。", "Your friend has to update first. We keep the room for you.")
+        public static let friend = Phrase("朋友的游戏要先更新，房间给你们留着。", "Your friend has to update first. We’ll hold the room.")
     }
     /// Only in the piece of the game that runs on a web page.
     public enum Trial {
@@ -264,7 +264,7 @@ public enum Say {
         /// row 2
         public static let best = Phrase("最佳汉堡", "Best burger")
         /// row 3
-        public static let pranks = Phrase("恶作剧", "Pranks")
+        public static let pranks = Phrase("整到对方", "Prank hits")
         /// under the table
         public static let tally = Phrase("这间房：我 {a}，朋友 {b}", "This room: me {a}, friend {b}")
         /// coral button = same as Ready
@@ -312,7 +312,7 @@ public enum Say {
         /// sign
         public static let hard = Phrase("高手", "Expert")
         /// cream button
-        public static let lesson = Phrase("再学一遍", "Lesson again")
+        public static let lesson = Phrase("再学一遍", "Redo lesson")
     }
     public enum Crate {
         /// label
@@ -336,6 +336,6 @@ public enum Say {
     }
     public enum Share {
         /// share sheet and copy; the link stands alone on the last line
-        public static let text = Phrase("码头对决，敢来吗？房间号 {code}\n点链接直接进房间。打不开的话，在游戏里点「进房间」输这六个数字。\n{link}", "Burger duel on the pier. Are you in? Room code {code}\nThe link takes you straight in. If it does not open, tap “Join a room” in the game and type the six digits.\n{link}")
+        public static let text = Phrase("汉堡对决，敢来吗？房间号 {code}\n点链接直接进房间。打不开的话，在游戏里点「进房间」输这六个数字。\n{link}", "Burger duel on the pier. Are you in? Room code {code}\nThe link takes you straight in. If it doesn’t open, tap “Join a room” in the game and type the six digits.\n{link}")
     }
 }

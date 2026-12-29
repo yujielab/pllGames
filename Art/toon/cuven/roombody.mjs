@@ -1,5 +1,5 @@
 // Cuven from the waist up for the room, leaning in to the right, in the coordinates of the 1536 x 1080 frame. The head is drawn separately (roomhead.mjs) and turns on NECK.
-//   roomBody({ t })    t = 1: the tail and the spatula twitch            roomShadow()  body and head as one dark shape before the low sun
+//   roomBody({ t })    t = 1: the tail and the spatula twitch
 //   tall(draw)         stretches the lowest strip, so that the figure reaches y 1170 on tall screens
 import { INK, C, cel, Fig, line, dab, tube, soft, poly, clip, uid, flipLight } from '../result/toon.mjs';
 import { grip, union } from '../../lib/hands.mjs';
@@ -54,9 +54,3 @@ export function roomBody({ t: tw = 0 } = {}) {
 const Y = 1086, H = 8, K = 11;
 export function tall(draw, t = 0, ink = INK) { const a = uid('bu'), b = uid('bu');
   return `<clipPath id="${a}"><path d="M-200-100H1800V${Y}H-200Z"/></clipPath><clipPath id="${b}"><path d="M48 ${Y - .1}H1800V${Y + H}H48Z"/></clipPath><g transform="translate(0 ${Y}) scale(1 ${K}) translate(0 ${-Y})"><g clip-path="url(#${b})">${draw()}</g></g><g clip-path="url(#${a})">${draw()}</g><path d="M${33.4 + t * 3.4} ${Y - .5}H53V${Y + 24}L48 ${Y + 21}Z" fill="${ink}"/>`; }
-// Body and head as one flat shape before the low sun: warm rim on every edge that looks at it. ONE colour, no ink; the code puts two white eyes on EYES.
-export const EYES = [580, 391];
-export function roomShadow(head) {
-  const id = uid('rs'), body = roomBody().toString(), all = () => body + `<g transform="translate(${NECK})">${head}</g><path d="M590 300L662 326L700 420L690 452L600 440Z"/>`;
-  return `<filter id="${id}" filterUnits="userSpaceOnUse" x="-300" y="0" width="1500" height="1400" color-interpolation-filters="sRGB"><feFlood flood-color="#2A1F52"/><feComposite in2="SourceAlpha" operator="in" result="d"/><feOffset in="SourceAlpha" dx="-9" dy="3" result="o"/><feComposite in="SourceAlpha" in2="o" operator="out" result="r"/><feFlood flood-color="#FFB27A"/><feComposite in2="r" operator="in" result="w"/><feMerge><feMergeNode in="d"/><feMergeNode in="w"/></feMerge></filter><g filter="url(#${id})">${tall(all, 0, '#2A1F52')}</g>`;
-}

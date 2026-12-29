@@ -1,25 +1,27 @@
 import SpriteKit
 
-/// Nabs on top of the big burger, right between the two noses. He keeps his countenance; when it gets tight his eyes pop out,
-/// and when nobody minds him he slips away below and steals a bite. Art units; the point of the node is the place between his feet.
+/// Nabs lies on top of the big burger, below the two noses that press against each other. He keeps his countenance; when it gets tight his eyes pop out,
+/// and when nobody minds him he slips away below and steals a bite. Art units; the point of the node is his elbow on the bun.
 final class DuelGull {
     let node = SKNode()
     private let body = Sprite.duelGull[0].node()
     private var lid: SKSpriteNode?
     /// Top of his head in each picture, and how it leans.
-    private static let crown: [(at: CGPoint, turn: CGFloat)] = [(CGPoint(x: 0, y: 198), 0.03), (CGPoint(x: -4, y: 220), -0.05), (CGPoint(x: 33, y: 136), -0.2)]
+    private static let crown: [(at: CGPoint, turn: CGFloat)] = [(CGPoint(x: -6, y: 84), 0.05), (CGPoint(x: -4, y: 92), 0.1), (CGPoint(x: 8, y: 92), -0.3)]
     /// The lid of the last burger has fallen on him instead of on a cook. It lies in front of the sparks.
     var wearsLid = false {
         didSet {
             guard wearsLid != oldValue else { return }
-            lid?.removeFromParent(); lid = nil; squash.velocity -= 5; if wearsLid { let l = Sprite.pileLid.node(scale: 0.5, z: 6); body.addChild(l); lid = l; crown() }
+            lid?.removeFromParent(); lid = nil; squash.velocity -= 5; if wearsLid { let l = Sprite.pileLid.node(scale: 0.42, z: 6); body.addChild(l); lid = l; crown() }
         }
     }
     private var clock = 0.0, tight = 0.0, snack = Double.random(in: 5 ... 8), bite = 0.0, shown = 0, squash = Spring(0, frequency: 4.2, damping: 0.28)
     /// He has a piece of the bun in his beak.
     var bitten: @MainActor () -> Void = {}
 
-    init() { node.addChild(body) }
+    init() { node.addChild(body); node.setScale(Self.size) }
+    /// So small that his head ends below the noses, and how far in front of the highest point of the bun he lies.
+    static let size: CGFloat = 0.92, step: CGFloat = 12
     private func crown() { lid?.position = Self.crown[shown].at; lid?.zRotation = Self.crown[shown].turn }
     /// The noses press harder, or a finger has hit him.
     func squeeze(_ seconds: Double) { tight = max(tight, seconds); bite = 0; squash.velocity -= 6 }

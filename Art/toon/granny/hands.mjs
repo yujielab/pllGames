@@ -1,5 +1,5 @@
 // White kitchen gloves, wrist at (0,0) and hand pointing up unless noted. About 110 tall.
-import { INK, C, cel, Fig, line, dab, ellipse, poly, sample, tube, sw, shine } from './ink.mjs';
+import { INK, C, cel, Fig, line, dab, ellipse, poly, sample, tube, sw, shine, uid, LW } from './ink.mjs'; import * as H from '../../lib/hands.mjs';
 export const GLOVE = { fill: '#FFFEFA', shade: '#8FA6D6', shadeOp: .62, sx: 7, sy: 8, blur: 5 };
 const wind = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a < 0 ? p.slice().reverse() : p; };
 const toPts = s => typeof s === 'string' ? s.slice(1, -1).split('L').map(q => q.split(',').map(Number)) : sample(s, true, 3);
@@ -20,14 +20,8 @@ export function fist(bar = '') {
   F.part(cuff(), { ...GLOVE, w: 5 });
   return F;
 }
-// victory fist, back of the hand to us, thumb over the front, three darts
-export function pump() {
-  const F = new Fig({ contour: 3.4 });
-  fused(F, [[[-24, -8], [-44, -44], [-40, -82], [0, -92], [42, -82], [46, -44], [24, -8]], circ(-28, -88, 19), circ(1, -96, 19), circ(30, -88, 19)]);
-  F.raw(line([[-14, -104], [-13, -90], [-14, -78]], 4.6), line([[16, -104], [16, -90], [14, -78]], 4.6), line([[-22, -58], [-21, -46], [-17, -36]], 5), line([[1, -60], [1, -47], [1, -36]], 5), line([[24, -58], [22, -46], [18, -36]], 5));
-  F.part(cuff(), { ...GLOVE, w: 5 });
-  return F;
-}
+// a raised fist: three fingers rolled in, the thumb across them. It is the hand that holds the spatula, without the spatula (thumb to the left; for a hand on the left side of the picture mirror it)
+export const pump = () => new Fig({ contour: 0 }).sub(H.grip('', { handle: null, tilt: 6, k: LW.k / .94, light: -1 }), { s: .94 });
 // open hand flung up, back of the glove with darts, thumb to the left
 export function openHand() {
   const F = new Fig({ contour: 3.4 });
@@ -86,4 +80,11 @@ export function plateHand(load = '') {
   F.raw(`<g transform="translate(0 -92)">${load}</g>`);
   F.part(cuff(), { ...GLOVE, w: 5 });
   return F;
+}
+// the fist of the cast (lib/hands.mjs) closed round something that runs through the whole picture, e.g. her wrung hair: R = a Fig drawn in the coordinates of the figure, where it is painted already; here it only runs on over the palm and the cuff.
+// middle of the grip = [x, y]; the thing has to run straight through it, leaning `lean` degrees, and 47 s further on both sides; rot = the arm. Returns where the wrist is.
+export function clasp(F, R, { x, y, lean, rot, s, u = 1 }) {
+  const a = rot * Math.PI / 180, wx = x - 74 * s * Math.sin(a), wy = y + 74 * s * Math.cos(a), id = uid('cl');
+  const own = `<clipPath id="${id}"><path d="M-900-44H900V900H-900Z"/></clipPath><g clip-path="url(#${id})"><g transform="rotate(${rot - lean}) translate(0 74) scale(${1 / s}) rotate(${-rot}) translate(${-wx} ${-wy})">${R.body.join('')}</g></g>`;
+  F.sub(H.grip(own, { tilt: lean - rot, handle: null, k: u / s }), { x: wx, y: wy, rot, s }); return [wx, wy];
 }

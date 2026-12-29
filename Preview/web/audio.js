@@ -26,7 +26,7 @@ export default function sound(state, { ctx = new AudioContext(), bank = null, ur
   effects.connect(ctx.destination); endless.connect(quiet); quiet.connect(effects); music.connect(duck); duck.connect(ctx.destination)
   effects.gain.value = ROOM; let track = null, next = null, want = '', turn = 0, ducked = 0, hushed = 0
   let take = (name) => name
-  const wake = () => { if (ctx.state === 'suspended') ctx.resume() }
+  const wake = () => { if (ctx.state !== 'running') ctx.resume().catch(() => {}) }                                            // 'suspended', or 'interrupted' on an iPhone: a call, Siri, the locked screen
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, wake, { passive: true })
   document.addEventListener('visibilitychange', () => document.hidden ? ctx.suspend() : ctx.resume())
   const opened = new Map(), open = (file) => { if (!opened.has(file)) opened.set(file, bank.bring(file).then((b) => b.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => {

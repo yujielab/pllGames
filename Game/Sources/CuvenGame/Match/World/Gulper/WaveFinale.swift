@@ -12,6 +12,9 @@ final class WaveFinale {
     /// Something sticks out of its shut mouth.
     private(set) var isPlugged = false
     let maw = WaveMaw()
+    /// What it has to respect: nothing while it bites or falls, only the edges of the window, or everything that hangs at the top as well. The bar hangs there until the water has fallen, so even its leap stays below it.
+    enum Limit { case none, window, all }
+    private(set) var limit = Limit.none
     private let body: Gulper, acting: WaveActing, breath: WaveBreath
     private var steps: [(at: Double, run: () -> Void)] = [], time = 0.0, look: CGPoint?, frame = 0.0, isSeen = true, isCalm = false
     private var home = CGPoint.zero, size = 1.0, toRival = 1.0
@@ -72,7 +75,7 @@ final class WaveFinale {
         // the mouth opens for the one who is looking at it, until there is nothing else in the picture
         step(0.4) { [self] in isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.04, y: -0.12); maw.rise(at: head, scale: 0.8 * k, isCalm: isCalm); acting.play("ui_whoosh", 0.7, rate: 0.7) }
         step(0.62) { [self] in maw.gape(); if isCalm { return }; rush = ((head, 0.8 * k), (CGPoint(x: s.lens.x, y: s.lens.y - 100 * 3.6 * k), 3.6 * k), 0) }
-        step(Self.bite.me) { [self] in rush = nil; maw.hide(); isSeen = true; put(s.home, s.scale); show(.swallow, 1, 1); closed(); acting.play("chomp") }
+        step(Self.bite.me) { [self] in rush = nil; maw.hide(); isSeen = true; limit = .window; put(s.home, s.scale); show(.swallow, 1, 1); closed(); acting.play("chomp") }
         step(1.3) { [self] in show(.full, 1.08, 1) }
     }
 
@@ -86,7 +89,7 @@ final class WaveFinale {
 
     /// The last bell: whatever lies on the two boards flies into its mouth, finished or not. It takes both in one gulp and chews with round cheeks, and while it chews it looks from one to the other, until `judge` comes.
     func weighs(_ s: Set) {
-        begin(s); isOpen = true; show(.gape, 0.9, 1.05)
+        begin(s); limit = .all; isOpen = true; show(.gape, 0.9, 1.05)
         step(0.14) { [self] in show(.open, 1.12, 1.03); acting.play("slurp", 0.35) }
         step(Self.gulp) { [self] in show(.gulp, 0.62, 0.92); acting.play("gulp_2") }
         for t in [Self.gulp, 1.05, 1.5] { step(t) { [self] in acting.feel(.heart) } }
@@ -112,8 +115,8 @@ final class WaveFinale {
             return
         }
         step(done + Self.quiet) { [self] in isStill = false; body.turn(to: drop.x > at.x ? 1 : -1); show(.open, 0.76, 1.1); body.lean.goal = -0.22; glide(to: drop, scale: k, in: Self.leap, arc: 170) }
-        step(lands) { [self] in body.lean.goal = 0; show(.gulp, 0.6, 0.92); falls() }
-        step(lands + 0.3) { [self] in show(.bliss, 1.1, 1); glide(to: home, scale: 0.85 * size, in: 0.45) }
+        step(lands) { [self] in limit = .none; body.lean.goal = 0; show(.gulp, 0.6, 0.92); falls() }
+        step(lands + 0.3) { [self] in limit = .window; show(.bliss, 1.1, 1); glide(to: home, scale: 0.85 * size, in: 0.45) }
         step(lands + 1.2) { [self] in rests() }
     }
     /// At him over there, or straight out of the picture at the player, and then it comes a little closer.
@@ -132,7 +135,7 @@ final class WaveFinale {
 
     // MARK: Tools
 
-    private func begin(_ s: Set) { acting.stops(); steps = []; time = 0; isOn = true; isSeen = true; seen = 1; isPlugged = false; isStill = false; chewing = nil; suspect = nil; body.tremble = 0; isCalm = s.isCalm; home = s.home; size = s.scale; toRival = s.toRival; put(home, size) }
+    private func begin(_ s: Set) { acting.stops(); steps = []; time = 0; isOn = true; limit = .none; isSeen = true; seen = 1; isPlugged = false; isStill = false; chewing = nil; suspect = nil; body.tremble = 0; isCalm = s.isCalm; home = s.home; size = s.scale; toRival = s.toRival; put(home, size) }
     private func step(_ t: Double, _ run: @escaping () -> Void) { steps.append((t, run)) }
     private func show(_ p: Gulper.Pose, _ jump: Double, _ goal: Double) { body.show(p); if isCalm { return }; body.stretch.value = jump; body.stretch.velocity = 0; body.stretch.goal = goal }
     private func feels(_ m: WaveFace.Mood, at p: CGPoint?) { body.show(.rolls); body.face.mood = m; look = p }

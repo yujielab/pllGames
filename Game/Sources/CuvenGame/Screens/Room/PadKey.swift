@@ -7,7 +7,7 @@ final class PadKey: Button {
     var isUseful = true { didSet { if isUseful != oldValue { isListening = isUseful; show() } } }
 
     init(digit d: String, label: String, action: @escaping @MainActor () -> Void) { digit = Lettering(d, size: 66, color: Palette.navy, face: .digit); picture = nil; super.init(SKNode(), area: .zero, label: label, action: action); finish() }
-    init(word w: String, action: @escaping @MainActor () -> Void) { digit = Lettering(w, size: 36, color: Palette.navy, face: .hand, maxWidth: 82); picture = nil; super.init(SKNode(), area: .zero, label: w, action: action); finish() }
+    init(word w: String, action: @escaping @MainActor () -> Void) { digit = Lettering(w, size: w.utf8.count > w.count ? 36 : 25, color: Palette.navy, face: .hand, maxWidth: 76); picture = nil; super.init(SKNode(), area: .zero, label: w, action: action); finish() }
     init(_ p: Sprite, label: String, action: @escaping @MainActor () -> Void) { digit = nil; picture = p.node(scale: 0.74); super.init(SKNode(), area: .zero, label: label, action: action); finish() }
     required init?(coder aDecoder: NSCoder) { nil }
     private func finish() {

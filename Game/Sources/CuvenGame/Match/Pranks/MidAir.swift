@@ -73,6 +73,7 @@ final class MidAir {
             } else if t < Self.part {
                 f.node.position = CGPoint(x: m.x + f.side * 40 * k, y: m.y); f.press(k, Ease.out(Ease.ramp(t, Self.meet, Self.meet + 0.04)))
             } else if t < Self.sea { fall(f, from: away, t - Self.part, k) } else { f.node.position = CGPoint(x: landing(f, m), y: water); f.node.alpha = 1; f.bathe(t - Self.sea, k, calm: false) }
+            if f.kind == .wave { f.node.position.y = s.edge + 14 * u }                                   // a roller stands in the sea and does not fly
         }
         isOver = t > (s.isCalm ? 1.3 : Self.end)
     }

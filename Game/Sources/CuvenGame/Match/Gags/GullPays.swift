@@ -12,7 +12,7 @@ final class GullPays: Gag {
     init(_ sc: Scenery) {
         s = sc; bird = Visitor(sc, Sprite.gullFly); let p = bird.stand; leaves = Self.pays + sc.hold(Say.Joke.change); length = leaves + 0.4
         bone = Bone(at: p.point(-183, -136), size: p.size, side: p.side, stays: 2.4); behind.addChild(bird.node); behind.addChild(bone.node)
-        words = sc.balloon(Say.Joke.change, from: p.point(-146, 40), side: p.side)
+        words = sc.balloon(Say.Joke.change, from: p.point(-146, 40), side: p.side, face: sc.face(-140 ... 30, 45 ... 210, at: p.at, p.size, looks: p.side), also: [Bone.spot(sc, p)])
     }
     func still() { bird.stay(Sprite.gullBone[1], at: bird.stand.at); bone.lie(1, 1, s) }
 
@@ -44,7 +44,7 @@ final class GullShares: Gag {
     init(_ sc: Scenery, from e: Exit) {
         s = sc; from = e; bird = Visitor(sc, Sprite.gullGrab); let p = bird.stand; leaves = Self.throwsIt + sc.hold(Say.Joke.cut); length = leaves + 0.4
         bone = Bone(at: p.point(-183, -136), size: p.size, side: p.side, stays: 2.4); behind.addChild(bird.node); behind.addChild(bone.node)
-        words = sc.balloon(Say.Joke.cut, from: p.point(-140, 56), side: p.side)
+        words = sc.balloon(Say.Joke.cut, from: p.point(-140, 56), side: p.side, face: sc.face(-175 ... 160, 5 ... 235, at: p.at, p.size, looks: p.side), also: [Bone.spot(sc, p)])
     }
     func still() { bird.stay(.gullThrow, at: bird.stand.at); bone.lie(1, 1, s) }
 
@@ -82,7 +82,7 @@ final class GullSalutes: Gag {
     init(_ sc: Scenery, from e: Exit? = nil) {
         s = sc; bird = Visitor(sc, Sprite.gullFly); let p = bird.stand; from = e.map { ($0.place, $0.size) } ?? (CGPoint(x: p.side > 0 ? -150 * p.size : sc.table.window.width + 150 * p.size, y: p.at.y + 120 * p.size), 0.9 * p.size)
         leaves = Self.speaks + sc.hold(Say.Joke.returned); length = leaves + 0.4; behind.addChild(bird.node)
-        words = sc.balloon(Say.Joke.returned, from: bird.stand.point(-140, 40), side: bird.stand.side)
+        words = sc.balloon(Say.Joke.returned, from: p.point(-140, 40), side: p.side, face: sc.face(-140 ... 145, 45 ... 215, at: p.at, p.size, looks: p.side))
     }
     func still() { bird.stay(.gullSalute, at: bird.stand.at) }
 

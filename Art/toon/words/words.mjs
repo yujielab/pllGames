@@ -65,7 +65,7 @@ export const WORDS = {
   },
   missing: { // pops up over the pegs of the ticket when a burger is served too early: a small warning with its own plate
     zh: () => say(line('还没齐', { em: 82, last: 1 }), 'snow', { em: 78, under: w => plate(w) }),
-    en: () => say(line('Not complete', { em: 58, last: 1, wide: .94, space: .26 }), 'snow', { em: 60, under: w => plate(w) }),
+    en: () => say(line('Not done!', { em: 58, last: 1, wide: .94, space: .26 }), 'snow', { em: 60, under: w => plate(w) }),
   },
   // ---------- events of the match
   golden: { // they fit into 370 x 136, the right two thirds of card_gold / card_tide

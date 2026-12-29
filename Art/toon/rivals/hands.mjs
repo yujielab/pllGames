@@ -1,5 +1,5 @@
 // White kitchen gloves, wrist at (0,0) and hand pointing up unless noted. About 110 tall.
-import { INK, C, cel, Fig, line, dab, ellipse, poly, sample, tube, sw, shine } from './ink.mjs';
+import { INK, C, cel, Fig, line, dab, ellipse, poly, sample, tube, sw, shine, LW } from './ink.mjs'; import { grip } from '../../lib/hands.mjs';
 export const GLOVE = { fill: '#FFFEFA', shade: '#8FA6D6', shadeOp: .62, sx: 7, sy: 8, blur: 5 };
 const wind = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a < 0 ? p.slice().reverse() : p; };
 const toPts = s => typeof s === 'string' ? s.slice(1, -1).split('L').map(q => q.split(',').map(Number)) : sample(s, true, 3);
@@ -20,7 +20,9 @@ export function fist(bar = '') {
   F.part(cuff(), { ...GLOVE, w: 5 });
   return F;
 }
-// victory fist, back of the hand to us, thumb over the front, three darts
+// a raised fist: three fingers rolled in, the thumb across them. It is the hand that holds the spatula, without the spatula (thumb to the left; for a hand on the left side of the picture mirror it)
+export const clench = () => new Fig({ contour: 0 }).sub(grip('', { handle: null, tilt: 6, k: LW.k / .94, light: LW.light }), { s: .94 });
+// a hand on the hip, back of the hand to us
 export function pump() {
   const F = new Fig({ contour: 3.4 });
   fused(F, [[[-24, -8], [-44, -44], [-40, -82], [0, -92], [42, -82], [46, -44], [24, -8]], circ(-28, -88, 19), circ(1, -96, 19), circ(30, -88, 19)]);

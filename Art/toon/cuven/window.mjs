@@ -6,7 +6,7 @@ import { torso, arm, head, held, swish, HS, U } from '../rivals/chefs.mjs';
 import { fist, sillHand } from '../rivals/hands.mjs';
 import { spatulaToss, drop } from '../rivals/props.mjs';
 import { grip, nose, whistle, hang } from '../../lib/hands.mjs';
-import { you } from './you.mjs';
+import { you, wristOf } from './you.mjs';
 import { PIV, WHISTLE_HOLE } from '../rivals/cuven_head.mjs';
 const W = 'cuven';
 // a hand of the library: s = size, side -1 = mirrored for the left side of the picture
@@ -18,13 +18,14 @@ export const dash = (p, w = 2.6, drop = 0) => { const d = tube(p.map(([x, y], i)
 const POSES = {
   // HA! head thrown back, the finger comes right out of the picture; then he doubles up and wags it
   gloat: (F, T, i) => {
-    const s = i ? .7 : .74, tip = i ? [104, -46] : [110, -62], w = [tip[0] + 58 * s, tip[1] - 147 * s], a = i ? [[46, -84], [84, -96], [122, -118], w] : [[46, -88], [86, -106], [126, -140], w];
+    const s = .64, tip = i ? [188, -76] : [184, -78], o = i ? { turn: -16, wag: .8 } : { turn: -22, wag: -.3 }, body = i ? { x: -8, y: 4, rot: 2 } : { x: -14, y: -4, rot: -3 }, a = [...(i ? [[46, -84], [82, -92]] : [[46, -88], [82, -90]]), ...wristOf(tip, s, -1, o, body)];
     const n = i ? [[-46, -84], [-100, -94], [-138, -70], [-122, -46]] : [[-46, -84], [-98, -98], [-140, -86], [-132, -62]];
-    F.sub(torso(W, G => { arm(G, W, a, { cut: .62, tuft: 0 }); arm(G, W, n); }), { x: i ? -8 : -14, y: i ? 4 : -4, rot: i ? 2 : -3 });
+    F.sub(torso(W, G => { arm(G, W, a, { cut: .62, tuft: 0 }); arm(G, W, n); }), body);
     head(F, W, 'gloat', i ? { x: -36, y: 30, rot: -4, s: HS.cuven * 1.12, act: { eyes: { shut: 1 }, chin: 40, mouth: 'happy', ear: [10, 8], hat: { y: 3, rot: 2 }, brow: [4, -14] } } : { x: -52, y: 10, rot: -15, s: HS.cuven * 1.14, act: { look: [-.2, .12], ear: [-14, -6], hat: { y: -6, rot: -3 }, eyes: { under: .16 } } });
     put(T, U, sillHand, { x: i ? -122 : -140, y: i ? -4 : -52, rot: i ? 0 : -24, s: .62, flip: -1 });
-    lib(T, you, ...tip, 0, s, 1, { wag: i ? 1 : -.3, turn: -34 });
-    return i ? [[[-168, -34], [-177, -44], [-180, -56]], [[-170, -16], [-182, -20], [-192, -28]], [[tip[0] + 34, tip[1] + 14], [tip[0] + 38, tip[1] + 26], [tip[0] + 50, tip[1] + 34]], [[tip[0] - 40, tip[1] - 18], [tip[0] - 46, tip[1] - 4], [tip[0] - 44, tip[1] + 12]]] : [[[-172, -76], [-178, -92], [-176, -110]]];
+    lib(T, you, ...tip, 0, s, -1, o);
+    if (i) for (const l of [[[tip[0] - 40, tip[1] + 2], [tip[0] - 36, tip[1] + 14], [tip[0] - 26, tip[1] + 24]], [[tip[0] + 14, tip[1] - 42], [tip[0] + 25, tip[1] - 36], [tip[0] + 32, tip[1] - 24]]]) T.raw(dash(l, 2.4));
+    return i ? [[[-168, -34], [-177, -44], [-180, -56]], [[-170, -16], [-182, -20], [-192, -28]]] : [[[-172, -76], [-178, -92], [-176, -110]]];
   },
   // nyah nyah: thumb on the nose, the fingers wiggle at you
   tease: (F, T) => {

@@ -7,14 +7,14 @@ extension Chef {
         switch self {
         case .cuven: Phrase("大船犬", "Ship’s dog")
         case .keel: Phrase("船猫", "Ship’s cat")
-        case .granny: Phrase("74 岁冲浪手", "Surfer, aged 74")
+        case .granny: Phrase("74 岁冲浪手", "Surfer, age 74")
         case .cook: Phrase("见习厨师", "Trainee cook")
         }
     }
     var story: Phrase {
         switch self {
         case .cuven: Phrase("鼻子特别灵，\n脚底特别滑", "Great nose,\nslippery feet.")
-        case .keel: Phrase("给过的最高分：\n7 分，给他自己", "Top score: 7.\nFor himself.")
+        case .keel: Phrase("给过的最高分：\n7 分，给他自己", "Gave one 7.\nTo himself.")
         case .granny: Phrase("每天第一道浪\n都是她的", "First wave of\nthe day? Hers.")
         case .cook: Phrase("第一天上班，\n已经升职三次", "First day,\n3 promotions.")
         }
@@ -30,10 +30,10 @@ extension Chef {
             Phrase("地怎么是滑的？|哦，我的口水。", "A wet floor?|Oh. My drool."),
         ]
         case .keel: [
-            Phrase("七分。满分？|没有满分。", "Seven of ten.|There is no ten."),
+            Phrase("七分。满分？|没有满分。", "Seven. Ten?|No such thing."),
             Phrase("芝士歪了两度，|给我重做。", "Crooked cheese.|Do it again."),
             Phrase("不是我碰掉的，|是重力干的。", "I didn’t push it.|Gravity did."),
-            Phrase("我不挑剔，|是你们太随便。", "I’m not picky.|You’re sloppy."),
+            Phrase("我不挑剔，|我只挑最好的。", "I’m not picky.|I’m right."),
         ]
         case .granny: [
             Phrase("都七十四了，|哪有空慢慢来！", "Slow down?|At 74? No time!"),
