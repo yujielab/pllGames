@@ -10,7 +10,7 @@ export async function mix(events, from, seconds, { rate = 44100, only = null } =
   const loops = new Map(); let track = null, next = null
   for (const [time, kind, text] of events) {
     const t = Math.max(0, time - from), f = text.split('|'); if (t >= seconds) break
-    if (kind === 1 && time >= from) { const b = await load(take(f[0])); if (b) { node(b, t, { volume: +f[1], rate: +f[2], pan: +f[3], to: effects }); if (DUCK.has(f[0])) ducks.push([t, t + Math.min(b.duration, 2.5)]) } }
+    if (kind === 1 && time >= from) { const b = await load(take(f[0])); if (b) { node(b, t, { volume: +f[1], rate: +f[2], pan: +f[3], to: effects }); if (+f[1] > .5 && DUCK.has(f[0])) ducks.push([t, t + Math.min(b.duration, 2.5)]) } }
     else if (kind === 2) { let l = loops.get(f[0]); const v = +f[1]; if (!l) { if (v <= 0) continue; const b = await load(f[0]); if (!b) continue; l = node(b, t, { volume: v, rate: +f[2], loop: true, to: endless, fade: .06 }); loops.set(f[0], l) } else if (v <= 0) { l.g.gain.setTargetAtTime(0, t, .03); l.s.stop(t + .3); loops.delete(f[0]) } else { l.g.gain.setTargetAtTime(v * Math.SQRT2, t, .05); l.s.playbackRate.setTargetAtTime(+f[2], t, .05) } }
     else if (kind === 3) {                                                        // a piece that began before the film is in the middle when the film begins
       if (track && next && t >= track.end) { track = next; next = null }

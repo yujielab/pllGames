@@ -1,8 +1,8 @@
 // Sound for the browser version: the same calls as `App/SoundBox.swift`, made with Web Audio. Browsers allow sound only after the first touch.
-export const LEVEL = { music_title: .57, music_match: .39, music_rush: .46, music_room: .5, music_win: .64, music_lose: .64, music_draw: .64, music_win_loop: .43, music_lose_loop: .5 }
+export const LEVEL = { music_title: .68, music_match: .55, music_rush: .65, music_room: .58, music_win: .68, music_lose: .68, music_draw: .68, music_win_loop: .5, music_lose_loop: .55 }
 /** Effects and loops: headroom for the fullest second of a match, as in the app (there with a limiter in between). */
 export const ROOM = .71
-export const DUCK = new Set(['horn', 'golden_won', 'sink', 'whistle_end', 'burp_big_0', 'burp_big_1', 'burp_big_2', 'chomp'])
+export const DUCK = new Set(['horn', 'golden_won', 'sink', 'whistle_end', 'burp_big_0', 'burp_big_1', 'burp_big_2', 'chomp', 'incoming', 'roller'])
 /** What is heard very often has been recorded several times: throw, throw-1, throw-2 are takes of one sound and are used in turns. files = /sounds.json; gives the function from a name to the file whose turn it is. */
 export const takesOf = (files) => { const n = {}, turn = {}; for (const f of files) { const m = /^(.+)-\d+\.wav$/.exec(f); if (m) n[m[1]] = (n[m[1]] ?? 0) + 1 } return (name) => { if (!n[name]) return name; const k = turn[name] = ((turn[name] ?? -1) + 1) % (n[name] + 1); return k ? `${name}-${k}` : name } }
 /** Plays once although nothing follows: the rush ends with the match. */
@@ -37,7 +37,7 @@ export default function sound(state, { url = (name) => `/sounds/${name}.${name.s
     if (ctx.state !== 'running') return
     const b = await buffer(take(name)); if (!b) return
     start(b, { volume, rate, pan })
-    if (DUCK.has(name)) { const long = Math.min(b.duration, 2.5); ducked = Math.max(ducked, ctx.currentTime + long); breathe(); setTimeout(breathe, long * 1000) }
+    if (volume > .5 && DUCK.has(name)) { const long = Math.min(b.duration, 2.5); ducked = Math.max(ducked, ctx.currentTime + long); breathe(); setTimeout(breathe, long * 1000) }
   }
   // How much of music and loops is left while a signal speaks (only the music) or the whole game holds its breath.
   function breathe() {

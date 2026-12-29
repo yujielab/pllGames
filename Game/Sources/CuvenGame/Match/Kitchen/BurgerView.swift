@@ -103,13 +103,14 @@ final class BurgerView {
     /// `isLast` = the wave takes everything at the end of the match: the burger goes as it is, lid or no lid, and the board stays behind. Without a layer the board goes, so fast that the bread only drops.
     func serve(_ layers: [Kitchen.Layer], mess: Double, isLast: Bool = false) {
         isBare = isLast && layers.isEmpty; isOver = isLast; if isBare { phase = .goes(0); return }
-        let isFalling = isLast && !falling.isHidden, high = (falling.position.y - stand.position.y) / size.value - tower.top
+        let isFalling = isLast && !falling.isHidden, high: Double = Double(falling.position.y - stand.position.y) / size.value - tower.top
         for l in layers.dropFirst(count) { tower.put(floor(l)) }
         if let f = tower.floors.last, f.isComing { tower.land(f, power: 1) }
         if throwing != nil { throwing = 1; stick(0) }
         // rung before it was complete: the lid claps down while it ducks; so does a layer that was falling when the clock ran out
         let isOpen = !isClosed && !isLast; if isOpen { close() }; tower.update(0, rock: 0, calm: calm)
-        let late = isOpen || isFalling ? tower.floors.last.map { ($0.sprite, $0.sprite.position.y, isOpen ? 150 : max(0, high)) } : nil
+        let drop = CGFloat(isOpen ? 150 : max(0, high))
+        let late: (top: SKSpriteNode, y: CGFloat, high: CGFloat)? = isOpen || isFalling ? tower.floors.last.map { (top: $0.sprite, y: $0.sprite.position.y, high: drop) } : nil
         old = (tower, size.value, late, mess); clear(); phase = .goes(0)
     }
     /// The golden order has come: the board leaves with everything that lies on it, and the golden one comes up. The kitchen keeps the burger; it stands on the board that comes after the gold.

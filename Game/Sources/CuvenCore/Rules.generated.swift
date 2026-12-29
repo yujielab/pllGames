@@ -8,7 +8,7 @@ let rulesText = #"""
   "griddle": { "spots": 4, "press": 450, "side": 5000, "warm": [3400, 4900], "perfect": 800, "loss": 14, "good": 1400, "rest": 4000, "dark": 3500, "burnt": 8000, "flip": 450, "tray": 3 },
   "crane": { "carry": 250, "reach": 34, "decay": 140, "period": 800, "fall": 200, "fine": 12, "wobbly": 22, "sauce": 700, "undo": 350 },
   "quality": { "donenessLoss": 40, "neatLoss": 45, "neatFree": 4, "neatZero": 20, "mistake": 25, "flaw": 4, "ringGap": 500, "ringAgain": 2000 },
-  "push": { "perLayer": 60, "highTide": 200, "golden": 250, "leaderLoses": 30, "most": 500, "goldenMost": 800, "grades": [[95, 130, 40], [75, 85, 30], [50, 40, 20], [0, 0, 0]] },
+  "push": { "perLayer": 60, "highTide": 200, "golden": 250, "leaderLoses": 25, "most": 500, "goldenMost": 800, "grades": [[95, 130, 40], [75, 85, 30], [50, 40, 20], [0, 0, 0]] },
   "golden": { "from": 75000, "to": 105000, "notice": 10000, "size": 4, "patties": 2, "minimum": 75, "hold": 500 },
   "pranks": {
     "kinds": ["gull", "ink", "wave", "fish"], "start": [50, 15], "flight": 1800, "gap": 6000, "apart": 2500, "last": 10000, "answer": 7000, "seen": 600, "crash": 600, "shortest": 400, "early": 100, "startled": 600,

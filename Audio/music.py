@@ -372,9 +372,9 @@ def match():
 def rush():
     """C major, 180 bpm, once, exactly the last 30 s.  Alarm 2, the tune 8, brass 5; at 20.0 s the band ducks and falls into
     three-four: from here a bar is a second and every ONE sits on a tick of the clock.  Ten bars, each a semitone higher,
-    from a whisper to everything; the last chord at 29.33 s, then the breath before the whistle."""
+    from half a voice to everything; the last chord at 29.33 s, then the breath before the whistle."""
     T = Track('music_rush', 180, 22.5, swing=.555, loop=False, key='C major', tail=.6, loose=.0035, dip=-2.5, wet=.9, bits=13)
-    T.arc = [(1, 1.0), (3, .96), (10.9, 1.0), (11, 1.04), (15.9, 1.12), (16, .6), (18.25, .74), (21, 1.0), (22.75, 1.2), (24, 1.2)]
+    T.arc = [(1, 1.0), (3, .96), (10.9, 1.0), (11, 1.04), (15.9, 1.12), (16, .82), (18.25, .86), (21, 1.02), (22.75, 1.2), (24, 1.2)]
     xylo = T.part('xylophone', XYLO_SOFT, -18, .30, .15, tr=2)
     clar = T.part('clarinet', I.CLARINET, -21, -.35, .2, legato=True, tr=2)
     trp = T.part('trumpet', I.TRUMPET, -19, .45, .22, tr=2)

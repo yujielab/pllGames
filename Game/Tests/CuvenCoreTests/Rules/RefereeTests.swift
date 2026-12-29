@@ -68,7 +68,7 @@ import Testing
         #expect(push(3, 80) == 153 && push(4, 80) == 204 && push(3, 95) == 234 && push(3, 60) == 72 && push(3, 40) == 0)
         #expect(push(3, 80, high: true) == 306 && push(3, 80, gold: true) == 383 && push(3, 80, high: true, gold: true) == 383)          // the bonus counts once
         #expect(push(4, 100, gold: true) == 780 && push(4, 100, lead: -1000, gold: true) == r.push.goldenMost)
-        #expect(push(3, 80, lead: 1000) == 107 && push(3, 80, lead: -1000) == 199 && push(3, 80, lead: 5000) == 107)
+        #expect(push(3, 80, lead: 1000) == 115 && push(3, 80, lead: -1000) == 191 && push(3, 80, lead: 5000) == 115)
         #expect(push(6, 100, lead: -1000, high: true) == r.push.most)                                                                    // no burger decides a match alone
         for lead in stride(from: -1000, through: 1000, by: 50) { for q in 0 ... 100 { #expect(push(6, q, lead: lead) >= push(5, q, lead: lead) && 0 ... r.push.most ~= push(6, q, lead: lead)) } }
     }

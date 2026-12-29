@@ -92,8 +92,9 @@ public extension SKSpriteNode {
     /// The group of a picture.
     private static let home = Dictionary(Sprite.groups.flatMap { g in g.value.map { ($0, g.key) } }) { a, _ in a }
     private var cache: [String: SKTexture] = [:], old: [String: SKTexture] = [:], atlases: [String: SKTextureAtlas] = [:]
-    /// What the current screen has ordered. It stays, also when no node shows it yet.
+    /// What the current screen has ordered. It stays, also when no node shows it yet. The curtain closes every screen, so it never goes.
     private var kept: Set<String> = []
+    private let always: Set<String> = ["curtain"]
     /// Groups that are being loaded in the background or wait for it, and those that are there. SpriteKit crashes when the main thread touches a picture that the
     /// background is just loading, so nobody ever gets one of the first kind: whoever cannot wait gets a copy of his own.
     private var coming: Set<String> = [], ready: Set<String> = [], queue: [String] = [], isBusy = false, copies: [String: SKTexture] = [:]
@@ -137,7 +138,7 @@ public extension SKSpriteNode {
     }
     /// The next screen begins and has ordered these groups. What it shares with the last one is not loaded again; the rest is given back by `forget`.
     public func turn(_ list: [String]) {
-        old.merge(cache) { a, _ in a }; kept = Self.groups(list); cache = old.filter { Self.home[$0.key] == nil && kept.contains($0.key) }
+        old.merge(cache) { a, _ in a }; kept = Self.groups(list).union(always); cache = old.filter { Self.home[$0.key] == nil && kept.contains($0.key) }
     }
     public func forget() {
         old = [:]; let used = kept.union(cache.keys.map { Self.home[$0] ?? $0 })

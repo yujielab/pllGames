@@ -13,11 +13,11 @@ final class SoundBox: NSObject, AVAudioPlayerDelegate {
     private var soundVolume: Float = 1, musicVolume: Float = 1
     private var isActive = true, lastTry = 0.0
     /// Pieces were mastered to the same loudness; this is how far each of them stays behind the effects. The same numbers stand in `Preview/web/audio.js`.
-    private static let levels: [String: Float] = ["music_title": 0.57, "music_match": 0.39, "music_rush": 0.46, "music_room": 0.5, "music_win": 0.64, "music_lose": 0.64, "music_draw": 0.64, "music_win_loop": 0.43, "music_lose_loop": 0.5]
+    private static let levels: [String: Float] = ["music_title": 0.68, "music_match": 0.55, "music_rush": 0.65, "music_room": 0.58, "music_win": 0.68, "music_lose": 0.68, "music_draw": 0.68, "music_win_loop": 0.5, "music_lose_loop": 0.55]
     /// Effects and loops before and behind the limiter: in the fullest second of a match everything together just stays below full level.
     private static let before: Float = 0.89, behind: Float = 0.8
-    /// Signals for which the music steps back for a moment.
-    private static let signals: Set<String> = ["horn", "golden_won", "sink", "whistle_end", "burp_big_0", "burp_big_1", "burp_big_2", "chomp"]
+    /// Signals for which the music steps back for a moment. Played at half the volume or less they are far away and count for nothing.
+    private static let signals: Set<String> = ["horn", "golden_won", "sink", "whistle_end", "burp_big_0", "burp_big_1", "burp_big_2", "chomp", "incoming", "roller"]
 
     override init() {
         super.init(); build()
@@ -132,7 +132,7 @@ final class SoundBox: NSObject, AVAudioPlayerDelegate {
         voices[i].began = now; voices[i].busyUntil = now + Double(b.frameLength) / b.format.sampleRate / Double(rate)
         v.player.stop(); v.player.volume = volume; v.player.pan = pan; v.speed.rate = rate
         v.player.scheduleBuffer(b, at: nil, options: .interrupts, completionHandler: nil); v.player.play()
-        if Self.signals.contains(name) { duck(for: min(2.5, Double(b.frameLength) / b.format.sampleRate)) }
+        if volume > 0.5, Self.signals.contains(name) { duck(for: min(2.5, Double(b.frameLength) / b.format.sampleRate)) }
     }
     func loop(_ name: String, volume: Float, rate: Float) {
         if loops[name] == nil { guard volume > 0 else { return }; loops[name] = (voice(to: endless), 0) }
