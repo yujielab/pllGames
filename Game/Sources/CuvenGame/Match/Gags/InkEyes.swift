@@ -11,7 +11,7 @@ final class InkEyes: Gag {
     private static let dabs = [0.5, 0.78], flight = 0.2, proud = 1.0
 
     init(_ sc: Scenery, _ sd: Side, _ st: Stain) {
-        s = sc; side = sd; stain = st; down = Self.proud + sc.hold(Say.Joke.finishing); length = down + 0.4; let toShop: CGFloat = sc.table.layout.isMirrored ? -1 : 1
+        s = sc; side = sd; stain = st; down = Self.proud + sc.hold(Say.Joke.finishing); length = down + 0.4; let toShop: CGFloat = sd == .me ? (sc.table.layout.isMirrored ? -1 : 1) : sc.out
         home = sd == .me ? CGPoint(x: sc.gap.x, y: sc.edge + 4 * sc.unit) : sc.shift(sc.shop, -168 * toShop, -66); size = sc.unit * (sd == .me ? 0.9 : CGFloat(Scenery.far) * 1.25)
         turn = st.node.position.x > home.x ? -1 : 1; eyes = BlotEyes(scale: sd == .me ? 1.15 : 1.9)
         (sd == .me ? behind : node).addChild(octopus); for d in drops { d.isHidden = true; node.addChild(d) }; st.node.addChild(eyes.node)

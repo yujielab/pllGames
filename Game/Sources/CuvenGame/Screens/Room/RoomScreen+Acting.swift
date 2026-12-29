@@ -12,7 +12,7 @@ extension RoomScreen {
     func dressHeads() {
         guard arrival == nil else { return }
         ResultScreen.lastWorn = state.pile
-        for (c, isMe) in [(mine!, true), (his!, false)] { c.pile.isCalm = calm; c.pile.wear(state.pile?.isMine == isMe ? state.pile?.of ?? "" : "") }
+        for (c, isMe) in [(mine!, true), (his!, false)] { c.pile.isCalm = calm; c.pile.fetch(state.pile?.isMine == isMe ? state.pile?.of ?? "" : "") }
     }
 
     // MARK: Teasing
@@ -36,8 +36,18 @@ extension RoomScreen {
         if isPoke {
             cook.poke(); nabs.squeeze(0.6); sound("poke_\(Int.random(in: 0 ... 1))", 0.9, .random(in: 0.95 ... 1.05), pan: pan)
             fx.burst(.impact, at: convert(cook.cheek, from: cook.node), power: 0.55, inFront: true)
+            let n = teasing.row(of: s); if !cook.isShape { if n == 2 { cook.growl() } else if n == 3 { squirt(cook, at: s) } }
         } else if DuelMood.teases.indices.contains(k) { cook.tease(DuelMood.teases[k]) }
         if !cook.isShape { sound("voice_\(cook.chef)_\(k)", isPoke ? 0.7 : 0.95, .random(in: 0.97 ... 1.04), pan: pan) }
+    }
+    /// Poked three times in a row: he squirts back. Whoever has done it gets the water on his glass; the other phone shows it hit his cook.
+    private func squirt(_ cook: DuelCook, at s: Side) {
+        cook.squirt { [weak self] in
+            guard let self else { return }
+            sound("squirt", 1, .random(in: 0.95 ... 1.05), pan: s == .me ? 0.3 : -0.3); let mouth = convert(cook.mouth, from: cook.node); fx.burst(.water, at: mouth, power: 1.3, inFront: true)
+            if s == .me { glass.hit(7, in: CGSize(width: window.width, height: window.height), near: CGPoint(x: window.width * 0.52, y: window.height * 0.56), grow: plan.grow); services.feel(.thud) }
+            else { his.hit(0.9); fx.burst(.splash, at: convert(his.cheek, from: his.node), power: 1, inFront: true) }
+        }
     }
     private func headbutt() {
         sound("clash", 1, 1.08); services.feel(.heavy); fx.shout(services.say(RoomWords.met), at: plan.headline, .golden, hold: 0.9, room: plan.shout); head.rest(1)
@@ -101,5 +111,23 @@ extension RoomScreen {
         nudge -= dt; guard nudge <= 0 else { return }
         nudge = 6; nudges += 1; if !calm { ready.face.run(.sequence([.squash(amount: 0.2), .wiggle(0.035, times: 2)])) }
         if nudges == 1 { sound("ui_join", 0.5); services.feel(.soft) }
+    }
+
+    // MARK: A newcomer
+
+    /// Someone who has never cooked and whose friend is here already may learn first.
+    func offerLesson(after seconds: Double) { if preview == nil, !flow.profile.hasLearnt, !flow.profile.hasPlayed, !flow.profile.hints.contains("offer") { offer = seconds } }
+    func ask() {
+        guard state.friend != nil, state.line == .fine, !state.me.isReady, stage.sheets.isEmpty else { return }
+        stage.present(QuestionSheet(Say.Offer.ask, [.init(Say.Offer.yes, isMain: true) { [flow] in flow.lesson() }, .init(Say.Offer.no) { [flow] in flow.profile.hints.insert("offer"); flow.ready(true) }]))
+    }
+
+    // MARK: The band
+
+    /// Both phones on the table play the same bar: the music follows the clock of the room. Said again every two seconds, it only puts its place right.
+    func playMusic(_ dt: Double) {
+        let t = flow.client?.roomTime
+        musicWait -= dt; guard musicWait <= 0, t != nil || flow.client == nil || clock > 1.2 else { return }
+        musicWait = 2; services.music("music_room", fade: 0.6, then: nil, at: t)
     }
 }

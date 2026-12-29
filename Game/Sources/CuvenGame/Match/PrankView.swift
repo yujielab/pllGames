@@ -43,7 +43,7 @@ public final class PrankView: MatchPart, InkKeeper {
         for a in coming { if let p = a.rebound { send(a.kind, to: .rival, from: p) } }
         for a in going { if let p = a.rebound { send(a.kind, to: .me, from: p) } }
         crash?.update(dt); scene.impact.update(dt); point(dt); scorn(); enter()
-        if let t = leaving { leaving = t + dt; let left = CGFloat(1 - Ease.ramp(t + dt, 0, 0.35)); node.alpha = left; behind.alpha = left; if left <= 0 { clear() } }
+        if let t = leaving { leaving = t + dt; let left = CGFloat(1 - Ease.ramp(t + dt, 0, 0.35)); for n in [node, behind] + coming.compactMap({ ($0 as? WaveRaid)?.shade }) { n.alpha = left }; if left <= 0 { clear() } }
         stray = table.defence == nil && coming.contains(where: { !$0.isDecided }) ? stray + dt : 0
         if stray > 1 { table.fx.hush(.prank); for a in coming where !a.isDecided { drop(a) } }
         for a in coming where a.hasLeft && gone.insert(ObjectIdentifier(a)).inserted { scene.gone(.me, a.kind) }

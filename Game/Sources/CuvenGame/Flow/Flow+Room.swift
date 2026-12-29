@@ -11,6 +11,7 @@ extension Flow {
         switch e {
         case .entered: p.client.ready(true)
         case .starting: stage.go { MatchScreen(RoomCourse(p.client, practice: p)) }
+        case .ended: grow(p)
         default: break
         }
         tell(e)
@@ -35,12 +36,6 @@ extension Flow {
         let from = returning; returning = nil; keepPlace(c, isPlaying: c.room?.ph == .play)
         if from == .match, let r = c.room?.g?.res, c.room?.ph == .result { return missed(r, c) }
         if practice != nil || isLearning { if isFriendHere { friendCame() } } else if !(stage.screen is RoomScreen), c.room?.ph != .play { stage.go { RoomScreen() } }
-        stepAside(c)
-    }
-    /// Two people who have never chosen a cook would both be Cuven, nose to nose with themselves: the second one runs in as the next cook. That is not his choice, so nothing is saved.
-    private func stepAside(_ c: RoomClient) {
-        guard !profile.hasChosenChef, c.me == .guest, let r = c.room, r.ph == .lobby, let his = r.seats[0]?.ch, his == r.seats[1]?.ch, his >= 0 else { return }
-        c.pick(chef: (his + 1) % Chef.allCases.count)
     }
     /// While I was playing the computer or learning. The lesson is finished first, he sees that I am in it.
     private func friendCame() {

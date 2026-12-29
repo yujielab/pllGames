@@ -64,7 +64,8 @@ final class WaveActing {
     }
     /// The match is over: what was on its way leaves at once, nothing new begins.
     func stops() { finish(); let rest = queue; queue = []; for b in rest { b.release() }; reel = []; left = 0; part = .free; body.lean.goal = 0; body.shift.goal = 0; body.face.delight = 1 }
-    func says(_ p: Phrase) { word(p) }
+    /// A word in the free sky over its head, at the end of a match.
+    func says(_ p: Phrase) { word(p, from: (-20, 200)) }
     /// A small hiccup without any consequence: it has been poked too often.
     func hiccup() { guard isIdle else { return }; hic(small: true, before: {}); part = .after }
     /// A face for a while, when it has nothing else to do.
@@ -159,7 +160,7 @@ final class WaveActing {
     private func spit() -> [Cel] {
         let done = bites, flaps = max(1, 4 - done)
         return (0 ..< flaps).map { Cel(pose: .bleh($0 + done), time: 0.1, jump: $0 + done == 0 ? 1.14 : nil, stretch: 1, lean: 0.05, tremble: 0.6) }
-            + [Cel(pose: .burp(1), time: 0.18, jump: 0.8, lean: -0.09, shift: -26, run: { [weak self] in self?.finish(); self?.word(Self.blehWord) }),
+            + [Cel(pose: .burp(1), time: 0.18, jump: 0.8, lean: -0.09, shift: -26, run: { [weak self] in guard let self else { return }; finish(); word(Self.blehWord, from: breath.side == toRival ? (-385, -60) : (40, 40)) }),
                Cel(pose: .bleh(1), time: 0.12, jump: 1.06, tremble: 1), Cel(pose: .bleh(0), time: 0.45, tremble: 0.7), Cel(pose: .rolls, time: 0, run: { [weak self] in self?.settle(.cross) })]
     }
     private func settle(_ m: WaveFace.Mood, for s: Double = 1.3) { part = .free; body.face.delight = 1; settled?(m, s) }
@@ -176,10 +177,11 @@ final class WaveActing {
         let w = t.window, a = t.fx.front.convert(breath.mouth(ahead: 40, up: 10), from: from), b = t.fx.front.convert(breath.mouth(ahead: 330, up: 30), from: from)
         t.fx.foam(t.say(p), from: a, to: CGPoint(x: min(max(b.x, w.safe.left + 8), w.width - w.safe.right - 8), y: b.y))
     }
-    /// A word on the side that is away from his shop: over its own back when it burps at him, above the ring when it burps at us. The other side belongs to the face of the cook.
-    private func word(_ p: Phrase) {
+    /// A word on the side that is away from his shop, the other side belongs to the face of the cook: over its own back when it spits at him, above its tongue when it spits at us.
+    /// `corner` = the lower corner of the room it may use, ahead of the mouth and above it.
+    private func word(_ p: Phrase, from corner: (ahead: CGFloat, up: CGFloat)) {
         guard let t = table, let from = breath.node.parent else { return }
-        let isAtHim = breath.side == toRival, w = t.window, near = t.fx.front.convert(breath.mouth(ahead: isAtHim ? -385 : 40, up: isAtHim ? -60 : 40), from: from), top = w.height - max(w.safe.top, t.fx.ceiling) - 4
+        let w = t.window, near = t.fx.front.convert(breath.mouth(ahead: corner.ahead, up: corner.up), from: from), top = w.height - max(w.safe.top, t.fx.ceiling) - 4
         let left = toRival > 0 ? w.safe.left + 4 : min(near.x, w.width - w.safe.right - 134), right = toRival > 0 ? max(near.x, w.safe.left + 134) : w.width - w.safe.right - 4
         let room = CGRect(x: left, y: min(near.y, top - 50), width: right - left, height: max(50, top - near.y))
         t.fx.shout(t.say(p), at: CGPoint(x: toRival > 0 ? right : left, y: room.midY), .bad, hold: 0.7, room: room)

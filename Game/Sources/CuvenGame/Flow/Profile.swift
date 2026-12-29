@@ -16,6 +16,10 @@ public struct Profile: Codable, Equatable, Sendable {
     public var hasPlayed = false, hasLearnt = false
     /// Matches that were played to the end, and whether the player has ever chosen a cook himself.
     public var matches = 0, hasChosenChef = false
+    /// The computer grows with me: how far each of its three strengths has come on the way to the next one.
+    public var steps = [0, 0, 0]
+    /// The strength that waits for me now, because I have outgrown the one below it. It waves on the sheet until I have played against it.
+    public var waving: Int?
     /// The server has answered this phone once.
     public var hasSaidHello = false
     /// Hints of the match that were shown already.
@@ -35,6 +39,7 @@ public struct Profile: Codable, Equatable, Sendable {
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let v = try? c.decode(T.self, forKey: key) { value = v } }
         read(.chefNumber, &chefNumber); read(.isLeftHanded, &isLeftHanded); read(.isSoundOn, &isSoundOn); read(.isMusicOn, &isMusicOn); read(.isVibrationOn, &isVibrationOn)
         read(.tapsTwice, &tapsTwice); read(.isCalm, &isCalm); read(.wasCalm, &wasCalm); read(.hasPlayed, &hasPlayed); read(.hasLearnt, &hasLearnt); read(.matches, &matches); read(.hasChosenChef, &hasChosenChef); read(.hasSaidHello, &hasSaidHello); read(.hints, &hints); read(.pranksEase, &pranksEase)
+        read(.steps, &steps); if steps.count != 3 { steps = [0, 0, 0] }; waving = try? c.decode(Int.self, forKey: .waving)
         lastRoom = try? c.decode(String.self, forKey: .lastRoom); lastWins = try? c.decode([Int].self, forKey: .lastWins)
     }
     /// The text in the storage of the phone.

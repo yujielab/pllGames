@@ -9,6 +9,8 @@ final class Gulper {
     struct Head { let from: Double, to: Double, top: Double }
 
     let node = SKNode(), face = WaveFace()
+    /// Its stomach, over the picture and under the eyes. Whatever shines through its skin is hung in here, and is flattened and turned with it.
+    let belly = SKNode()
     private let picture = Sprite.gulperRoll[0].node(), lip = Sprite.gulperLip[0].node(z: 8), lump = Sprite.gulperLump.node(z: -1)
     private(set) var pose = Pose.rolls
     private var frame = 0
@@ -27,7 +29,7 @@ final class Gulper {
     var room = 1.0
     private var lumpAge = 9.0, time = 0.0
 
-    init() { for n in [picture, lip, lump, face.node] { node.addChild(n) }; lump.isHidden = true; face.sit(0) }
+    init() { for n in [picture, lip, lump, face.node, belly] { node.addChild(n) }; belly.position = CGPoint(x: -26, y: 118); belly.zPosition = 0.5; lump.isHidden = true; face.sit(0) }
 
     private static func drawing(_ p: Pose) -> Sprite? {
         switch p {

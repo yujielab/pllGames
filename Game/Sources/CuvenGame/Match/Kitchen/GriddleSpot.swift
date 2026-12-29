@@ -28,7 +28,7 @@ final class GriddleSpot {
     /// Seconds since the outline has begun to breathe, seconds one breath takes (there are two), seconds a patty stands on its edge.
     private var breath = 9.0
     private static let breathing = 0.9, standing = 0.18
-    private var stage: Kitchen.Patty.Stage?, last = -1.0, age = 0.0, ghost: (picture: Sprite, left: Double)?
+    private var calls = 0, stage: Kitchen.Patty.Stage?, last = -1.0, age = 0.0, ghost: (picture: Sprite, left: Double)?
 
     /// The pole stands to the right of the meat, in the right column a little nearer, so that the pennant still blows above the steel.
     init(seed: Double, isRight: Bool) {
@@ -39,8 +39,8 @@ final class GriddleSpot {
 
     // MARK: Answers to events
 
-    /// The flag has reached the star: the patty hops, the cloth cracks.
-    func call() { flag.strike(); hop.speed = 330; nextHop = 0.9 }
+    /// The flag has reached the star: the patty hops, the cloth cracks. How often this side has called before.
+    func call() -> Int { flag.strike(); hop.speed = 330; nextHop = 0.9; defer { calls += 1 }; return calls }
     /// The finger came at the wrong time.
     func refuse() { lean.velocity = lean.value > 0 ? -9 : 9; squash.velocity -= 2.4; flag.remind() }
     /// Something heavy has hit the iron elsewhere.
@@ -64,7 +64,7 @@ final class GriddleSpot {
 
     func update(_ dt: Double, _ patty: Kitchen.Patty?, _ g: Rules.Griddle, calm: Bool) {
         time += dt; squash.step(dt); lean.step(dt); if hop.step(dt), !calm { squash.velocity -= 1.6 }
-        if patty?.stage != stage { stage = patty?.stage; last = -1; if stage == .pressing { work(.press, slow: Double(g.press) / 450); hop = Faller(gravity: 2600, bounce: 0.3) }; if stage == .flipping { work(.flip, slow: Double(g.flip) / 450); cue(.scrape) } }
+        if patty?.stage != stage { stage = patty?.stage; last = -1; calls = 0; if stage == .pressing { work(.press, slow: Double(g.press) / 450); hop = Faller(gravity: 2600, bounce: 0.3) }; if stage == .flipping { work(.flip, slow: Double(g.flip) / 450); cue(.scrape) } }
         age = patty?.age ?? 0
         for n in [shadow, meat, crust, fat] { n.isHidden = true }
         meat.position = .zero; meat.zRotation = 0; meat.alpha = 1; hot.goal = 0; sooty.goal = 0

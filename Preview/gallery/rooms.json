@@ -48,5 +48,7 @@
   "join_server": [["do", "title"], ["do", "join server"], ["wait", "3"]],
   "join_old": [["do", "title"], ["do", "join old"], ["wait", "3"]],
   "join_update": [["do", "title"], ["do", "join update"], ["wait", "3"]],
-  "room_ducks": [["do", "room ducks"], ["wait", "4"]]
+  "room_ducks": [["do", "room ducks"], ["wait", "4"]],
+  "room_gull_lid": [["do", "room gulllid"], ["wait", "4"]],
+  "room_wet": [["do", "room both"], ["wait", "3"], ["tap", "780,300"], ["wait", "0.35"], ["tap", "780,300"], ["wait", "0.35"], ["tap", "780,300"], ["wait", "1.1"]]
 }

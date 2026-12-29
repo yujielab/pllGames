@@ -50,6 +50,7 @@ public enum Game {
         case "ticket": stage.flow.profile.lastRoom = rest.first
         case "bot": let p = AutoPlayer(stage, skill: Double(rest.first ?? "") ?? 0.8, seed: rest.count > 1 ? Int(rest[1]) ?? 1 : 1); p.play(); bot = p
         case "played": stage.flow.profile.hasPlayed = true; stage.flow.profile.hasLearnt = true
+        case "waving": stage.flow.profile.waving = rest.first.flatMap { Int($0) }
         default: (stage.sheets.last ?? stage.screen)?.command(w)
         }
     }

@@ -4,7 +4,7 @@ import SpriteKit
 /// Art units; the point of the node is the ground between his feet.
 final class Dancer {
     let node = SKNode()
-    private let chef: Chef, body: SKSpriteNode, frames: [Sprite], still: Int, leap: Int
+    private let chef: Chef, body: SKSpriteNode, frames: [Sprite], still: Int, leap: Int, rim: SKSpriteNode?
     private var shown = 0, flight: (t: Double, from: CGFloat)?, lean = Spring(0, frequency: 2.4, damping: 0.3), squash = Spring(0, frequency: 3.2, damping: 0.3)
     private var up = 0.0, speed = 0.0, clock = 0.0, rest = 0.0, isIn = false
     /// He touches the ground; a drop falls off him (in the coordinates of `node`).
@@ -17,7 +17,7 @@ final class Dancer {
     var isOffering = false
     /// His phone does not answer: he stands still and goes grey.
     var isAway = false
-    private var grey = Absence(), wet = 0.0, drip = 0.0
+    private var isCalm = false, grey = Absence(), wet = 0.0, drip = 0.0
 
     /// Seconds from the edge of the window to his place.
     static let span = 0.3
@@ -45,11 +45,12 @@ final class Dancer {
     /// The top of his head, in the coordinates of `node`.
     var crown: CGPoint { CGPoint(x: body.position.x + pile.position.x * body.xScale, y: body.position.y + pile.position.y * body.yScale) }
 
-    init(_ c: Chef) {
-        chef = c; frames = c.looks.win; still = Self.still(c); leap = c == .granny ? 3 : 2; body = frames[still].node(); body.isHidden = true
+    /// `light` = colour of the light behind him.
+    init(_ c: Chef, light: SKColor) {
+        chef = c; frames = c.looks.win; still = Self.still(c); leap = c == .granny ? 3 : 2; body = frames[still].node(); body.isHidden = true; rim = Shade.edge(frames[still], light, alpha: 0.8); if let rim { body.addChild(rim) }
         pile.zPosition = 1; body.addChild(pile); node.addChild(body); show(still)
     }
-    private func show(_ i: Int) { shown = i; body.show(frames[i]); pile.sit(on: frames[i]) }
+    private func show(_ i: Int) { shown = i; body.show(frames[i]); Shade.follow(rim, frames[i]); pile.sit(on: frames[i]) }
 
     // MARK: What happens to him
 
@@ -74,12 +75,12 @@ final class Dancer {
     /// Somebody has poked him, or there is a reason to jump for joy. With a burger to choose from in his hand he only bounces.
     func cheer() { guard isIn, flight == nil else { return }; if up <= 0 { speed = isOffering ? 420 : 1150; squash.velocity -= 5; pile.hop() } }
     /// A load of water hits him: he stops dead and drips for a while.
-    func soak() { guard isIn, flight == nil else { return }; rest = 0.75; squash.velocity += 8; lean.velocity -= 1.2; wet = 3; show(still) }
+    func soak() { guard isIn, flight == nil, !isCalm else { return }; rest = 0.75; squash.velocity += 8; lean.velocity -= 1.2; wet = 3; show(still) }
     /// He throws something from his burger over to the other one.
-    func toss() { guard isIn, flight == nil else { return }; rest = 0.3; lean.velocity = -3.2; squash.velocity -= 6; show(leap) }
+    func toss() { guard isIn, flight == nil, !isCalm else { return }; rest = 0.3; lean.velocity = -3.2; squash.velocity -= 6; show(leap) }
 
     func step(_ dt: Double, calm: Bool) {
-        guard isIn else { return }
+        isCalm = calm; guard isIn else { return }
         if var f = flight {
             f.t += dt / Self.span; flight = f
             guard f.t >= 1 else { return fly(f.t) }

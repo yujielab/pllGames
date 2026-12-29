@@ -24,6 +24,7 @@ final class WaveBreath {
     }
     /// A drop swells at the tip of the tongue and falls.
     func drools(at p: CGPoint) { guard dropAge > 0.9 else { return }; dropAge = 0; dropFrom = p }
+    func dries() { dropAge = 9; drop.isHidden = true }
     func bubble() { ballAge = -0.1; ballFrom = home; ball.show(Sprite.gulperBubble[0]) }
 
     func update(_ dt: Double) {

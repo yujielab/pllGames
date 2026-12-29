@@ -8,11 +8,15 @@ public final class PracticeRoom {
     public var isPaused = false
     private var clock = 0.0
 
-    /// `rival` = nobody in particular if nil.
-    init(_ s: PracticeNetwork.Skill, me: Chef, rival r: Chef? = nil) {
+    /// How far this strength has come by now, 0...3, and whether I have just beaten its last step. True for the match that has ended last.
+    var step: Int { network.step }
+    var isOutgrown: Bool { network.isOutgrown }
+
+    /// `rival` = nobody in particular if nil. `step` = how far this strength had come when I played it last.
+    init(_ s: PracticeNetwork.Skill, step: Int, me: Chef, rival r: Chef? = nil) {
         skill = s
         let rival = r ?? Chef.allCases.filter { $0 != me }.randomElement() ?? .keel
-        network = PracticeNetwork(skill: s, chef: rival.rawValue, seed: .random(in: 0 ... .max)); client = RoomClient(server: "", network: network)
+        network = PracticeNetwork(skill: s, step: step, chef: rival.rawValue, seed: .random(in: 0 ... .max)); client = RoomClient(server: "", network: network)
         client.open(chef: me.rawValue)
     }
     func end() { client.leave(); network.stop() }

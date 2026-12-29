@@ -3,7 +3,7 @@ import CuvenCore
 /// Commands for pictures and tests.
 extension MatchScreen {
     /// tide 0.5 · left 25 · chefs 1 2 · floats gull 0.4 ink 1 · rivalfloats 2 · parcels 2 · ping 600 · hint tomato | bell | spot 2 | nothing
-    /// streak 3 0 · ducks 2 0 (mine, his) · pile me LTO | rival LE^ | none · rivalorder BCLT 2 (and how many layers lie on his bun)
+    /// streak 3 0 · ducks 2 0 (mine, his) · pile me LTO | rival LE^ | gull LE^ | none · rivalorder BCLT 2 (and how many layers lie on his bun)
     /// step <smash|flip|lift|hold|drop|sauce|bell|tide|gull|prank|real> (in the lesson) · tip <smash|flip|lift|hold|drop|bell|send|gull|ink|wave|fish|undo> (in a practice match)
     /// moment struck rival gull [returned] · moment gone me gull · match 2 (its number: which ending is played)
     /// order [golden] BCLTKPhEs · lay 3 | wrong (the next layers lie on the bun at once) · moment <name> [values]
@@ -21,7 +21,7 @@ extension MatchScreen {
         case "streak": table.streak = (Int(number(1)), Int(number(2)))
         case "number": table.matchNumber = Int(number(1))
         case "ducks": table.ducks = (Int(number(1)), Int(number(2)))
-        case "pile": table.pile = w.count > 2 ? (w[1] == "me" ? .me : .rival, w[2]) : nil
+        case "pile": let of = w.count > 2 ? w[2] : nil; table.gullWears = w.contains("gull") ? of : nil; table.pile = w.contains("gull") ? nil : of.map { (w[1] == "me" ? .me : .rival, $0) }
         case "rivalorder": table.rivalOrder = w.count > 1 ? Order(w[1]) : nil; table.pose.b = Int(number(2))
         case "order":
             guard let o = w.last.flatMap(Order.init) else { return }

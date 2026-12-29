@@ -26,6 +26,8 @@ final class BayShop {
         for n in houses + ledges { hull.addChild(n) }; for n in [houses[1], ledges[1]] { n.isHidden = true }
         cook.node.zPosition = 1; hull.addChild(cook.node); splat.node.zPosition = 1.5; hull.addChild(splat.node); shutter.node.zPosition = 2; hull.addChild(shutter.node); sill.node.zPosition = 3.5; hull.addChild(sill.node); ducks.node.zPosition = 3.4; hull.addChild(ducks.node); cook.spill.zPosition = 4; hull.addChild(cook.spill); shutter.dress(.shop[0])
     }
+    /// The colour of the hour, for the water at his window.
+    var light = SKColor.white { didSet { spray.light = light; cook.spill.color = light; cook.spill.colorBlendFactor = 1 } }
     /// Something hits the house: a swell, a splash, a prank.
     func hit(_ power: Double) { bob.velocity += 46 * power; lean.velocity += (Bool.random() ? 1 : -1) * 0.2 * power }
     /// The shutter goes down or up. The cook ducks first, and comes back when there is room for him.

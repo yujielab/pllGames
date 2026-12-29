@@ -98,7 +98,6 @@ final class Hands {
         case .food(let food):
             if t.isInky, f.age < Self.patience, f.travel >= Self.wipe { table.kitchen.cancel(food); press(crate: food, false); match.flush(); startWipe(f) } else if f.age < Self.slip { slide(f, from: food) }
         case .spot, .bell, .burger: if !t.hasHit, hasLanded, f.travel >= Self.far, isIntruder(at: f.point) { touches[f.id]?.grip = .idle; release(t.grip); hit(f) }
-        default: break
         }
     }
     private func startWipe(_ f: Finger) { touches[f.id]?.grip = .wipe; match.rub(from: f.start, to: f.point) }

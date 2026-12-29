@@ -110,7 +110,7 @@ struct Scenery {
     /// Each of them in two shapes: broad, below the name plate of the bar, and high, between the bar and the edge of the window.
     func rooms(_ p: Pocket) -> [CGRect] {
         let l = table.layout, w = table.window, plan = HudPlan(l, w), isLeft = (p == .griddle) != l.isMirrored, plate = plan.portholes[isLeft ? 0 : 1], out: CGFloat = isLeft ? -1 : 1
-        let low = w.height - CGFloat(p == .griddle ? (l.tokens.map(\.y).min() ?? l.counterTop) + 10 : l.bell.y - 0.5 * l.bell.h), edge = isLeft ? w.free.minX + 4 : w.free.maxX - 4
+        let low = w.height - CGFloat(p == .griddle ? (l.tokens.map(\.y).min() ?? l.counterTop) + 10 : l.bell.y - 0.5 * l.bell.h), edge = isLeft ? w.free.minX + Shouts.margin : w.free.maxX - Shouts.margin
         let inner = p == .crates ? CGFloat(isLeft ? l.rival.x : l.rival.maxX) : isLeft ? plan.coming.minX : plan.coming.maxX, hasMenu = (l.menu.midX < l.width / 2) == isLeft
         func box(to x: CGFloat, below top: CGFloat) -> CGRect { CGRect(x: min(edge, x), y: low, width: max(1, abs(x - edge)), height: max(1, top - low)) }
         return [box(to: inner + 4 * out, below: plate.at.y - 96 * plate.unit), box(to: plate.at.x + 130 * plate.unit * out, below: w.height - (hasMenu ? CGFloat(l.menu.maxY) + 4 : w.safe.top + 8))]

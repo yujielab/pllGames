@@ -3,7 +3,7 @@ import CuvenCore
 /// Results without a match, for pictures and tests.
 extension ResultScreen {
     /// result <name> [practice] [pile]: shows a result of `ResultStory.sample`. `pile` = none (a match that changes nothing), first (nobody wears anything yet, the default), second (the loser has one layer),
-    /// lid (he has two, the lid follows), pass (the winner has two, they jump over), eat (the loser has worn the whole burger). head:<kind> = another headline.
+    /// lid (he has two, the lid follows), gull (the lid lands on the gull), pass (the winner has two, they jump over), eat (the loser has worn the whole burger). head:<kind> = another headline.
     /// `ducks` = three lucky ducks swim beside the loser.
     /// A second command `result state <name>` changes the friend on the same screen: here, wants, asked, start, away, gone, lost; `result shake` = the phone is shaken, `result shake friend` = his.
     public static func debug(_ words: [String], _ stage: Stage) {
@@ -31,6 +31,7 @@ extension ResultScreen {
         if isOver { before = pile("LT"); room.pile = before }
         else if words.contains("second") { before = pile("L"); room.pile = before; room.offer = .init(isMine: hasWon, of: "TOE") }
         else if words.contains("lid") { before = pile("LE"); room.pile = pile("LE^") }
+        else if words.contains("gull") { before = pile("LE"); room.pile = nil; room.isLidOnGull = true }
         else if words.contains("pass") { before = pile("TC", onLoser: false); room.pile = pile("TC^") }
         else if words.contains("eat") { before = pile("LE^"); room.offer = .init(isMine: hasWon, of: "TOC") }
         else { room.offer = .init(isMine: hasWon, of: "LTE") }

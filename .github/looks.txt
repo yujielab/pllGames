@@ -3,7 +3,7 @@
 # matches <options of Preview/player.mjs>
 # films <names of Preview/films.json> [--devices …] [--langs …]
 # phones <names of Preview/cases.mjs>: two or three phones against the real server code
-# round 4: 29 December 06:00, all makers half way: first look on every device
+# round 5: 29 December 07:00, everybody finished: this state is judged
 pictures duo zh
 pictures duo en
 pictures duoc zh
@@ -16,6 +16,7 @@ pictures ipad zh
 pictures ipad en
 pictures pro13 zh
 pictures max zh
+pictures upright zh
 matches --device duo --skill .5 --seed 1 --matches 4 --do "practise easy"
 matches --device iphone --skill .7 --seed 5 --matches 4 --do "practise normal"
 matches --device ipad --skill .95 --seed 9 --matches 4 --do "practise hard"

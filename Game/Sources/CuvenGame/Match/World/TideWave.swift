@@ -34,6 +34,8 @@ final class TideWave {
     var mouth: CGPoint { CGPoint(x: place.position.x + body.mouth.x * body.heading * place.xScale, y: place.position.y + body.mouth.y * place.yScale) }
     /// The corner of its shut mouth, as long as it has the shop in it: there his stove pipe sticks out.
     var pipe: CGPoint? { finale.isPlugged ? mouth : nil }
+    /// What it has swallowed shines through here.
+    var belly: SKNode { body.belly }
     /// Colour of the hour, white = as painted.
     var light: SKColor { get { body.light } set { body.light = newValue } }
     private var eyes: CGPoint { CGPoint(x: place.position.x - 18 * body.heading * place.xScale, y: place.position.y + 225 * place.yScale) }

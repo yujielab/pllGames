@@ -88,7 +88,7 @@ final class Hints {
     }
     func update(_ dt: Double, isRunning: Bool) {
         speech.update(dt); if !speech.isOpen { current = nil }
-        help(isRunning ? dt : 0)
+        help(isRunning ? dt : 0, hand: dt)
         guard isRunning, current == nil, table.defence == nil, dt > 0 else { return }
         let k = table.kitchen, all = k.spots.indices
         if let h = later { later = nil; if k.layers.contains(where: { !$0.isRight }) { return show(h) } }
@@ -96,11 +96,12 @@ final class Hints {
             guard isNew(h), current == nil else { return }
             waits[h] = isNeeded ? (waits[h] ?? 0) + dt : 0; if waits[h] ?? 0 > seconds { show(h) }
         }
+        func fits(_ p: Place?) -> Bool { asked == nil || asked == p }                              // while the glove points at one thing nobody talks about another
         watch(.flip, for: 0.2, all.contains { k.spots[$0]?.stage == .first && k.flag($0) > 0.7 })
         watch(.lift, for: 0.1, all.contains { k.spots[$0]?.stage == .second && k.flag($0) > 0.6 })
         watch(.drop, for: 0.1, k.load?.stage == .hanging && k.load?.food.isSauce == false)
-        watch(.hold, for: 2.5, k.wanted != nil && k.wanted != .patty && k.load == nil && k.waiting == nil)
-        watch(.smash, for: 2.5, all.allSatisfy { k.spots[$0] == nil } && k.tray.isEmpty && (asked == nil || asked == .spot(0)))          // never while the glove points at a crate
+        watch(.hold, for: 2.5, k.wanted != nil && k.wanted != .patty && k.load == nil && k.waiting == nil && fits(k.wanted.map(Place.crate)))
+        watch(.smash, for: 2.5, all.allSatisfy { k.spots[$0] == nil } && k.tray.isEmpty && fits(.spot(0)))
         watch(.bell, for: 2, k.isComplete)
         watch(.send, for: 4, table.floats.contains(where: \.isFull))
     }
@@ -115,7 +116,8 @@ final class Hints {
         guard let f = k.wanted else { return nil }
         return f != .patty ? .crate(f) : k.tray.isEmpty && k.spots.allSatisfy({ $0 == nil }) ? .spot(0) : nil
     }
-    private func help(_ dt: Double) {
+    /// `step` = time for the glove: it also goes away when nothing is counted any more, after the last bell or a knock-out.
+    private func help(_ dt: Double, hand step: Double) {
         let p = flow.profile.matches < Self.beginner ? missing : nil
         if p != asked { if p == nil || stuck < Self.glove { stuck = 0; hasAsked = false }; asked = p; hand.hide() }
         stuck += dt; table.help = p != nil && stuck > Self.sun ? p : nil
@@ -124,7 +126,7 @@ final class Hints {
             if !hasAsked, !speech.isOpen { hasAsked = true; say(words(p)) }
         }
         let at = p.map(table.point) ?? hand.node.position
-        hand.update(dt, at: at, isLeft: at.x < table.window.width / 2, scale: table.fx.unit * 0.86, isCalm: table.isCalm)
+        hand.update(step, at: at, isLeft: at.x < table.window.width / 2, scale: table.fx.unit * 0.86, isCalm: table.isCalm)
     }
     private func words(_ p: Place) -> Phrase {
         let twice = flow.profile.tapsTwice

@@ -99,6 +99,15 @@ public struct ResultStory: Equatable, Sendable {
         let all = Say.Loser.lines["\(loser)"] ?? []
         return outcome == .draw || all.isEmpty ? nil : all[number % all.count]
     }
+    /// What the computer's cook says after I have beaten him, as long as no friend has been here.
+    var farewell: Phrase {
+        switch loser {
+        case .cuven: Phrase("我歇会儿，|去找朋友打！", "I need a rest.|Go and fight a friend!")
+        case .keel: Phrase("我让着你的。|去找朋友试试！", "I let you win.|Try that on a friend!")
+        case .granny: Phrase("别欺负老太太，|去淹朋友的店！", "Leave an old lady alone, dear.|Go and flood a friend!")
+        case .cook: Phrase("赢我不算，|去赢朋友！", "Beating me doesn’t count.|Beat a friend!")
+        }
+    }
     /// What a friend says who has already agreed to another match: the winner dares me, after a draw he just asks.
     var call: Phrase { outcome == .draw ? Phrase("再来一局？我准备好了！", "Rematch? I’m ready!") : Phrase("还敢来吗？", "Dare to go again?") }
     /// The whole result in one breath, for VoiceOver.

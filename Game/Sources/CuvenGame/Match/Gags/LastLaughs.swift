@@ -16,6 +16,8 @@ public final class LastLaughs: MatchPart {
     private var ends: [Key: Ending] = [:], cards: [Key: Int] = [:]
     /// What the goldfish has done in this match, and seconds until he tries again.
     private var lease = Lease(), knock = 0.0
+    /// The match is decided: from here on the stage belongs to the wave and the two cooks.
+    private var isOver = false
     /// Everybody has to believe that it is over; and no joke comes late.
     private static let pause = 0.5, patience = 0.5, exit = 0.1
     /// The big wave has swallowed the other shop and burped; now the stage is free.
@@ -37,9 +39,9 @@ public final class LastLaughs: MatchPart {
         case .countered(let p, by: let side): ends[Key(isMine: side == .me, kind: p)] = .countered
         case .gone(let side, let p): if p != .ink { wait(side, p) }
         case .knockOut(let w):
-            forget(); cut(); if w == .me, hasStraw { next = ({ [weak self] in self.map { GullDrinks($0.scene) } }, -Self.burp, nil) }
-        case .zero, .timeUp: forget(); cut()
-        case .opening: forget(); clear(); ends = [:]; cards = [:]; lease = Lease()
+            isOver = true; forget(); cut(); if w == .me, hasStraw { next = ({ [weak self] in self.map { GullDrinks($0.scene) } }, -Self.burp, nil) }
+        case .zero, .timeUp: isOver = true; forget(); cut()
+        case .opening: isOver = false; forget(); clear(); ends = [:]; cards = [:]; lease = Lease()
         default: break
         }
     }
@@ -81,7 +83,7 @@ public final class LastLaughs: MatchPart {
     private func start(_ g: any Gag) -> Bool {
         // Nobody jokes while somebody is learning. At the end of a match nobody else is there any more.
         let isEnd = g is GullDrinks
-        guard !table.isLesson, isEnd || (table.defence.map { $0.kind == .ink || $0.outcome != nil } ?? true) && table.spot.take(.topper, for: CGFloat(g.length), cut: { [weak self] in self?.cut() }) else { return false }
+        guard !table.isLesson, isEnd || !isOver && (table.defence.map { $0.kind == .ink || $0.outcome != nil } ?? true) && table.spot.take(.topper, for: CGFloat(g.length), cut: { [weak self] in self?.cut() }) else { return false }
         clear(); node.addChild(g.node); behind.addChild(g.behind); if let w = g.words { g.node.addChild(w.node) }
         turn = (g, Beat(0), nil)
         if table.isCalm { g.still(); g.words?.pop(calm: true); show(0) } else { g.play(Beat(0)) }
@@ -106,7 +108,7 @@ public final class LastLaughs: MatchPart {
 
     /// The goldfish comes when the water on my side stands high enough and nobody else is on.
     private func visit(_ dt: Double) {
-        knock -= dt; guard knock <= 0, next == nil, table.spot.isFree, let step = lease.wish(table.tide) else { return }
+        knock -= dt; guard !isOver, knock <= 0, next == nil, table.spot.isFree, let step = lease.wish(table.tide) else { return }
         knock = 0.5; if start(TenantCalls(scene, step)) { lease.sign(step) }
     }
 

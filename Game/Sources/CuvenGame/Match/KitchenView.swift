@@ -103,7 +103,7 @@ public final class KitchenView: MatchPart {
     }
     private func event(_ e: Kitchen.Event) {
         switch e {
-        case .star(let i, let side): griddle.spots[i].call(); voice.play(side == 1 ? "cue_flip" : "cue_done", vary: 0.01, at: .spot(i)); voice.feel(.star)
+        case .star(let i, let side): call(i, side)
         case .burnt(let i): voice.play("burn", at: .spot(i)); table.fx.burst(.smoke, at: table.point(.spot(i))); voice.feel(.flaw)
         case .lifted(let i, let b, let toTray): lift(i, b, toTray)
         case .hopped(let b): hop(b)
@@ -119,6 +119,11 @@ public final class KitchenView: MatchPart {
         case .slipped(let f): slipped(f)
         default: break
         }
+    }
+    /// The patty is ready. On the patient griddle of a beginner it says so again and again: from the second time on more and more softly, so that it invites and does not nag.
+    /// Two phones on one table ring at different pitches: nobody turns his meat because of the other's ting.
+    private func call(_ i: Int, _ side: Int) {
+        let n = griddle.spots[i].call(); voice.play(side == 1 ? "cue_flip" : "cue_done", max(0.25, pow(0.7, Double(n))), rate: table.pitch, vary: 0.01, at: .spot(i)); if n == 0 { voice.feel(.star) }
     }
     private func touch(_ p: Place, _ on: Bool) {
         switch p {

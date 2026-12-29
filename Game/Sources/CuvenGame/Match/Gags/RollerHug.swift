@@ -17,10 +17,10 @@ final class RollerHug: Gag {
     private static let reach: CGFloat = 540
 
     init(_ sc: Scenery, _ sd: Side) {
-        s = sc; side = sd; let l = sc.table.layout, w = sc.table.window, plan = HudPlan(l, w), out: CGFloat = l.isMirrored ? -1 : 1
+        s = sc; side = sd; let w = sc.table.window, plan = HudPlan(sc.table.layout, w), out = sc.out
         if sd == .me {
             // its face looks out below my name, where the big wave does not look into the picture
-            let plate = plan.portholes[l.isMirrored ? 1 : 0], edge = l.isMirrored ? w.free.maxX : w.free.minX, room = abs(sc.shop.x - edge) - 128 * sc.unit
+            let plate = plan.portholes[out < 0 ? 1 : 0], edge = sc.pierEnd, room = abs(sc.shop.x - edge) - 128 * sc.unit
             size = min(0.9 * sc.unit, (plate.at.y - 96 * plate.unit - sc.edge) / 390, room / (2 * Self.reach)); wide = w.width / 1640 * 0.86
             foot = CGPoint(x: edge + out * max(abs(plate.at.x - edge) + 14 * plate.unit, Self.reach * size + 6), y: sc.edge)
         } else { size = sc.unit * CGFloat(Scenery.far) * 0.95; wide = sc.unit * 0.3; foot = sc.shift(sc.shop, 0, -58) }

@@ -17,6 +17,9 @@ final class GameController: UIViewController {
 
     init(services: DeviceServices) {
         self.services = services; super.init(nibName: nil, bundle: nil); services.host = self
+        #if DEBUG
+        Watch.begin()
+        #endif
         // One address for the server and for the room links: the build setting LINK_HOST.
         if let host = Bundle.main.object(forInfoDictionaryKey: "CuvenHost") as? String, host.contains(".") { Flow.home = "https://\(host)" }
     }
@@ -48,6 +51,7 @@ final class GameController: UIViewController {
         let s = Stage(size: size, services: services) { Game.firstScreen($0) }
         stage = s; game.presentScene(s)
         #if DEBUG
+        watch = Watch(s)
         // Launch arguments "-debug <command>;<command>" open a screen in a chosen state, for pictures and tests; "wait 5" waits five seconds before the next one.
         let words = ProcessInfo.processInfo.arguments
         if let i = words.firstIndex(of: "-debug") { debug(words[(i + 1)...].joined(separator: " ").split(separator: ";")[...], s) }
@@ -55,6 +59,7 @@ final class GameController: UIViewController {
         if let link { self.link = nil; Game.open(link.absoluteString, s) }
     }
     #if DEBUG
+    private var watch: Watch?
     private func debug(_ commands: ArraySlice<Substring>, _ s: Stage) {
         guard let c = commands.first else { return }
         let rest = commands.dropFirst()

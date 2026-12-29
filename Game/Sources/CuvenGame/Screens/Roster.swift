@@ -38,10 +38,11 @@ public final class RosterScreen: Screen {
         let u = window.cover, f = window.free, half = (min(window.width / 2 - f.minX, f.maxX - window.width / 2)) / u - 10
         // The board at the bottom is at least 52 points high and stays above the bar of the system; the posters take what is left.
         let k = max(1, 53 / (118 * u)), y = -540 + max(window.safe.bottom / u, 8) + 66 * k
-        done.zoom = k; done.position = CGPoint(x: 0, y: y)
         // Reckoned with the chosen poster, the largest one, and its shadow: it touches neither the headline nor the board below.
         let top = 346.0, size = min(1, half / 672, (top - (y + 59 * k) - 4) / 762), step = 333 * size + max(0, min(95, (half - 672 * size) / 2))
-        stack(); for (i, p) in posters.enumerated() { p.setScale(size); p.position = CGPoint(x: (Double(i) - 1.5) * step - 2, y: top + [5, -7, -1, -9][i]) }
+        // In an upright window the width decides: what is left of the height is shared out above the posters, below them and below the board.
+        let rest = max(0, top - (y + 59 * k) - 4 - 762 * size) / 3; done.zoom = k; done.position = CGPoint(x: 0, y: y + rest)
+        stack(); for (i, p) in posters.enumerated() { p.setScale(size); p.position = CGPoint(x: (Double(i) - 1.5) * step - 2, y: top - rest + [5, -7, -1, -9][i]) }
         home.resize(50 * min(1.25, window.grow)); home.position = window.point(f.minX + 36 * min(1.3, window.grow), f.minY + 36 * min(1.3, window.grow))
         bubble?.node.removeFromParent(); bubble = nil
     }

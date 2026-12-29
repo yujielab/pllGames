@@ -21,16 +21,16 @@ extension Gag {
     func leave() {}
 }
 
-/// A place for a gull at the edge of my pier, between the floats and the crane: above him only sky, below him only my ticket. He looks to the middle of the window.
+/// A place for a gull at the edge of my pier, between the floats and the crane (or between bell and shop, see `Scenery.isTight`): above him only sky, below him only my ticket. He looks to the middle of the window.
 struct Perch {
     /// The middle of his body, and points per art unit.
     let at: CGPoint, size: CGFloat
-    /// 1 = he looks to the right, the outer edge of the window is on his left. -1 for left-handers.
+    /// 1 = he looks to the right, the outer edge of the window is on his left.
     let side: CGFloat
     init(_ s: Scenery) {
-        let l = s.table.layout, w = s.table.window, plate = HudPlan(l, w).portholes[l.isMirrored ? 1 : 0], standing = l.tokens.filter { $0.y < l.counterTop - 12 }
-        side = l.isMirrored ? -1 : 1; size = min(0.8 * s.unit, (plate.at.y - 96 * plate.unit - s.edge) / 364)
-        let edge = l.isMirrored ? standing.map(\.x).min().map { CGFloat($0) } ?? w.free.maxX : standing.map(\.maxX).max().map { CGFloat($0) } ?? w.free.minX
+        let l = s.table.layout, isLeft = s.out > 0, plate = HudPlan(l, s.table.window).portholes[isLeft ? 0 : 1], floats = l.tokens.filter { $0.y < l.counterTop - 12 && ($0.midX < l.width / 2) == isLeft }
+        side = s.out; size = min(0.8 * s.unit, (plate.at.y - 96 * plate.unit - s.edge) / 364)
+        let edge = (isLeft ? floats.map(\.maxX).max() : floats.map(\.x).min()).map { CGFloat($0) } ?? s.pierEnd
         at = CGPoint(x: edge + (132 * size + 4) * side, y: s.edge + 155 * size)
     }
     /// A point of his drawing, which looks to the left, in the window.
@@ -38,6 +38,13 @@ struct Perch {
 }
 
 extension Scenery {
+    /// A phone for left-handers: the friend's shop leaves no room between itself and my floats. So my guests come on the other side, beside the bell, and stand behind the rail of the crane.
+    var isTight: Bool { table.layout.isMirrored && !table.layout.isRegular }
+    /// The end of the pier from which my guests come: 1 = the left one, they look to the right. It is the end with my griddle, except where that is too tight.
+    var out: CGFloat { table.layout.isMirrored && !isTight ? -1 : 1 }
+    /// The outer end of the free sky over that part of my counter.
+    var pierEnd: CGFloat { let l = table.layout, w = table.window; return out < 0 ? w.free.maxX : isTight ? CGFloat(l.bell.midX + 0.3 * l.bell.w) : w.free.minX }
+
     /// So long he stands there after he has spoken: until the line is found and read (17 letters or 7 Chinese signs a second, as in subtitles for children). The balloon stays a little longer than he does.
     func hold(_ p: Phrase) -> Double {
         let t = table.say(p), isChinese = t.unicodeScalars.contains { $0.value > 0x2E80 }

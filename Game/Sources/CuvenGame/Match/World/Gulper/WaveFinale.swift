@@ -61,7 +61,7 @@ final class WaveFinale {
         // and there it is again, all round the shop. It has him, and it waits: nothing moves but one drop
         step(0.4) { [self] in isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.05, y: -0.95); maw.rise(at: p, scale: k, isCalm: isCalm); acting.play("ui_whoosh", 0.7, rate: 0.7) }
         step(0.85) { [self] in breath.drools(at: CGPoint(x: p.x - 60 * k, y: p.y + 250 * k)) }
-        step(Self.bite.rival) { [self] in maw.hide(); isSeen = true; put(foot(1.85), 1.85 * k); show(.gulp, 0.62, 0.92); isPlugged = true; closed(); acting.play("chomp") }
+        step(Self.bite.rival) { [self] in maw.hide(); breath.dries(); isSeen = true; put(foot(1.85), 1.85 * k); show(.gulp, 0.62, 0.92); isPlugged = true; closed(); acting.play("chomp") }
         step(1.27) { [self] in glide(to: foot(1.3), scale: 1.3 * k, in: 0.14); show(.full, 1.12, 1); body.sendDown() }
     }
     private func me(_ p: CGPoint, _ k: Double, _ s: Set, _ closed: @escaping () -> Void) {
@@ -142,8 +142,9 @@ final class WaveFinale {
     private func glide(to p: CGPoint, scale s: Double, in seconds: Double, arc a: Double = 0) { if isCalm { seen = 0; put(p, s); return }; from = (at, scale); to = (p, s); gone = 0; lasts = seconds; arc = a }
 
     func update(_ dt: Double) {
-        seen = Ease.clamp(seen + (isSeen ? 1 : -1) * dt / (isCalm ? 0.22 : 0.001)); if isCalm { body.tremble = 0; body.lean.goal = 0; body.shift.goal = 0; body.shift.velocity = 0; body.hop.velocity = 0 }
+        if isCalm { body.tremble = 0; body.lean.goal = 0; body.shift.goal = 0; body.shift.velocity = 0; body.hop.velocity = 0 }
         time += dt; chews(dt); let due = steps.filter { $0.at <= time }; steps.removeAll { $0.at <= time }; for d in due { d.run() }
+        seen = Ease.clamp(seen + (isSeen ? 1 : -1) * dt / (isCalm ? 0.22 : 0.001))                            // after the steps: in the frame of the bite it is there at once
         gone += dt; let u = Ease.clamp(gone / lasts), e = arc > 0 ? u : Ease.inOut(u)
         at = CGPoint(x: Ease.mix(from.at.x, to.at.x, e), y: Ease.mix(from.at.y, to.at.y, e) + 4 * arc * u * (1 - u)); scale = Ease.mix(from.scale, to.scale, e); if u >= 1 { arc = 0 }
         if var r = rush { r.age += dt; rush = r; let v = Ease.into(Ease.clamp(r.age / 0.26)); maw.move(to: CGPoint(x: Ease.mix(r.from.0.x, r.to.0.x, v), y: Ease.mix(r.from.0.y, r.to.0.y, v)), scale: Ease.mix(r.from.1, r.to.1, v)) }

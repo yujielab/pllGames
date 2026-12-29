@@ -4,7 +4,7 @@ import SpriteKit
 /// Art units; the point of the node is his seat.
 final class Soaked {
     let node = SKNode()
-    private let house: SKSpriteNode, raft = SKNode(), sign: SKSpriteNode, body: SKSpriteNode, water = Sprite.wreckFront.node(z: 14), frames: [Sprite], base: CGFloat
+    private let house: SKSpriteNode, raft = SKNode(), sign: SKSpriteNode, body: SKSpriteNode, water = Sprite.wreckFront.node(z: 14), frames: [Sprite], base: CGFloat, rim: SKSpriteNode?
     /// How far from the middle of the sign he sits, so that everything he holds stays in the picture.
     private let seat: CGFloat
     private var fall: Double?, dip = Spring(0, frequency: 1.5, damping: 0.22), tilt = Spring(0, frequency: 1.1, damping: 0.2), shake = Spring(0, frequency: 6, damping: 0.12), clock = Double.random(in: 0 ... 3), blink = -0.7, drip = 0.5, isIn = false
@@ -37,12 +37,12 @@ final class Soaked {
     var size: CGFloat { base }
 
     /// `mine` = it is my shop that has gone under.
-    init(_ c: Chef, mine: Bool) {
-        frames = c.looks.lose; base = Self.size(c); seat = Self.seat(c)
+    init(_ c: Chef, mine: Bool, light: SKColor) {
+        frames = c.looks.lose; rim = Shade.edge(c.looks.lose[0], light, alpha: 0.8); base = Self.size(c); seat = Self.seat(c)
         house = (mine ? Sprite.wreckHome : .wreck).node(); sign = (mine ? Sprite.raftHome : .raft).node(z: 12); body = frames[0].node(scale: base, z: 13); body.isHidden = true
-        node.addChild(house); raft.addChild(sign); raft.addChild(body); node.addChild(raft); node.addChild(water); pile.zPosition = 1; body.addChild(pile); show(frames[0])
+        node.addChild(house); raft.addChild(sign); raft.addChild(body); node.addChild(raft); node.addChild(water); pile.zPosition = 1; body.addChild(pile); if let rim { body.addChild(rim) }; show(frames[0])
     }
-    private func show(_ s: Sprite) { body.show(s); pile.sit(on: s) }
+    private func show(_ s: Sprite) { body.show(s); Shade.follow(rim, s); pile.sit(on: s) }
     /// Things that ride on the sign with him.
     func carry(_ n: SKNode, z: CGFloat) { n.zPosition = z; raft.addChild(n) }
 

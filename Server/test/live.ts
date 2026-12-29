@@ -33,7 +33,8 @@ try {
 } catch (e) { say("two phones meet in a room", false, String(e)); }
 a.stop(); b.stop();
 
-/** A hundred pings, a tunnel of six seconds for one phone, a broken socket for the other one, and at the end both have to agree on everything. */
+/** A hundred pings, a tunnel of six seconds for one phone, a broken socket for the other one, a last bite for both; at the end they have to agree on everything.
+ *  In a second match one of them gives up, and both stay in the room. */
 async function wholeMatch(): Promise<void> {
   a.rtts = [];
   for (let i = 0; i < 100; i++) { a.push({ t: "ping", c: Math.round(a.now()) }); await sleep(100); }
@@ -45,12 +46,22 @@ async function wholeMatch(): Promise<void> {
   await sleep(90_000 - b.at());
   b.ws?.terminate();
   say("a broken line is mended", await b.until(() => b.outages.length, 8_000) && b.isPlaying, `${((b.outages.at(-1) ?? 0) / 1000).toFixed(1)} s`);
-  await a.until(() => a.over && b.over, 130_000);
+  const bell = a.d.g.dur, isWhole = !(await a.until(() => a.over || a.at() >= bell - 6, 130_000)) || !a.over;
+  if (isWhole) for (const x of [a, b]) x.act({ t: "serve", o: x.d.next++, q: 90, at: bell });
+  await a.until(() => a.over && b.over, 5_000);
   const ends = [a, b].map((x) => x.d) as [Match, Match], r = ends[0].res, eaten = [a, b].sort((x, y) => x.you - y.you).map((x) => counted(x.d));
   say("both have the same result", r && JSON.stringify(r) === JSON.stringify(ends[1].res), r);
   say("every burger was counted once", JSON.stringify(eaten) === JSON.stringify(r?.serves), eaten);
+  if (isWhole) say("what lies on both boards at the final bell counts", ends.every((d) => !d.refusals.some((x) => x.n === d.served.at(-1)!.n)) && r?.why === "time", ends.map((d) => d.served.at(-1)));
   say("no prank was shown twice", ends.every((d) => [...d.shown.values()].every((x) => x.length === 1)), `${ends.map((d) => d.shown.size).join(" and ")} seen, landed ${r?.landed}`);
   say("the room answers what a phone does", a.acks.length > 5, `half of it within ${part([...a.acks, ...b.acks], 0.5)}, the slowest ${part([...a.acks, ...b.acks], 1)}`);
+  a.ready(); b.ready();
+  const isOn = await a.until(() => a.matches.length === 2 && b.matches.length === 2 && a.isPlaying && b.isPlaying, 8_000), wins = [...a.room!.wins];
+  await sleep(12_000 - a.at());
+  b.act({ t: "quit" });
+  await a.until(() => a.over && b.over, 5_000);
+  const q = a.d.res;
+  say("in a second match one gives up, and both stay in the room", isOn && q?.why === "left" && q.gone === b.you && q.w === a.you && a.friend?.on && b.friend?.on && a.room!.wins[a.you] === wins[a.you]! + 1, [q, a.room!.wins]);
 }
 console.log(bad ? `\n${bad} things are wrong at ${base}` : `\nEverything is fine at ${base}`);
 process.exit(bad ? 1 : 0);

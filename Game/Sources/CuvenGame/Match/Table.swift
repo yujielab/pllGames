@@ -129,6 +129,8 @@ public final class Table {
     public var ducks: (me: Int, rival: Int) = (0, 0)
     /// The burger head: whoever has lost the last match wears it through this one. Letters as in an order, from the bottom up, `^` = the lid.
     public var pile: (on: Side, of: String)?
+    /// The lid has landed on the gull this time: she wears the burger, and nobody else does.
+    public var gullWears: String?
     /// The order after the current one, and the number of the current one, counted from 1.
     public var next: Order?, number = 1
     /// The golden order while nobody has won it. `isMine` = it lies on my board right now, otherwise it is my next one.

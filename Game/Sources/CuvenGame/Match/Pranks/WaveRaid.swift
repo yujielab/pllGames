@@ -10,7 +10,7 @@ final class WaveRaid: Caper {
     /// Lies over the kitchen: the shadow of the water, and a pool of sun around the ring.
     let shade = SKNode()
     private let dark = Sprite.waveShade.node(z: 0), sun = Sprite.deckPool.node(z: 1)
-    private var air: Beat, tail: Beat?, ending = Ending.suffered, held = 0.0, isHolding = false, isHumming = false, grip = Spring(0, frequency: 5, damping: 0.45)
+    private var air: Beat, tail: Beat?, ending = Ending.suffered, isHolding = false, isHumming = false, grip = Spring(0, frequency: 5, damping: 0.45)
     /// When a finger has come down, by the clock of the wave, and how much of the time from there to the breaking of the water it has held on (0...1).
     private var since: Double?, squeeze = 0.0
     /// Seconds since the grip has been firm, and since a finger has let go too early.
@@ -74,9 +74,8 @@ final class WaveRaid: Caper {
     }
     /// The ring asks for a finger and closes while it stays down: tight and golden it is exactly when the water breaks, so nobody lets go before. The hands hold on harder and harder.
     private func clasp(_ dt: Double) {
-        let u = s.unit, t = air.now, progress = s.table.defence?.progress ?? 0
-        let had = isHolding
-        if tail == nil, dt > 0 { isHolding = progress > held || progress >= 1; held = progress; since = isHolding ? since ?? t : nil; squeeze = since.map { Ease.clamp((t - $0) / max(0.3, window - $0)) } ?? 0 }
+        let u = s.unit, t = air.now, had = isHolding
+        if tail == nil, dt > 0 { squeeze = s.table.defence?.grip ?? 0; isHolding = squeeze > 0; since = isHolding ? since ?? t : nil }
         let holds = tail.map { ending == .countered && $0.now < 1.15 } ?? isHolding, asks = t >= -0.5 && tail == nil, isFirm = holds && (squeeze >= 1 || tail != nil)
         if holds, grip.goal == 0, asks { s.play("hold", x: board.x, rate: 1.8) }
         if holds, asks { s.table.services.hold(.coming, strength: squeeze) } else if isHumming { s.table.services.release() }                                  // the rope hums in his hands, louder and louder

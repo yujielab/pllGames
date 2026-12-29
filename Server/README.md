@@ -53,7 +53,8 @@ Once:
 
 1. A Cloudflare account that holds the domain. `wrangler.jsonc` names the address (`routes`), `Flow.home` in the app has to be the same. Certificate and DNS entry are made by
    the first deployment. `workers.dev` stays off: it is blocked in mainland China.
-2. In the dashboard of the domain: Web Analytics "Disable" (it would put a script into the pages, and the privacy page says there is none).
+2. In the dashboard of the domain, so that the privacy page stays true: Web Analytics "Disable" (it puts a script into pages), and Network, "Network Error Logging" off
+   (browsers other than Safari report failed visits to Cloudflare). Both count for the whole domain. "Always Use HTTPS" on.
 3. Recommended: one rate limiting rule for the whole address (Security, WAF; one is free), for example 300 requests in 10 s per IP address. The limits in the Worker count
    per location and only roughly.
 4. Fill in `vars` in `wrangler.jsonc`. `npm run ready` says what is missing. The App Store needs all of them: `TEAM_ID`, `STORE_URL`, `SELLER`, `CONTACT`, `PRIVACY_DATE`. As
@@ -64,7 +65,7 @@ Every time:
 
     npm run deploy       # looks at the settings, checks types, runs all tests, then uploads
     npm run live         # pages, link file, two phones meet in a real room
-    npm run live match   # also 100 pings and a whole match with a tunnel and a broken line
+    npm run live match   # four minutes: also 100 pings, a whole match with a tunnel, a broken line and two last bites, and a second one that is given up
 
 A running match is not disturbed: a room takes the new code when it sleeps, after 30 minutes at the latest. If the messages change, raise `version` in `rules.json`: an older
 app is then asked to update, and `BOOKS` in `src/rules.ts` can keep the old numbers for as long as both have to work. Not between sending the app to Apple and their answer.

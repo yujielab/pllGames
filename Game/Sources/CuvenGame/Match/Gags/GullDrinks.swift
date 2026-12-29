@@ -9,7 +9,8 @@ final class GullDrinks: Gag {
     private static let up = 0.26, sucks = 0.36, full = 0.76
 
     init(_ sc: Scenery) {
-        s = sc; let out: CGFloat = sc.table.layout.isMirrored ? -1 : 1; isRight = out < 0; size = sc.unit * CGFloat(Scenery.far) * 1.7; place = sc.shift(sc.shop, 30 * out, -84)
+        // beside the head of the wave, which for left-handers comes up on the other side: there his chimney has drifted out to sea
+        s = sc; isRight = sc.table.layout.isMirrored; let out: CGFloat = isRight ? -1 : 1; size = sc.unit * CGFloat(Scenery.far) * 1.7; place = sc.shift(sc.shop, isRight ? -450 : 30, -84)
         behind.addChild(guest); words = sc.balloon(Say.Curtain.refill, from: CGPoint(x: place.x - 108 * size * out, y: place.y + 250 * size), side: -out)
     }
     func still() { guest.show(Sprite.gullStraw[1]); guest.position = place; guest.squash(size, 0, flipped: isRight) }

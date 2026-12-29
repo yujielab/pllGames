@@ -29,10 +29,10 @@ final class RematchSign {
     private let back = SKNode(), board = Slices.sign(.signCream, width: 420), glass = Sprite.iconWait[0].node(z: 2), services: any Services
     private var word: Lettering?, side = Side.ask, size = CGSize(width: 176, height: 58), clock = 0.0
 
-    /// `boast` = what I say instead of "Rematch"; VoiceOver adds what the board is for.
-    init(_ screen: Screen, boast b: Phrase?, ask: @escaping @MainActor (Bool) -> Void) {
+    /// `boast` = what I say instead of "Rematch"; if it is a question to the friend VoiceOver adds what the board is for.
+    init(_ screen: Screen, boast b: Phrase?, isQuestion: Bool = true, ask: @escaping @MainActor (Bool) -> Void) {
         services = screen.services; back.addChild(board); back.addChild(glass); let usual = screen.services.say(Say.Result.again), words = b.map(screen.services.say)
-        boast = words.map { BoastSign($0, label: "\($0) \(usual)") { ask(true) } }; plain = words == nil ? SignButton(usual, .coral, icon: .iconAgain) { ask(true) } : nil
+        boast = words.map { BoastSign($0, label: isQuestion ? "\($0) \(usual)" : $0) { ask(true) } }; plain = words == nil ? SignButton(usual, .coral, icon: .iconAgain) { ask(true) } : nil
         waiting = Button(back, area: .zero, label: "") { ask(false) }; waiting.isHidden = true; waiting.sound = "ui_back"
         screen.add(again, to: node); screen.add(waiting, to: node)
     }

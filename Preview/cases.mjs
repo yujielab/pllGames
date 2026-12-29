@@ -7,7 +7,9 @@ import { browser } from './drive.mjs'
 import { world, known, codeOf, view } from './phones.mjs'
 
 const inRoom = (s) => s.screen === 'RoomScreen' && !s.sheets.length, isPlaying = (s) => s.screen === 'MatchScreen' && !s.sheets.length && s.match?.clock > 0.3, isOver = (s) => s.screen === 'ResultScreen'
-const can = (label) => (s) => s.buttons.some((b) => b.on && label.test(b.label)), READY = /^(准备好了|Ready)$/, HOST = /约朋友|Play a friend/
+const can = (label) => (s) => s.buttons.some((b) => b.on && label.test(b.label)), READY = /^(准备好了|Ready)$/, isTwo = can(/^(准备好了|Ready|换厨师|Change chef)$/), HOST = /约朋友|Play a friend/
+/** Together again. Whoever comes back wants to play: his stamp falls by itself, so the next match may have begun already. */
+const isBack = (s) => inRoom(s) && isTwo(s) || isPlaying(s)
 const LINK = (code) => `https://burger.cuven.us/r/${code}`
 
 class Case {
@@ -15,6 +17,8 @@ class Case {
   /** A fact that has to be true; the next step is done in any case. */
   ok(is, what) { if (!is) this.wrong.push(what) }
   async said(p, words) { const l = await p.heard(); this.ok(l.some((x) => x.includes(words)), `${p.name} was not told "${words}", only "${l.join('", "')}"`) }
+  /** "Ready", unless his stamp falls by itself. */
+  async ready(p) { if (can(READY)(await p.state())) await p.press(READY) }
   /** Address of a room with other numbers: seconds a match takes, patience of the room. */
   tuned({ length = 60, times = {}, rules = {} } = {}) { return `https://test.example/tune/${encodeURIComponent(JSON.stringify({ rules: { match: { length: length * 1000, highTide: Math.max(0, length - 10) * 1000 }, ...rules }, times }))}` }
   /** A opens a room with a tap. */
@@ -25,8 +29,8 @@ class Case {
   /** A in his room and B, who has tapped the link; with `start` both already cook. */
   async pair(o = {}) {
     const { A, code } = await this.host(o), B = await this.w.on({ name: 'B', device: 'iphone', lang: 'en', profile: known(1), server: this.tuned(o), link: LINK(code), ...o.b })
-    await B.until('the room', (s) => inRoom(s) && can(/Ready|Not yet/)(s), 12)
-    if (o.start ?? true) { await A.press(READY); await A.until('the match', isPlaying); await B.until('the match', isPlaying) }
+    await B.until('the room', (s) => s.screen === 'RoomScreen' && (isTwo(s) || s.sheets.length > 0), 12)        // a newcomer is offered the lesson at once
+    if (o.start ?? true) { await this.ready(A); await A.until('the match', isPlaying); await B.until('the match', isPlaying) }
     return { A, B, code }
   }
   async inTime(A, B) { const d = (await A.sinceBell()) - (await B.sinceBell()); this.ok(Math.abs(d) < 0.25, `the match clocks are ${d.toFixed(2)} s apart`) }
@@ -40,13 +44,13 @@ class Case {
 const cases = {
   /** The plain way: four taps for the host, one for his friend; a match of 25 seconds, a second one, another cook, a third one. */
   async friends(t) {
-    const { A, B } = await t.pair({ length: 25, start: false }); await A.press(READY)
+    const { A, B } = await t.pair({ length: 25, start: false }); await t.ready(A)
     for (let i = 1; i <= 2; i++) {
       await A.until(`match ${i}`, isPlaying); await B.until(`match ${i}`, isPlaying); await A.shoot('match'); await A.command('bot 0.8 1'); await B.command('bot 0.5 2')
       await A.until('the result', isOver, 45); await B.until('the result', isOver, 5); await t.run(4); await A.shoot('result'); await B.shoot('result')
       if (i === 1) { await A.press(/再来/); await t.run(1.5); await A.shoot('asks'); await B.shoot('is_asked'); await t.said(B, 'rematch'); await B.press(/Rematch/) }
     }
-    await A.press(/换厨师/); await A.until('the room', inRoom, 6); await t.run(0.6); await A.press(/厨师/); await t.run(0.5); await A.press(READY); await t.run(1); await A.shoot('ready'); await B.shoot('told'); await B.press(/Rematch|^Ready$/); await B.until('the third match', isPlaying); await A.until('the third match', isPlaying); await t.same(A, B)
+    await A.press(/换厨师/); await A.until('the room', inRoom, 6); await t.run(0.6); await A.press(/下一个厨师/); await t.run(0.5); await t.ready(A); await t.run(1); await A.shoot('ready'); await B.shoot('told'); await B.press(/Rematch|^Ready$/); await B.until('the third match', isPlaying); await A.until('the third match', isPlaying); await t.same(A, B)
   },
   /** A pokes his friend across the water: B sees and hears the face at once and pays him back. Nobody is told about it in words. */
   async tease(t) {
@@ -57,8 +61,8 @@ const cases = {
     for (let i = 0; i < 12; i++) { await poke(A); await t.run(0.1) } t.ok((await B.played()).filter((s) => /^voice_cuven/.test(s)).length <= 3, 'whoever drums on his friend makes a machine gun of faces'); await t.run(1.6); await t.same(A, B)
   },
   /** Both throw: B hits the prank of A in the air. Both fall into the sea, nobody loses anything, and both phones tell the same story. */
-  async crash(t) {
-    const { A, B } = await t.pair({ length: 60, rules: { pranks: { start: 100 } } }), send = async (p, i) => { const [x, y, w, h] = (await p.state()).match.boxes.tokens[i], f = await p.down(x + w / 2, y + h / 2); await t.run(0.06); await p.up(f, x + w / 2, y + h / 2) }
+  async collide(t) {
+    const { A, B } = await t.pair({ length: 60, rules: { pranks: { start: [100, 100] } } }), send = async (p, i) => { const [x, y, w, h] = (await p.state()).match.boxes.tokens[i], f = await p.down(x + w / 2, y + h / 2); await t.run(0.06); await p.up(f, x + w / 2, y + h / 2) }
     await t.run(1.5); await A.played(); await B.played(); await send(A, 0); await t.run(0.7); await B.shoot('sees_it_coming'); await send(B, 0); await t.run(0.4); await A.shoot('crash'); await B.shoot('crash'); await t.run(0.5); await A.shoot('sea'); await B.shoot('sea')
     for (const p of [A, B]) { t.ok((await p.played()).includes('air_crash'), `${p.name} hears no crash`); const m = (await p.state()).match; t.ok(!m.defence, `${p.name} still has to defend himself against ${JSON.stringify(m.defence)}`) }
     await t.run(2.5); const a = await A.state(), b = await B.state(); t.ok(a.match.floats[0].fill < 0.5 && b.match.floats[0].fill < 0.5, 'a float is still full'); await t.same(A, B)
@@ -83,14 +87,14 @@ const cases = {
   /** B drives through a tunnel for eight seconds and goes on cooking, then for half a minute: the match does not count, the room stays. */
   async tunnel(t) {
     const { A, B } = await t.pair({ length: 90 }); await A.command('bot 0.7 1'); await B.command('bot 0.6 2'); await t.run(4)
-    await A.heard(); await B.heard(); await B.tunnel(true); for (let i = 0; i < 4; i++) { await t.run(2); await A.shoot('away'); await B.shoot('offline') } await t.said(A, '朋友掉线了'); await t.said(B, 'No signal')
+    await A.heard(); await B.heard(); await B.tunnel(true); for (let i = 0; i < 4; i++) { await t.run(2); await A.shoot('away'); await B.shoot('offline') } await t.said(A, '朋友掉线了'); await t.said(B, 'Offline')
     await B.tunnel(false); await t.run(3); await A.shoot('back'); await B.shoot('back'); await t.said(A, '回来了'); await t.said(B, 'Back again'); await t.run(1.5); await t.same(A, B)
     await B.tunnel(true); await A.until('the end of patience', (s) => s.sheets.includes('QuestionSheet'), 40); await B.until('the end of patience', (s) => s.sheets.includes('QuestionSheet'), 8); await t.run(0.6); await A.shoot('void'); await B.shoot('void')
-    await A.press(/回房间/); await B.press(/room/); await t.run(1.5); await A.shoot('room'); await B.shoot('room'); await B.tunnel(false); await A.until('B in the room again', (s) => inRoom(s) && can(READY)(s), 12); await B.until('A in the room', (s) => inRoom(s) && can(READY)(s), 12)
+    await A.press(/回房间/); await B.press(/room/); await t.run(1.5); await A.shoot('room'); await B.shoot('room'); await B.tunnel(false); await A.until('B in the room again', isBack, 12); await B.until('A in the room', isBack, 12)
   },
   /** A line with half a second each way: slower answers, the same match. */
   async slow(t) {
-    const { A, B } = await t.pair({ length: 40, start: false }); await B.lag(500); await A.press(READY); await A.until('the match', isPlaying); await B.until('the match', isPlaying); await A.command('bot 0.7 1'); await B.command('bot 0.8 2')
+    const { A, B } = await t.pair({ length: 40, start: false }); await B.lag(500); await t.ready(A); await A.until('the match', isPlaying); await B.until('the match', isPlaying); await A.command('bot 0.7 1'); await B.command('bot 0.8 2')
     await t.run(12); await B.shoot('slow'); await A.shoot('slow'); await t.inTime(A, B)
     await A.until('the result', isOver, 45); await B.until('the result', isOver, 8)
   },
@@ -108,27 +112,33 @@ const cases = {
   /** The host looks for his friend in another app and the system closes the game: he comes back to his own place, and only there. */
   async lobby(t) {
     const { A, B, code } = await t.pair({ start: false }); const saved = await A.kill(); await t.run(3); await B.shoot('away'); const C = await t.w.on({ name: 'A2', device: 'duo', lang: 'zh', ...saved })
-    await C.until('his room', (s) => inRoom(s) && codeOf(s) === code, 6); await t.run(2); await C.shoot('back'); await B.shoot('back'); await C.press(READY); await B.until('the match', isPlaying); await C.until('the match', isPlaying)
+    await C.until('his room', (s) => inRoom(s) && codeOf(s) === code, 6); await t.run(2); await C.shoot('back'); await B.shoot('back'); await t.ready(C); await B.until('the match', isPlaying); await C.until('the match', isPlaying)
   },
-  /** B gives up, after two questions. The winner hears why, and "Last room" brings both together again. */
+  /** B gives up, after two questions. Both see the same end and stay together: one tap each, and they play again. */
   async quit(t) {
-    const { A, B, code } = await t.pair(); await t.run(1); await B.command('back'); await t.run(0.8); await B.shoot('menu'); await B.press(/^Give up$/); await t.run(0.5); await B.shoot('sure'); t.ok((await B.state()).screen === 'MatchScreen', 'one tap was enough to give up'); await B.press(/^Give up$/)
-    await B.until('the title', (s) => s.screen === 'TitleScreen', 5); await A.until('the result', isOver, 8); await t.run(4); await A.shoot('result'); await t.said(A, '认输'); await B.press(/Last room/); await B.until('the same room', (s) => inRoom(s) && codeOf(s) === code, 6); await t.run(1); await A.shoot('again'); await B.shoot('again')
+    const { A, B } = await t.pair(); await t.run(1); await B.command('back'); await t.run(0.8); await B.shoot('menu'); await B.press(/^Give up$/); await t.run(0.5); await B.shoot('sure'); t.ok((await B.state()).screen === 'MatchScreen', 'one tap was enough to give up'); await B.press(/^Give up$/)
+    await t.run(1.2); await A.shoot('washed'); await B.shoot('washed'); await A.until('the result', isOver, 8); await B.until('the result', isOver, 2); await t.run(4); await A.shoot('result'); await B.shoot('result'); await t.said(A, '白旗'); await A.press(/再来/); await B.press(/Rematch/)
+    await A.until('the second match', isPlaying); await B.until('the second match', isPlaying); await t.same(A, B)
+  },
+  /** Before the opening bell giving up is only a change of mind: nobody wins, both stand in the room. */
+  async early(t) {
+    const { A, B } = await t.pair({ start: false }); await t.ready(A); await B.until('the countdown', (s) => s.screen === 'MatchScreen' && s.match?.clock < -1 && s.match.clock > -3.4); await B.command('back'); await t.run(0.7); await B.press(/^Give up$/); await t.run(0.4); await B.press(/^Give up$/)
+    await B.until('the room', inRoom, 6); await A.until('the reason', (s) => s.sheets.includes('QuestionSheet'), 6); await t.run(0.8); await A.shoot('told'); await t.said(A, '先撤了'); await A.press(/回房间/); await A.until('the room', inRoom, 4); await t.run(1.2); await A.shoot('room'); await B.shoot('room'); await A.until('the friend', isTwo, 4)
   },
   /** The friend comes while A plays the computer: the practice ends by itself and both stand in the room. */
   async warm(t) {
     const { A, code } = await t.host(); await A.press(/电脑/); await A.until('the practice', isPlaying); await t.run(2)
-    const B = await t.w.on({ name: 'B', device: 'iphone', lang: 'en', profile: known(1), server: t.tuned(), link: `cuvenhamburger://r/${code}` }); await A.until('his room', inRoom, 8); await A.shoot('room'); await t.said(A, '朋友来了'); await A.press(READY); await A.until('the match', isPlaying); await B.until('the match', isPlaying); await t.same(A, B)
+    const B = await t.w.on({ name: 'B', device: 'iphone', lang: 'en', profile: known(1), server: t.tuned(), link: `cuvenhamburger://r/${code}` }); await A.until('his room', inRoom, 8); await A.shoot('room'); await t.said(A, '朋友来了'); await t.ready(A); await A.until('the match', isPlaying); await B.until('the match', isPlaying); await t.same(A, B)
   },
   /** Practice stands still behind its menu, and out of it one comes back to where one was: to the room, or to the title. */
   async practice(t) {
     const { A, code } = await t.host(); await A.press(/电脑/); await A.until('the practice', isPlaying); await A.command('back'); await t.run(0.6); const a = (await A.state()).match.clock; await t.run(1); await A.shoot('menu'); t.ok(Math.abs((await A.state()).match.clock - a) < 0.05, 'practice goes on behind its menu')
-    await A.press(/不练了/); await A.until('the room', (s) => inRoom(s) && codeOf(s) === code, 5); await A.command('back'); await A.until('the title', (s) => s.screen === 'TitleScreen', 5); await t.run(1); await A.press(/^练习$/); await A.press(/新手/); await A.until('the practice', isPlaying); await A.command('back'); await A.press(/不练了/); await A.until('the title', (s) => s.screen === 'TitleScreen', 5)
+    await A.press(/不练了/); await A.until('the room', (s) => inRoom(s) && codeOf(s) === code, 5); await A.command('back'); await A.until('the title', (s) => s.screen === 'TitleScreen', 5); await t.run(1); await A.press(/^练习/); await A.press(/新手/); await A.until('the practice', isPlaying); await A.command('back'); await A.press(/不练了/); await A.until('the title', (s) => s.screen === 'TitleScreen', 5)
   },
   /** B has never played: he is offered the lesson, A sees what he waits for, and afterwards both begin. */
   async newcomer(t) {
     const { A, B } = await t.pair({ start: false, b: { profile: { hasSaidHello: true } } }); await B.until('the offer of a lesson', can(/Teach me/), 8); await B.shoot('offer'); await B.press(/Teach me/); await B.until('the lesson', (s) => s.screen === 'MatchScreen', 6); await t.run(2.5); await B.shoot('lesson'); await A.shoot('sees')
-    await B.press(/Skip/); await B.until('the room', inRoom, 8); await A.press(READY); await A.until('the match', isPlaying); await B.until('the match', isPlaying)
+    await B.press(/Skip/); await B.until('the room', inRoom, 8); await t.ready(A); await A.until('the match', isPlaying); await B.until('the match', isPlaying)
   },
   /** Mistyped digits stay on the keypad, the right ones lead in, and a third phone is told that two are inside already. */
   async codes(t) {
@@ -140,7 +150,7 @@ const cases = {
   async linked(t) {
     const { A, B } = await t.pair(), C = await t.w.on({ name: 'C', device: 'duoc', lang: 'zh', profile: known(2), server: t.tuned() }); await t.run(1.2); await C.press(HOST); const other = codeOf(await C.until('the six digits', codeOf, 10))
     await A.command(`link ${LINK(other)}`); await t.run(0.8); await A.shoot('question'); await A.press(/接着打/); await A.until('his match', isPlaying, 4); await A.command(`link ${LINK(other)}`); await A.press(/去朋友那儿/)
-    await A.until('the other room', (s) => inRoom(s) && codeOf(s) === other, 6); await C.until('company', (s) => inRoom(s) && can(READY)(s), 5); await t.run(1); await A.shoot('other'); await C.shoot('other'); await B.until('his victory', isOver, 8)
+    await A.until('the other room', (s) => inRoom(s) && codeOf(s) === other, 6); await C.until('company', (s) => inRoom(s) && isTwo(s), 5); await t.run(1); await A.shoot('other'); await C.shoot('other'); await B.until('his victory', isOver, 8)
   },
   /** The host taps his own link in the chat: he is in this room already. */
   async own(t) {
@@ -157,18 +167,18 @@ const cases = {
   /** The server forgets the match (it is started anew): nobody is blamed, both go back to their room. */
   async crash(t) {
     const { A, B, code } = await t.pair(); await t.run(3); await t.w.server.fetch(`https://test.example/test/${code}/crash`); await A.until('an explanation', (s) => s.sheets.includes('QuestionSheet') || isPlaying(s) && s.match.clock > 9, 15); await t.run(1); await A.shoot('told'); await B.shoot('told')
-    if ((await A.state()).sheets.length) { await A.press(/回房间/); await B.press(/room/); await A.until('the room', (s) => inRoom(s) && can(READY)(s), 8); await B.until('the room', (s) => inRoom(s) && can(READY)(s), 8) } else { await t.run(1); await t.same(A, B) }
+    if ((await A.state()).sheets.length) { await A.press(/回房间/); await B.press(/room/); await A.until('the room', isBack, 8); await B.until('the room', isBack, 8) } else { await t.run(1); await t.same(A, B) }
   },
   /** No connection at all: a reason, a way to try again that works, and practice works without any network. */
   async dead(t) {
-    const A = await t.w.on({ name: 'A', device: 'se', lang: 'en', profile: known(0), server: t.tuned() }); await A.tunnel(true); await t.run(1.2); await A.press(HOST); await t.run(1); await A.shoot('waits'); await A.until('a way to try again', can(/Try again/), 12); await A.shoot('reason'); await t.said(A, 'connection')
+    const A = await t.w.on({ name: 'A', device: 'se', lang: 'en', profile: known(0), server: t.tuned() }); await A.tunnel(true); await t.run(1.2); await A.press(HOST); await t.run(1); await A.shoot('waits'); await A.until('a way to try again', can(/Try again/), 12); await A.shoot('reason'); await t.said(A, 'Wi-Fi')
     await A.tunnel(false); await A.press(/Try again/); await A.until('the six digits', codeOf, 8); await t.run(0.5); await A.shoot('open')
   },
   /** Both have been away for a minute, one after the other: nobody waits for anybody, the match does not count, the room is still there. */
   async gone(t) {
     const { A, B } = await t.pair({ length: 90 }); await t.run(4); await A.sleep(); await t.run(1); await B.sleep(); await t.run(60); await A.wake(); await t.run(2.5); await A.shoot('woken'); await B.wake(); await t.run(3); await B.shoot('woken')
     for (const [p, w] of [[A, /回房间/], [B, /room/]]) if ((await p.state()).sheets.length) await p.press(w)
-    await A.until('B in the room', (s) => inRoom(s) && can(READY)(s), 12); await B.until('A in the room', (s) => inRoom(s) && can(READY)(s), 12); await A.press(READY); await B.press(READY); await A.until('the next match', isPlaying); await B.until('the next match', isPlaying)
+    await A.until('B in the room', isBack, 12); await B.until('A in the room', isBack, 12); await t.ready(A); await t.ready(B); await A.until('the next match', isPlaying); await B.until('the next match', isPlaying)
   },
   /** The computer centre answers with errors: a reason, practice as a way out, and when it works again the same button works. */
   async broken(t) {
@@ -184,12 +194,12 @@ const cases = {
   /** Too many tries: B is told how long to wait, waits and gets in without another tap. */
   async many(t) {
     const { A, code } = await t.host(); t.w.server.isStrict = true; const B = await t.w.on({ name: 'B', device: 'iphone', lang: 'en', profile: known(1), server: t.tuned(), link: LINK(code) }); await B.until('a reason', (s) => s.screen === 'RoomScreen' && can(/computer|Practise/)(s), 8); await t.run(3); await B.shoot('wait')
-    t.w.server.isStrict = false; await B.until('the room', (s) => inRoom(s) && can(/Ready|Not yet/)(s), 75); await t.run(1); await B.shoot('in'); await A.until('B', can(READY), 4)
+    t.w.server.isStrict = false; await B.until('the room', (s) => inRoom(s) && isTwo(s), 75); await t.run(1); await B.shoot('in'); await A.until('B', isTwo, 4)
   },
   /** The host has never played and takes the lesson while he waits; his friend comes in the middle of it. The lesson gets shorter, and both start. */
   async pupil(t) {
     const { A, code } = await t.host({ a: { profile: { hasSaidHello: true } } }); await t.run(1); await A.shoot('offer'); await A.press(/教我|电脑|学/); await A.until('the lesson', (s) => s.screen === 'MatchScreen', 6); await t.run(4)
-    const B = await t.w.on({ name: 'B', device: 'iphone', lang: 'en', profile: known(1), server: t.tuned(), link: LINK(code) }); await B.until('the room', inRoom, 8); await t.run(2); await B.shoot('waits'); await A.shoot('told'); await t.said(A, '朋友'); await A.press(/跳过/); await A.until('the room', inRoom, 8); await A.press(READY); await A.until('the match', isPlaying); await B.until('the match', isPlaying)
+    const B = await t.w.on({ name: 'B', device: 'iphone', lang: 'en', profile: known(1), server: t.tuned(), link: LINK(code) }); await B.until('the room', inRoom, 8); await t.run(2); await B.shoot('waits'); await A.shoot('told'); await t.said(A, '朋友'); await A.press(/跳过/); await A.until('the room', inRoom, 8); await t.ready(A); await A.until('the match', isPlaying); await B.until('the match', isPlaying)
   },
   /** A link comes in the middle of the first lesson: the friend is more important, nobody is asked. */
   async called(t) {
@@ -204,7 +214,7 @@ const cases = {
   /** The same place in the room is taken by a second app of the same player: the first one says so and can take it back. */
   async devices(t) {
     const { A, B, code } = await t.pair({ start: false }); await t.run(0.5); await A.heard(); const D = await t.w.on({ name: 'A2', device: 'ipad', lang: 'zh', profile: known(0), room: A.shelf.room, server: t.tuned() }); await D.until('his place', (s) => inRoom(s) && codeOf(s) === code, 8)
-    await A.until('an explanation', can(/在这台上玩/), 6); await t.run(1); await A.shoot('told'); await D.shoot('tablet'); await t.said(A, '另一台'); await A.press(/在这台上玩/); await A.until('his place again', (s) => inRoom(s) && can(READY)(s), 8); await t.run(1); await D.shoot('told'); await A.press(READY); await A.until('the match', isPlaying); await B.until('the match', isPlaying)
+    await A.until('an explanation', can(/在这台上玩/), 6); await t.run(1); await A.shoot('told'); await D.shoot('tablet'); await t.said(A, '另一台'); await A.press(/在这台上玩/); await A.until('his place again', isBack, 8); await t.run(1); await D.shoot('told'); await t.ready(A); await A.until('the match', isPlaying); await B.until('the match', isPlaying)
   },
 }
 

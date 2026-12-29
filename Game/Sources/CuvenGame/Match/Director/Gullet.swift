@@ -30,11 +30,11 @@ final class Gullet {
         peep(t - a, until: b - a, rumble)
         let f = Ease.ramp(t, b, b + 0.55); ring.isHidden = isCalm || t < b || f >= 1; ring.setScale(unit * (0.35 + 5.6 * f * f)); ring.alpha = 1 - Ease.ramp(f, 0.55, 1); ring.zRotation = 0.5 * f
     }
-    /// Two eyes in the dark: they pop open, look to both sides, blink, and get very big when it begins to rumble.
+    /// Two eyes in the dark: they pop open, look to both sides, blink, and get very big when it begins to rumble. Above them there is room for the word of the end.
     private func peep(_ t: Double, until end: Double, _ rumble: Double) {
         eyes.isHidden = t < 0.2 || t >= end; guard !eyes.isHidden else { return }
         let isShut = t < 0.27 || (t > 0.62 && t < 0.72) || (t > 0.78 && t < 0.86), look = t > 0.86 ? -1.0 : 1, pop = Ease.back(Ease.ramp(t, 0.2, 0.36), 1.8), k = unit * 1.35 * pop * (1 + 0.28 * rumble)
         eyes.show(Sprite.gulletEyes[isShut ? 1 : 0]); eyes.xScale = CGFloat(look) * k; eyes.yScale = k * (1 + 0.12 * rumble)
-        eyes.position = CGPoint(x: size.width / 2 + unit * (14 * look + 5 * rumble * sin(time * 80)), y: size.height * 0.5 + unit * (10 + 30 * rumble))
+        eyes.position = CGPoint(x: size.width / 2 + unit * (14 * look + 5 * rumble * sin(time * 80)), y: size.height * 0.36 + unit * (10 + 30 * rumble))
     }
 }

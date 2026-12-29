@@ -10,7 +10,7 @@ final class FishMore: Gag {
     private static let lands = 0.32, lifts = 0.46, pats = 0.86
 
     init(_ sc: Scenery, _ sd: Side) {
-        s = sc; side = sd; let out: CGFloat = sc.table.layout.isMirrored ? -1 : 1; turn = -out; jumps = Self.pats + sc.hold(Say.Joke.more); length = jumps + 0.4
+        s = sc; side = sd; let out = sc.out; turn = -out; jumps = Self.pats + sc.hold(Say.Joke.more); length = jumps + 0.4
         if sd == .me {
             // he has left on the right: so he comes up on the left, beside the floats
             let p = Perch(sc); size = sc.unit * 0.8; board = CGPoint(x: p.at.x + (164 * size - 132 * p.size) * out, y: sc.edge + 6 * sc.unit); sea = CGPoint(x: board.x + 60 * sc.unit * out, y: sc.edge + 10 * sc.unit)

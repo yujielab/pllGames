@@ -9,7 +9,7 @@ extension ResultScreen {
 
     /// Both come in with what they have worn through the match.
     func dress() {
-        worn = Self.lastWorn ?? state.pile.map { $0.of.last == "^" ? RoomState.Pile(isMine: $0.isMine, of: String($0.of.dropLast())) : $0 }
+        worn = (story.isPractice && preview == nil ? nil : Self.lastWorn) ?? (isGullCrowned ? nil : state.pile).map { $0.of.last == "^" ? RoomState.Pile(isMine: $0.isMine, of: String($0.of.dropLast())) : $0 }
         for mine in [true, false] { let h = head(isMine: mine); h?.isCalm = calm; h?.wear(worn?.isMine == mine ? worn?.of ?? "" : "") }
     }
     private func head(isMine: Bool) -> BurgerHead? {
@@ -21,13 +21,13 @@ extension ResultScreen {
 
     /// Compares the heads with what the room says, one thing after the other.
     func stepPile(_ dt: Double) {
-        busy -= dt; Self.lastWorn = state.pile
+        let now = isGullCrowned ? nil : state.pile; busy -= dt; if !story.isPractice || preview != nil { Self.lastWorn = now }
         guard let soaked, let dancer else { return }
         dancer.isOffering = choice.isOpen
         guard isCrowning, busy <= 0, !state.isStarting, state.friend != nil else { return }
-        let now = state.pile
         if let w = worn, w.of.last == "^", w != now { return eat(w) }
         if let w = worn, w.isMine != isLoserMe { return pass(w, from: dancer, to: soaked) }
+        if isGullCrowned, !hasCrownedGull { if gull.isAtRest { crownGull(worn, on: soaked) }; return }
         if let now, now.isMine == isLoserMe, now != worn, now.of.count >= worn?.of.count ?? 0 { if clock >= 0.95 || choice.isOpen { put(now) }; return }
         if let o = state.offer, o.isOpen, o.isMine != isLoserMe { if !choice.isOpen { offer(o, from: dancer) } } else if choice.isOpen { choice.clear() }
         // in pictures nobody is there to choose
@@ -72,6 +72,23 @@ extension ResultScreen {
     }
     private static let burgerHead = Phrase("汉堡头！", "Burger head!")
 
+    /// The lid never falls twice in a row on one head: this time it lands on the gull, and the loser is rid of everything he had on.
+    private var isGullCrowned: Bool { state.isLidOnGull }
+    private func crownGull(_ w: RoomState.Pile?, on soaked: Soaked) {
+        hasCrownedGull = true; worn = nil; busy = 1.4
+        if let w, let from = head(isMine: w.isMine) {
+            let n = BurgerHead(), end = convert(CGPoint(x: 300, y: -90), from: soaked.node); n.wear(w.of); n.setScale(from.xScale * soaked.size * plan.unit); from.wear(""); soaked.poke(); services.play("pop", volume: 0.7, rate: 0.8, pan: Self.loser)
+            fx.fly(n, from: convert(soaked.crown, from: soaked.node), to: end, height: 60 * plan.unit, duration: 0.6, turns: -1, shrink: 0.7) { [weak self] in self?.fx.burst(.splash, at: end, power: 0.8); self?.services.play("drop_wet", volume: 0.9, rate: 0.9, pan: Self.loser) }
+        }
+        gull.crowned = { [weak self] in
+            guard let self else { return }
+            gull.crowned = {}; services.play("hat_on", volume: 0.9, rate: 1, pan: 0); services.play("gull_call_0", volume: 0.8, rate: 1.1, pan: 0); services.feel(.thud); let words = services.say(Self.mine)
+            let b = speak(Self.mine, at: convert(CGPoint(x: -20, y: 140), from: gull.node), width: 110); run(.sequence([.wait(forDuration: 1.7), .call { [weak self] in self?.burst(b) }])); fx.burst(.bun, at: convert(CGPoint(x: -72, y: 230), from: gull.node), power: 0.8); services.announce(words)
+        }
+        gull.crown(calm: calm)
+    }
+    private static let mine = Phrase("归我了！", "Mine!")
+
     /// The winner has worn it through the match and has won all the same: it jumps over to the other one.
     private func pass(_ w: RoomState.Pile, from dancer: Dancer, to soaked: Soaked) {
         guard let from = head(isMine: w.isMine), let to = head(isMine: !w.isMine) else { return }
@@ -98,10 +115,12 @@ extension ResultScreen {
     // MARK: Lucky ducks
 
     private var luckless: RoomState.Cook? { isLoserMe ? state.me : state.friend }
+    /// They come as soon as the room has said how many there are, and leave with him.
     func buildDucks() {
-        guard let soaked, let n = luckless?.pond, n > 0 else { return }
+        if isFriendGone { ducks?.remove(); ducks = nil; sag.goal = 0; return }
+        guard ducks == nil, let soaked, let n = luckless?.pond, n > 0 else { return }
         let d = RaftDucks(n, on: self, board: rematch.node, label: services.say(Self.duckWords)) { [weak self] in self?.tapDucks() }
-        soaked.carry(d.nest, z: 15); ducks = d
+        soaked.carry(d.nest, z: 15); ducks = d; placeDucks()
         d.hit = { [weak self] i in
             guard let self else { return }
             // the board gives way under them and stays a little askew
@@ -109,6 +128,7 @@ extension ResultScreen {
             services.play("land_\(i)", volume: 0.7, rate: 1.15, pan: 0); services.feel(i == 1 ? .soft : .thud)
         }
     }
+    func placeDucks() { guard let p = plan else { return }; ducks?.layout(at: p.duck, width: p.duckWidth, unit: p.unit, board: p.againSize) }
     /// They are on the board as long as somebody has said yes and takes them along. On the other phone they only make a noise about it.
     func showDucks() {
         guard let l = luckless, let d = ducks else { return }

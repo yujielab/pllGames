@@ -39,6 +39,8 @@ public struct RoomState: Equatable, Sendable {
     public var door = Door.quiet
     /// Matches won this evening, mine first, and what the last loser wears or is about to get.
     public var wins = [0, 0], pile: Pile?, offer: Offer?
+    /// This time the lid has landed on the gull, and neither of us wears anything.
+    public var isLidOnGull = false
     public var isStarting: Bool { me.isReady && friend?.isReady == true }
 
     public init(line: Line = .opening, code: String? = nil, me: Cook, friend: Cook? = nil) { self.line = line; self.code = code; self.me = me; self.friend = friend }
@@ -63,11 +65,11 @@ public struct RoomState: Equatable, Sendable {
         let seat = client.me.rawValue
         if let mine = room.seats.indices.contains(seat) ? room.seats[seat] : nil { me.ducks = mine.aid; me.pond = mine.pond; if mine.ch >= 0 { me.chef = Chef(wire: mine.ch) } }      // the room may have given me another one, so that we are not twins
         if room.wins.count == 2 { wins = [room.wins[seat], room.wins[1 - seat]] }
-        pile = room.pile.map { Pile(isMine: $0.seat == seat, of: $0.of) }
+        isLidOnGull = room.pile?.seat == Wire.Pile.gull; pile = isLidOnGull ? nil : room.pile.map { Pile(isMine: $0.seat == seat, of: $0.of) }
         offer = room.offer.map { Offer(isMine: $0.by == seat, of: $0.of, isOpen: $0.by != seat || client.isMyChoice) }
     }
 
-    /// The states by name, for debug commands: opening, alone, both, ready, friend, start, away, offlinefriend, unknown, lesson, lesson2, lesson3, lost, alonelost, hisold, myold, evening, lid, ducks, and the reasons why a room is closed.
+    /// The states by name, for debug commands: opening, alone, both, ready, friend, start, away, offlinefriend, unknown, lesson, lesson2, lesson3, lost, alonelost, hisold, myold, evening, lid, gulllid, ducks, and the reasons why a room is closed.
     public static func sample(_ name: String, me: Chef = .cuven) -> RoomState {
         let rival: Chef = me == .keel ? .granny : .keel
         var s = RoomState(line: .fine, code: "482913", me: Cook(chef: me), friend: Cook(chef: rival))
@@ -88,6 +90,7 @@ public struct RoomState: Equatable, Sendable {
         case "evening": s.wins = [2, 1]; s.pile = Pile(isMine: false, of: "LE")
         case "ducks": s.wins = [1, 5]; s.me.ducks = 1; s.me.pond = 3; s.friend?.ducks = 1; s.pile = Pile(isMine: true, of: "O")
         case "lid": s.wins = [2, 4]; s.pile = Pile(isMine: true, of: "TC^")
+        case "gulllid": s.wins = [3, 2]; s.isLidOnGull = true
         case "lost": s.line = .lost
         case "alonelost": s.friend = nil; s.line = .lost
         case "update": s.friend = nil; s.line = .closed(.updateFriend)

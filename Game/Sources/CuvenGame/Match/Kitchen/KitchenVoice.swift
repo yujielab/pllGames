@@ -39,7 +39,7 @@ final class KitchenVoice {
     func begin(streak: Int) { ground = min(3, streak) - 1; rung = ground }
     /// The hook passes the middle while a finger holds it, for the `n`th time: dry wood, and a tick in the thumb. The eyes can stay with the griddle. Where nothing can tick in a thumb the ear has to do it alone.
     func tick(_ n: Int, isRight: Bool) {
-        if sinceNote > 0.06 { play("tock", [0.3, 0.24, 0.18, 0.14][min(3, n)] * (table.services.canVibrate ? 1 : 1.7), rate: isRight ? 1.06 : 1, vary: 0, at: .hook) }; feel(.beat)
+        if sinceNote > 0.06 { play("tock", [0.42, 0.34, 0.25, 0.2][min(3, n)] * (table.services.canVibrate ? 1 : 1.4), rate: isRight ? 1.06 : 1, vary: 0, at: .hook) }; feel(.beat)
     }
     /// What the hand feels of something it has done.
     func feel(mark m: Kitchen.Mark) { switch m { case .gold: feel(.gold); case .good: feel(.good); case .flaw: feel(.flaw); case .wrong: feel(.wrong) } }

@@ -95,7 +95,7 @@ public final class Hud: MatchPart {
         default: break
         }
     }
-    private static let goldSoon = Phrase("快来了，先煎两块肉", "Soon! Cook 2 patties"), mine = Phrase("归我了！", "It’s mine!"), his = Phrase("没抢到！", "Too late!"), huge = Phrase("推得更远", "A huge push")
+    private static let goldSoon = Phrase("快来了，先煎两块肉", "Soon! Fry 2 patties"), mine = Phrase("归我了！", "It’s mine!"), his = Phrase("没抢到！", "Too late!"), huge = Phrase("推得更远", "A huge push")
     /// The name stands in the sentence: friend or cook of the computer.
     private var faster: Phrase { let n = table.isPractice ? table.rival.name : Phrase("朋友", "Your friend"); return Phrase(n.zh + "抢先了", n.en + " was faster") }
     /// A painted word in the language of the player, and what a sentence says after its painted beginning.
@@ -181,9 +181,9 @@ public final class Hud: MatchPart {
         sign.clear(); card.clear(); bell.strike(isKnockOut: false, winner: nil, word: word(.wordTimeZh, .wordTimeEn), isWide: false); clock.toll(); play("whistle_end"); play("buoy", 0.9); after(0.06) { $0.clearRope() }
         for c in cooks { c.isWatching = true; c.feel(.calm, for: .infinity) }
     }
-    /// The verdict is in. The wave looks at the one and at the other, and whoever it looks at is frightened; then it falls, at 2.1 seconds or as much later as the line and the last swell need, and now the bar knows it too.
+    /// The verdict is in. The wave looks at the one and at the other, and whoever it looks at is frightened; then it falls, and now the bar knows it too.
     private func verdict(_ w: Side?) {
-        let falls = max(2.1 - (bell.time ?? 0), 1.65, (landing.max() ?? 0) - now + 0.6)
+        let falls = table.falls
         for (s, from, to) in [(w?.other ?? .me, 1.65, 1.08), (w ?? .rival, 1.08, 0.6)] as [(Side, Double, Double)] { after(falls - from) { $0.feel(s, .panic, .infinity) }; after(falls - to) { $0.feel(s, .calm, .infinity) } }
         after(falls) { hud in for s in [Side.me, .rival] { hud.cook(s).isWatching = false; if s != w { hud.feel(s, .wet, .infinity); hud.cook(s).hurt(1) } }; if let w { hud.held = w == .me ? 1 : -1 } }
         if let w { after(falls + 0.35) { $0.feel(w, .happy, .infinity); $0.cook(w).hop() } }

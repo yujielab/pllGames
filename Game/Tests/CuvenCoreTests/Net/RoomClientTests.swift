@@ -210,6 +210,16 @@ import Testing
         a.client.ready(true); b.client.ready(true); room.run(1); let m = a.events.count; #expect(!a.client.tease(0)); room.say(Wire.Down.tease(1).text, to: 0); room.run(0.5); #expect(a.events.count == m)
     }
     /// Two pranks meet in the air, and nobody has to answer them. Afterwards both phones still know exactly how long something can be thrown: for the one who has saved himself
+    /// What lies on the board at the final bell counts as rung at that very moment, although the first frame after it comes a little later. Both do it, one after the other.
+    @Test func lastBite() {
+        let (a, b) = match(), end = a.client.room?.g?.dur ?? 0
+        for p in [a, b] {
+            room.run(200) { (p.client.matchTime ?? 0) > Double(end) }
+            #expect((p.client.matchTime ?? 0) > Double(end) && p.client.room?.isPlaying == true); p.client.serve(order: 0, quality: 90); p.client.done()
+        }
+        room.run(2); let at = room.heard.compactMap { if case .serve(_, _, _, _, let at) = $0.up { at } else { nil } }
+        #expect(at == [end, end] && a.client.room?.g?.res?.serves == [1, 1] && a.client.room?.g?.res == b.client.room?.g?.res)
+    }
     /// the planned impact counts, for the other one nothing was planned.
     @Test func crash() {
         let (a, b) = match(); room.run(3); for i in 0 ..< 5 { a.client.serve(order: i, quality: 95); b.client.serve(order: i, quality: 95); room.run(1.3) }

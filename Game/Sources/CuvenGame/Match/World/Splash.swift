@@ -23,6 +23,8 @@ final class Splashes {
     let node = SKNode()
     private let list: [Splash]
     private var turn = 0
+    /// The colour of the hour.
+    var light = SKColor.white { didSet { for s in list { s.node.color = light; s.node.colorBlendFactor = 1 } } }
     init(drying: Double = 0.4) { list = (0 ..< 4).map { _ in Splash(drying: drying) }; for s in list { node.addChild(s.node) } }
     func play(at p: CGPoint, scale: CGFloat, after delay: Double = 0) { list[turn].play(at: p, scale: scale, after: delay); turn = (turn + 1) % list.count }
     func update(_ dt: Double) { for s in list { s.update(dt) } }

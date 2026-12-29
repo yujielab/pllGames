@@ -102,7 +102,7 @@ extension World {
         if winner != .rival { for (d, x, s) in [(0, 0.05, 1.1), (0.05, -0.7, 0.8), (0.1, 0.75, 0.8)] { shop.splash(x, scale: s, after: d) }; shop.hit(3) }
         if winner != .me { for (d, x, p) in [(0, -0.35, 1.4), (0.1, 0.2, 1.3), (0.24, 0.6, 1.1)] { edge.slap(at: frame.half.width * x, power: p, after: d) } }
         switch winner {
-        case .me: cook.feel(.hurts, for: 0.5); after(0.5) { cook.feel(.loses, for: .infinity) }; after(0.35) { [self] in laugh(1) }
+        case .me: cook.feel(.hurts, for: 0.34); after(0.34) { cook.feel(.loses, for: .infinity) }; after(0.35) { [self] in laugh(1) }
         case .rival: after(0.35) { [self] in cook.feel(.gloats, for: .infinity); speak(1) }
         case nil: cook.feel(.hangs, for: .infinity)
         }

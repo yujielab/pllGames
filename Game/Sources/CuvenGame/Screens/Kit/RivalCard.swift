@@ -10,10 +10,13 @@ final class RivalCard: Button {
     /// Height of the stars when the name has two lines, and whether it has.
     private var low = 0.0
     private(set) var isLong = false
+    /// He knows that he is next: he laughs out of his porthole again and again, until somebody takes him at his word.
+    private let isWaiting: Bool
+    private var untilLaugh = 0.6, isLaughing = false
 
     /// `number` = 0, 1, 2 from the left, as many stars as that and one more. `flag` = words on a paper flag that is stuck into the card as soon as it lies there.
-    init(_ number: Int, _ skill: PracticeNetwork.Skill, _ strength: String, _ look: Plate.Look, _ c: Chef, line: String, flag: String?, services: any Services, action: @escaping @MainActor () -> Void) {
-        self.skill = skill; chef = c; self.line = line; who = services.say(c.name); porthole = Porthole(c); deal = Deal(after: 0.36 + 0.08 * Double(number), number: number)
+    init(_ number: Int, _ skill: PracticeNetwork.Skill, _ strength: String, _ look: Plate.Look, _ c: Chef, line: String, flag: String?, isWaiting: Bool = false, services: any Services, action: @escaping @MainActor () -> Void) {
+        self.skill = skill; chef = c; self.line = line; self.isWaiting = isWaiting; who = services.say(c.name); porthole = Porthole(c); deal = Deal(after: 0.36 + 0.08 * Double(number), number: number)
         stars = (0 ..< 3).map { ($0 <= number ? Sprite.iconStar : .iconStarOff).node(z: 2) }
         sign = Plate(strength, look, width: 160, height: 48); sign.zPosition = 3; porthole.node.zPosition = 3
         let face = SKNode(); [frame0, porthole.node, sign].forEach { face.addChild($0) }; stars.forEach { face.addChild($0) }
@@ -42,7 +45,12 @@ final class RivalCard: Button {
     func lower() { stars.forEach { $0.position.y = low } }
     override func pressed(_ on: Bool) { sign.isDown = on; porthole.show(on ? chef.looks.happy : chef.looks.calm) }
     /// True in the frame in which it is dealt onto the paper.
-    func update(_ dt: Double, calm: Bool) -> Bool { let hit = deal.step(dt, calm: calm); deal.apply(to: self); porthole.update(dt, calm: calm); if deal.isDown { flag?.update(dt, calm: calm) }; return hit }
+    func update(_ dt: Double, calm: Bool) -> Bool { let hit = deal.step(dt, calm: calm); deal.apply(to: self); porthole.update(dt, calm: calm); if deal.isDown { flag?.update(dt, calm: calm); laugh(dt) }; return hit }
+    private func laugh(_ dt: Double) {
+        guard isWaiting, !sign.isDown else { return }
+        untilLaugh -= dt; guard untilLaugh <= 0 else { return }
+        isLaughing.toggle(); untilLaugh = isLaughing ? 0.9 : 1.5; porthole.show(isLaughing ? chef.looks.happy : chef.looks.calm)
+    }
 }
 
 /// The paper flag on a cocktail stick: it is stuck into something from above, trembles and flies in the wind. Units: art units, origin = where it sticks.

@@ -41,7 +41,7 @@ extension RoomScreen {
         let isMine = f.start.x < plan.middle, isBurger = abs(f.start.x - plan.middle) < 150 * plan.unit && f.start.y < window.height / 2 - 60 * plan.unit
         let isNabs = drop.goal == 0 && !thief.hasIt && CGRect(x: -62, y: 0, width: 124, height: 235).contains(nabs.node.convert(f.start, from: self))
         if f.phase == .down {
-            wake(); services.feel(.tap); 
+            wake(); services.feel(.tap); if glass.isWet { glass.wipe(); return sound("ui_page", 0.5, 1.3) }; 
             if isNabs { nabs.squeeze(0.8); sound("gull_call_\(Int.random(in: 0 ... 1))", 0.7, .random(in: 1 ... 1.15)); fx.burst(.feathers, at: f.point, power: 0.6) }
             else if isBurger, drop.goal == 0 { hopBurger(byMe: true) }
             else if isMine { mine.pat() } else if teasing.pokes() { tease(Teasing.poke) }

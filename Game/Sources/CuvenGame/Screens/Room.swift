@@ -6,14 +6,15 @@ import SpriteKit
 /// The screen compares the state of the room from frame to frame and plays what has changed. Fingers and ways out: `Room/RoomScreen+Fingers.swift`,
 /// faces, pokes and how the noses meet: `Room/RoomScreen+Acting.swift`.
 public final class RoomScreen: Screen {
-    public override var music: String? { "music_room" }
+    /// The waiting music belongs to the room and not to the phone: `playMusic` begins it where the phone next to this one has got to.
+    public override var music: String? { nil }
     /// The two cooks who are here and the shapes of all four; the others follow while the players look round.
     public override var pictures: [String] {
         let s = newest, cooks = [s.me.chef, s.friend?.chef ?? s.me.chef]
-        return Backdrop.pictures(.room) + ["hud", "fx"] + (cooks.flatMap(\.duel.all) + Chef.allCases.map(\.duel.shadow) + Sprite.shadowEyes + Sprite.duelGull + [.duelQuestion, .headlineDot, .titleShadow] + Sprite.burst + Sprite.cloudDust + Sprite.starTurn + worn).map(\.name)
+        return Backdrop.pictures(.room) + ["hud", "fx"] + (cooks.flatMap(\.duel.all) + Chef.allCases.map(\.duel.shadow) + Sprite.shadowEyes + Sprite.duelGull + [.duelQuestion, .headlineDot, .titleShadow] + Sprite.burst + Sprite.cloudDust + Sprite.starTurn + Sprite.glassDrop + worn).map(\.name)
     }
     /// The toppings on the head of whoever has lost the last match.
-    private var worn: [Sprite] { (newest.pile?.of ?? "").compactMap { ToppingChoice.pictures[$0] } }
+    private var worn: [Sprite] { (newest.isLidOnGull ? "^" : newest.pile?.of ?? "").compactMap { ToppingChoice.pictures[$0] } }
     private(set) var state: RoomState
     /// Replaces the real room in pictures and tests.
     var preview: RoomState?
@@ -22,7 +23,7 @@ public final class RoomScreen: Screen {
     private(set) var plates: [RoomPlate] = []
     private(set) var fx: Effects!, mine: DuelCook!, his: DuelCook!, head: RoomHeadline!, ticket: RoomTicket!, hint: RoomHint!
     private(set) var share: SignButton!, warm: SignButton!, ready: SignButton!, other: SignButton!, leave: SignButton!, arrows: [IconButton] = []
-    let nabs = DuelGull(), thief = BurgerThief(), poacher = TicketGull()
+    let nabs = DuelGull(), thief = BurgerThief(), poacher = TicketGull(), glass = WetGlass()
     let burger = Sprite.duelBurger.node(), stack = LessonBurger()
     private let sparks = Sprite.duelSpark[0].node(), card = NoteCard(), who = RoomQuestion(), score = SKNode()
     /// What the ticket with the score shows: matches won by me, by him, and our two cooks.
@@ -32,13 +33,16 @@ public final class RoomScreen: Screen {
     private var closedFor = 0.0, lastCount = -1, ways: [SignButton] = []
     /// Height of the burger above its barrel, seconds until it may fall, strength of the sparks.
     var drop = Spring(1300, frequency: 2.3, damping: 0.42)
-    private var dropWait = 0.0, zap = 0.0, clock = 0.0, wiggle = 4.0
+    private var dropWait = 0.0, zap = 0.0, wiggle = 4.0
+    private(set) var clock = 0.0
     /// How much lower than in the painting the noses meet, and the burger stands.
     private(set) var noses: CGFloat = -1
     /// Seconds since `flow` has said "ready" in my name; no board asks for it meanwhile.
     private var willing = 0.0, isSettled = false
     /// The one who comes running in was here before.
-    private var isBack = false
+    private var isBack = false, invited: Chef?
+    /// The gull's pictures are in memory. Before that he steals nothing.
+    private var hasGull = false
     private(set) var low: CGFloat = 0
     /// One of us is coming in: the time until he starts to run, then he runs until the noses touch.
     private(set) var arrival: (isMine: Bool, left: Double)?
@@ -57,7 +61,9 @@ public final class RoomScreen: Screen {
     /// The room whose greeting has been played already.
     private static var met = ""
     /// Seconds until a newcomer is asked whether he wants the lesson first.
-    private var offer: Double?
+    var offer: Double?
+    /// Seconds until the place of the music is looked at again.
+    var musicWait = 0.0
     var calm: Bool { services.reduceMotion }
 
     /// `preview` = a state for pictures and tests, without any room.
@@ -70,7 +76,7 @@ public final class RoomScreen: Screen {
     public override func build() {
         state.me.chef = flow.profile.chef; state = newest; notice = RoomNotice(state)
         backdrop = Backdrop(.room, services: services); addChild(backdrop.node)
-        mine = DuelCook(state.me.chef, side: .me); his = DuelCook(look(state.friend).chef, side: .rival)
+        mine = DuelCook(state.me.chef, side: .me); his = DuelCook(look(state.friend).chef, side: .rival, isShape: look(state.friend).isShape)
         meet(state.friend, atOnce: true); if state.friend?.isHere == false { absent = 9 }
         burger.position = Backdrop.at(768, 830); nabs.node.zPosition = 25; burger.addChild(nabs.node); nabs.bitten = { [weak self] in self?.nibble() }
         thief.node.zPosition = BurgerThief.high; backdrop.stage.addChild(thief.node); thief.happens = { [weak self] in self?.theft($0) }
@@ -95,10 +101,10 @@ public final class RoomScreen: Screen {
         for (i, p) in plates.enumerated() { prop("plate\(i)", p.plate, z: 210); prop("tag\(i)", p.tag, z: 212); p.stamp.zPosition = 214; addChild(p.stamp) }
         for (i, p) in plates.enumerated() { add(p.ducks.button, to: p.plate); p.ducks.quacked = { [weak self] in self?.sound("duck_\(Int.random(in: 0 ... 1))", 0.8, .random(in: 0.95 ... 1.1), pan: i == 0 ? -0.5 : 0.5) } }
         plates[0].ducks.chosen = { [weak self] in self?.take(ducks: $0) }
-        fx = Effects(services: services); fx.back.zPosition = 260; fx.front.zPosition = 300; addChild(fx.back); addChild(fx.front)
+        fx = Effects(services: services); fx.back.zPosition = 260; fx.front.zPosition = 300; glass.node.zPosition = 320; for n in [fx.back, fx.front, glass.node] { addChild(n) }
         ticket.show(state.code); if state.code != nil { ticket.settle() }
         if let f = state.friend, f.isHere, Self.met != state.code { arrival = (true, 1) } else if state.friend != nil { offerLesson(after: 1.6) }
-        arrange(first: true)
+        arrange(first: true); playMusic(0)
     }
     private func prop(_ key: String, _ n: SKNode, z: CGFloat) {
         n.zPosition = z; if let b = n as? Button { add(b) } else { addChild(n) }
@@ -183,7 +189,7 @@ public final class RoomScreen: Screen {
         let far = notice == nil ? plan?.apart ?? 300 : plan?.apartClosed ?? 400
         func place(_ isMe: Bool) -> CGFloat {
             guard let a = arrival else { return isApart ? far : 0 }
-            return a.left <= 0 ? 0 : a.isMine != isMe ? far : isMe ? far + 150 : 1200
+            return a.left <= 0 ? 0 : a.isMine != isMe || !isMe && (invited == nil || his.awaited != nil) ? far : isMe ? far + 150 : 1200
         }
         mine.distance = place(true); his.distance = place(false)
     }
@@ -228,7 +234,7 @@ public final class RoomScreen: Screen {
         if new.me.isReady, !old.me.isReady { mine.make(.proud, 1); if let f = new.friend, !f.isReady { services.announce(services.say(Say.Room.friendChoosing)) } }
         if new.isStarting, !old.isStarting {
             for c in [mine!, his!] { c.puff(); c.make(.glare, 2) }; backdrop.punch(0.6)
-            going = 0; thief.start(from: burger.position, to: CGPoint(x: window.width / 2 / backdrop.scale + 330, y: 150))
+            going = 0; if hasGull { thief.start(from: burger.position, to: CGPoint(x: window.width / 2 / backdrop.scale + 330, y: 150)) }
         }
         if notice != nil, new.line != old.line || new.door != old.door { sound("ui_error", 0.8); services.feel(.error); services.announce(services.say(sentence)) }
         else if new.line != old.line, new.line != .fine { services.announce(services.say(sentence)) }
@@ -239,15 +245,15 @@ public final class RoomScreen: Screen {
         case (nil, let f?):
             hasLeft = false; guard f.isHere else { absent = 9; return meet(f) }                           // his place is taken, but he is in another app: no greeting before he is really here
             arrival = (isMine, 0.5); mine.puff(); mine.make(.hello, 1.2); sound("ui_join", 1, pan: 0.3)
-            if isMine { meet(f) } else { his.dive() }
+            if isMine { meet(f) } else { invited = nil }
         case (_?, nil):
             arrival = nil; isBack = false; offer = nil; hasLeft = true; Self.met = ""; meet(nil); mine.make(.oh, 2.6); stage.retireSheets(); wiggle = 4.5
             hint.flash(services.say(RoomWords.left), seconds: 4); sound("slip", 0.7, pan: 0.5); services.announce(services.say(Say.Room.friendLeft))
         case (let a?, let b?):
             if b.isKnown, a.chef != b.chef || !a.isKnown { sound("drop_soft", 0.6, pan: 0.4) }
-            if b.isHere, !a.isHere, isApart { arrival = (false, 0.1); isBack = true; mine.puff(); his.dive() } else { meet(b) }
+            if b.isHere, !a.isHere, isApart { arrival = (false, 0.1); isBack = true; invited = nil; mine.puff() } else if arrival?.isMine != false { meet(b) }
             if b.isReady, !a.isReady { his.make(.proud, 1) }
-            if b.isMean, !a.isMean, let burger = stack.handOver() { rob(burger) }
+            if hasGull, b.isMean, !a.isMean, let burger = stack.handOver() { rob(burger) }
             if a.isHere != b.isHere { sound(b.isHere ? "ui_join" : "ui_page", 0.6, pan: 0.4); services.announce(services.say(b.isHere ? Say.Net.back : b.isElsewhere ? Say.Room.friendAway : Say.Net.friendLost)); if b.isHere { mine.make(.hello, 1) } }
             if b.isReady, !a.isReady { services.announce(services.say(RoomWords.friendReady)) } else if b.isLearning, !a.isLearning { services.announce(services.say(Say.Room.friendLesson)) }
         default: break
@@ -267,8 +273,11 @@ public final class RoomScreen: Screen {
     private func step(_ a: (isMine: Bool, left: Double), _ dt: Double) {
         let one = a.isMine ? mine! : his!
         if a.left > 0 {
+            // he storms in when all his pictures are in memory, and until then his shape stays
+            let l = look(state.friend); if !a.isMine, !l.isShape, invited != l.chef { invited = l.chef; his.fetch(l.chef) { [weak self] in self?.his.dive(); self?.stand() } }
+            guard his.awaited == nil else { return }
             arrival = (a.isMine, a.left - dt); guard a.left <= dt else { return }
-            if !a.isMine { let l = look(state.friend); his.enter(as: l.chef, isShape: l.isShape) }
+            if !a.isMine { his.enter(as: l.chef, isShape: l.isShape) }
             stand(); one.charge(); sound("ui_whoosh", 0.8, 1.2, pan: a.isMine ? -0.4 : 0.4)
             if !a.isMine { fx.burst(.dust, at: CGPoint(x: window.width - 20, y: window.height * 0.4), power: 1.6) }
         } else if one.gap < 30 { arrival = nil; bump(a.isMine) }
@@ -293,10 +302,12 @@ public final class RoomScreen: Screen {
 
     public override func appeared() {
         services.announce(services.say(sentence))
-        Textures.shared.prepare((Chef.allCases.flatMap(\.duel.all) + Sprite.gullHover).map(\.name)) {}
+        // the last wish is fetched first: all four cooks, and then what the gull needs for his visits
+        Textures.shared.prepare((Sprite.gullHover + Sprite.gullFly + Sprite.gullDizzy + [.gullFlat]).map(\.name)) { [weak self] in self?.hasGull = true }
+        Textures.shared.prepare(Chef.allCases.flatMap(\.duel.all).map(\.name)) {}
     }
     public override func update(_ dt: Double) {
-        clock += dt; teasing.step(dt); alone = isApart && notice == nil ? alone + dt : 0
+        clock += dt; playMusic(dt); teasing.step(dt); alone = isApart && notice == nil ? alone + dt : 0
         let now = newest; if now != state { change(from: state, to: now) }
         let wasApart = isApart; absent = state.friend?.isHere == false ? absent + dt : 0
         if isApart != wasApart { placeTicket(); arrange(first: false); speak() }
@@ -307,17 +318,17 @@ public final class RoomScreen: Screen {
         // They push each other to and fro a little, harder when it begins.
         let push = two && !calm ? sin(clock * 1.7) * 9 + sin(clock * 0.63) * 13 + (state.isStarting ? sin(clock * 40) * 3 : 0) : 0
         setMoods(); mine.step(dt, push: push); his.step(dt, push: push)
-        if his.isShape, arrival == nil { meet(state.friend) }
+        if arrival == nil { meet(state.friend) }
         placeCooks(dt); dressHeads(); stepStack(dt); stepBurger(dt); thief.step(dt, calm: calm); remind(dt)
-        nabs.step(dt, isTight: two && state.isStarting, isHungry: state.friend?.isHere == false, calm: calm)
+        nabs.wearsLid = state.isLidOnGull; nabs.step(dt, isTight: two && state.isStarting, isHungry: state.friend?.isHere == false, calm: calm)
         let isZap = two && !thief.hasIt && drop.value < 20 && state.friend?.isHere == true && state.line == .fine
         zap += ((isZap ? 1 : 0) - zap) * min(1, dt * 7); sparks.isHidden = zap < 0.03
         sparks.show(Sprite.duelSpark[Int(clock * 12) % 4]); sparks.position = CGPoint(x: CGFloat(push), y: Backdrop.at(768, 388).y - noses); sparks.setScale(CGFloat(zap * ((state.isStarting ? 1.18 : 1) + (calm ? 0 : sin(clock * (state.isStarting ? 26 : 9)) * 0.06))))
-        if !calm { poacher.step(dt, isWanted: state.friend == nil && notice == nil && state.line == .fine && stage.sheets.isEmpty); ticket.hang(poacher.pull) }
+        if !calm { poacher.step(dt, isWanted: hasGull && state.friend == nil && notice == nil && state.line == .fine && stage.sheets.isEmpty); ticket.hang(poacher.pull) }
         ticket.step(dt, calm: calm); head.step(dt); hint.step(dt); who.step(dt, calm: calm); plates.forEach { $0.ducks.step(dt, calm: calm) }; props.values.forEach { $0.step(dt, calm: calm) }
         wiggle -= dt; if wiggle <= 0 { wiggle = 5; if isApart, notice == nil, !calm { share.face.run(.wiggle(0.03, times: 2)) } }
         stepNotice(dt); if let o = offer { offer = o > dt ? o - dt : nil; if offer == nil { ask() } }
-        backdrop.update(dt); dive(dt); fx.update(dt)
+        backdrop.update(dt); dive(dt); fx.update(dt); glass.step(dt, calm: calm)
     }
     /// The camera flies towards the place where the noses touch, slowly at first; the two in front come nearer than the harbour behind them. The wave catches it in the middle of the flight.
     private func dive(_ dt: Double) {
@@ -345,13 +356,5 @@ public final class RoomScreen: Screen {
     public override func room(_ e: RoomClient.Event) { if case .teased(let k) = e { teased(k) } }
     public override func back() -> Bool { flow.leave(); return true }
 
-    // MARK: A newcomer
-
-    /// Someone who has never cooked and whose friend is here already may learn first.
-    private func offerLesson(after seconds: Double) { if preview == nil, !flow.profile.hasLearnt, !flow.profile.hasPlayed, !flow.profile.hints.contains("offer") { offer = seconds } }
-    func ask() {
-        guard state.friend != nil, state.line == .fine, !state.me.isReady, stage.sheets.isEmpty else { return }
-        stage.present(QuestionSheet(Say.Offer.ask, [.init(Say.Offer.yes, isMain: true) { [flow] in flow.lesson() }, .init(Say.Offer.no) { [flow] in flow.profile.hints.insert("offer"); flow.ready(true) }]))
-    }
     func sound(_ name: String, _ volume: Double, _ rate: Double = 1, pan: Double = 0) { services.play(name, volume: volume, rate: rate, pan: pan) }
 }

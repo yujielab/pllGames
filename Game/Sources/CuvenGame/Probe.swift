@@ -12,6 +12,12 @@ public enum Probe {
         if let m = stage.screen as? MatchScreen, let t = m.table { o.append(("match", match(m, t, h))) }
         return object(o)
     }
+    /// Which part of the game runs now, in one word: for whoever counts pictures.
+    public static func scene(_ stage: Stage) -> String {
+        guard stage.isAtRest else { return "curtain" }
+        guard let m = stage.screen as? MatchScreen, let t = m.table else { return name(stage.screen) }
+        return m.course.isRunning ? "cooking" : t.clock > 1 ? "ending" : "opening"
+    }
     private static func name(_ s: Screen?) -> String { s.map { "\(type(of: $0))" } ?? "" }
     private static func number(_ x: Double) -> String { x.isFinite ? "\((x * 1000).rounded() / 1000)" : "null" }
     private static func text(_ s: String) -> String {

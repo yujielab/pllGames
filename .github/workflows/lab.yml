@@ -2,7 +2,7 @@ name: Lab
 # Questions that only a Mac can answer. Runs when the questions change.
 on:
   push:
-    paths: ['.github/lab.sh', '.github/workflows/lab.yml']
+    paths: ['.github/lab.sh', '.github/film.swift', '.github/workflows/lab.yml', 'AppUITests/**']
 # The newest push counts: an older run that is still busy gives its Mac back.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        question: [sound]
+        question: [flow, flow17e, film]
     steps:
       - uses: actions/checkout@v5
       - run: .github/lab.sh ${{ matrix.question }}

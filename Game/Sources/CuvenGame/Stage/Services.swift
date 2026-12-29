@@ -132,11 +132,7 @@ public enum Language: String, Sendable, CaseIterable { case zh, en }
 
 public extension Services {
     func music(_ track: String?, fade: Double, then next: String?) { music(track, fade: fade, then: next, at: nil) }
-    func music(_ track: String?, fade: Double, then next: String?, at time: Double?) { music(track, fade: fade, then: next) }        // this and the next only until `Comfort` passes both on
-    func hush(_ seconds: Double) {}
     func feel(_ h: Haptic) { feel(h, strength: 1) }
-    func pace(_ isLively: Bool) {}                                                          // until `Comfort` passes it on
-    func pasted() -> String? { nil }                                                         // until `Comfort` passes it on
     /// Ends the hum of `hold`.
     func release() { hold(nil, strength: 0) }
     func share(_ text: String, link: String) { share(text, link: link, from: .null) }

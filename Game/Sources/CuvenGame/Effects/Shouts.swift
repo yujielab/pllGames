@@ -11,10 +11,12 @@ final class Shouts {
     private let layer: SKNode
     init(_ n: SKNode) { layer = n }
 
+    /// Points between a word and the edge of the window.
+    static let margin: CGFloat = 8
     /// Where words may be: the window below the boards at the top.
     private func sky(_ fx: Effects) -> CGRect {
-        let w = fx.window, low = w.safe.bottom + 4, left = w.safe.left + 4
-        return CGRect(x: left, y: low, width: max(40, w.width - w.safe.right - 4 - left), height: max(40, w.height - max(w.safe.top, fx.ceiling) - 4 - low))
+        let w = fx.window, m = Self.margin, low = w.safe.bottom + m, left = w.safe.left + m
+        return CGRect(x: left, y: low, width: max(40, w.width - w.safe.right - m - left), height: max(40, w.height - max(w.safe.top, fx.ceiling) - m - low))
     }
     /// Shows a word and returns where it has found room.
     @discardableResult func say(_ text: String, at p: CGPoint, _ look: Effects.Shout, hold: Double, rooms: [CGRect], in fx: Effects) -> CGPoint {
@@ -22,7 +24,7 @@ final class Shouts {
         while words.count > 2 { words.removeFirst().node.removeFromParent() }
         let choice = (rooms.isEmpty ? [sky(fx)] : rooms).map { (free: $0, word: ShoutedWord(text, look, hold: hold, hasRoom: !rooms.isEmpty, free: $0.size, fx)) }
         guard let (free, n) = choice.max(by: { $0.word.size < $1.word.size }) else { return p }
-        put(n, near: p, in: free); words.append(n); layer.addChild(n.node); n.node.zPosition = 60 + CGFloat(words.count) * 3; n.show()
+        put(n, near: p, in: free); n.frame = sky(fx); words.append(n); layer.addChild(n.node); n.node.zPosition = 60 + CGFloat(words.count) * 3; n.show()
         return n.home
     }
     /// To the nearest place in the free rectangle where it covers no other word.
@@ -35,7 +37,7 @@ final class Shouts {
             let covered = words.reduce(CGFloat(0)) { let c = $1 === n || $1.age >= $1.hold ? .null : $1.rect.intersection(n.rect); return $0 + (c.isNull ? 0 : c.width * c.height) }
             let cost = covered * 4 + hypot(q.x - p.x, q.y - p.y); if cost < least { least = cost; best = q }
         } }
-        n.home = best; n.node.position = best
+        n.home = best
     }
     /// Somebody has to do something at once: a praise would stand in the way.
     var isOrdering: Bool { words.contains { $0.look == .prank && $0.age < $0.hold } }

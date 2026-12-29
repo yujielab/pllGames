@@ -36,7 +36,8 @@ import Testing
             #expect(!t.en.unicodeScalars.contains(where: isChinese), place)
             #expect(t.zh.unicodeScalars.contains(where: isChinese) || t.zh == t.en, place)                       // names, digits and signs may be the same
             #expect(holes(t.zh) == holes(t.en), place)
-            #expect(t.zh == t.zh.trimmingCharacters(in: .whitespaces) && t.en == t.en.trimmingCharacters(in: .whitespaces), place)
+            let en = t.zh.hasSuffix("。") && t.en.hasSuffix(". ") ? String(t.en.dropLast()) : t.en             // another sentence follows
+            #expect(t.zh == t.zh.trimmingCharacters(in: .whitespaces) && en == en.trimmingCharacters(in: .whitespaces), place)
         }
     }
     @Test func signsBelongToTheirLanguage() {

@@ -74,13 +74,3 @@ struct Story: Sendable, Equatable {
     /// How many ducks the room offers to the loser: the more the winner's burgers were better, the more.
     func ducks(for loser: Int, _ r: Rules = .standard) -> Int { r.ducks.offer.filter { 100 * sum[1 - loser] >= $0 * max(1, sum[loser]) }.count }
 }
-
-// The old way to ask, only until the practice referee keeps the headlines of the evening too.
-extension Story {
-    func head(winner: Int, _ why: Wire.Why, tide: Int, serves: [Int], length: Int, _ r: Rules = .standard) -> Wire.Head? {
-        why == .tide || why == .time ? lines(winner: winner, why, tide: tide, serves: serves, length: length, wins: [0, 0], row: [0, 0], r).first : nil
-    }
-}
-extension Evening {
-    mutating func won(_ w: Int, _ why: Wire.Why, _ story: Story, length: Int, until: Int, _ dice: inout Dice, _ r: Rules = .standard) -> [Int] { won(w, why, story, until: until, &dice, r) }
-}

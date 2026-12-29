@@ -64,7 +64,7 @@ public final class World: MatchPart {
         water.goal = verdict ?? max(-1, min(1, table.tide - rolling.values.reduce(0, +))); water.frequency = table.brink == nil ? 0.72 : 1.8; water.damping = table.brink == nil ? 0.42 : 1; let t = water.step(dt)
         swell += ((table.isHighTide ? 0.85 : 0.5) + 0.35 * abs(t) - swell) * min(1, dt * 1.5)
         crown(); shop.cook.become(table.rival); if !isOver { shop.sill.show(table.rivalOrder, layers: table.pose.b) }; shop.sill.isHot = table.streak.rival > 2; shop.ducks.show(table.ducks.rival); sky.update(dt, wind: table.isHighTide ? 2.4 : 1); edge.update(dt, away: CGFloat(-(rig?.stance.y ?? 0)))
-        if abs(light.glow + 2 * light.gloom - lit) > 0.004 { lit = light.glow + 2 * light.gloom; sea.light = edge.light.color(.wave) }
+        if abs(light.glow + 2 * light.gloom - lit) > 0.004 { lit = light.glow + 2 * light.gloom; sea.light = edge.light.color(.wave); shop.light = sea.light }
         // the sun comes back behind the winner. My own lamps stay out when I have lost
         let (gold, storm) = isLost ? (0, 1) : (light.glow, light.gloom); edge.light.update(dt, gold: gold, storm: storm, isCalm: table.isCalm); edge.flood.update(dt, tide: t, gold: gold, storm: storm, isCalm: table.isCalm)
         shop.update(dt, tide: t, heave: swell, act: table.act, isCalm: table.isCalm)
@@ -107,7 +107,7 @@ public final class World: MatchPart {
         case .highTide: after(0.7) { [self] in surges() }; after(Self.read) { wave.feel(.hungry) }
         case .lead(let s): leader = s
         case .teased(.rival): if !isShut { acting.play(.teases) }
-        case .thrown(_, .rival, _, _): acting.play(.calls); play("call", 0.9); after(0.55) { [self] in play("whistle_0", 0.5) }
+        case .thrown(_, .rival, _, _): acting.play(.calls); play("call", 0.75); after(0.55) { [self] in play("whistle_0", 0.5) }
         case .thrown(let p, .me, _, let leg): comes(p, leg)
         case .struck(.me, _, _): acting.play(.laughs); wave.feel(.startled)
         case .struck(.rival, let p, _): sights += 1; cook.mark(p); acting.play(.struck(by: p)); shop.hit(2); speak(3); wave.feel(.startled); after(0.4) { [self] in laugh(0.8) }

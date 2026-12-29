@@ -1,11 +1,51 @@
 #!/bin/bash
-# Questions that only a Mac can answer. lab.sh sound | facts | fold | astc | textures; everything worth keeping goes into the folder lab.
+# Questions that only a Mac can answer. lab.sh flow | flow17e | film | sound | facts | fold | loads | astc | textures; everything worth keeping goes into the folder lab.
 set -uo pipefail
 mkdir -p lab
 bundle=com.cuven.hamburger
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 find_device() { xcrun simctl list devices available | grep -F "    $1 (" | tail -1 | grep -oE '[0-9A-F-]{36}' | head -1; }
 
+# The real app with a real finger: AppUITests on one simulator. The list of what was done, the picture of every step and what the game printed lie in lab.
+flow() { fingers "iPhone Duo" duo zh 1; }
+flow17e() { fingers "iPhone 17e" iphone en 0; }
+fingers() {                                                              # device, short name, language, 1 = the match is played to its end
+  id=$(find_device "$1"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
+  [ "$2" = duo ] && .github/hinge.sh build
+  xcodebuild build-for-testing -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= 2>&1 | grep -E "error|warning: .*(AppUITests|App)/" | sort -u | head -40
+  run=$(ls build/Build/Products/*.xctestrun 2>/dev/null | head -1); [ -n "$run" ] || { echo "the tests were not built"; exit 1; }
+  wait; echo "built and booted after $SECONDS s"
+  [ "$2" = duo ] && .github/hinge.sh "$id" 180                           # it starts closed; the game is played on the inner display
+  sysctl -n machdep.cpu.brand_string hw.ncpu | tr '\n' ' '; echo
+  TEST_RUNNER_LAB="$PWD/lab" TEST_RUNNER_DEVICE=$2 TEST_RUNNER_SPEAK=$3 TEST_RUNNER_WHOLE=$4 limit $((870 - SECONDS)) xcodebuild test-without-building -xctestrun "$run" -destination "id=$id" -resultBundlePath fingers.xcresult \
+    -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 > lab/xcodebuild.txt 2>&1
+  echo "xcodebuild says $?, after $SECONDS s"
+  grep -hE "STEP|FAILED|started|closes|displays|on top" "lab/$2-steps.txt" | cut -c1-240; grep -hE "^Test Case.*(passed|failed)|error: -|crashed" lab/xcodebuild.txt | cut -c1-260 | sort -u | tail -40
+  find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer .github/lab.sh -exec cp {} lab/ \; 2>/dev/null; ls lab | grep -i "ips$"
+  [ -s "lab/$2-steps.txt" ] || tail -60 lab/xcodebuild.txt
+  ! grep -q FAILED "lab/$2-steps.txt" && grep -q "TEST.* SUCCEEDED" lab/xcodebuild.txt || exit 1
+}
+# A whole practice match on the inner display of the iPhone Duo, from the start of the app to the result, cooked by the player inside the game (AutoPlayer). In the middle the phone is closed and opened again.
+film() {
+  id=$(find_device "iPhone Duo"); bundle_log=$PWD/lab/film-game.txt; (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
+  .github/hinge.sh build; xcrun swiftc -O -swift-version 5 .github/film.swift -o build-film 2>&1 | grep error
+  xcodebuild build -quiet -project CuvenHamburger.xcodeproj -scheme CuvenHamburger -destination 'generic/platform=iOS Simulator' -derivedDataPath build ONLY_ACTIVE_ARCH=YES ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO || exit 1
+  wait; limit 120 xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/CuvenHamburger.app || exit 1; echo "ready after $SECONDS s"
+  .github/hinge.sh "$id" 180; sleep 3
+  record() { (limit 420 xcrun simctl io "$id" recordVideo --display=$1 --codec=h264 --force "lab/$2.mov" > "lab/$2.txt" 2>&1) & for _ in $(seq 40); do grep -q "Recording started" "lab/$2.txt" 2>/dev/null && break; sleep 0.25; done; echo "$2: $(head -1 "lab/$2.txt"), $(perl -MTime::HiRes=time -e 'printf "%.1f", time')"; }
+  until_said() { for _ in $(seq $(($2 * 2))); do grep -q "$1" "$bundle_log" 2>/dev/null && return 0; sleep 0.5; done; echo "never heard: $1"; return 1; }
+  record 3 film
+  limit 60 xcrun simctl launch --stdout="$bundle_log" "$id" $bundle -AppleLanguages "(zh-Hans)" -fresh -frames -goon -debug "played;wait 8;practice;wait 3;practise normal;wait 4;bot .8 3"
+  until_said "SCENE cooking" 60; sleep 45; record 1 film-closed
+  echo "closes $(perl -MTime::HiRes=time -e 'printf "%.1f", time')"; .github/hinge.sh "$id" 0; sleep 6; limit 40 xcrun simctl io "$id" screenshot --display=1 lab/film-closed.png >/dev/null 2>&1
+  echo "opens $(perl -MTime::HiRes=time -e 'printf "%.1f", time')"; .github/hinge.sh "$id" 180; sleep 3; pkill -INT -f "recordVideo --display=1"; limit 40 xcrun simctl io "$id" screenshot --display=3 lab/film-opened.png >/dev/null 2>&1
+  until_said "SCENE ResultScreen" 200; sleep 12; pkill -INT -f "recordVideo --display=3"; sleep 6
+  grep -E "^(WATCH|SCENE|HITCH|LATE)" "$bundle_log" | tr -d '\r'; echo "the last line of every part:"; awk '/^SCENE/ { if (l) print l; l = "" } /^FRAMES/ { l = $0 } END { print l }' "$bundle_log"
+  ls -la lab; for f in film film-closed; do [ -s lab/$f.mov ] && limit 200 ./build-film lab/$f.mov lab 1.5; done
+  for p in 1280x720 640x480; do limit 200 avconvert --preset Preset$p --source lab/film.mov --output lab/film-$p.mp4 --replace 2>&1 | tail -1; done
+  [ "$(du -sm lab/film.mov | cut -f1)" -gt 150 ] && [ -s lab/film-1280x720.mp4 ] && rm lab/film.mov; ls -la lab | grep -i film; echo "done after $SECONDS s"
+  find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer .github/lab.sh -exec cp {} lab/ \; 2>/dev/null; grep -q "SCENE ResultScreen" "$bundle_log" || exit 1
+}
 # What SpriteKit really does (Game/Sources/CuvenGame/Facts.swift), as numbers and as a picture, and the screens of the game in Chinese
 facts() {
   id=$(find_device "iPhone 17e"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &

@@ -10,13 +10,14 @@ final class FeastGull {
         case robs(Double, CGPoint), carries(Double, CGPoint)
         /// Seconds since he has begun to eat the burger.
         case dines(Double)
-        case flees(Double)
+        /// Up and away to the right, or out to the left, away from the wave that comes from the right.
+        case flees(Double, isUp: Bool)
     }
     let node = SKNode()
     private let body = Sprite.gullHover[0].node(), shadow = Sprite.titleShadow.node(scale: 0.8, z: -1)
-    private var act = Act.away, loot: BurgerHead?, squash = Spring(0, frequency: 3.6, damping: 0.3), clock = 0.0, chew = 0.0, bites = 0
+    private var act = Act.away, loot: BurgerHead?, lid: SKSpriteNode?, lidFall = Faller(0, gravity: 3200, bounce: 0.3), squash = Spring(0, frequency: 3.6, damping: 0.3), clock = 0.0, chew = 0.0, bites = 0
     /// He lands on the post; he has the burger in his claws; he takes a bite out of it, the last one is number 3.
-    var landed: @MainActor () -> Void = {}, grabbed: @MainActor () -> Void = {}, bitten: @MainActor (Int) -> Void = { _ in }
+    var landed: @MainActor () -> Void = {}, grabbed: @MainActor () -> Void = {}, crowned: @MainActor () -> Void = {}, bitten: @MainActor (Int) -> Void = { _ in }
     var isThere: Bool { if case .away = act { return false }; if case .flees = act { return false }; return true }
     /// He lies on the post and has nothing else to do.
     var isAtRest: Bool { if case .sits = act { return true }; return false }
@@ -43,9 +44,14 @@ final class FeastGull {
     private func appear() { body.isHidden = false; body.alpha = 1; shadow.isHidden = false; shadow.alpha = 0.6 }
     private func settle() { act = .sits; body.position = .zero; body.zRotation = 0; body.setScale(1); body.show(Sprite.scoreboatGull[1]) }
     private func grab(at p: CGPoint) { if let loot { loot.removeFromParent(); node.addChild(loot); loot.position = p }; grabbed() }
+    /// The lid of the burger hat falls on his head, and he keeps it.
+    func crown(calm: Bool) {
+        guard lid == nil else { return }
+        let n = Sprite.pileLid.node(scale: 0.5, z: 2); n.zRotation = 0.14; body.addChild(n); lid = n; lidFall.height = calm ? 0.01 : 760; lidFall.speed = -1
+    }
     func poke() { guard isAtRest else { return }; squash.velocity += 8; chew = 0 }
     /// The post is pulled away under him: he takes off, up and to the right.
-    func flee() { if isThere { act = .flees(0); shadow.isHidden = true; loot?.removeFromParent(); loot = nil } }
+    func flee(isUp: Bool = true) { if isThere { act = .flees(0, isUp: isUp); shadow.isHidden = true; loot?.removeFromParent(); loot = nil } }
 
     private func fly(_ p: CGPoint, tilt: Double, fast: Double = 14) { body.show(Sprite.gullHover[Int(clock * fast) % 2]); body.setScale(0.8); body.position = p; body.zRotation = CGFloat(tilt) }
     private func land() { settle(); squash.velocity = 9; landed() }
@@ -74,11 +80,11 @@ final class FeastGull {
             if bite > bites, bites < 3 { bites = bite; squash.velocity += 8; loot?.hop(0.3); bitten(bites); if bites >= 3 { loot?.removeFromParent(); loot = nil } }
             if let loot { loot.position = CGPoint(x: -84, y: 2); loot.zPosition = 1; loot.setScale(0.56 * CGFloat(1 - 0.24 * Double(bites))) }
             bounce(dt, calm, 0.62); if t > 1.7 { settle(); squash.velocity = 7 }
-        case .flees(let t):
-            act = .flees(t + dt); body.show(Sprite.gullFly[Int(clock * 16) % 4]); body.setScale(0.8); body.xScale = -0.8; body.zRotation = 0.2
-            body.position = CGPoint(x: 1500 * t * t + 260 * t, y: 40 + 700 * t + 900 * t * t)
+        case .flees(let t, let isUp):
+            act = .flees(t + dt, isUp: isUp); body.show(Sprite.gullFly[Int(clock * 16) % 4]); body.setScale(0.8); body.xScale = isUp ? -0.8 : 0.8; body.zRotation = isUp ? 0.2 : -0.1
+            body.position = isUp ? CGPoint(x: 1500 * t * t + 260 * t, y: 40 + 700 * t + 900 * t * t) : CGPoint(x: -2600 * t - 900 * t * t, y: 60 + 900 * t)
         case .sits:
-            chew += dt; bounce(dt, calm, 1)
+            chew += dt; bounce(dt, calm, 1); if let lid { if lidFall.step(dt), lidFall.speed == 0 || lidFall.speed > 300 { squash.velocity += 6; crowned() }; /* over his eyes, he does not mind */ lid.position = CGPoint(x: -70, y: 184 + lidFall.height) }
             // a new chip, then some seconds of chewing with closed eyes
             let round = chew.truncatingRemainder(dividingBy: 3.4)
             body.show(Sprite.scoreboatGull[round < 1.1 ? 0 : Int(round * 3.6) % 2])

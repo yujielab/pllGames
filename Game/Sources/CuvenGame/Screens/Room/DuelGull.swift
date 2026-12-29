@@ -5,11 +5,22 @@ import SpriteKit
 final class DuelGull {
     let node = SKNode()
     private let body = Sprite.duelGull[0].node()
+    private var lid: SKSpriteNode?
+    /// Top of his head in each picture, and how it leans.
+    private static let crown: [(at: CGPoint, turn: CGFloat)] = [(CGPoint(x: 0, y: 198), 0.03), (CGPoint(x: -4, y: 220), -0.05), (CGPoint(x: 33, y: 136), -0.2)]
+    /// The lid of the last burger has fallen on him instead of on a cook. It lies in front of the sparks.
+    var wearsLid = false {
+        didSet {
+            guard wearsLid != oldValue else { return }
+            lid?.removeFromParent(); lid = nil; squash.velocity -= 5; if wearsLid { let l = Sprite.pileLid.node(scale: 0.5, z: 6); body.addChild(l); lid = l; crown() }
+        }
+    }
     private var clock = 0.0, tight = 0.0, snack = Double.random(in: 5 ... 8), bite = 0.0, shown = 0, squash = Spring(0, frequency: 4.2, damping: 0.28)
     /// He has a piece of the bun in his beak.
     var bitten: @MainActor () -> Void = {}
 
     init() { node.addChild(body) }
+    private func crown() { lid?.position = Self.crown[shown].at; lid?.zRotation = Self.crown[shown].turn }
     /// The noses press harder, or a finger has hit him.
     func squeeze(_ seconds: Double) { tight = max(tight, seconds); bite = 0; squash.velocity -= 6 }
     /// Now he takes a bite, whatever the others do.
@@ -21,7 +32,7 @@ final class DuelGull {
         let isPressed = isTight || tight > 0
         if snack <= 0, !isPressed { bite = 1.25; snack = .random(in: 8 ... 13); bitten() }
         let now = isPressed ? 1 : bite > 0 ? 2 : 0
-        if now != shown { shown = now; body.show(Sprite.duelGull[now]); squash.value = 0.9; squash.velocity = 0 }
+        if now != shown { shown = now; body.show(Sprite.duelGull[now]); crown(); squash.value = 0.9; squash.velocity = 0 }
         guard !calm else { return }
         squash.step(dt); body.yScale = CGFloat(1 - squash.value * 0.2 + sin(clock * 2.6) * 0.008); body.xScale = CGFloat(1 + squash.value * 0.14)
         body.position.x = isPressed ? sin(clock * 75) > 0 ? 2 : -2 : 0

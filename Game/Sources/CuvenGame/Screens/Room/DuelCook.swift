@@ -24,7 +24,7 @@ final class DuelCook {
     /// The burger on his head: he has lost the last match.
     let pile = BurgerHead()
     /// The low sun behind them: a warm rim on the side that looks to the middle, and everything white takes its colour.
-    private let rims: [SKSpriteNode?]
+    private var rims: [SKSpriteNode?] = []
     private static let sun = Palette.hex(0xFFC27A), light = Palette.hex(0xFFF0E0)
 
     private let hip = SKNode(), trunk: SKSpriteNode, neck = SKNode(), head: SKSpriteNode, eyes = Sprite.shadowEyes[0].node(z: 1)
@@ -37,21 +37,23 @@ final class DuelCook {
     /// Tips of the two noses in the approved picture.
     static func nose(_ s: Side) -> CGPoint { s == .me ? Backdrop.at(748, 480) : Backdrop.at(792, 484) }
 
-    init(_ c: Chef, side: Side) {
-        chef = c; self.side = side; trunk = c.duel.body.node(at: CGPoint(x: -Self.hips.x, y: -Self.hips.y)); head = c.duel.grin.node()
-        rims = [Shade.edge(c.duel.body, Self.sun, alpha: 0.8), Shade.edge(c.duel.grin, Self.sun, alpha: 0.8)]
-        for (n, r) in [(trunk, rims[0]), (head, rims[1])] { n.color = Self.light; n.colorBlendFactor = 1; if let r { n.addChild(r) } }
+    init(_ c: Chef, side: Side, isShape shape: Bool = false) {
+        chef = c; self.side = side; trunk = (shape ? c.duel.shadow : c.duel.body).node(at: CGPoint(x: -Self.hips.x, y: -Self.hips.y)); head = shape ? SKSpriteNode(texture: nil) : c.duel.grin.node()
         hip.position = Self.hips; neck.zPosition = 1; neck.addChild(head); pile.zPosition = 0.5; head.addChild(pile)
         for n in [trunk, neck, eyes] as [SKNode] { hip.addChild(n) }
         node.addChild(hip); node.xScale = side == .me ? 1 : -1
-        put(c, false)
+        put(c, shape)
     }
     private func put(_ c: Chef, _ shape: Bool) {
         chef = c; isShape = shape; let l = c.duel, at = trunk.position
-        trunk.show(shape ? l.shadow : l.body); trunk.colorBlendFactor = shape ? 0 : 1; if shape { rims[0]?.isHidden = true } else { Shade.follow(rims[0], l.body) }; neck.isHidden = shape; eyes.isHidden = !shape
+        if !shape, rims.isEmpty {
+            rims = [Shade.edge(l.body, Self.sun, alpha: 0.8), Shade.edge(l.grin, Self.sun, alpha: 0.8)]
+            for (n, r) in [(trunk, rims[0]), (head, rims[1])] { n.color = Self.light; n.colorBlendFactor = 1; if let r { n.addChild(r) } }
+        }
+        trunk.show(shape ? l.shadow : l.body); trunk.colorBlendFactor = shape ? 0 : 1; if shape { rims.first??.isHidden = true } else { Shade.follow(rims[0], l.body) }; neck.isHidden = shape; eyes.isHidden = !shape
         if let m = l.body.mark("neck") { neck.position = CGPoint(x: at.x + m.x, y: at.y + m.y) } else { neck.position = at }
         if let m = l.shadow.mark("eyes") { eyes.position = CGPoint(x: at.x + m.x, y: at.y + m.y) }
-        face = nil; show(rest); pause = 1.4
+        face = nil; pause = 1.4; if !shape { show(rest) }                                             // a shape touches no picture but its own: the others may not be in memory
     }
     private func show(_ m: DuelMood) { let s = chef.duel.head(m); shown = m; head.show(s); Shade.follow(rims[1], s); pile.sit(on: s) }
 
@@ -59,10 +61,20 @@ final class DuelCook {
 
     /// The dark shape dives away; whoever has come runs in from outside.
     func dive() { change = nil; if isCalm { out.goal = 1200 } else { duck.goal = -1; duck.velocity = -9 } }
-    func enter(as c: Chef, isShape shape: Bool) { change = nil; duck.jump(to: 0); put(c, shape); out.jump(to: 1200) }
+    func enter(as c: Chef, isShape shape: Bool) { awaited = nil; wish += 1; change = nil; duck.jump(to: 0); put(c, shape); out.jump(to: 1200) }
+    /// All pictures of a cook weigh 50 MB and more. Nobody is put up before they are in memory: until then whoever stands there stays. The last wish counts.
+    private(set) var awaited: Chef?
+    private var wish = 0
+    func fetch(_ c: Chef, then go: @escaping @MainActor () -> Void) {
+        awaited = c; wish += 1; let n = wish
+        Textures.shared.prepare(c.duel.all.map(\.name)) { [weak self] in guard let self, wish == n else { return }; awaited = nil; go() }
+    }
     /// Another cook takes the place: this one dives, the next one shoots up.
     func become(_ c: Chef, isShape shape: Bool = false, atOnce: Bool = false) {
-        guard c != (change?.chef ?? chef) || shape != (change?.isShape ?? isShape) else { return }
+        guard c != (awaited ?? change?.chef ?? chef) || shape != (awaited == nil ? change?.isShape ?? isShape : false) else { return }
+        if shape { awaited = nil; wish += 1; turn(c, true, atOnce) } else { fetch(c) { [weak self] in self?.turn(c, false, atOnce) } }
+    }
+    private func turn(_ c: Chef, _ shape: Bool, _ atOnce: Bool) {
         if atOnce { change = nil; duck.jump(to: 0); put(c, shape) } else { change = (c, shape, 0.15); if !isCalm { duck.goal = -1; duck.velocity = -9 } }
     }
     /// Runs to his place, head down.
@@ -85,6 +97,14 @@ final class DuelCook {
         if isShape { eyes.show(Sprite.shadowEyes[1]); pause = 0.4 } else { make(.poked, 0.6) }
         guard !isCalm else { return }; nod.velocity += 3.4; squash.velocity += 2.6; lean.velocity += 0.8; pile.hop(0.8)
     }
+    /// The second poke: he shows his teeth. The third one: he fills his cheeks and squirts; `spits` is told when the water leaves his mouth.
+    func growl() { node.run(.sequence([.wait(forDuration: 0.32), .call { [weak self] in self?.make(.glare, 0.9); if self?.isCalm == false { self?.squash.velocity -= 3 } }]), withKey: "answer") }
+    func squirt(_ spits: @escaping @MainActor () -> Void) {
+        let puff = SKAction.call { [weak self] in guard let self else { return }; make(.glare, 0.5); if !isCalm { squash.velocity -= 8; nod.velocity += 2 } }
+        node.run(.sequence([.wait(forDuration: 0.3), puff, .wait(forDuration: 0.42), .call { [weak self] in guard let self else { return }; make(.oh, 0.6); if !isCalm { nod.velocity -= 4; lean.velocity -= 1.6; squash.velocity += 6 }; spits() }]), withKey: "answer")
+    }
+    /// His mouth, in the coordinates of `node`.
+    var mouth: CGPoint { CGPoint(x: -60, y: -90) }
     /// Where the finger hits, in the coordinates of `node`.
     var cheek: CGPoint { CGPoint(x: -150, y: -20) }
     /// A finger rests on him for a moment.

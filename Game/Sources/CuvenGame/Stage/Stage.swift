@@ -91,7 +91,7 @@ public final class Stage: SKScene {
         guard let s = coming else { return }
         coming = nil; sheets.forEach { $0.disappeared(); $0.removeFromParent() }; sheets = []
         loads += 1; isLoaded = false; closed = 0; loading = s; let n = loads
-        load(s) { [weak self] in self?.load(s) { if let self, n == self.loads { self.build() } } }               // twice: a friend who has come in the meantime brings pictures of his own
+        load(s) { [weak self] in self?.load(s) { [weak self] in guard let self, n == self.loads else { return }; self.build() } }               // twice: a friend who has come in the meantime brings pictures of his own
     }
     private func build() {
         guard let s = loading else { return }

@@ -9,7 +9,7 @@ final class FishKisses: Gag {
     private static let lands = 0.32, aims = 0.44, smacks = 0.84, off = 1.12, falls = 1.55
 
     init(_ sc: Scenery, _ sd: Side) {
-        s = sc; side = sd; let out: CGFloat = sc.table.layout.isMirrored ? -1 : 1, isMine = sd == .me; turn = -out
+        s = sc; side = sd; let out = sc.out, isMine = sd == .me; turn = -out
         if isMine {
             let p = Perch(sc); size = sc.unit * 0.8; board = CGPoint(x: p.at.x + (170 * size - 132 * p.size) * out, y: sc.edge + 6 * sc.unit); sea = CGPoint(x: board.x + 60 * sc.unit * out, y: sc.edge + 10 * sc.unit)
         } else { size = sc.unit * CGFloat(Scenery.far) * 1.1; board = sc.shift(sc.shop, -104 * out, 2); sea = sc.shift(board, -120 * out, -70) }

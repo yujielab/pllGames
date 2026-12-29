@@ -70,6 +70,8 @@ final class ShoutedWord {
     /// How large the letters have come out, in points. Whoever can choose between several places takes the largest.
     let size: CGFloat
     var home = CGPoint.zero, age = 0.0, hasBurst = false
+    /// The whole plate stays in here, also while it swings and is larger than at rest.
+    var frame = CGRect.zero
     /// At which age it has been said once more.
     private var repeated = -1.0
     var rect: CGRect { CGRect(x: home.x - half.width, y: home.y - half.height, width: 2 * half.width, height: 2 * half.height) }
@@ -127,7 +129,7 @@ final class ShoutedWord {
         plate.xScale = plateSize.width; plate.yScale = plateSize.height
         if isCalm {
             for l in letters { l.node.position = l.place; l.node.setScale(l.size) }
-            node.zRotation = tilt; node.alpha = CGFloat(min(Ease.clamp(age / 0.15), 1 - out)); return
+            node.zRotation = tilt; node.alpha = CGFloat(min(Ease.clamp(age / 0.15), 1 - out)); stand(at: home); return
         }
         let up = Ease.clamp(age / 0.2), beat = Double(Int(age * 12)), shake = age < hold ? 1.0 : 0, pop = CGFloat(Ease.back(up, 2.6))
         node.zRotation = tilt - CGFloat(1 - Ease.out(up)) * 0.4 - CGFloat(sin(beat * 2.4) * 0.014 * shake)
@@ -139,7 +141,12 @@ final class ShoutedWord {
         if look == .bad {
             // the air goes out of it, then it slides away
             node.yScale = max(0.01, pop) * CGFloat(1 - 0.09 * Ease.ramp(age, 0.25, hold)); node.xScale = max(0.01, pop) * CGFloat(1 + 0.03 * Ease.ramp(age, 0.25, hold))
-            node.position = CGPoint(x: home.x, y: home.y - CGFloat(out * out) * 120); node.zRotation -= CGFloat(out) * 0.4; node.alpha = CGFloat(1 - Ease.ramp(out, 0.5, 1))
-        } else { node.setScale(max(0.01, (repeated < 0 ? 1 : 1 + 0.2 * CGFloat(1 - Ease.ramp(age, repeated, repeated + 0.15))) * pop * CGFloat(out < 0.35 ? 1 + 0.14 * Ease.out(out / 0.35) : 1.14 * (1 - Ease.into(Ease.ramp(out, 0.35, 0.9)))))) }
+            node.zRotation -= CGFloat(out) * 0.4; node.alpha = CGFloat(1 - Ease.ramp(out, 0.5, 1)); stand(at: CGPoint(x: home.x, y: home.y - CGFloat(out * out) * 120), sinks: out > 0)
+        } else { node.setScale(max(0.01, (repeated < 0 ? 1 : 1 + 0.2 * CGFloat(1 - Ease.ramp(age, repeated, repeated + 0.15))) * pop * CGFloat(out < 0.35 ? 1 + 0.14 * Ease.out(out / 0.35) : 1.14 * (1 - Ease.into(Ease.ramp(out, 0.35, 0.9)))))); stand(at: home) }
+    }
+    /// Goes to `p`, or as near to it as the plate has room there. `sinks` = it may leave the frame at the bottom.
+    private func stand(at p: CGPoint, sinks: Bool = false) {
+        let c = abs(cos(node.zRotation)), s = abs(sin(node.zRotation)), x = min(frame.width / 2, node.xScale * (half.width * c + half.height * s)), y = min(frame.height / 2, node.yScale * (half.height * c + half.width * s))
+        node.position = CGPoint(x: min(max(p.x, frame.minX + x), frame.maxX - x), y: min(sinks ? p.y : max(p.y, frame.minY + y), frame.maxY - y))
     }
 }

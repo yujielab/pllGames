@@ -2,7 +2,7 @@ name: CI
 on:
   push:
     branches-ignore: ['dependabot/**']
-    paths-ignore: ['.github/lab.sh', '.github/workflows/lab.yml', 'docs/**', '*.md']
+    paths-ignore: ['.github/lab.sh', '.github/film.swift', '.github/workflows/lab.yml', 'AppUITests/**', 'docs/**', '*.md']
   pull_request:
   workflow_dispatch:
 # The newest push counts: an older run that is still busy gives its Mac back.
@@ -50,7 +50,7 @@ jobs:
     name: Pictures on ${{ matrix.device }}
     needs: build
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

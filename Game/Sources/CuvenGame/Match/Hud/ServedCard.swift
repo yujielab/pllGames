@@ -33,7 +33,7 @@ final class ServedCard {
     }
     /// A hundred points are a feast: golden paper and three stars.
     private func slip(_ s: Kitchen.Served) -> (SKNode, CGFloat) {
-        let isTop = s.grade == .superb, isFull = s.quality >= 100, n = SKNode(), color = isFull ? Palette.navy : isTop ? Palette.hex(0xC9760A) : s.grade == .good ? Palette.hex(0x2F8F3A) : s.grade == .fair ? Palette.navy : Palette.red
+        let isTop = s.grade == .superb, isFull = s.quality >= 100, n = SKNode(), color = isFull ? Palette.navy : isTop ? Palette.hex(0x9C5400) : s.grade == .good ? Palette.hex(0x24752E) : s.grade == .fair ? Palette.navy : Palette.hex(0xB3261E)
         let number = Lettering("\(s.quality)", size: 54, color: color, face: .digit), why = isTop ? nil : s.reason, food = why?.food.mini, art: CGFloat = isFull ? 96 : isTop ? 58 : food.map { $0.width * 0.72 + 16 } ?? 0
         let wide = 22 + number.width + (art > 0 ? 18 + art : 0) + 22, k: CGFloat = 0.62, board = Slices.card(width: wide / k, height: 84 / k); board.setScale(k); n.addChild(board); if isFull, let paper = board.children.first as? SKSpriteNode { paper.color = Palette.yellow; paper.colorBlendFactor = 0.6 }
         number.node.zPosition = 1; number.node.position.x = -wide / 2 + 22 + number.width / 2; n.addChild(number.node); let x = wide / 2 - 22 - art

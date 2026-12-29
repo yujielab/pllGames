@@ -73,7 +73,7 @@ final class GullRaid: Caper {
         bird.zRotation = CGFloat(sin(p * .pi)) * 0.3 * side; bird.alpha = g.veil
         shadow.position = CGPoint(x: Ease.mix(bird.position.x, place.x, 0.7), y: Ease.mix(s.edge - 20 * u, place.y, p)); shadow.alpha = CGFloat(Ease.ramp(p, 0.35, 1)) * 0.9 * g.veil; shadow.setScale(u * CGFloat(0.5 + 0.7 * p))
         x.jump(to: bird.position.x); y.jump(to: bird.position.y); y.velocity = -900 * Double(u) * s.swing
-        if air.hits(born + 0.9) { s.play("gull_call_0", x: bird.position.x, volume: 0.7) }                 // over there it has sounded already
+        if air.hits(born + 0.9) { s.play("gull_call_0", x: bird.position.x, volume: 0.9) }                 // over there it has sounded already
         if air.hits(-1.62) { s.play("incoming", x: place.x) }
         if air.hits(-0.6) { s.play("gull_flap", x: place.x); s.table.services.feel(.coming) }
     }

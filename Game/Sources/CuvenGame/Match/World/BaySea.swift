@@ -29,7 +29,7 @@ final class BaySea {
     }
 
     /// The colour of the hour, for the water that moves.
-    var light = SKColor.white { didSet { wave.light = light; for s in surges { s.light = light } } }
+    var light = SKColor.white { didSet { wave.light = light; spray.light = light; for s in surges { s.light = light } } }
     /// A swell that is on its way.
     var rolling: CGPoint? { surges.first { $0.isOn }?.at }
     /// What gets dark with the night. The deep water is plain colour without a picture.

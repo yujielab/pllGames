@@ -67,7 +67,8 @@ final class RoomCourse: Course {
         if let p = r.seats[1 - seat], p.ch >= 0 { table.rival = Chef(wire: p.ch) } else if table.rival == table.me { table.rival = Chef.allCases.first { $0 != table.me } ?? .keel }
         readClock(0); table.pitch = seat == 1 && practice == nil ? 0.841 : 1
         if table.clock < 0 { table.kitchen.warmUp(patient: !flow.profile.hasPlayed); play(nil) } else { following = client.nextOrder; count = -1 }          // back after the app was closed: the griddle is cold
-        flights = g.air.filter { $0.from != seat }; table.ducks = (r.seats[seat]?.aid ?? 0, r.seats[1 - seat]?.aid ?? 0); table.pile = r.pile.map { (side($0.seat), $0.of) }
+        flights = g.air.filter { $0.from != seat }; table.ducks = (r.seats[seat]?.aid ?? 0, r.seats[1 - seat]?.aid ?? 0)
+        if let p = r.pile { if p.seat == Wire.Pile.gull { table.gullWears = p.of } else { table.pile = (side(p.seat), p.of) } }
         table.isRivalAway = isFriendAway; watchPatience()
         hints = Hints(table, flow); for n in [hints.hand.node, hints.speech.node] { match.addChild(n); n.zPosition = MatchScreen.overAll }
         readRoom(g, isFirst: true); leader = abs(table.tide) < Self.clear ? nil : table.tide > 0 ? .me : .rival

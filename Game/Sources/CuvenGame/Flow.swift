@@ -68,7 +68,12 @@ public final class Flow {
             endPractice(); ready(true); soon = (3, { [weak self] in self?.backToRoom() })
         } else { isWilling = true; backToRoom() }
     }
-    public func practise(_ skill: PracticeNetwork.Skill, rival: Chef? = nil) { endPractice(); practice = PracticeRoom(skill, me: cook, rival: rival) }
+    public func practise(_ skill: PracticeNetwork.Skill, rival: Chef? = nil) {
+        endPractice(); if profile.waving == skill.rawValue { profile.waving = nil }
+        practice = PracticeRoom(skill, step: profile.steps[skill.rawValue], me: cook, rival: rival)
+    }
+    /// A match against the computer is over: it has learnt something about me, and whoever has outgrown it is awaited by the next one.
+    func grow(_ p: PracticeRoom) { profile.steps[p.skill.rawValue] = p.step; if p.isOutgrown { profile.waving = p.skill.next?.rawValue } }
     /// While the friend is on his way: plays the computer until he comes. Newcomers learn first.
     public func warmUp() { if profile.hasLearnt || profile.hasPlayed { practise(.normal) } else { lesson() } }
     func advise(_ c: Coach) { advice = practice.flatMap { c.advice(after: told, isHard: $0.skill == .hard) }; if let advice { told = told.suffix(1) + [advice] } }
@@ -79,7 +84,7 @@ public final class Flow {
     /// Opens a room and shows it at once; the code appears when the server has answered.
     public func openRoom() { meet { $0.open(chef: self.profile.chefNumber) }; stage.go { RoomScreen() } }
     /// The six digits are complete. The keypad stays until the room lets me in or says why not.
-    public func join(_ code: String) { meet(code) { $0.join(code, chef: self.profile.chefNumber, ticket: $1) } }
+    public func join(_ code: String) { meet(code) { $0.join(code, chef: self.profile.chefNumber, isAnyChef: !self.profile.hasChosenChef, ticket: $1) } }
     /// By link or with the ticket "Last room". Shows the room at once and opens it again if it is gone. During a match with a friend it asks first.
     public func visit(_ code: String) {
         let isPlaying = client?.room?.ph == .play
@@ -91,9 +96,9 @@ public final class Flow {
     /// "Try again" on a closed room: asks once more with the same digits, or for a new room if there were none yet. The screen stays.
     public func knockAgain() {
         guard let old = client else { return openRoom() }
-        if let code = old.code { meet(code) { $0.join(code, chef: self.profile.chefNumber, reopen: true, ticket: $1) } } else { meet { $0.open(chef: self.profile.chefNumber) } }
+        if let code = old.code { meet(code) { $0.join(code, chef: self.profile.chefNumber, isAnyChef: !self.profile.hasChosenChef, reopen: true, ticket: $1) } } else { meet { $0.open(chef: self.profile.chefNumber) } }
     }
-    private func enter(_ code: String) { endPractice(); meet(code) { $0.join(code, chef: self.profile.chefNumber, reopen: true, ticket: $1) }; stage.go { RoomScreen() } }
+    private func enter(_ code: String) { endPractice(); meet(code) { $0.join(code, chef: self.profile.chefNumber, isAnyChef: !self.profile.hasChosenChef, reopen: true, ticket: $1) }; stage.go { RoomScreen() } }
     /// A new visit. My place in the last room is given up, unless it is the same room: then its ticket brings me back to my own place.
     private func meet(_ code: String? = nil, _ how: (RoomClient, _ ticket: String?) -> Void) {
         let mine = code.flatMap { c in [client?.ticket, savedTicket, stage.services.load(Self.lastShelf)].compactMap { $0 }.first { $0.hasPrefix(c + ".") } }
@@ -119,7 +124,7 @@ public final class Flow {
     /// I give this match up but stay with my friend: the wave gets me, and we can play again at once. In a tunnel nobody hears that, so I simply go.
     public func giveUp() {
         guard practice == nil, !isLearning, let c = client, c.state == .online else { return leave() }
-        _ = c; leave()
+        hasGivenUp = true; stage.retireSheets(); c.giveUp()
     }
     /// Leaves whatever is going on. Practice while waiting for a friend leads back to the room, everything else to the title.
     public func leave() {

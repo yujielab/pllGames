@@ -11,11 +11,15 @@ final class LessonBurger {
     private var layers: [SKSpriteNode] = [], height: CGFloat = 0, fall: Faller?, squash = Spring(1, frequency: 4.2, damping: 0.36), isClosed = false, isGone = false
     init() { node.setScale(Self.size); node.isHidden = true }
     private static let size: CGFloat = 1.14
+    /// They belong to the kitchen; the room asks for them only when somebody learns.
+    private static let pictures = foods.map { $0.layer() } + foods.compactMap(\.edge) + [.layerBunBottom, .layerBunBottomEdge, .layerBunTop, .layerBunTopEdge]
+    private var isAsked = false, isLoaded = false
     var isThere: Bool { !layers.isEmpty }
 
     /// `part` = how much of the lesson he has behind him, 0 to 1; nil = he is done with it or has none.
     func step(_ dt: Double, part: Double?, calm: Bool) {
         if part == nil, isGone || layers.isEmpty { isGone = false; return }
+        guard isLoaded else { if !isAsked { isAsked = true; Textures.shared.prepare(Self.pictures.map(\.name)) { [weak self] in self?.isLoaded = true } }; return }
         guard !isGone else { return }
         squash.goal = 1; if calm { squash.jump(to: 1) } else { squash.step(dt) }
         node.yScale = Self.size * CGFloat(squash.value); node.xScale = Self.size * CGFloat(2 - squash.value); node.isHidden = false

@@ -31,6 +31,7 @@ final class WebServices: Services {
     func share(_ text: String, link: String, from: CGRect) { call(7, "\(text) \(link)") }
     private var copied: String?
     func copy(_ text: String) { copied = text; call(8, text) }
+    func pace(_ isLively: Bool) {}
     func pasted() -> String? { copied }
     func openLink(_ link: String) { call(9, link) }
     func announce(_ text: String) { call(10, text) }

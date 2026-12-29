@@ -3,7 +3,7 @@ import SpriteKit
 
 /// Three strengths of the computer, each with a cook who knows exactly how good he is, and the lesson once more.
 public final class PracticeSheet: Screen {
-    private static let start = Phrase("从这开始", "Start here")
+    private static let start = Phrase("从这开始", "Start here"), next = Phrase("轮到我了！", "My turn!")
     private var sheet: Sheet!, cards: [RivalCard] = [], lesson: SignButton!
     public override var pictures: [String] { ["hud"] + Chef.allCases.flatMap { [$0.looks.calm.name, $0.looks.happy.name] } }
 
@@ -19,13 +19,24 @@ public final class PracticeSheet: Screen {
         case .keel: [Phrase("谁输了谁擦甲板。", "The loser scrubs my deck."), Phrase("赢我？分数是我打的。", "Beat me? I do the scoring here.")]
         }
     }
+    /// What somebody says who has heard that you have outgrown the one before him.
+    private static func dare(_ c: Chef) -> Phrase? {
+        switch c {
+        case .cook: nil
+        case .cuven: Phrase("听说你会做？我会吃。", "You cook well? I eat well.")
+        case .granny: Phrase("听说你能打？让婆婆看看。", "You’re good, I hear. Show Granny.")
+        case .keel: Phrase("都说你能打。我不信。", "They say you’re good. I doubt it.")
+        }
+    }
     public override func build() {
         sheet = Sheet(self, title: services.say(Say.Practice.title)); addChild(sheet.node)
-        // The coral board is the one for whoever comes for the first time. How strong the other two are is told by the stars alone.
+        // The coral board and the flag are for whoever comes for the first time, later for the one who waits for him because he has outgrown the last one.
+        // How strong the others are is told by the stars alone. In the middle there is no room for a flag, it would hide the title.
         let list: [(PracticeNetwork.Skill, Phrase)] = [(.easy, Say.Practice.easy), (.normal, Say.Practice.normal), (.hard, Say.Practice.hard)]
+        let waiting = list.firstIndex { $0.0.rawValue == flow.profile.waving }, main = waiting ?? 0
         for (i, (skill, text)) in list.enumerated() {
-            let c = Self.rival(skill, me: flow.profile.chef), says = Self.boast(c).randomElement().map(services.say) ?? ""
-            let card = RivalCard(i, skill, services.say(text), i == 0 ? .coral : .cream, c, line: says, flag: i == 0 ? services.say(Self.start) : nil, services: services) { [weak self] in self?.flow.practise(skill, rival: c) }
+            let c = Self.rival(skill, me: flow.profile.chef), isNext = i == waiting, says = ((isNext ? Self.dare(c) : nil) ?? Self.boast(c).randomElement()).map(services.say) ?? ""
+            let card = RivalCard(i, skill, services.say(text), i == main ? .coral : .cream, c, line: says, flag: i != main ? nil : !isNext ? services.say(Self.start) : i == 1 ? nil : services.say(Self.next), isWaiting: isNext, services: services) { [weak self] in self?.flow.practise(skill, rival: c) }
             card.zPosition = CGFloat(1 + 4 * i); add(card, to: sheet.content); cards.append(card)
         }
         lesson = SignButton(services.say(Say.Practice.lesson), .cream, icon: .iconAgain) { [weak self] in self?.flow.lesson() }; add(lesson, to: sheet.content)
