@@ -7,6 +7,8 @@ public final class KitchenView: MatchPart {
     public let node = SKNode()
     /// Seconds from the bell until my burger falls into the water behind the counter. The bay lets the swell begin at that moment.
     public static let toWater = 0.42
+    /// The same at the end of the match, when the wave takes what lies on both boards.
+    public static let toMouth = 0.45
     /// The crate, bottle, place on the griddle or bell that the lesson or the life ring wants the player to look at.
     public var hint: Place? {
         didSet {
@@ -15,41 +17,59 @@ public final class KitchenView: MatchPart {
             if hint == .bell { bell.call() }
         }
     }
-    private let table: Table, voice: KitchenVoice
-    private let griddle = GriddleView(), burger = BurgerView(), crane = CraneView(), larder = Larder(), bell = BellView(), parcels = ParcelPile(), tray: WarmTray
-    private var plan: KitchenPlan, time = 0.0, swell = Spring(0, frequency: 1.4, damping: 0.9), haze = Spring(0, frequency: 3, damping: 1)
+    let table: Table, voice: KitchenVoice, griddle = GriddleView(), burger = BurgerView(), tray: WarmTray
+    private let crane = CraneView(), larder = Larder(), bell = BellView(), parcels = ParcelPile(), shades = KitchenShades()
+    private(set) var plan: KitchenPlan
+    var chain = Chain(), surprises = Surprises()
+    private var unrest = Unrest(), reminder = Reminder()
+    /// How old the load was when it was let go: on its first pass over the burger, or later.
+    private var isQuick = false
     /// Patties that are being thrown off the iron, by place.
-    private var tosses: [Int: (beef: Kitchen.Beef, toTray: Bool, hurry: Bool)] = [:]
+    var tosses: [Int: (beef: Kitchen.Beef, toTray: Bool, hurry: Bool)] = [:]
     /// At the start the director lifts the whole counter into the picture: its height in the last frame, whether it was out of sight, and whether it has come to rest. The first board waits for that.
     private var lift = (y: CGFloat(-9999), wasLow: false, isUp: false), hasOrder = false
     /// The patty that flies to the burger right now, and how many burgers I have served: a late landing must not touch the next one.
-    private var flying: SKNode?, burgers = 0, isParked = false, grade: Grade?
-    /// Superb burgers in a row: the bell rings higher, the word grows, and from the third on the flames are blue.
-    private var superbs = 0
+    var flying: SKNode?, burgers = 0
+    private var isParked = false, isDizzy = false
+    /// Superb burgers in a row: the bell rings higher, the next melody begins higher, and from the third on the flames are blue.
+    private var superbs = 0, grade = Grade.good
+    /// The clock has run out: the fires are out, and nothing here asks for a finger any more.
+    private var isOver = false { didSet { voice.set(isOver: isOver); griddle.isOut = isOver } }
 
     public init(_ t: Table) {
         table = t; voice = KitchenVoice(t); plan = KitchenPlan(t.layout, t.window); tray = WarmTray(room: t.kitchen.rules.griddle.tray)
-        for (n, z) in [(crane.rail as SKNode, 4.0), (griddle.node, 8), (tray.node, 30), (parcels.node, 32), (larder.node, 34), (bell.node, 48), (crane.node, 53), (burger.node, 60)] { n.zPosition = CGFloat(z); node.addChild(n) }
+        for (n, z) in [(shades.node, 1.0), (crane.rail as SKNode, 4), (griddle.node, 8), (tray.node, 30), (parcels.node, 32), (larder.node, 34), (bell.node, 48), (crane.node, 53), (burger.node, 60)] { n.zPosition = CGFloat(z); node.addChild(n) }
+        griddle.cast(shades); tray.cast(shades); larder.cast(shades); bell.cast(shades); burger.cast(shades); parcels.cast(shades); crane.cast(shades)
         for (i, s) in griddle.spots.enumerated() { s.cue = { [unowned self] in cook(i, $0) } }
-        crane.cue = { [unowned self] _ in voice.play("pick_1", 0.35, rate: 0.7, at: .hook) }
+        crane.cue = { [unowned self] in hang($0) }
         burger.cue = { [unowned self] in finish($0) }
     }
     public func layout() {
         plan = KitchenPlan(table.layout, table.window)
-        griddle.layout(plan); tray.layout(plan); larder.layout(plan); bell.layout(plan); parcels.layout(plan); burger.layout(plan); crane.layout(plan)
+        griddle.layout(plan); tray.layout(plan); larder.layout(plan); bell.layout(plan); parcels.layout(plan); burger.layout(plan); crane.layout(plan); shades.layout(plan, isBig: table.layout.isRegular); shades.show(plan.isShelfLow ? .shelfLow : .shelf, for: larder.shelf)
     }
 
     // MARK: Every frame
 
     public func update(_ dt: Double) {
         let k = table.kitchen, calm = table.isCalm
-        arrive(); time += dt; swell.goal = k.isRocking ? 1 : 0; swell.step(dt); haze.goal = k.isStunned ? 1 : 0; haze.step(dt)
-        griddle.update(dt, k, haze: haze.value, calm: calm, rock: rock(0)); tray.update(dt, k.tray, calm: calm, rock: rock(1.1))
-        burger.update(dt, k, grip: crane.grip, calm: calm, rock: rock(2.3)); crane.update(dt, k, top: burger.top, width: burger.width, calm: calm, rock: rock(3))
-        larder.update(dt, haze: haze.value, calm: calm) { self.rock($0) }; bell.update(dt, isReady: k.isComplete || hint == .bell, haze: haze.value, calm: calm, rock: rock(4.2))
-        parcels.update(dt, table.parcels, calm: calm, rock: rock(5))
-        voice.update(dt, k)
+        arrive(); unrest.update(dt, isRocking: k.isRocking, isStunned: k.isStunned, depth: -table.tide, calm: calm); let u = unrest; if isDizzy != k.isStunned { isDizzy.toggle(); isDizzy ? voice.play("jelly", 0.8, at: .board) : wake() }
+        griddle.update(dt, k, calm: calm, rock: u.rock(0)); tray.update(dt, k.tray, calm: calm, rock: u.loose(1.1))
+        burger.update(dt, k, grip: crane.grip, isQuiet: griddle.isCalling, calm: calm, rock: u.rock(2.3)); crane.update(dt, k, top: burger.top, width: burger.width, calm: calm, rock: u.rock(3))
+        crane.update(dt, ducks: lift.isUp ? table.ducks.me : 0, isAfraid: table.defence != nil, calm: calm, rock: u.rock(3.6))
+        let isQuiet = hint == nil && table.defence == nil && table.clock > 1 && !isOver && !k.isStunned && !griddle.isCalling
+        larder.help = !isOver && table.ducks.me >= k.rules.ducks.hints && k.load == nil ? Chain.above(k) : nil
+        if let f = chain.hint(dt, k, isFree: isQuiet && larder.help == nil) { larder.breathe(f) }
+        surprises.update(dt); for i in reminder.places(dt, k, next: table.next, left: table.left, isFree: isQuiet) { griddle.spots[i].breathe() }
+        if let l = k.load, l.stage == .falling { isQuick = l.age < 0.86 }
+        larder.update(dt, calm: calm, in: u)
+        bell.update(dt, isReady: k.isComplete && !isOver || hint == .bell, isQuiet: griddle.isCalling && hint != .bell, calm: calm, rock: u.loose(4.2))
+        parcels.update(dt, table.parcels, calm: calm, rock: u.loose(5))
+        u.stretch(griddle.node, plan.griddle, foot: 245, 0.3); u.stretch(tray.node, plan.tray, foot: 40, 1.4); u.stretch(bell.node, plan.bell, foot: 190, 2.2); u.stretch(parcels.node, plan.parcels, foot: 0, 3.1); u.stretch(burger.node, plan.board, foot: 40, 4)
+        shades.update(dt, in: node, isGolden: table.golden != nil, isHighTide: table.isHighTide); voice.update(dt, k)
     }
+    /// The stars are gone: the iron, which has held its breath, is heard again.
+    private func wake() { if table.kitchen.spots.contains(where: { $0 != nil }) { voice.play("sizzle_start", 0.9, at: .spot(0)); griddle.jump(0.4) } }
     /// The counter has stopped: everything loose on it jumps, one thing after the other.
     private func arrive() {
         let y = node.position.y; defer { lift.y = y; if y < -100 { lift.wasLow = true } }
@@ -59,8 +79,6 @@ public final class KitchenView: MatchPart {
         }
         if lift.isUp, hasOrder { burger.begin() }
     }
-    /// How far a thing leans while the big wave rocks the counter. Every thing has its own beat.
-    private func rock(_ seed: Double) -> Double { swell.value < 0.01 || table.isCalm ? 0 : swell.value * 0.045 * sin(time * 5.4 + seed) }
 
     // MARK: Moments
 
@@ -69,109 +87,90 @@ public final class KitchenView: MatchPart {
         case .kitchen(let e): event(e)
         case .touch(let p, let on): touch(p, on)
         case .refused(let r, let p): refuse(r, p)
-        case .missing: bell.refuse(); voice.play("bell_dull", at: .bell); voice.feel(.warning); table.fx.note(table.say(Say.Match.again), at: over(plan.bell.at, 60, plan.bell.unit), hold: 2)
+        case .missing: bell.refuse(); voice.play("bell_dull", at: .bell); voice.feel(.wrong); table.fx.note(table.say(Say.Match.again), at: over(plan.bell.at, 60, plan.bell.unit), hold: 2)
         case .served(let s): serve(s)
         case .parked: isParked = true; parcels.expect()
         case .posted: post()
-        case .order: hasOrder = true
+        case .order(_, let isGolden): hasOrder = true; chain.newOrder(); if isGolden, burger.isHere, !burger.isGold { park() } else { gild(isGolden) }
+        case .goldenWon(.rival): gild(false)
+        case .highTide: griddle.isHigh = true
         case .poked(.tray): tray.poke(); voice.play("plate", 0.35, rate: 1.5, at: .tray); voice.feel(.tap)
-        case .opening: voice.set(isOver: false); griddle.isOut = false
-        case .timeUp, .knockOut: voice.set(isOver: true); griddle.isOut = true
+        case .opening: isOver = false; griddle.isHigh = false
+        case .zero, .timeUp, .knockOut: isOver = true
+        case .lastBite(.me, let layers): bite(layers)
         default: break
         }
     }
     private func event(_ e: Kitchen.Event) {
         switch e {
-        case .pressed, .smoking, .cleared: break
-        case .star(let i, let side): griddle.spots[i].call(); voice.play(side == 1 ? "cue_flip" : "cue_done", vary: 0.01, at: .spot(i))
-        case .burnt(let i): voice.play("burn", at: .spot(i)); table.fx.burst(.smoke, at: table.point(.spot(i))); voice.feel(.warning)
-        case .flipped: break
+        case .star(let i, let side): griddle.spots[i].call(); voice.play(side == 1 ? "cue_flip" : "cue_done", vary: 0.01, at: .spot(i)); voice.feel(.star)
+        case .burnt(let i): voice.play("burn", at: .spot(i)); table.fx.burst(.smoke, at: table.point(.spot(i))); voice.feel(.flaw)
         case .lifted(let i, let b, let toTray): lift(i, b, toTray)
         case .hopped(let b): hop(b)
-        case .picked(let f): crane.pick(f, from: larder.mouth(f)); larder.take(f); voice.play(oneOf: 3, "pick", at: .crate(f)); voice.feel(.tap)
-        case .landed(let i, let f, let how, let offset): if f != .patty { landed(i, f, how, offset) }
-        case .sauced(_, let f, let amount): voice.play("drop_soft", 0.6, rate: 1.3, at: .board); home(f, amount)
-        case .wrong(let i, _): burger.mark(wrong: i); voice.breakStreak(); voice.play("ui_error", 0.9, rate: 0.75, at: .board); voice.feel(.warning)
-        case .waitsForBeef: table.fx.note(table.say(Say.Match.beef), at: over(crane.point, 118, plan.crane.unit))
-        case .complete: voice.feel(.success)
+        case .picked(let f): crane.isTwin = f == .egg && surprises.roll(20, table); crane.pick(f, from: larder.mouth(f)); larder.take(f); voice.play(oneOf: 3, "pick", at: .crate(f)); voice.feel(.tap)
+        case .landed(let i, let f, let how, let offset):
+            if f == .egg, crane.isTwin { burger.guest = .twins } else if f == .lettuce, surprises.roll(100, table) { burger.guest = .caterpillar }
+            if f != .patty { landed(i, f, how, offset) }
+        case .sauced(let i, let f, let amount): sauced(i, f, isFull: amount >= 1)
+        case .wrong(let i, _): burger.mark(wrong: i); voice.climb(.wrong, at: .board); chain.stop(); voice.play("ui_error", 0.9, rate: 0.75, at: .board); voice.feel(.wrong)
+        case .waitsForBeef: waits()
         case .undone(let f): undone(f)
         case .stolen(let l): robbed(l)
         case .slipped(let f): slipped(f)
+        default: break
         }
     }
     private func touch(_ p: Place, _ on: Bool) {
         switch p {
         case .crate(let f):
-            larder.press(f, on)
+            larder.press(f, on); chain.touch()
             // the crane is still busy: this one is next
             if on, table.kitchen.waiting?.food == f { voice.play("hold", 0.6, at: p) }
-        case .spot(let i): if on, table.kitchen.spots[i] == nil { voice.play("pick_2", 0.3, rate: 1.35, at: p) }
+        case .spot(let i): reminder.touch(); if on, table.kitchen.spots[i] == nil { voice.play("pick_2", 0.3, rate: 1.35, at: p) }
         case .bell: bell.press(on)
         case .burgerTop: if on { burger.poke(); voice.play("drop_soft", 0.25, rate: 1.6, at: p) }
         default: break
         }
     }
 
-    // MARK: Griddle and tray
+    // MARK: Crane and burger
 
-    /// The hand has touched, smashed, slapped: sound, shake and fat in the frame of contact.
-    private func cook(_ i: Int, _ c: GriddleSpot.Cue) {
-        let p = Place.spot(i), at = point(p) ?? .zero
+    /// What the crane says in the frame in which it happens. Letting go is answered at once and always in the same way.
+    private func hang(_ c: CraneView.Cue) {
         switch c {
-        case .drop: voice.play("drop_meat", 0.5, rate: 1.15, at: p); voice.feel(.tap)
-        case .press: voice.play(oneOf: 2, "press", at: p)
-        case .smash: griddle.jolt(i, 1); voice.play("sizzle_start", 0.9, at: p); voice.feel(.thud); table.fx.burst(.grease, at: at)
-        case .scrape: voice.play(oneOf: 2, "flip", at: p); voice.feel(.tap)
-        case .slap:
-            // flipped right on the star
-            if table.kitchen.spots[i]?.firstLoss == 0 { griddle.spots[i].flag.cheer(); voice.play(oneOf: 3, "ting", 0.7, at: p) }
-            griddle.jolt(i, 0.7); voice.play("sizzle_start", 0.8, rate: 1.1, at: p); voice.feel(.soft); table.fx.burst(.grease, at: at); table.fx.burst(.steam, at: at, power: 0.8)
-        case .toss: toss(i)
-        case .ash: voice.play("puff", 0.4, rate: 1.4, at: p); table.fx.burst(.dust, at: at, power: 0.7)
+        case .caught: voice.play("pick_1", 0.35, rate: 0.7, at: .hook)
+        case .opens: voice.play("pick_0", 0.22, rate: 1.9, vary: 0, at: .hook); voice.feel(.release)
+        case .beat(let n, let isRight): voice.tick(n, isRight: isRight)
         }
     }
-    private func lift(_ i: Int, _ b: Kitchen.Beef, _ toTray: Bool) {
-        let k = table.kitchen, hurry = k.load.map { $0.stage == .falling || $0.stage == .squeezing } ?? false
-        tosses[i] = (b, toTray, hurry); griddle.spots[i].toss(b); if toTray { tray.expect() } else { burger.expect(k) }
-    }
-    private func toss(_ i: Int) {
-        guard let t = tosses.removeValue(forKey: i), let from = point(.spot(i)) else { return }
-        let start = plan.griddle.unit * 0.72
-        if t.toTray {
-            let n = flyer(t.beef, 0.28, start), to = CGPoint(x: plan.tray.at.x, y: plan.tray.at.y + (tray.top + 10) * plan.tray.unit)
-            table.fx.fly(n, from: from, to: to, height: 150 * plan.griddle.unit, duration: 0.28, shrink: plan.tray.unit * WarmTray.size / start) { [weak self] in self?.tray.land(); self?.voice.play("drop_meat", 0.8, at: .tray); self?.voice.feel(.soft) }
-        } else { throwOnBurger(flyer(t.beef, t.hurry ? 0.1 : 0.25, start), from: from, scale: start, long: t.hurry ? 0.1 : 0.25) }
-    }
-    /// A finished patty in the air, rocking like a leaf.
-    private func flyer(_ b: Kitchen.Beef, _ long: Double, _ scale: CGFloat) -> SKSpriteNode {
-        guard b.look == .good, !table.isCalm else { return Food.patty.layer(b.look).node(scale: scale) }
-        let n = Sprite.fallPatty[0].node(scale: scale); n.run(.frames(Sprite.fallPatty, fps: 6 / long)); return n
-    }
-    private func throwOnBurger(_ n: SKNode, from: CGPoint, scale: CGFloat, long: Double) {
-        let number = burgers; flying = n
-        table.fx.fly(n, from: from, to: burger.goal, height: 190 * plan.board.unit, duration: long, shrink: burger.scale / scale) { [weak self] in
-            guard let self, number == burgers else { return }
-            flying = nil; burger.land(); voice.play("drop_meat", at: .board); voice.play("land_0", 0.5, vary: 0, at: .board); voice.feel(.soft); if !table.kitchen.isComplete { table.fx.burst(.steam, at: burger.top, power: 0.8) }
-        }
-    }
-    /// A patty that has waited on the tray jumps onto the burger by itself.
-    private func hop(_ b: Kitchen.Beef) {
-        let k = table.kitchen, hurry = k.load.map { $0.stage == .falling || $0.stage == .squeezing } ?? false, scale = plan.tray.unit * WarmTray.size, long = hurry ? 0.16 : 0.28
-        tray.pull(); burger.expect(k); voice.play(oneOf: 2, "flip", 0.45, rate: 1.5, at: .tray)
-        throwOnBurger(flyer(b, long, scale), from: CGPoint(x: plan.tray.at.x, y: plan.tray.at.y + 14 * plan.tray.unit), scale: scale, long: long)
-    }
-
-    // MARK: Burger
-
+    /// How good the layer at this height is.
+    private func mark(_ i: Int) -> Kitchen.Mark { let k = table.kitchen; return k.layers.count > i ? k.mark(k.layers[i]) : .wrong }
     private func landed(_ i: Int, _ f: Food, _ how: Kitchen.Landing, _ offset: Double) {
-        let isRight = table.kitchen.layers.count > i && table.kitchen.layers[i].isRight
-        burger.stagger(offset, how); if isRight { voice.landing(f, how) } else { voice.play(f.thud, at: .board); return }
-        if how == .neat { burger.gleam(1 + 0.05 * Double(min(5, voice.streak))); if voice.streak > 2 { table.fx.burst(.stars, at: burger.goal, power: 0.6) } } else if how == .crooked { table.fx.burst(.crumbs(f), at: burger.goal) }
+        let m = mark(i); burger.stagger(offset, how); if m == .wrong { return voice.play(f.thud, at: .board) }
+        voice.landing(f, how, m); drum()
+        // on the first pass over the burger it is a feat
+        if m == .gold { burger.gleam(1 + 0.03 * Double(max(0, voice.rung))); if isQuick { table.fx.burst(.stars, at: burger.goal, power: 0.6) } } else if how == .crooked { table.fx.burst(.crumbs(f), at: burger.goal) }
+    }
+    /// The layers that have waited for the beef come down one after the other.
+    private func drum() {
+        guard let d = chain.land() else { return }
+        voice.play("fill_\(d)", 0.75, vary: 0, at: .board); burger.bounce(0.7 + 0.4 * Double(d))
+    }
+    /// It hangs ready before the beef comes: clever, if it is the layer that lies on the beef. Everything else has to wait because something is missing.
+    private func waits() {
+        let k = table.kitchen, isClever = k.load.map { $0.food == Chain.above(k) } ?? false; if isClever { crane.wag(); voice.play("pick_2", 0.4, rate: 1.4, at: .hook) }
+        table.fx.note(table.say(isClever ? Say.Joke.waits : Say.Match.beef), at: over(crane.point, 118, plan.crane.unit))
     }
     /// The bottle has done its work and goes back to the shelf.
-    private func home(_ f: Food, _ amount: Double) {
+    private func sauced(_ i: Int, _ f: Food, isFull: Bool) {
+        let m = mark(i); voice.play("drop_soft", 0.6, rate: 1.3, at: .board); if m != .wrong { voice.climb(m, at: .board); isFull ? voice.feel(.sauceFull) : voice.feel(mark: m); drum() }; if m == .gold { burger.gleam(1) }
         guard let (n, at) = crane.drop() else { return larder.putBack(f) }
-        table.fx.burst(.drops(f), at: burger.tip, power: 0.5); back(f, n, from: at)
+        table.fx.burst(.drops(f), at: burger.tip, power: 0.5); back(f, n, from: at); guard m == .gold, !table.isCalm, surprises.roll(20, table) else { return }
+        // the bottle stands on its shelf again, and burps
+        node.run(.sequence([.wait(forDuration: 0.62), .call { [weak self] in
+            guard let self, !larder.isAway(f) else { return }
+            larder.burp(f); voice.play("burp_0", 0.35, rate: 1.9, at: .crate(f)); table.fx.burst(.drops(f), at: over(larder.mouth(f), 30, plan.crates[0].unit), power: 0.25)
+        }]))
     }
     /// Something goes back to where it came from.
     private func back(_ f: Food, _ n: SKSpriteNode, from: CGPoint) {
@@ -183,17 +182,17 @@ public final class KitchenView: MatchPart {
     }
     /// The player has taken something off again: from the hook, or the top layer.
     private func undone(_ f: Food) {
-        voice.play("undo", at: .board); voice.breakStreak()
-        if burger.count > table.kitchen.layers.count {
-            lidOff(); guard let top = burger.pop() else { return }
-            if f == .patty { putAside(top.node, top.at) } else { back(f, top.node, from: top.at) }
-        } else if let (n, at) = crane.drop() { back(f, n, from: at) }
+        voice.play("undo", at: .board); chain.stop()
+        if table.kitchen.load == nil, crane.food == f, let (n, at) = crane.drop() { return back(f, n, from: at) }
+        guard burger.count > table.kitchen.layers.count else { return }
+        lidOff(); guard let top = burger.pop() else { return }
+        if f == .patty { putAside(top.node, top.at) } else { back(f, top.node, from: top.at) }
     }
     /// A patty goes back to the tray; when that is full it is lost.
     private func putAside(_ n: SKSpriteNode, _ at: CGPoint) {
         guard table.kitchen.tray.count > tray.count else { return away(n, at) }
         tray.expect()
-        table.fx.fly(n, from: at, to: CGPoint(x: plan.tray.at.x, y: plan.tray.at.y + (tray.top + 10) * plan.tray.unit), height: 120 * plan.board.unit, duration: 0.3, turns: plan.side, shrink: plan.tray.unit * WarmTray.size / burger.scale) { [weak self] in self?.tray.land(); self?.voice.play("drop_meat", 0.7, at: .tray) }
+        table.fx.fly(n, from: at, to: CGPoint(x: plan.tray.at.x, y: plan.tray.at.y + (tray.top + 10) * plan.tray.unit), height: 120 * plan.board.unit, duration: 0.3, turns: plan.side, shrink: plan.tray.unit * tray.size / burger.scale) { [weak self] in self?.tray.land(); self?.voice.play("drop_meat", 0.7, at: .tray) }
     }
     /// Over the edge of the counter and out of the picture.
     private func away(_ n: SKNode, _ at: CGPoint) {
@@ -210,46 +209,63 @@ public final class KitchenView: MatchPart {
     }
     /// The big wave tears this off the hook or off the burger.
     private func slipped(_ f: Food) {
-        voice.play("slip", at: .board); voice.breakStreak()
+        voice.play("slip", at: .board); voice.climb(.wrong, at: .board); chain.stop()
         if burger.count > table.kitchen.layers.count { lidOff(); if let top = burger.pop() { away(top.node, top.at) } }
         else if let (n, at) = crane.drop() { if f.isSauce { back(f, n, from: at) } else { away(n, at) } }
     }
     private func serve(_ s: Kitchen.Served) {
-        burgers += 1; flying?.isHidden = true; flying = nil; tosses = [:]; voice.breakStreak()
-        superbs = s.grade == .superb ? superbs + 1 : 0; grade = s.grade
+        burgers += 1; flying?.isHidden = true; flying = nil; tosses = [:]; chain.stop()
+        grade = s.grade; superbs = s.grade == .superb ? superbs + 1 : 0; voice.begin(streak: superbs); if s.grade != .oops, table.ducks.me > 0 { crane.cheer(); voice.play(oneOf: 2, "duck", 0.35, at: .hook) }
         if superbs > 1 { voice.play("streak_\(min(3, superbs - 2))", 0.8, vary: 0, at: .bell) }
         if superbs == 3 { voice.play("flame", at: .spot(0)) }; griddle.isBlue = superbs > 2
-        bell.ring(); voice.play("bell", rate: pow(2, [0, 0, 2, 4, 5, 7][min(5, superbs)] / 12), vary: 0.004, at: .bell); voice.feel(.success)
+        bell.ring(); voice.play("bell", rate: pow(2, [0, 0, 3, 5, 7, 10][min(5, superbs)] / 12), vary: 0.004, at: .bell); voice.feel(.bell)
         burger.serve(s.layers, mess: min(1, Double(s.neatness + s.mistakes) / 40))
     }
-    /// What a superb burger is called, the first, second, third, and every one after that without a worse one in between.
-    private static let praises = [Say.Match.superb, Phrase("绝了！", "Amazing!"), Phrase("香哭了！", "Mouth-watering!"), Phrase("鲜掉眉毛！", "Legendary!")]
-    /// What the guests say, in the moment the burger falls into the water. The word hangs on the rope and leaves the new board free.
-    private func praise() {
-        guard let g = grade else { return }
-        grade = nil
-        let (word, look): (Phrase, Effects.Shout) = switch g { case .superb: (Self.praises[min(3, max(0, superbs - 1))], .great); case .good: (Say.Match.good, .good); case .fair: (Say.Match.fair, .good); case .oops: (Say.Match.oops, .bad) }
-        table.fx.shout(table.say(word), at: over(plan.crane.at, -150, plan.crane.unit), look, hold: 0.7)
+    /// The clock has run out: my burger jumps into the mouth of the wave as it is, by itself. What hung on the hook falls beside the board, the patties stay on the cold iron. No word, no mark: nobody knows yet what it was good for.
+    private func bite(_ layers: [Kitchen.Layer]) {
+        isOver = true; burgers += 1; flying?.isHidden = true; flying = nil; tosses = tosses.filter(\.value.toTray); chain.stop(); crane.isShut = true
+        if let (n, at) = crane.drop() {
+            table.fx.fly(n, from: at, to: CGPoint(x: at.x - 110 * plan.side * plan.board.unit, y: -90 * plan.board.unit), height: 60 * plan.board.unit, duration: 0.5, turns: 0.3 * plan.side, shrink: 1.1)
+        }
+        burger.serve(layers, mess: 0.15, isLast: true)
     }
+    /// The golden order is here, for both of us at the same moment: what I had begun sinks out of the picture and comes back afterwards. What hung on the hook goes home.
+    private func park() {
+        burgers += 1; flying?.isHidden = true; flying = nil; tosses = tosses.filter(\.value.toTray); chain.stop()
+        if table.kitchen.load == nil, let f = crane.food, let (n, at) = crane.drop() { back(f, n, from: at) }
+        burger.isGold = true; burger.sink(); voice.play("plate", 0.6, rate: 0.7, at: .board)
+    }
+    /// The next board is a golden one, or the other one was faster and mine turns into wood again.
+    private func gild(_ on: Bool) {
+        guard burger.isGold != on else { return }
+        burger.isGold = on; if burger.isHere { voice.play("bell_dull", 0.6, rate: 1.4, at: .board) }
+    }
+    private func shimmer() { voice.play("rung_8", 0.5, vary: 0, at: .board); voice.feel(.gold); table.fx.burst(.gleam, at: over(plan.board.at, 20, plan.board.unit)) }
     /// The line is back: the last parcel flies to the guests.
     private func post() {
         let n = Sprite.parcel.node(scale: plan.parcels.unit); voice.play("throw", 0.6, at: .bell); parcels.nudge()
         table.fx.fly(n, from: parcels.last, to: table.point(.bigWave), height: 160 * plan.board.unit, duration: Self.toWater, turns: 1, shrink: 0.6)
     }
-    private func over(_ p: CGPoint, _ high: CGFloat, _ unit: CGFloat) -> CGPoint { CGPoint(x: p.x, y: p.y + high * unit) }
+    func over(_ p: CGPoint, _ high: CGFloat, _ unit: CGFloat) -> CGPoint { CGPoint(x: p.x, y: p.y + high * unit) }
     private func finish(_ c: BurgerView.Cue) {
         switch c {
-        case .lid: voice.play("land_4", 0.8, vary: 0, at: .board); voice.play("drop_soft", at: .board); voice.feel(.soft); burger.gleam(1.3); bell.call(); table.fx.burst(.bun, at: burger.top, power: 0.7); table.fx.burst(.gleam, at: over(point(.board) ?? .zero, 80, burger.scale))
+        case .lid: burger.hasParasol = surprises.roll(20, table); voice.chord(); voice.play("drop_soft", at: .board); voice.feel(.lid); burger.gleam(1.3); bell.call(); table.fx.burst(.bun, at: burger.top, power: 0.7); table.fx.burst(.gleam, at: over(point(.board) ?? .zero, 80, burger.scale))
+        case .pin: voice.play("pick_1", 0.55, rate: 1.7, at: .board); voice.feel(.tick)
         case .fliesOff(let n, let from):
             let isParcel = isParked, to = isParcel ? parcels.next : table.point(.bigWave); isParked = false
-            voice.play("throw", 0.6, at: .board); table.fx.burst(.dust, at: point(.board) ?? .zero, power: 0.8)
-            table.fx.fly(n, from: from, to: to, height: 210 * plan.board.unit, duration: Self.toWater - BurgerView.duck, turns: 1, shrink: isParcel ? 0.35 : 0.45) { [weak self] in
+            let s = isOver ? (turns: 1, high: 300, rate: 1.05) : Self.style(isParcel ? .good : grade); voice.play("throw", 0.6, rate: s.rate, at: .board); table.fx.burst(s.turns == 0 ? .puff : .dust, at: point(.board) ?? .zero, power: 0.8)
+            table.fx.fly(n, from: from, to: to, height: s.high * plan.board.unit, duration: (isOver ? Self.toMouth : Self.toWater) - BurgerView.duck, turns: s.turns, shrink: isParcel ? 0.35 : 0.45) { [weak self] in
                 guard let self, isParcel else { return }
                 parcels.land(); voice.play("plate", 0.6, rate: 0.85, at: .bell); voice.feel(.soft)
             }
-        case .board: voice.play("plate", 0.7, at: .board); praise()
+        case .board: voice.play("plate", 0.7, at: .board); if burger.isGold { shimmer() }
         case .yolk(let p): voice.play("drop_wet", 0.6, rate: 1.25, at: .board); table.fx.burst(.drops(.egg), at: p, power: 0.7, inFront: true)
         }
+    }
+
+    /// How a burger flies tells how good it was, before anybody says it: two turns, one, a tired half, or like a stone.
+    private static func style(_ g: Grade) -> (turns: CGFloat, high: CGFloat, rate: Double) {
+        switch g { case .superb: (2, 225, 1.15); case .good: (1, 210, 1); case .fair: (0.5, 168, 0.92); case .oops: (0, 150, 0.8) }
     }
 
     // MARK: What does not work
@@ -265,12 +281,12 @@ public final class KitchenView: MatchPart {
         switch r {
         case .notYet: table.fx.note(table.say(Say.Match.notyet), at: over(table.point(p), 58, plan.griddle.unit)); knock(p)
         case .noRoom: tray.shake(); table.fx.note(table.say(Say.Match.noroom), at: over(plan.tray.at, 90, plan.tray.unit)); knock(p)
-        case .tooHigh: bell.call(); bell.refuse(); voice.play("bell_dull", 0.5, rate: 1.2, at: .bell); voice.feel(.warning)
+        case .tooHigh: bell.call(); bell.refuse(); voice.play("bell_dull", 0.5, rate: 1.2, at: .bell); voice.feel(.wrong)
         case .stunned: table.fx.burst(.stars, at: table.point(p), power: 0.5); voice.play("ui_error", 0.4, rate: 0.8, at: p)
         case .busy, .nothing: voice.play("pick_2", 0.3, rate: 0.75, at: p)
         }
     }
-    private func knock(_ p: Place) { voice.play("ui_error", 0.7, at: p); voice.feel(.warning) }
+    private func knock(_ p: Place) { voice.play("ui_error", 0.7, at: p); voice.feel(.wrong) }
 
     // MARK: For the others
 

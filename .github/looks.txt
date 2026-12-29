@@ -3,7 +3,7 @@
 # matches <options of Preview/player.mjs>
 # films <names of Preview/films.json> [--devices …] [--langs …]
 # phones <names of Preview/cases.mjs>: two or three phones against the real server code
-# round 3: 29 December, rules, story and evening on the wire; all situations of two phones
+# round 4: 29 December 06:00, all makers half way: first look on every device
 pictures duo zh
 pictures duo en
 pictures duoc zh

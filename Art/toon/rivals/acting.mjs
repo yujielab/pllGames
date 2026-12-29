@@ -8,6 +8,7 @@ import { torso, arm, head, held, swish, HS, U, portrait } from './chefs.mjs';
 import { fist, pump, openHand, pointOut, sillHand, plateHand } from './hands.mjs';
 import { spatula, spatulaToss, ladle, ladleToss, patty, drop, juice, sea, handBell, star } from './props.mjs';
 import { burger } from '../result/food_burger.mjs';
+import { lines as cream } from '../keel/window.mjs';
 export const FRAMES = { cook: 4, gloat: 2, soaked: 2, cheer: 2, ouch: 1, serve: 1, blink: 1, start: 1, fist: 2 };
 
 // One frame: everything for Cuven, who faces right; mirrored positions for Keel, who faces left.
@@ -29,7 +30,7 @@ function chef(F, T, who, f, i) {
 }
 export function act(who = 'cuven', pose = 'cook', i = 0, { water = 330 } = {}) {
   return bold(U, () => {
-    const F = new Fig(), T = new Fig(), cu = who === 'cuven', d = cu ? 1 : -1, tool = cu ? spatula : ladle, id = uid('w'); let fx = '', over = '';
+    const F = new Fig(), T = new Fig(), cu = who === 'cuven', d = cu ? 1 : -1, tool = cu ? spatula : ladle, id = uid('w'), lines = l => cu ? swish(l) : cream(l, 2.3); let fx = '', over = '';      // Keel's shop is dark inside: cream lines with an ink edge
     const hand = (G, fn, [x, y], rot = 0, s = .56, flip = 0) => put(G, U, fn, { x: x * d, y, rot: rot * d, s, flip: flip ? flip * d : 1 });
     const P = p => p.map(([x, y]) => [x * d, y]);
     if (pose === 'cook' || pose === 'blink') {

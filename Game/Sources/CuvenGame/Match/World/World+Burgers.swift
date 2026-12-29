@@ -20,13 +20,13 @@ extension World {
         guard var b = bite else { return }
         b.left -= dt; bite = b.left > 0 ? b : nil; if bite == nil { sea.wave.swallow(b.quality, golden: b.isGolden) }
     }
-    /// What the wave looks at: a burger in the air, a prank on my counter, or the burger that grows on my board.
+    /// What the wave looks at: a burger in the air, or a prank on my counter. Everything else it notices by itself.
     func watch() {
-        let wave = sea.wave, size = table.kitchen.order?.size ?? 0; wave.appetite = size > 0 ? min(1, Double(table.kitchen.done) / Double(size)) : 0
+        let wave = sea.wave
         if let t = tosses.first(where: { $0.isOn && !$0.node.isHidden }) { wave.watch(t.node.position); return }
         if let b = bite { let from = bay(table.point(.board)), t = 1 - b.left / KitchenView.toWater; wave.watch(CGPoint(x: Ease.mix(from.x, wave.mouth.x, t), y: Ease.mix(from.y, wave.mouth.y, t) + 200 * sin(.pi * t))); return }
         if let d = table.defence, d.kind == .gull || d.kind == .fish { wave.watch(bay(table.point(.intruder))); return }
-        wave.watch(wave.appetite > 0.45 ? bay(table.point(.burgerTop)) : nil)
+        wave.watch(nil)
     }
 
     // MARK: Out again
@@ -40,32 +40,41 @@ extension World {
     }
     private func feedMine(_ quality: Int, _ amount: Double, _ golden: Bool, _ land: @escaping () -> Void) {
         if time - rang > 2 { bell(quality, golden: golden) }                       // an answer for a burger that nobody has seen
-        let size = min(1.3, 0.8 + 1.5 * amount), k = amount < 0.12 ? 0 : amount < 0.22 ? 1 : 2
+        let size = min(1.35, 0.75 + 1.3 * amount), k = Self.step(amount)
         after(max(0, bite?.left ?? 0) + 0.02) { [self] in
             sea.wave.burp(to: .rival, quality: quality, golden: golden) { [weak self] in
                 guard let self else { return }
                 if amount < Self.none { land(); comesBack(); return }
-                play("tide_\(k)"); sea.send(Surge.Trip(from: sea.wave.mouth, to: CGPoint(x: 0, y: -76), start: 0.95 * size, end: 0.56 * size, duration: 0.55), arrive: land)
+                play("tide_\(k)"); after(Self.wind) { [self] in blow(quality) }
+                sea.send(Surge.Trip(from: sea.wave.mouth, to: CGPoint(x: 0, y: -76), start: 0.95 * size, end: 0.56 * size, duration: Self.rolls), arrive: land)
             }
         }
     }
     private func feedHis(_ quality: Int, _ amount: Double, _ golden: Bool, _ land: @escaping () -> Void) {
         // he rings, throws, and throws up his arms; the sound of the tide has its hit in the moment in which the swell slaps against my counter
-        let k = amount < 0.16 ? 0 : 1, cook = shop.cook, wave = sea.wave, plate = cook.plate, digests = Referee.grade(quality) == .superb ? 0.7 : 0.4, lands = Self.eaten + digests + 0.55, hit = time + lands
-        cook.feel(.serves, for: Self.thrown); after(Self.thrown) { cook.feel(.cheers, for: golden ? 1.3 : 0.56) }; wave.expect(in: Self.eaten)
+        let k = min(1, Self.step(amount)), cook = shop.cook, wave = sea.wave, plate = cook.plate, lands = Self.lands(by: .rival, quality: quality), hit = time + lands
+        shop.sill.take(); shop.ducks.cheer(); cook.feel(.serves, for: Self.thrown); after(Self.thrown) { cook.feel(.cheers, for: golden ? 1.3 : 0.56) }; wave.expect(in: Self.eaten)
         if amount >= Self.none { after(lands - [1.04, 1.44][k]) { [self] in play("tide_back_\(k)") } }
         toss(Toss.Way(from: { plate.at }, to: { wave.mouth }, start: plate.width / 262, end: 0.2, height: 70, duration: Self.eaten - Self.thrown, turns: 1), after: Self.thrown) { [weak self] in
             wave.swallow(quality, golden: golden)
             wave.burp(to: .me, quality: quality, golden: golden) {
                 guard let self else { return }
                 if amount < Self.none { land(); self.hitsHim(); return }
-                let size = min(1.3, 0.8 + 1.5 * amount); self.sea.send(Surge.Trip(from: wave.mouth, to: self.frame.strand, start: 0.6 * size, end: 1.5 * size, duration: max(0.36, hit - self.time)), arrive: land)
+                let size = min(1.35, 0.75 + 1.3 * amount); self.sea.send(Surge.Trip(from: wave.mouth, to: self.frame.strand, start: 0.6 * size, end: 1.5 * size, duration: max(0.36, hit - self.time)), arrive: land)
             }
         }
     }
     private func toss(_ w: Toss.Way, after d: Double = 0, landed: @escaping () -> Void) { (tosses.first { !$0.isOn } ?? tosses[0]).fly(w, after: d, landed: landed) }
     /// Less than this moves no water: the wave did not like it.
     private static let none = 0.005
+    /// Small, middle, big: how a push sounds and looks.
+    static func step(_ amount: Double) -> Int { amount < 0.28 ? 0 : amount < 0.4 ? 1 : 2 }
+    /// Seconds from the burp until its ring blows into the shop, and until the swell behind it is there.
+    private static let wind = 0.17, rolls = 0.55
+    /// Seconds from `.pushed` until the swell hits the shop that gets it. For everybody who shows the same push somewhere else.
+    static func lands(by s: Side, quality: Int) -> Double {
+        let isSuperb = Referee.grade(quality) == .superb; return s == .me ? KitchenView.toWater + (isSuperb ? 0.54 : 0.37) + rolls : eaten + (isSuperb ? 0.7 : 0.4) + rolls
+    }
 
     // MARK: Where it lands
 
@@ -73,22 +82,25 @@ extension World {
     private func comesBack() {
         let wave = sea.wave, p = frame.pane.at, s = frame.sill, wide = frame.pane.width
         toss(Toss.Way(from: { wave.mouth }, to: { CGPoint(x: p.x - s.x, y: p.y - s.y) }, start: 0.2, end: 0.75 * wide / 262, height: 150, duration: 0.6, turns: 2)) { [self] in
-            edge.splat.hit(at: p, scale: wide / 389, way: 0.7 * wide); play("splat"); table.services.feel(.thud); rig?.shake(0.3)
+            edge.splat.hit(at: p, scale: wide / 389, way: 0.7 * wide); play("splat_cloth"); table.services.feel(.thud); rig?.shake(0.3)
         }
     }
     /// His own burger lands in his face.
     private func hitsHim() {
         let wave = sea.wave, cook = shop.cook, face = CGPoint(x: 0, y: 128)
         toss(Toss.Way(from: { wave.mouth }, to: { face }, start: 0.2, end: 0.42, height: 90, duration: 0.42, turns: 1.5)) { [self] in
-            shop.splat.hit(at: face, scale: 0.5, way: 120); cook.feel(.hurts, for: 0.9); after(0.9) { cook.feel(.starts, for: 0.4) }; play("splat"); shop.hit(0.8)
+            shop.splat.hit(at: face, scale: 0.5, way: 120); cook.feel(.hurts, for: 0.9); after(0.9) { cook.feel(.starts, for: 0.4) }; play("splat_cloth"); shop.hit(0.8)
         }
+    }
+    /// The ring of the burp is the blow: it goes right through his window.
+    private func blow(_ quality: Int) {
+        let cook = shop.cook; guard !isShut, ![.serves, .teases].contains(cook.mood) else { return }
+        shop.hit(0.8); shop.ducks.duck(); Referee.grade(quality) == .superb ? cook.feel(.blown, for: 1.05) : cook.feel(.starts, for: 0.38)
     }
     /// My swell runs into the rival's shop.
     private func hits(_ amount: Double) {
         guard amount >= Self.none else { return }
-        shop.hit(1 + 5 * amount); shop.splash(-0.25, scale: 0.5 + 1.1 * amount); shop.splash(0.6, scale: 0.34 + 0.8 * amount, after: 0.09)
-        // he always shows that it has hit him, as the face on the bar does: a small one makes him start, a big one hurts
-        if ![.serves, .starts, .fumes].contains(shop.cook.mood) { amount > 0.06 ? shop.cook.feel(.hurts, for: 0.42 + 1.2 * amount) : shop.cook.feel(.starts, for: 0.42) }
+        let side: CGFloat = frame.isMirrored ? -1 : 1; shop.hit(1 + 5 * amount); shop.splash(-0.25 * side, scale: 0.5 + 1.1 * amount); shop.splash(0.6 * side, scale: 0.34 + 0.8 * amount, after: 0.09)
         rig?.shake(0.12 + 0.6 * amount); rig?.punch(0.02 + 0.12 * amount, at: CGPoint(x: frame.sill.x, y: frame.sill.y + 60))
     }
     /// His swell slaps against our counter.

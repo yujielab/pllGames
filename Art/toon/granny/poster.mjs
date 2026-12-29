@@ -35,3 +35,8 @@ export function posterGranny({ blink = false, talk = null } = {}) {
   put(F, 1, () => head({ ...m, near: { look: [-.08, .06], ...eye }, far: { look: [.02, .06], ...eye }, by: blink ? -4 : -14, brN: -8, lag: [2, 0], cl: [2, 1] }), { x: 0, y: 0, rot: ROT, s: 1 });
   return at(HX, HY, 0, S, `<clipPath id="${id}"><path d="M${X(-146)} -300H${X(146)}V${Y(490)}H${X(-146)}Z"/></clipPath><clipPath id="${id}b"><path d="M-600 -300H600V${Y(490)}H-600Z"/></clipPath><g clip-path="url(#${id})">${F}</g><g clip-path="url(#${id}b)">${O}</g>`);
 }
+// the patch of the mouth (talk 0 or 1). The eyes are left open in it, so that she can blink while she talks: whatever lies below, open eyes or closed lids, shows through. Wide open the upper lip touches one eye, that short piece of outline stays
+export function posterTalk(talk) {
+  const id = uid('pt'), eye = (x, y, w, h, r) => `<path transform="translate(${x} ${y}) rotate(${r})" d="${C([[0, -h / 2], [w * .4, -h * .3], [w / 2, h * .1], [w * .3, h * .44], [0, h / 2], [-w * .3, h * .44], [-w / 2, h * .1], [-w * .4, -h * .3]])}" stroke="#000" stroke-width="8"/>`;      // the outline of granEye
+  return `<mask id="${id}" maskUnits="userSpaceOnUse" x="-200" y="-60" width="400" height="600"><path d="M-200 -60H200V540H-200Z" fill="#fff"/><path d="M-74.3 90V171.8L-60 172L-50 160H40L44 163.6H62V90Z"/>${at(HX, HY, ROT, S, eye(10, -12, 76, 106, 5) + eye(-61, -11, 66, 98, -4))}${talk ? '<path d="M-4 179.8H33V190H-4Z" fill="#fff"/>' : ''}</mask><g mask="url(#${id})">${posterGranny({ talk })}</g>`;
+}

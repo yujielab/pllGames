@@ -18,14 +18,30 @@ extension Food {
         case .patty: look == .pale ? .layerPattyPale : look == .dark ? .layerPattyDark : .layerPatty
         }
     }
+    /// The black outline of `layer`. It belongs below everything else in a stack. Sauces lie inside the outline of the others and have none.
+    var edge: Sprite? {
+        switch self {
+        case .lettuce: .layerLettuceEdge
+        case .tomato: .layerTomatoEdge
+        case .onion: .layerOnionEdge
+        case .pickles: .layerPicklesEdge
+        case .cheddar: .layerCheddarEdge
+        case .egg: .layerEggEdge
+        case .patty: .layerPattyEdge
+        case .ketchup, .house, .mustard: nil
+        }
+    }
+    /// One layer on its own, with its outline.
+    func loose(_ look: Kitchen.Look? = nil, scale: CGFloat = 1) -> SKSpriteNode {
+        let n = layer(look).node(scale: scale); if let edge { n.addChild(edge.node(z: -0.05)) }; return n
+    }
     /// How much higher the stack is with this on it, art units.
     func height(_ look: Kitchen.Look? = nil) -> Double {
         switch self {
-        case .lettuce, .tomato: 20
-        case .onion, .pickles: 14
-        case .cheddar: 9
-        case .egg: 12
-        case .ketchup, .house, .mustard: 5
+        case .lettuce, .tomato, .onion, .pickles: 20
+        case .cheddar, .ketchup: 9
+        case .egg: 14
+        case .house, .mustard: 10
         case .patty: look == .dark ? 38 : 40
         }
     }

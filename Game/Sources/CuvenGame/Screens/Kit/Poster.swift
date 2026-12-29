@@ -10,19 +10,21 @@ final class Poster: Button {
     final var landed: (@MainActor () -> Void)?
     private let hang = SKNode(), shadow = Sprite.posterShadow.node(), cook: PosterCook, rays: PosterRays, nails: [SKSpriteNode], flash = Sprite.posterFlash.node(z: 7), tilt: Double, services: any Services
     private var calm: Bool { services.reduceMotion }
-    private var swing: Spring, size = Spring(1, frequency: 2.6, damping: 0.4), lift = Spring(0, frequency: 2.6, damping: 0.42), stretch = Spring(0, frequency: 3.4, damping: 0.3)
+    private var swing: Spring, size = Spring(Poster.far, frequency: 2.6, damping: 0.4), lift = Spring(0, frequency: 2.6, damping: 0.42), stretch = Spring(0, frequency: 3.4, damping: 0.3)
     private var clock: Double, wait = 0.0, fall = 1.0, untilFlash = 1.2
     /// The nail that came out at the end, and how far the paper hangs down from the other one.
     private var lost: Int?, sag = Spring(0, frequency: 0.95, damping: 0.16)
     private let title: String
     var isChosen = false {
         didSet {
-            size.goal = isChosen ? 1.06 : 1; lift.goal = isChosen ? 1 : 0
+            size.goal = isChosen ? Self.near : Self.far; lift.goal = isChosen ? 1 : 0
             label = isChosen ? title + ", " + services.say(Self.mine) : title
         }
     }
-    static let mine = Phrase("我选了", "My pick"), his = Phrase("朋友选了", "Friend's")
+    static let mine = Phrase("我选了", "My pick"), his = Phrase("朋友选了", "Friend’s")
     private static let nail = 135.0
+    /// Size of the chosen poster and of the others: six percent between them.
+    private static let near = 1.04, far = 0.98
 
     init(_ c: Chef, tilt: Double, services: any Services, action: @escaping @MainActor () -> Void) {
         chef = c; self.tilt = tilt; self.services = services; swing = Spring(tilt, frequency: 0.82, damping: 0.12); clock = Double(c.rawValue) * 1.7
@@ -35,7 +37,7 @@ final class Poster: Button {
         case .cuven: (0x17355E, 0x111E4A, .posterBandCuven); case .keel: (0x1B4F9C, 0x0F3468, .posterBandKeel); case .granny: (0x0E5F63, 0x06494C, .posterBandGranny); case .cook: (0xA32A3C, 0x7E1B2B, .posterBandCook)
         }
         let name = Lettering(services.say(c.name), size: 66, color: Palette.foam, outline: (Palette.hex(rim), 4), shadow: (Palette.hex(rim), CGVector(dx: 4, dy: -6)), maxWidth: 268)
-        let role = Lettering(services.say(c.role), size: 40, color: Palette.hex(ink), face: .hand, maxWidth: 280), story = Lettering(services.say(c.story), size: 34, color: Palette.brown, face: .text, maxWidth: 296)
+        let role = Lettering(services.say(c.role), size: 40, color: Palette.hex(ink), face: .hand, maxWidth: 280), story = Lettering(services.say(c.story), size: 36, color: Palette.brown, face: .text, maxWidth: 296)
         name.node.position = CGPoint(x: 0, y: -489); role.node.position = CGPoint(x: 0, y: -574); story.node.position = CGPoint(x: 0, y: -641)
         hang.addChild(shadow); hang.addChild(Sprite.posterPaper.node(z: 1)); rays.node.zPosition = 2; cook.node.zPosition = 3; hang.addChild(rays.node); hang.addChild(cook.node)
         hang.addChild(band.node(at: CGPoint(x: 0, y: -490), z: 4)); for (n, z) in [(name, 5.0), (role, 2), (story, 2)] { n.node.zPosition = z; hang.addChild(n.node) }
@@ -64,9 +66,9 @@ final class Poster: Button {
         let name = mine ? "mine" : "friend"
         guard let text else { hang.childNode(withName: name)?.run(.sequence([.group([.fadeOut(withDuration: 0.16), .scale(to: 1.25, duration: 0.16)]), .removeFromParent()])); hang.childNode(withName: name)?.name = nil; return }
         guard hang.childNode(withName: name) == nil else { return }
-        let n = SKNode(), side = mine ? -1.0 : 1; n.name = name; n.zPosition = mine ? 5.6 : 5.4; n.position = CGPoint(x: 74 * side, y: -422); n.zRotation = mine ? 0.075 : -0.06
-        let word = Lettering(text, size: 35, color: Palette.hex(mine ? 0xB01824 : 0x1B559A), face: .hand, maxWidth: 132); word.node.zPosition = 0.1
-        n.addChild((mine ? Sprite.posterMine : .posterHis).node()); n.addChild(word.node); hang.addChild(n)
+        let n = SKNode(), side = mine ? -1.0 : 1; n.name = name; n.zPosition = mine ? 5.6 : 5.4; n.position = CGPoint(x: 80 * side, y: -424); n.zRotation = mine ? 0.075 : -0.06
+        let word = Lettering(text, size: 37, color: Palette.hex(mine ? 0xB01824 : 0x1B559A), face: .hand, maxWidth: 131); word.node.zPosition = 0.1
+        n.addChild((mine ? Sprite.posterMine : .posterHis).node(scale: 0.9)); n.addChild(word.node); hang.addChild(n)
         if calm { n.alpha = 0; n.run(.fadeIn(withDuration: 0.25)); return }
         n.setScale(2.1); n.alpha = 0; n.run(.group([.fadeIn(withDuration: 0.07), .sequence([SKAction.scale(to: 0.9, duration: 0.12).eased(Ease.into), .on { [weak self] _ in self?.swing.velocity += 0.2 * side; self?.stretch.velocity += 0.5 }, SKAction.scale(to: 1, duration: 0.22) { Ease.back($0, 3) }])]))
     }

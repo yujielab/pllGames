@@ -2,7 +2,6 @@
 
 How the exported pictures fit together: anchors, offsets, drawing order, loop speeds. Units are art units; `at` is the anchor of a sprite. The scene code follows these notes.
 
-
 ## hud
 
 Extra pictures beyond the catalogue:
@@ -63,7 +62,6 @@ WEAK SPOTS.
 
 EXPORTER (not edited). Tiles are 768 x 540 units, so k 1.2, 1.4 and 1.6 give fractional pixel edges and pictures wider than 768 can show a hairline there. I saw one in ray_burst at 1.2 and used 1.25 instead. Backgrounds at 1.4 or 1.6 should be checked; 1.25, 1.5 and 1.75 are safe.
 
-
 ## kitchen, food
 
 Extra pictures beyond the catalogue:
@@ -78,13 +76,21 @@ FLAG: pole at = foot. Pennant at (0, 24 + 80*level); the star is at level 0.66. 
 
 PRESSING: spatula_press contains the raw meat, so hide the meat node while it plays, then show meat_raw. 0 touch, 1 give, 2 smash (hold this one), 3 let go. 12 fps.
 
-FLIPPING: spatula_flip contains no meat. Order: meat_shadow, spatula_flip, meat_flip on top. The game moves meat_flip up and down (peak about 150 at frame 2). Both 12 fps. Afterwards show meat_turned.
+FLIPPING: spatula_flip contains no meat. The meat in the air is patty_turn_0..11 (group spin), over meat_shadow. 12 fps. Afterwards show meat_turned.
 
-MEAT: ball, raw (all pink), sear (brown ring, pink island = flip now), turned (dark crust, pink underneath), done (caramel, shine, twinkles), dark, burnt (embers, two small wisps of its own). steam: spot + (0,36). smoke, sizzle and spark: on the spot.
+MEAT: ball, raw (all pink), sear (brown ring, pink island = flip now), turned (light, matt crust, pink underneath), done (caramel, shine, twinkles), dark, burnt (embers, two small wisps of its own). steam: spot + (0,36). smoke, sizzle and spark: on the spot.
+
+ONE MEAT: whoever carries, tosses or steals a finished patty draws ready() of toon/food/states.mjs (caramel, golden lace, no grill stripes). cast_meat_turned, cast_meat_done and cast_layer_patty are its plain shapes for the rim of gold.
 
 CRANE: rail at = middle of the bar. trolley at = middle of the bar; the rope leaves it at (0,-70). Draw the rope behind the trolley and start it about 10 higher. rope at = top; stretch it in y only. Rope end = hook at (ring). Load at hook + (0,-152). Order: hook, load, hook_front. Sauce loads use the same point: the bottle hangs head down through the platform, the drop is about 50 below it.
 
-STACK: board at = where the bun touches. Put each layer at the running height, then add: bun_bottom 36, patty and patty_pale 40, patty_dark 38, cheddar 9, lettuce 20, tomato 20, onion 14, pickles 14, egg 12, sauces 5, bun_top 92. Layers carry their own soft contact shadow.
+STACK: board at = where the bun touches. Put each layer at the running height, then add: bun_bottom 36, patty 40, patty_dark 38, cheddar 9, lettuce 20, tomato 20, onion 20, pickles 20, egg 14, ketchup 9, house 10, mustard 10, bun_top 92. Layers carry their own soft contact shadow.
+
+OUTLINE: layer_x is the food with thin tinted lines, layer_x_edge its silhouette in ink. The edges of ALL layers lie below ALL layers, so the burger has one bold outline and no black inside. Sauces have no edge; all patties share layer_patty_edge; melting cheese takes melt_edge_0..4. A single layer that flies alone needs its edge too (Food.loose).
+
+BURGER HEAD: pile_lettuce ... pile_egg and pile_lid are caps for a skull 185 wide, origin = the mark crown of the cooks. Stage/BurgerHead.swift stacks them (30 units each, cheddar 26). Every piece has an atlas of its own. node marks.mjs <group> shows them on every head.
+
+SURPRISES, found and never announced: egg_two takes the place of egg_yolk (same origin; white, edge and egg_run stay), load_egg_two hangs on the crane then. caterpillar_0 looks out of the lettuce, caterpillar_1 ducks: origin = the curl of the leaf, (-38, 7) from the base of layer_lettuce; grow it from height 0, change to 1 just before the next layer lands, then take it away.
 
 BELL: bell, bell_arm and bell_ring share one at (hinge). Draw order: bell_ring, bell_arm, bell. Swing only the bell, about 15 degrees. The foot of the arm is 176 below and 82 to the right. Bell body about 116 high, with lanyard 171.
 
@@ -96,10 +102,9 @@ crumb_0..3 (bun, lettuce, sauce, meat) and grease_0..1 are variants, not frames,
 
 MINIS: about 100 wide, exported at 3 pixels per unit, at = middle. mini_bun_top is about 39 high, the others 28 to 35.
 
-WEAK SPOTS: the glove ends at its cuff, with no arm, so it fits every character. On the left spots the hand covers the steel frame at lower left; on the right spots it touches the rim of the left neighbour. sauces under a patty show only their drips. layer_house and layer_mustard are now curls and a zigzag to match the minis; the approved screens do not use them. trolley reaches 45 above the rail. The still sheets were checked in strips and mock-ups, not in the running game.
+WEAK SPOTS: the glove ends at its cuff, with no arm, so it fits every character. On the left spots the hand covers the steel frame at lower left; on the right spots it touches the rim of the left neighbour. layer_ketchup is a pool with three drips, layer_house broad lobes with herbs, layer_mustard a line of loops, as on the minis; the approved screens do not use them. trolley reaches 45 above the rail. The still sheets were checked in strips and mock-ups, not in the running game.
 
 EXPORTER: no bug found. While cleaning up I deleted all Art/out/.t* files, which are the exporter's temporary pages. If another artist's export failed at that moment, run it again.
-
 
 ## cook
 
@@ -147,56 +152,25 @@ KNOWN WEAK SPOTS
 - In lose the apron is mostly hidden by the legs.
 - duel_0 and duel_1 differ only in the face and a small turn of the spatula.
 
-
 ## granny
 
-Extra pictures beyond the catalogue:
-- granny_spill_0: first frame of the water that runs over the FRONT of the sill, belongs to granny_soaked_0 (same idea as cuven_spill / keel_spill)
-- granny_spill_1: second frame, belongs to granny_soaked_1
+Files: `sprites/granny.mjs` (older list) and `toon/granny/cast.mjs` (lies over it: everything drawn anew, and the marks). Drawings: window.mjs (cook, soaked, cheer, ouch, start, fist), shop.mjs (she talks to you: gloat, tease, whistle, serve, stunned, blown, empty), end.mjs (sunk, hat), room.mjs (body, eleven heads, shadow), poster.mjs, win.mjs, lose.mjs, faces.mjs; head.mjs and moods.mjs = her face, one line per mood. Units, y grows downwards. Look at one picture: `node lib/render.mjs`; all marks: `node marks.mjs granny`.
 
-Files: Art/sprites/granny.mjs, drawings in Art/toon/granny/, contact sheet Art/out/granny.png. All sizes below are units; y grows downwards.
+MARKS: `crown` on every picture with a head (the burger head sits there), `eyes` [x, y, tilt, distance] and `cheek` on all window pictures, `plate` on serve, `neck` on duel_body, `eyes` on duel_shadow, `mouth` on poster_granny.
 
-WINDOW (cook, gloat, soaked, cheer, ouch, serve)
-- at = middle of the sill, same coordinates as windowChef. In the match picture: place at (954,376), scale .76.
-- She looks LEFT, like Keel. Mirror her for the left shop.
-- Nothing is drawn below the sill. Tops reach 290 to 350 above it.
-- cook: 4-frame loop, 8-10 fps. Three patties are in the air, so do not add more. The highest frame is 335 above the sill.
-- gloat: 2 frames, 5-6 fps. Frame 0 head thrown back, frame 1 doubled up with a hand on the sill.
-- cheer: 2 frames, 5-6 fps.
-- soaked: 2 frames, 4-5 fps. It contains its own water down to the sill. Put granny_spill_N at the same point, in front of the ledge; it runs from 9 above the sill to 58 below.
-- ouch and serve: single holds. A small squash on entry helps.
+WINDOW: origin = middle of the sill, she looks LEFT. Nothing is drawn below the sill, except the arms of stunned (down to 84: show it in FRONT of the ledge) and granny_spill_0/1 (minnow's flood, chef/spill.mjs).
+- cook: a toss with three patties. 0 = rest, nothing in the air (the game holds it between two rounds and when she stares), 1 up, 2 highest point, 3 down. blink = cook_0 with the eyes shut. blown: 0.6 s, the wind comes from the left. empty: only a feather comes down. gloat 5 to 6 fps, the finger points at the player.
+- Strokes of motion are cream with an ink edge (swish in window.mjs): dark ones cannot be seen in the dark shop.
+END (atlas granny_end, k 3): end_cheer as cheer; end_sunk_0 (1.4 s: she waters the flowers of her floating cap), end_sunk_1 (0.45 s: hic). The camera cuts everything beyond x 196 on the side of the spatula. end_hat: origin = middle of the lower rim, same units.
 
-FACES
-- at = middle of the porthole ring. The bust is already clipped to the glass (radius 42.5), so draw it OVER the brass ring: the flowers stand out about 65 above the middle.
-- Visible width is 85-90, the same construction as Keel and Cuven, not a full 100. She looks left; mirror for the left porthole.
-- The wet face includes its water.
+FACES: origin = middle of the porthole. The bust is clipped to the glass, only the whole cap lies OVER the brass ring.
 
-DUEL
-- at = nose tip, looks RIGHT; mirror for the right-hand player.
-- In the 1536 x 1080 frame put the nose at about (765,467), like Cuven.
-- The bust ends 690 below the nose in a straight cut, so that edge must stay outside the screen. The exporter's warning "cut off by its box" for both duel sprites is intended.
-- Hold frame 0; frame 1 (narrower eyes, gold tooth glints) is a twitch of 2-3 frames.
+DUEL: origin = tip of the nose (748, 480 in the 1536 x 1080 picture), looks RIGHT, mirrored for the friend. duel_body without a head, the heads turn on `neck` by 8 degrees either way at most. The body ends 690 below the nose, that edge stays outside the screen (the exporter's warning is intended).
+- duel_burger (faceoff/juicy.mjs) is the burger alone, mark `gull`; duel_gull_0..2 (gull/squeezed.mjs) is the thief between the two noses, origin between his feet, in front of both cooks.
 
-WIN
-- at = ground, faces RIGHT, units of cuvenWins (result scene: (370,1022), scale .9).
-- 4-frame loop, about 8 fps.
-- Surfboard, burger and contact shadow are included, so do not add another shadow.
-- She is wide: up to 452 left and about 490 right of the point. In frame 0 her right hand slightly overlaps the gull's barrel in the result scene; move her 30-40 left if that bothers you.
+WIN: origin = ground, faces RIGHT, board, burger and contact shadow included; about 445 to the left and 215 to the right. LOSE: origin = the seat, faces LEFT, 2 frames, 3 to 4 fps; she needs something under her.
 
-LOSE
-- at = the seat, faces LEFT, units of cuvenLoses (tested at (1276,740), scale .87).
-- 2 frames, 3-4 fps.
-- She needs something under her: the shop sign or other seat is NOT included, and without it she floats. Feet and drops reach 7-14 below the seat line.
-- Crab, seaweed and water drops are included.
-
-WEAK SPOTS
-- In lose, her second glove hides part of the wrung hair.
-- cook_1 and cook_2: the catching arm is short behind the poncho fringe.
-- Only gloat_1 was viewed inside the match picture after the last changes; cook was changed after its last in-match test, so check the patties against the duel bar and clock.
-- Loop speeds are recommendations; I judged still frames, not running animation.
-
-No bug found in export.mjs. Only my own folder and sprite file were edited; the exporter regenerated the granny atlas, manifest and Sprites.generated.swift.
-
+POSTER: figure alone on the paper of `poster_paper`; blink, talk_0 and talk_1 are patches out of the same drawing with the same origin, the box is the part that changes.
 
 ## menus
 
@@ -252,7 +226,6 @@ All positions are x, y in the 1536 x 1080 frame, y down. Rotation is clockwise d
 - The gull's feet are a whirl, so single frames look scrambled.
 - help_4 has a fairly empty upper left.
 - The floating chairs and buckets are painted into result_bg and cannot bob.
-
 
 ## cuven, keel
 
@@ -311,7 +284,6 @@ WEAK SPOTS
 
 No bug found in Art/export.mjs. Sheets: Art/out/cuven.png and Art/out/keel.png.
 
-
 ## bay
 
 All bay names are exported. Checked by compositing the exported PNGs with kitchen and HUD, not on a device. Sources: Art/sprites/bay.mjs, Art/toon/bay/{crest,flood,pieces}.mjs. The approved match picture still renders.
@@ -330,14 +302,7 @@ SHOP + CHEF: shop_i, chef and shop_ledge_i all at (954, 376); chef scale .76.
 - From stage 3 the ledge sprite also carries the water in front of the chef; always draw it over him.
 - Soaked chefs fit stages 2 to 4. A dry chef also works in 3.
 
-WAVE: 6-frame loop, 10 fps (8 calm, 12 at the extremes). The lip lands in frame 4 and the burst peaks in 5 and 0: good for a sound or small shake.
-Path (x, y, scale):
-- tide -1: 670, 536, 1.46, mirrored (xScale negative)
-- tide -0.5: 630, 512, 1.28, mirrored
-- tide 0: 590, 488, 1.12
-- tide 0.5: 600, 462, 1.0
-- tide 1: 640, 440, .92
-Interpolate linearly. Do not animate xScale through 0 when the direction changes: crossfade two nodes for about 0.25 s, with hysteresis around tide 0. At -1 the wave crosses the lower left corner of the rival's window; the chef's face stays free.
+WAVE: gulper_*, a section of its own below. Its path beside the shop is reckoned from the window (WavePath.swift).
 
 SPLASH: one action, 12 fps, at (600, 510), above counter and below kitchen. Peak is frame 2. Frame 5 is a puddle: hold and fade over 0.4 s. Suggested for tide below -0.6, for example started on wave frame 4.
 
@@ -347,12 +312,48 @@ SMALL PIECES (at = water line or middle):
 - buoy (1330, 452), scale .8, after sea_back; rock it about 6 degrees.
 - farbird faces left, 4 to 6 fps, scale .5 to 1.
 - foam_0..2 are three different patches, NOT an animation: drift and fade, best at y 440 to 470.
-- drop_0 round, drop_1 falling, drop_2 flying up-left tail first. Three particle shapes, not a loop.
+- drop_0 hangs, drop_1 falls, drop_2 lands: three particle shapes, not a loop. Water in the air (these, bubble, and drip_water, plop of the group fx) is painted like foam, without ink: Art/toon/bay/spray.mjs. Only a drop on a face has an outline.
 
 EXPORTER BUG (Art/export.mjs): k 1.6 leaves a one-pixel seam every 768 units, because 768 x 1.6 is not whole; k 1.4 should have the same fault. I used k 1.5 instead of 1.6. Other groups with k 1.6 or 1.4 wider than 768 units need a check, or set TW to 760. The "cut off by its box" warnings for counter and awning are expected.
 
 WEAK SPOTS: at tide -1 the wave is enlarged 1.46 times and slightly soft on the largest phones. Mirrored, its light comes from the right.
 
+## The wave (gulper_*, atlas `bay`)
+
+The big wave is a glutton: huge, greedy, vain, honest about food, on nobody's side, never evil and never disgusting. Its water is PAINTED without a line, everything that lives (eyes, brows, tongue, mouth, gloves) is INKED like the cooks. The barrel of the wave is its mouth. Sources: Art/toon/bay/gulper.mjs (parts), gulper_acts.mjs (poses), gulper_end.mjs (the great mouth, the pat on the belly), crest.mjs (the six rolling crests below it). Swift: Match/World/TideWave.swift and Match/World/Gulper/. Everything has one pixel per unit or little more: broad lines, and nothing stands still (64 pictures, 70 MB in memory).
+
+ONE REGISTRATION: 0, 0 of every body picture = foot of the crest on the water line, drawn rolling to the RIGHT. All of them can replace each other in any frame. Mirrored for the other way; only the light on the pupil is turned back.
+
+ROLLING = LAYERS, from back to front: gulper_roll_i, gulper_tongue_t, gulper_eye_1 (far), gulper_eye_0 (near), on each eye gulper_pupil and gulper_lid_l / gulper_farlid_l, gulper_lip_i, gulper_brow (twice, the near one mirrored). The lip lies over the lower rim of the eyes: they sit IN the water. ACTING = one whole picture instead of all layers. THINKING (gulper_munch_0/1, both cheeks full) has no eyes of its own: the living ones sit in it.
+
+EYES per rolling frame, x y turn in degrees, y up (near | far), the same numbers as `eyesAt` in gulper_acts.mjs and `seats` in WaveFace.swift:
+- 0: -52.6 219.9 -2.2 | 30.4 222.1 -9.2
+- 1: -59.8 223.7 -0.6 | 23.2 228.3 -7.6
+- 2: -66.5 227.6 0.8 | 16.3 234.2 -6.2
+- 3: -64.7 225.9 0.4 | 18.2 232.0 -6.6
+- 4: -54.4 220.6 -1.8 | 28.6 223.4 -8.8
+- 5: -49.5 217.3 -2.8 | 33.6 218.7 -9.8
+- thinking 0: -66 250 3 | 20 255 -5, thinking 1: -66 256 -1 | 20 261 -9
+The near eye is 88 x 128, the far one 74 x 114. The pupil moves a quarter of the width and 0.22 of the height from the middle. Great mouth: near -92 436 7, far 70 446 -5, the same eyes 1.8 times as broad and 1.36 times as tall.
+LIDS: 0 a little, 1 half, 2 nearly shut, 3 shut (blink, sleep), 4 sad, 5 cross, 6 joy, 7 pressed shut. Blink = 1, 3, 2 in 0.17 s.
+TONGUE: 0 inside, 1 the tip, 2 all of it, 3 licks the upper lip.
+
+HEIGHTS of the brows above the foot (what must fit below the bar): rolling 322, bliss and pardon 310, full 430, hic 436, burp 318, pat 396, munch 358. Middle of the mouth: open 72 94, burp 168 132, full 142 92, pat 104 200.
+
+TIMING (seconds), all of it in WaveActing.swift:
+- a burger comes: licks its lip, opens 0.16 before it is there. Gulp 0.10 (flat), swallow 0.15 (tall, the lump runs down the back 0.55), then it chews 0.13 a drawing until the room has answered.
+- great burp: swells 0.31 and holds its breath (that is the joke), ring leaves the mouth, ten drawings of 0.085, bliss 0.2, "pardon me" 0.95. Only for the burgers that WaveRation.swift lets through.
+- small burp: 0.13 (superb: 0.29), burps 0.35, joy 0.34. Hiccup: the whole wave jumps 0.4, one bubble. Bad burger: tongue out 0.1 a flap, spits after 0.5, sulks.
+- turn round on the spot 0.16: flat, narrow, tall.
+- knock-out, from the call 0.1 after `.knockOut`: licks 0.05, dives 0.25, shoots up round the shop 0.4 (at the loser's it comes at the glass and fills it at 0.88), then it HOLDS: nothing moves but one drop at 0.85. Shut at 1.15 on both phones (`chomp`), full cheeks, two pats 1.45 to 1.8, burp 2.0, "pardon me" 2.95.
+- time is up, from 0:00: opens its mouth, wide at 0.14, both boards in ONE gulp at 0.45, from 0.7 on it chews with both cheeks, 0.13 a drawing. D = the frame in which the water falls, 2.1 at the earliest: looks at the loser until D - 1.08, at the winner until D - 0.6, swallows, stands still from D - 0.5, leaps at D - 0.25. A draw: it swells and bursts over both.
+- before the bell: sleeps with its back to the shop, one breath a second. The bubble at its nose carries 3, 2, 1, is largest exactly on the second (104, 126, 138 units from the middle to the skin) and bursts with the bell. From the second match on it is awake and squints at the number.
+- high tide: draws its breath for the last 0.4 s before the horn, then grows to 1.15 (phones 1.08) and stays so.
+- full water (somebody can be eaten): no burp any more, wide eyes, it stares at the one it will eat.
+
+THE GREAT MOUTH: 0, 0 = middle of the shop's window sill, scale 1 fits round the shop (opening 660 wide, 300 above and 110 below the sill). gulper_maw lies BEHIND the shop, gulper_maw_lip in FRONT of it.
+
+BROWS are pictures of their own because they fall off: after the sixth superb burger in a row they lie on the lip like a moustache, a hop throws them up, and they sit crooked for three seconds.
 
 ## gull (fly, hover, grab, flat, dizzy, boot, shadow), swat, ink (octopus, inkball, ink_a, ink_b, ink_c), wave (roller, hold_ring, hands_hold), fish (fly, flop, slap, puffed, puddle), float and icons, comic effects (burst, stars, cloud_dust), extras
 

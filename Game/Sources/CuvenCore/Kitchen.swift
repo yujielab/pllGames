@@ -17,6 +17,8 @@ public struct Kitchen: Sendable {
         public internal(set) var firstLook = Look.good
         /// How many marks of this side are behind it: star, smoke, charcoal.
         var marks = 0
+        /// Seconds since a patient griddle has called for the last time.
+        var called = 0.0
     }
     public enum Look: Int, Sendable { case pale, good, dark }
     /// A finished patty. `loss` = points lost on both sides, 0...40.
@@ -31,6 +33,9 @@ public struct Kitchen: Sendable {
         public var beef: Beef?
         /// False = it does not belong here.
         public var isRight: Bool
+        public init(food: Food, offset: Double = 0, amount: Double = 1, beef: Beef? = nil, isRight: Bool = true) {
+            self.food = food; self.offset = offset; self.amount = amount; self.beef = beef; self.isRight = isRight
+        }
     }
     /// What hangs on the crane, or the bottle that is being squeezed.
     public struct Load: Sendable, Equatable {
@@ -54,10 +59,13 @@ public struct Kitchen: Sendable {
         var isAlone = false
     }
 
+    /// A burger that was begun, with its order.
+    public struct Parked: Sendable, Equatable { public var order: Order, layers: [Layer], done: Int }
+
     public enum Event: Sendable, Equatable {
         /// The ball of meat is flat, cooking begins.
         case pressed(spot: Int)
-        /// The flag has reached the star: flip now (side 1) or take off now (side 2).
+        /// The flag has reached the star: flip now (side 1) or take off now (side 2). A patient griddle says it again and again.
         case star(spot: Int, side: Int)
         /// From now on every moment costs points.
         case smoking(spot: Int)
@@ -83,7 +91,7 @@ public struct Kitchen: Sendable {
         /// The wave has washed this off the burger or the hook.
         case slipped(Food)
     }
-    /// `tooHigh` = nothing more goes on this burger, ring the bell. `busy` = in a moment.
+    /// `tooHigh` = nothing more goes on this burger, ring the bell. `busy` = in a moment, by itself or with the next tap.
     public enum Refusal: Sendable, Equatable { case notYet, noRoom, busy, stunned, tooHigh, nothing }
     public struct Served: Sendable, Equatable {
         public var quality: Int, grade: Grade
@@ -104,21 +112,31 @@ public struct Kitchen: Sendable {
     /// Rows of the order that lie on the bun already, counted from the bottom.
     public internal(set) var done = 0
     public internal(set) var load: Load?
-    /// A crate that was pressed while the crane was busy. It keeps its turn as long as the finger stays, and a moment longer.
+    /// The burger that waits until the golden one is served.
+    public internal(set) var parked: Parked?
+    /// A crate that was pressed while the crane was busy or the cook stunned. It keeps its turn as long as the finger stays, and a moment longer.
     public internal(set) var waiting: (food: Food, isReleased: Bool)?
     /// Emptied by whoever draws the kitchen.
     public var events: [Event] = []
     /// The counter rocks: the crane swings and does not calm down.
     public internal(set) var rocksUntil = 0.0
-    /// Hit by a fish: nothing reacts.
+    /// Hit by a fish: nothing reacts, and the griddle stands still.
     public internal(set) var stunnedUntil = 0.0
+    /// For somebody who has never flipped a patty. Until he does, all of them wait at their first star and call again and again.
+    public internal(set) var isPatient = false
+    /// What was tapped while the last stars were circling.
+    enum Late { case spot(Int), bell }
+    var late: Late?
+    /// The bell was tapped in that moment, and now it can hear: call `ring`.
+    public internal(set) var isRingDue = false
     var rocksFrom = 0.0, lastRing = -99.0, busyUntil = 0.0, side = 1.0, hop = 0.0, waited = 0.0
     /// When each place on the griddle was cleared by a tap.
     var freed: [Double]
 
     /// Seconds: how long a patty rests on the tray before it hops onto the burger, how long charcoal glows, how long a crate that was let go
-    /// too early keeps its turn, how long a place ignores the second half of a nervous double tap.
-    static let hopAfter = 0.3, glow = 1.2, patience = 0.3, doubleTap = 0.15
+    /// too early keeps its turn, how long a place ignores the second half of a nervous double tap, how often a patient griddle calls,
+    /// and how long before the end of the stars a tap on griddle or bell counts.
+    static let hopAfter = 0.3, glow = 1.2, patience = 0.3, doubleTap = 0.15, callAgain = 1.2, waking = 0.3
     /// The least amount of sauce that comes out of a bottle.
     static let drop = 0.05
     /// Shorter than anything a player can notice. Keeps rounding errors from stopping the clock just before a change.
@@ -157,13 +175,19 @@ public struct Kitchen: Sendable {
             let d = min(rest, max(Self.hair, untilChange()))
             rest -= d; pass(d)
             for i in spots.indices { cook(i) }
-            crane(); serveFromTray(); nextInQueue()
+            crane(); serveFromTray(); nextInQueue(); catchUp()
         }
+    }
+    /// The stars are gone: what was tapped a moment too early happens now.
+    private mutating func catchUp() {
+        guard let l = late, !isStunned else { return }
+        late = nil
+        switch l { case .spot(let i): tap(spot: i); case .bell: isRingDue = true }
     }
     /// Seconds until something changes by itself.
     private func untilChange() -> Double {
         var t = 1.0
-        for i in spots.indices { if let p = spots[i] { t = min(t, nextMark(p) - p.age) } }
+        if isStunned { t = min(t, stunnedUntil - time) } else { for case let p? in spots { t = min(t, waits(p) ? Self.callAgain - p.called : nextMark(p) - p.age) } }
         if isHopping { t = min(t, Self.hopAfter - hop) }
         if waiting?.isReleased == true { t = min(t, Self.patience - waited) }
         guard let l = load else { return waiting != nil && !isFull && time < busyUntil ? min(t, busyUntil - time) : t }
@@ -176,8 +200,8 @@ public struct Kitchen: Sendable {
     }
     /// Everything gets older, nothing changes.
     private mutating func pass(_ d: Double) {
+        if !isStunned { for i in spots.indices { if let p = spots[i], waits(p) { spots[i]?.called += d } else { spots[i]?.age += d } } }
         time += d
-        for i in spots.indices { spots[i]?.age += d }
         if isHopping { hop += d } else { hop = 0 }
         if waiting?.isReleased == true { waited += d }
         guard var l = load else { return }
@@ -204,8 +228,12 @@ public struct Kitchen: Sendable {
         default: return sec(g.side + (second ? g.burnt : g.dark))
         }
     }
+    /// It has reached its first star, and nobody shall be punished for not knowing yet what that means.
+    private func waits(_ p: Patty) -> Bool { isPatient && p.stage == .first && p.marks > 0 }
     private mutating func cook(_ i: Int) {
-        guard var p = spots[i], isDue(p.age, nextMark(p)) else { return }
+        guard var p = spots[i] else { return }
+        if waits(p) { if isDue(p.called, Self.callAgain) { spots[i]?.called = 0; events.append(.star(spot: i, side: 1)) }; return }
+        guard isDue(p.age, nextMark(p)) else { return }
         switch p.stage {
         case .pressing: p.stage = .first; p.age = 0; events.append(.pressed(spot: i))
         case .flipping: p.stage = .second; p.age = 0; p.marks = 0; events.append(.flipped(spot: i, loss: p.firstLoss))
@@ -220,10 +248,10 @@ public struct Kitchen: Sendable {
         }
         spots[i] = p
     }
-    /// Points lost by taking a side off at `age`: nothing near the star, then 20 per second. The second side may rest for a while.
+    /// Points lost by taking a side off at `age`: nothing near the star, then more and more. The second side may rest for a while.
     func loss(_ age: Double, second: Bool) -> (points: Int, look: Look) {
         let g = rules.griddle, d = age - sec(g.side), off = d < 0 ? -d : max(0, d - (second ? sec(g.rest) : 0))
-        let points = min(20, Int((max(0, off - sec(g.perfect)) * 20).rounded()))
+        let points = min(20, Int((max(0, off - sec(g.perfect)) * Double(g.loss)).rounded()))
         return (points, points < 8 ? .good : d < 0 ? .pale : .dark)
     }
     /// The burger wants a patty and there is one on the tray. It waits while a line of sauce is being finished.
@@ -238,7 +266,22 @@ public struct Kitchen: Sendable {
     /// A new order comes to an empty board. A finger that already rests on a crate counts for it.
     public mutating func begin(_ o: Order) { order = o; layers = []; done = 0; load = nil; lastRing = -99; busyUntil = max(busyUntil, time + 0.15) }
     /// Two patties lie on the hot griddle when the match begins, so that nobody waits for the first one. Call it at the opening bell, or stop the clock until then.
-    public mutating func warmUp() {
-        for (i, ahead) in [1.4, 2.6].enumerated() where i < spots.count { var p = Patty(); p.stage = .first; p.age = sec(rules.griddle.side) - ahead; spots[i] = p }
+    /// `patient` = for the first match of somebody's life, see `isPatient`.
+    public mutating func warmUp(patient: Bool = false) {
+        isPatient = patient
+        for (i, ahead) in rules.griddle.warm.enumerated() where i < spots.count { var p = Patty(); p.stage = .first; p.age = sec(rules.griddle.side - ahead); spots[i] = p }
+    }
+    /// The golden order has come: the burger that was begun is set aside with everything on it. What is on its way down counts as landed, what hangs on the hook goes back
+    /// into its crate, griddle and tray stay. Then call `begin` with the golden order.
+    public mutating func park() {
+        hurry(); waiting = nil
+        if let l = load { load = nil; events.append(.undone(l.food)) }
+        parked = order.map { Parked(order: $0, layers: layers, done: done) }; order = nil; layers = []; done = 0; lastRing = -99
+    }
+    /// The golden burger is served: the one from before comes back as it was. False = there was none, it is time for the next order.
+    @discardableResult public mutating func unpark() -> Bool {
+        guard let p = parked else { return false }
+        parked = nil; begin(p.order); layers = p.layers; done = p.done; if isComplete { events.append(.complete) }
+        return true
     }
 }

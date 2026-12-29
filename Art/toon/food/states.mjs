@@ -8,6 +8,15 @@ export const PINK = { side: '#DE4356', sideShade: '#8E1836', top: '#FB878C', top
 const minceTop = (cy, seed, n = 24, rx = 66, ry = 29, k = 1) => mince(scatter({ x: -rx, y: -ry, w: rx * 2, h: ry * 2, count: n, min: 17, seed, inside: (x, y) => (x / rx) ** 2 + (y / ry) ** 2 < 1 }).map(([x, y, q]) => [x, y + cy, q * 6.3, (.72 + q * .35) * k]), { dark: '#D24A60', light: '#FFABA3', w: 7.6 });
 const flecks = cy => fleck([[-52, cy - 6, 6.4, 3.6, 10], [-14, cy - 22, 5.6, 3, -14], [30, cy - 10, 6.6, 3.6, 24], [58, cy + 6, 5.6, 3, -20], [4, cy + 13, 6.6, 3.4, 0], [-32, cy + 20, 5.6, 3, 14], [38, cy + 22, 5, 3, -10]]);
 
+/// The one ready patty of this game, about 200 wide, without the iron: also for whoever carries, tosses or steals one.
+export function ready() {
+  const cy = -15, F = new Fig({ contour: 3.4 });
+  lace(31, { fill: '#E58F34', shade: '#8A3416', glow: '#FFE08A' }, { rx: 89, amp: 7, n: 18 })(F);
+  F.sub(disc({ rx: 78, ry: 37, cy: cy - 3, th: 20, n: 15, seed: 21, side: '#8E3C1A', sideShade: '#3A1210', sideArt: line([[-72, cy + 14], [-35, cy + 34], [10, cy + 41]], 6, { color: '#F0A04A', taper: [.2, .1] }), top: '#C4611F', topShade: '#641F12', topGlow: '#FFD070', topArt: crustTop(cy - 3, 40, { base: '#8A3713', lit: '#FFBE5C' }),
+    topOver: dab(C([[-68, cy - 1], [-64, cy - 16], [-45, cy - 29], [-24, cy - 33], [-35, cy - 21], [-53, cy - 8], [-60, cy + 2]]), '#fff', .97) + shine(-9, cy - 34, 8.5, 3.6, -8, .97) + line([[28, cy + 26], [52, cy + 15], [64, cy + 1]], 6, { color: '#FFDC96', opacity: .95 }) + bead(12, cy + 2, 8, '#FFCF86') + bead(-24, cy + 14, 6, '#FFCF86') + bead(44, cy - 10, 5.5, '#FFCF86') }));
+  F.raw(shine(-74, 16, 5.5, 2.6, 40, .95), shine(-31, 41, 7.5, 2.6, 10, .95), shine(46, 37, 5.5, 2.4, -18, .9));
+  return String(F);
+}
 export const STATES = {
   ball: () => dark(84, 34) + fat(4, 78, 34, { bub: 5, op: .55 }) + `<g transform="translate(0 24) scale(.88 .82)">${meatBall(6)}</g>`,
   // freshly pressed: all pink, ragged, no brown anywhere
@@ -35,14 +44,7 @@ export const STATES = {
     return dark(94, 54) + fat(9, 98, 54, { bub: 9, op: .8 }) + F;
   },
   // ready: caramel glaze, big shine, twinkles, calm golden juice
-  done: () => {
-    const cy = -15, F = new Fig({ contour: 3.4 });
-    lace(31, { fill: '#E58F34', shade: '#8A3416', glow: '#FFE08A' }, { rx: 89, amp: 7, n: 18 })(F);
-    F.sub(disc({ rx: 78, ry: 37, cy: cy - 3, th: 20, n: 15, seed: 21, side: '#8E3C1A', sideShade: '#3A1210', sideArt: line([[-72, cy + 14], [-35, cy + 34], [10, cy + 41]], 6, { color: '#F0A04A', taper: [.2, .1] }), top: '#C4611F', topShade: '#641F12', topGlow: '#FFD070', topArt: crustTop(cy - 3, 40, { base: '#8A3713', lit: '#FFBE5C' }),
-      topOver: dab(C([[-68, cy - 1], [-64, cy - 16], [-45, cy - 29], [-24, cy - 33], [-35, cy - 21], [-53, cy - 8], [-60, cy + 2]]), '#fff', .97) + shine(-9, cy - 34, 8.5, 3.6, -8, .97) + line([[28, cy + 26], [52, cy + 15], [64, cy + 1]], 6, { color: '#FFDC96', opacity: .95 }) + bead(12, cy + 2, 8, '#FFCF86') + bead(-24, cy + 14, 6, '#FFCF86') + bead(44, cy - 10, 5.5, '#FFCF86') }));
-    F.raw(shine(-74, 16, 5.5, 2.6, 40, .95), shine(-31, 41, 7.5, 2.6, 10, .95), shine(46, 37, 5.5, 2.4, -18, .9));
-    return dark(98, 52, .5) + fat(16, 104, 55, { bub: 5 }) + F + twinkle(66, -54, 22) + twinkle(90, -26, 11) + twinkle(-82, -44, 10);
-  },
+  done: () => dark(98, 52, .5) + fat(16, 104, 55, { bub: 5 }) + ready() + twinkle(66, -54, 22) + twinkle(90, -26, 11) + twinkle(-82, -44, 10),
   // a little too long: shrunk, dark, dull, first cracks
   dark: () => {
     const cy = -13, F = new Fig({ contour: 3.4 });

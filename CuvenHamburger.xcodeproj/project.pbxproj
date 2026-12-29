@@ -95,6 +95,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = C0DE00000000000000000B02 /* Build configuration list for PBXNativeTarget "CuvenHamburger" */;
 			buildPhases = (
+				C0DE00000000000000000F01 /* Is everything set for the App Store? */,
 				C0DE00000000000000000A01 /* Sources */,
 				C0DE00000000000000000801 /* Frameworks */,
 				C0DE00000000000000000A02 /* Resources */,
@@ -197,6 +198,26 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		C0DE00000000000000000F01 /* Is everything set for the App Store? */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Server/wrangler.jsonc",
+			);
+			name = "Is everything set for the App Store?";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "[ \"$CONFIGURATION\" = Release ] || exit 0\nbad() { echo \"error: $1\"; exit 1; }\ncase \"$LINK_HOST\" in \"\"|*.example) bad \"The address of the server is missing: set LINK_HOST in the build settings of the project (now: ${LINK_HOST:-empty}).\";; esac\n[ \"$CODE_SIGNING_ALLOWED\" = NO ] && exit 0\ngrep -q \"\\\"TEAM_ID\\\": *\\\"$DEVELOPMENT_TEAM\\\"\" \"$SRCROOT/Server/wrangler.jsonc\" || bad \"TEAM_ID in Server/wrangler.jsonc has to be the team that signs the game (${DEVELOPMENT_TEAM:-none chosen yet}), or room links open the browser and not the game.\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		C0DE00000000000000000A01 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -237,6 +258,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LINK_HOST = burger.cuven.us;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -261,6 +283,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LINK_HOST = burger.cuven.us;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -298,6 +321,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/CuvenHamburger.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;

@@ -13,7 +13,7 @@ final class GameController: UIViewController {
     private let services: DeviceServices
     private var stage: Stage?
     private var link: URL?
-    private var hasWaited = false
+    private var hasWaited = false, isLively = true
 
     init(services: DeviceServices) { self.services = services; super.init(nibName: nil, bundle: nil); services.host = self }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
@@ -24,36 +24,75 @@ final class GameController: UIViewController {
         v.isMultipleTouchEnabled = true; v.ignoresSiblingOrder = false; v.shouldCullNonVisibleNodes = true
         v.backgroundColor = UIColor(named: "LaunchSea")                                    // the same colour as the launch screen: no flash in between
         v.changed = { [weak self] in self?.fit() }
-        view = v
+        view = v; run()
+        // The phone has become hot, or cool again. The system says it on a thread of its own.
+        NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.run() } }
+    }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        UIApplication.shared.applicationSupportsShakeToEdit = false; becomeFirstResponder()     // keys and shaking arrive here
+        view.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 640, height: 430)   // on the iPad: smaller than that no two thumbs fit beside each other
     }
     private func fit() {
         let size = game.bounds.size
         guard size.width > 0, size.height > 0 else { return }
         if let stage { stage.refreshWindow(); return }
-        if size.width < size.height, !hasWaited {                                          // a phone held upright: the turn to landscape follows at once
+        if size.width < size.height, !hasWaited, traitCollection.userInterfaceIdiom == .phone {   // a phone held upright: the turn to landscape follows at once
             Task { try? await Task.sleep(for: .seconds(0.6)); if self.stage == nil { self.hasWaited = true; self.fit() } }
             return
         }
         let s = Stage(size: size, services: services) { Game.firstScreen($0) }
         stage = s; game.presentScene(s)
         #if DEBUG
-        // Launch arguments "-debug <command>;<command>" open a screen in a chosen state, for pictures and tests.
+        // Launch arguments "-debug <command>;<command>" open a screen in a chosen state, for pictures and tests; "wait 5" waits five seconds before the next one.
         let words = ProcessInfo.processInfo.arguments
-        if let i = words.firstIndex(of: "-debug") { for c in words[(i + 1)...].joined(separator: " ").split(separator: ";") { if c == "facts" { s.put(FactsScreen()); s.screen?.appeared() } else { Game.debug(String(c), s) } } }
+        if let i = words.firstIndex(of: "-debug") { debug(words[(i + 1)...].joined(separator: " ").split(separator: ";")[...], s) }
         #endif
-        if let link { self.link = nil; open(link) }
+        if let link { self.link = nil; Game.open(link.absoluteString, s) }
     }
+    #if DEBUG
+    private func debug(_ commands: ArraySlice<Substring>, _ s: Stage) {
+        guard let c = commands.first else { return }
+        let rest = commands.dropFirst()
+        if c.hasPrefix("wait ") { Task { try? await Task.sleep(for: .seconds(Double(c.dropFirst(5)) ?? 1)); self.debug(rest, s) }; return }
+        if c == "facts" { s.put(FactsScreen()); s.screen?.appeared() } else { Game.debug(String(c), s) }
+        debug(rest, s)
+    }
+    #endif
+    /// The system may tell a room link twice, once as an address and once as an activity.
+    private var opened: (url: URL, at: Double)?
     func open(_ url: URL) {
+        let now = CACurrentMediaTime()
+        if let o = opened, o.url == url, now - o.at < 1 { return }
+        opened = (url, now)
         guard let stage else { link = url; return }
         Game.open(url.absoluteString, stage)
     }
-    func active(_ on: Bool) { services.active(on); stage?.active(on); game.isPaused = !on }
+    func active(_ on: Bool) { services.active(on); stage?.active(on); game.isPaused = !on; if on { becomeFirstResponder() } }
     /// The app has really gone to the background or comes back from there. A banner, a call or the control centre only calls `active`.
     func asleep(_ on: Bool) { stage?.asleep(on) }
     override func didReceiveMemoryWarning() { super.didReceiveMemoryWarning(); Textures.shared.forget() }
 
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
+    // MARK: Pace
 
+    /// As many pictures as the display can show while something happens. When nobody has touched the glass for a while, sixty a second: nobody sees it, and the battery lasts longer.
+    /// Low Power Mode is the system's business, it slows the display down by itself. A hot phone stays at sixty until it has cooled down, before the system makes it stutter.
+    func pace(_ isLively: Bool) { self.isLively = isLively; run() }
+    private func run() {
+        let isHot = [.serious, .critical].contains(ProcessInfo.processInfo.thermalState)
+        game.preferredFramesPerSecond = isLively && !isHot ? 120 : 60                       // a display that can do less does what it can
+    }
+
+    // MARK: Orientation
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { traitCollection.userInterfaceIdiom == .pad ? .all : .landscape }
+    /// During a match an iPad does not turn the picture when somebody tilts it.
+    @available(iOS 26, *) override var prefersInterfaceOrientationLocked: Bool { services.screen.attention == .playing }
+    func attentionChanged() { if #available(iOS 26, *) { setNeedsUpdateOfPrefersInterfaceOrientationLocked(); parent?.setNeedsUpdateOfPrefersInterfaceOrientationLocked() } }
+
+    // MARK: Keys, shaking
+
+    override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) { if motion == .motionShake { stage?.shaken() } }
     // Escape on a hardware keyboard and VoiceOver's two-finger scrub go one step back.
     override var canBecomeFirstResponder: Bool { true }
     override func accessibilityPerformEscape() -> Bool { stage?.goBack() ?? false }
@@ -61,13 +100,16 @@ final class GameController: UIViewController {
     @objc private func escape() { _ = stage?.goBack() }
 }
 
-/// Reports every change of size or safe area: rotation, folding the phone, window resizing. Runs as fast as the display can.
+/// Reports every change of size or safe area: rotation, folding the phone, moving and pulling a window.
 private final class GameSKView: SKView {
     var changed: (() -> Void)?
-    override func layoutSubviews() { super.layoutSubviews(); changed?() }
-    override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); changed?() }
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        if let screen = window?.windowScene?.screen { preferredFramesPerSecond = screen.maximumFramesPerSecond }
+    private var controls: CGFloat = 0
+    override func layoutSubviews() { super.layoutSubviews(); measure(); changed?() }
+    override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); measure(); changed?() }
+    /// On the iPad the three window buttons lie in the upper left corner. What the game shows there begins below them.
+    override var safeAreaInsets: UIEdgeInsets { var e = super.safeAreaInsets; e.top = max(e.top, controls); return e }
+    private func measure() {
+        guard #available(iOS 26, *), traitCollection.userInterfaceIdiom == .pad else { return }
+        controls = 0; controls = edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top
     }
 }

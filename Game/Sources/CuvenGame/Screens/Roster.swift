@@ -3,10 +3,12 @@ import SpriteKit
 
 /// Four posters on the blue wall: choose my cook. A tap lifts his poster off the wall, the rays behind him turn and he says something; the board below confirms.
 public final class RosterScreen: Screen {
-    private static let title = Phrase("今天谁掌勺？", "Who's cooking today?"), choose = Phrase("选好了", "That's my chef")
+    private static let title = Phrase("今天谁掌勺？", "Who’s cooking today?"), choose = Phrase("选好了", "That’s my chef")
     /// Order on the wall, with the tilt of each poster.
     private static let order: [(Chef, Double)] = [(.cuven, 0.031), (.cook, -0.028), (.keel, 0.024), (.granny, -0.021)]
     private var backdrop: Backdrop!, posters: [Poster] = [], done: ArrowSign!, home: IconButton!, bubble: Bubble?
+    /// Whose balloon it is.
+    private weak var speaker: Poster?
     private let wall = SKNode(), head = SKNode()
     private var chosen = Chef.cuven, friend: Chef?, said: [Chef: Int] = [:], clock = 0.0, fall = Spring(1, frequency: 1.6, damping: 0.45)
     /// Seconds until the balloon goes, until somebody on the wall loses patience, and what is about to be said.
@@ -25,7 +27,7 @@ public final class RosterScreen: Screen {
             add(p, to: wall); posters.append(p); p.enter(after: 0.12 + 0.08 * Double(i)); p.isChosen = c == chosen
             p.landed = { [weak self] in self?.services.play("ui_page", volume: 0.55, rate: 0.85 + 0.1 * Double(i), pan: Double(i) * 0.3 - 0.45) }
         }
-        done = ArrowSign(services.say(Self.choose), .init(board: .headlineCoral, down: .headlineCoralDown, nail: CGPoint(x: 0, y: 47), area: CGRect(x: -240, y: -72, width: 490, height: 142), tilt: 0.017, size: 66, room: 370, text: Palette.foam, rim: Palette.hex(0x7E1B2B), shift: -10), seed: 1, services: services) { [weak self] in self?.finish() }
+        done = ArrowSign(services.say(Self.choose), .init(board: .headlineCoral, down: .headlineCoralDown, nail: CGPoint(x: 0, y: 47), area: CGRect(x: -240, y: -72, width: 490, height: 142), tilt: 0.017, size: 66, room: 370, text: Palette.foam, rim: Palette.coralDeep, shift: -10), seed: 1, services: services) { [weak self] in self?.finish() }
         done.zPosition = 80; add(done, to: wall)
         home = IconButton(.iconBack, size: 50, label: services.say(Say.back)) { [weak self] in _ = self?.back() }; home.sound = "ui_back"; home.zPosition = 100; home.setScale(0.001); add(home)
         home.run(.sequence([.wait(forDuration: 0.7), .pop()])); done.run(.sequence([.wait(forDuration: 0.62), .call { [weak self] in self?.done.appear(push: 1.8); self?.services.play("land_1", volume: 0.5, rate: 1, pan: 0) }]))
@@ -37,8 +39,9 @@ public final class RosterScreen: Screen {
         // The board at the bottom is at least 52 points high and stays above the bar of the system; the posters take what is left.
         let k = max(1, 53 / (118 * u)), y = -540 + max(window.safe.bottom / u, 8) + 66 * k
         done.zoom = k; done.position = CGPoint(x: 0, y: y)
-        let top = 354.0, size = min(1, half / 662, (top - (y + 59 * k) - 6) / 742), step = 333 * size + max(0, min(95, (half - 662 * size) / 2))
-        stack(); for (i, p) in posters.enumerated() { p.setScale(size); p.position = CGPoint(x: (Double(i) - 1.5) * step - 2, y: i % 2 == 0 ? top + 4 : top - 7) }
+        // Reckoned with the chosen poster, the largest one, and its shadow: it touches neither the headline nor the board below.
+        let top = 346.0, size = min(1, half / 672, (top - (y + 59 * k) - 4) / 762), step = 333 * size + max(0, min(95, (half - 672 * size) / 2))
+        stack(); for (i, p) in posters.enumerated() { p.setScale(size); p.position = CGPoint(x: (Double(i) - 1.5) * step - 2, y: top + [5, -7, -1, -9][i]) }
         home.resize(50 * min(1.25, window.grow)); home.position = window.point(f.minX + 36 * min(1.3, window.grow), f.minY + 36 * min(1.3, window.grow))
         bubble?.node.removeFromParent(); bubble = nil
     }
@@ -50,6 +53,8 @@ public final class RosterScreen: Screen {
 
     private func pick(_ c: Chef) {
         guard leaving == nil, let p = posters.first(where: { $0.chef == c }) else { return }
+        // Whoever cannot wait for the punch line gets it at once.
+        if let b = bubble, !b.isComplete, speaker === p { p.cheer(); return b.finish() }
         patience = 12; let isNew = c != chosen
         if isNew {
             chosen = c; posters.forEach { $0.isChosen = $0.chef == c }; stack(); flow.pick(c)
@@ -76,9 +81,12 @@ public final class RosterScreen: Screen {
     private func quiet() { bubble?.hide(calm: services.reduceMotion); let old = bubble?.node; old?.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()])); bubble = nil }
     /// The balloon lies on the lower part of his own picture, above the labels with our stamps, and its tail goes up to his mouth.
     private func open(_ t: Phrase, _ p: Poster, voice n: Int) {
-        let mouth = p.chef.posterMouth, b = Bubble(services.say(t), size: 33, width: 286, up: false, shift: -mouth.x, reach: mouth.y + 393)
-        b.node.position = mouth; p.pin(b.node, z: 8); b.pop(calm: services.reduceMotion)
-        bubble = b; hush = 3.4; p.speak(1.1); voice(p.chef, n); services.announce(services.say(t))
+        let mouth = p.chef.posterMouth, c = p.chef, beats = services.beats(t), isJoke = beats.count > 1
+        let b = Bubble(beats: beats, size: services.language == .zh ? 33 : 30, width: 246, up: false, shift: -mouth.x, reach: mouth.y + 391)
+        b.node.position = mouth; p.pin(b.node, z: 8); bubble = b; speaker = p; hush = isJoke ? 4.2 : 3.4; p.speak(isJoke ? 0.5 : 1.1); services.announce(services.say(t))
+        // The set-up is only mumbled; his real voice comes with the punch line.
+        if isJoke { b.node.run(.sequence([1.1, 0.94, 1.2, 1].flatMap { r in [SKAction.call { [weak self] in self?.services.play("ui_key", volume: 0.25, rate: r, pan: 0) }, .wait(forDuration: 0.12)] })) }
+        b.pop(calm: services.reduceMotion) { [weak self, weak p] in if isJoke { p?.speak(0.45) }; self?.voice(c, n) }
     }
     public override func update(_ dt: Double) {
         clock += dt; backdrop.update(dt); posters.forEach { $0.update(dt) }; done.update(dt); watchFriend()

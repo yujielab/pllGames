@@ -13,18 +13,17 @@ const PILE = {
   cheddar: [[cheeseStack, 0, -3, 0, 1.02, 0, -12, 0]],
   egg: [[() => friedEgg(1, 32), -19, -52, -8, 1, -31, -76, -26], [() => friedEgg(4, 32), 17, -46, 8, 1, 31, -66, 24], [() => friedEgg(2.2, 37), -3, -13, 0, 1, -2, -30, 4]],
 };
+// One board high, and it ends 11 above its origin: between the rows of crates and above the bottles bare wood is to be seen, so that every crate reads as one thing.
 export function box(food, blue, { on = false } = {}) {
-  const X = 0, H = on ? 42 : 52, B = 0, Y = -H, p = PAINT[blue ? 0 : 1], hw = on ? 55 : 52, bow = on ? 3.5 : 0, F = new Fig({ contour: 2.8 }), m = H / 2;
+  const X = 0, H = on ? 27 : 32, B = -11, Y = B - H, p = PAINT[blue ? 0 : 1], hw = on ? 55 : 52, bow = on ? 3.5 : 0, F = new Fig({ contour: 2.8 }), m = H / 2;
   F.part(rpoly([[-hw + 9, Y - (on ? 26 : 32), 5], [hw - 9, Y - (on ? 26 : 32), 5], [hw - 1, Y + 4, 4], [-hw + 1, Y + 4, 4]]), { fill: '#5A2F2C', shade: '#1F1022', shadeOp: .8, sx: -6, sy: -12, blur: 6, w: W, detail: dab(`M-60,${Y - 34}H60V${Y - (on ? 18 : 24)}H-60Z`, p.fill, .9) });
   let o = String(F) + put([X, Y], pile(PILE[food].map(([f, x, y, r, s, x2, y2, r2]) => on ? G(f(), x2, y2, r2, s) : G(f(), x, y, r, s))), .95);
   const Q = new Fig({ contour: 2.8 }), s = blue ? 1 : -1, board = (y0, y1, k) => C([[-hw + k, y0 + s, 's'], [0, y0], [hw - k, y0 - s, 's'], [hw - k + bow, (y0 + y1) / 2], [hw - 1 - k, y1 - s * .6, 's'], [0, y1], [-hw + 1 + k, y1 + s * .6, 's'], [-hw + k - bow, (y0 + y1) / 2]]);
-  Q.part(board(Y + m + .5, B + 1, 2), { ...p, shadeOp: .7, glowOp: .6, sx: 6, sy: 7, lx: 4, ly: 4, blur: 5, w: W });
-  Q.part(board(Y, Y + m, 0), { ...p, shadeOp: .6, glowOp: .8, sx: 6, sy: 5, lx: 4, ly: 4, blur: 4, w: W, over: line([[-44, Y + 6], [-10, Y + 5 - s], [30, Y + 5 - s]], 3.4, { color: '#fff', taper: [.3, .1], opacity: .95 }) + line([[-20, Y + m - 7], [6, Y + m - 9], [34, Y + m - 8]], 2, { color: p.dark, opacity: .5 }) });
-  Q.raw(line([[-34, Y + m + 13], [-8, Y + m + 15], [18, Y + m + 13]], 2, { color: p.dark, opacity: .5 }));
-  for (const [x, y] of [[-hw + 9, Y + m / 2], [hw - 9, Y + m / 2], [-hw + 10, Y + m * 1.5], [hw - 10, Y + m * 1.5]]) Q.raw(dab(ellipse(x + .8, y + 1, 3.6), INK, .7) + dab(ellipse(x, y, 3), '#FFD67A') + shine(x - .8, y - 1, 1.1, .9));
+  Q.part(board(Y, B, 0), { ...p, shadeOp: .65, glowOp: .8, sx: 6, sy: 8, lx: 4, ly: 4, blur: 5, w: W, over: line([[-44, Y + 6], [-10, Y + 5 - s], [30, Y + 5 - s]], 3.4, { color: '#fff', taper: [.3, .1], opacity: .95 }) + [[-24, .5, 10], [-4, .74, 26]].map(([x, q, n]) => line([[x, Y + H * q], [x + n, Y + H * q + 1.5], [x + n + 24, Y + H * q]], 2, { color: p.dark, opacity: .5 })).join('') });
+  for (const [x, y] of [[-hw + 9, Y + m * .62], [hw - 9, Y + m * .62], [-hw + 9.5, Y + m * 1.42], [hw - 9.5, Y + m * 1.42]]) Q.raw(dab(ellipse(x + .8, y + 1, 3.6), INK, .7) + dab(ellipse(x, y, 3), '#FFD67A') + shine(x - .8, y - 1, 1.1, .9));
   o += Q; if (food === 'cheddar') o += put([0, Y], warmSlice(), .96).replace(')"', on ? ') translate(3 -25) rotate(-7)"' : ')"');
-  if (on) o += [[-66, -30, -82, -36], [-67, -14, -86, -14], [68, -32, 84, -38], [69, -14, 88, -14]].map(([a, b, c, d]) => line([[a, b], [c, d]], 6, { taper: [.4, .9], peak: .7 })).join('');
-  return soft(dab(rpoly([[-46, -32, 8], [58, -34, 8], [62, 8, 8], [-42, 9, 8]]), '#5A3A52', .5), 5) + o;
+  if (on) o += [[-66, -38, -82, -44], [-67, -22, -86, -22], [68, -40, 84, -46], [69, -22, 88, -22]].map(([a, b, c, d]) => line([[a, b], [c, d]], 6, { taper: [.4, .9], peak: .7 })).join('');
+  return soft(dab(rpoly([[-46, -34, 8], [58, -36, 8], [62, B + 8, 8], [-42, B + 9, 8]]), '#5A3A52', .5), 5) + o;
 }
 const PIC = {
   house: paw(0, 0, .98, '#17355E'),

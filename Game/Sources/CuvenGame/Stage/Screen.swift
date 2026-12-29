@@ -26,12 +26,16 @@ open class Screen: SKNode {
     /// The curtain is open and the screen can be used.
     open func appeared() {}
     open func disappeared() {}
+    /// The wave that changes the screens sets out from the right: whoever stands here may notice it.
+    open func swept() {}
     /// A sheet whose question is over, because the match has ended behind it.
     open func retire() { stage?.dismiss(self) }
     /// The app went to the background or came back.
     open func active(_ on: Bool) {}
     /// Something happened in the room (`flow.arena`), told once. Changes of the screen that follow from it are made by `Flow`.
     open func room(_ e: RoomClient.Event) {}
+    /// The phone has been shaken.
+    open func shaken() {}
     /// Hardware keyboard, VoiceOver's two-finger scrub: one step back. False = nothing to go back to.
     open func back() -> Bool { false }
 

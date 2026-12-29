@@ -6,7 +6,7 @@ import { spatula } from './tools.mjs';
 import { grab } from '../../lib/hands.mjs';
 import { trayHand } from './hands3.mjs';
 import { burger } from './food_burger.mjs';
-export const S = .8, HS = .77;   // times .9 (winner) and .765 (loser), the size they have in the 1536 x 1080 result picture
+export const S = .8, HS = .77, HW = .9, SIT = S * .94;     // size of the figure, of her head as the loser and as the winner; the loser as a whole   // times .9 (winner) and .765 (loser), the size they have in the 1536 x 1080 result picture
 const TROU = { fill: '#1F3F78', shade: '#0B1A40', shadeOp: .8, glow: '#5C86CC', glowOp: .6, sx: 9, sy: 8, blur: 7, w: 5 }, TEE = { fill: '#FFFDF6', shade: '#8FA6D6', sx: 12, sy: 11, blur: 8, w: 5 }, STR = '#1B3A6B', FOLD = '#C8904C';
 const CLOTH = { fill: '#FFEFCB', shade: '#D9A65E', glow: '#FFFDF2', glowOp: .8, sx: 13, sy: 14, blur: 9, w: 5 }, BOW = { fill: '#FFEFCB', shade: '#D9A65E', sx: 5, sy: 6, blur: 4, w: 5 };
 const pocket = (x, y, r, s) => at(x, y, r, s, cel(C([[-46, -44, 's'], [0, -40], [46, -46, 's'], [44, 20], [28, 40], [0, 46], [-30, 40], [-44, 18]]), { fill: '#FF6B57', shade: '#C23A3A', glow: '#FFB49E', sx: 7, sy: 8, blur: 5, w: 5.4 }) +
@@ -48,20 +48,20 @@ const shadow = (w, op, x = 0) => soft(`<ellipse cx="${x}" cy="4" rx="${w}" ry="$
 // One jump: crouch, take off, the highest point, landing on one foot. The burger is the trophy: the arm on the outer side (left) lifts it free against the sky, the other fist stays on her hip, because beside it stands the score board
 export const DANCE = [
   { waist: [-8, -292], rot: 6, sy: .95, legs: [[[-46, -240], [-140, -190], [-112, -97]], [[34, -240], [136, -196], [92, -99]]], toes: [0, 0], trunk: { hem: -8, out: .22, str: -10 }, sh: [170, .5],
-    near: [[-54, -128], [-160, -82], [-252, -130], [-268, -222]], far: [[74, -130], [154, -110], [166, -44], [118, -12]], tray: [0, 4], nt: 4, tilt: 12,
+    near: [[-54, -128], [-166, -80], [-276, -122], [-292, -214]], far: [[74, -130], [154, -110], [166, -44], [118, -12]], tray: [0, 4], nt: 4, tilt: 12,
     head: { mood: 'happy', x: 26, y: -152, rot: 5, x2: { swing: 0, fly: -6, jaw: 14, drop: 4, hat: [22, -332, 10] } } },
   { waist: [4, -452], rot: 3, sy: 1.05, legs: [[[-34, -396], [-56, -286], [-116, -196]], [[40, -396], [66, -266], [34, -149]]], toes: [44, 32], trunk: { hem: -10, out: -.06, up: -14, str: -40 }, sh: [130, .36],
-    near: [[-54, -132], [-150, -128], [-240, -190], [-256, -290]], far: [[74, -134], [152, -120], [164, -50], [116, -16]], tray: [8, -3], nt: -2, tilt: 14,
-    head: { mood: 'cheer', x: 26, y: -168, rot: -5, x2: { look: [-.62, -.62], swing: -4, fly: -22, hat: [22, -330, 9], lock: -16, drop: 10 } }, fx: [[[-356, -964], [-374, -980], [-384, -1002]], [[-238, -1082], [-240, -1102], [-246, -1124]], [[-146, -966], [-130, -982], [-122, -1004]]] },
-  { waist: [6, -508], rot: -5, sy: 1, legs: [[[-36, -462], [-152, -436], [-196, -330]], [[44, -462], [138, -454], [142, -346]]], toes: [52, -24], trunk: { hem: 16, out: .5, up: 58, str: 40 }, sh: [96, .24],
-    near: [[-54, -128], [-158, -132], [-250, -176], [-272, -262]], far: [[74, -130], [154, -142], [172, -68], [120, -20]], tray: [54, -12], nt: 0, tilt: 2,
-    head: { mood: 'laugh', x: 20, y: -170, rot: -8, x2: { swing: 0, fly: 34, hat: [34, -392, 24], lock: 16, drop: 16, tilt: 4 } }, fx: [[[-250, -250], [-262, -210], [-258, -170]], [[196, -262], [206, -222], [202, -184]]] },
-  { waist: [-14, -330], rot: -8, sy: .98, legs: [[[-46, -282], [-66, -190], [-30, -98]], [[40, -286], [120, -258], [166, -188]]], toes: [0, -34], trunk: { hem: 34, out: .16, up: 24, str: 16 }, sh: [140, .46, -10],
-    near: [[-54, -128], [-160, -106], [-248, -142], [-268, -228]], far: [[74, -130], [154, -112], [166, -46], [118, -14]], tray: [0, 10], nt: -4, tilt: 12,
-    head: { mood: 'laugh2', x: 24, y: -164, rot: 8, x2: { swing: 12, fly: 8, jaw: 26, drop: 20, tilt: 5, hat: [20, -334, 6], lock: 8 } }, fx: [[[200, -298], [224, -272], [236, -238]]] },
+    near: [[-54, -132], [-166, -118], [-276, -164], [-300, -262]], far: [[74, -134], [152, -120], [164, -50], [116, -16]], tray: [8, -3], nt: -2, tilt: 14,
+    head: { mood: 'cheer', x: 26, y: -168, rot: -5, x2: { look: [-.62, -.62], swing: -4, fly: -22, hat: [22, -330, 9], lock: -16, drop: 10 } }, fx: [[[-420, -958], [-438, -974], [-448, -996]], [[-300, -1054], [-302, -1076], [-308, -1098]], [[-194, -970], [-178, -986], [-170, -1008]]] },
+  { waist: [6, -508], rot: -5, sy: 1, legs: [[[-36, -462], [-152, -436], [-196, -330]], [[44, -462], [132, -448], [100, -340]]], toes: [52, -14], trunk: { hem: 16, out: .5, up: 58, str: 40 }, sh: [96, .24],
+    near: [[-54, -128], [-166, -118], [-276, -152], [-302, -236]], far: [[74, -130], [154, -142], [172, -68], [120, -20]], tray: [54, -12], nt: 0, tilt: 2,
+    head: { mood: 'laugh', x: 20, y: -170, rot: -8, x2: { swing: 0, fly: 34, hat: [34, -392, 24], lock: 16, drop: 16, tilt: 4 } }, fx: [[[-250, -250], [-262, -210], [-258, -170]], [[160, -232], [168, -194], [164, -158]]] },
+  { waist: [-14, -330], rot: -8, sy: .98, legs: [[[-46, -282], [-66, -190], [-30, -98]], [[40, -286], [102, -262], [138, -188]]], toes: [0, -58], trunk: { hem: 34, out: .16, up: 24, str: 16 }, sh: [140, .46, -10],
+    near: [[-54, -128], [-166, -100], [-268, -132], [-290, -218]], far: [[74, -130], [154, -112], [166, -46], [118, -14]], tray: [0, 10], nt: -4, tilt: 12,
+    head: { mood: 'laugh2', x: 24, y: -164, rot: 8, x2: { swing: 12, fly: 8, jaw: 26, drop: 20, tilt: 5, hat: [20, -334, 6], lock: 8 } }, fx: [[[152, -328], [186, -320], [214, -300]]] },
 ];
 const HX = 2, HY = -290;     // on the head: middle of the line above the eyebrows
-export const crownWin = i => { const p = DANCE[i], h = p.head, a = rotp([HX * HS, HY * HS], h.rot), b = rotp([(h.x + a[0]) / p.sy, (h.y - 8 + a[1]) * p.sy], p.rot), k = S * .9; return [(p.waist[0] + b[0]) * k, (p.waist[1] + b[1]) * k, p.rot + h.rot, 288 * HS * k]; };
+export const crownWin = i => { const p = DANCE[i], h = p.head, a = rotp([HX * HW, HY * HW], h.rot), b = rotp([(h.x + a[0]) / p.sy, (h.y - 8 + a[1]) * p.sy], p.rot), k = S * .9; return [(p.waist[0] + b[0]) * k, (p.waist[1] + b[1]) * k, p.rot + h.rot, 288 * HW * k]; };
 export function minnowWin(i) {
   const p = DANCE[i];
   return `<g transform="scale(${S * .9})">` + shadow(...p.sh) + bold(1, () => {
@@ -70,13 +70,13 @@ export function minnowWin(i) {
     let F = U(); trunk(F, p.trunk); G.sub(F, T);
     F = U(); arm(F, p.far, hip(p.tilt), { s: .84 }); G.sub(F, T);
     F = U(); arm(F, p.near, tray(...p.tray), { turn: p.nt, s: .96 }); F.sub(new Fig().part(tube([[18, -150, 28], [22, -186, 26]], { cap0: 0, cap1: 0 }).d, skin()), {});
-    F.sub(bold(1 / HS, () => minnowHead(p.head.mood, p.head.x2)), { x: p.head.x, y: p.head.y - 8, rot: p.head.rot, s: HS }); G.sub(F, T);
+    F.sub(bold(1 / HW, () => minnowHead(p.head.mood, p.head.x2)), { x: p.head.x, y: p.head.y - 8, rot: p.head.rot, s: HW }); G.sub(F, T);
     return (p.fx ? swish(p.fx) : '') + G.toString();
   }) + `</g>`;
 }
 
 // Soaked and sulking, chin on her fists. Drawn facing right and mirrored: in the picture she looks to the left. Origin = the seat.
-export const crownLose = k => { const a = rotp([HX * HS, HY * HS], 9), q = S * .765; return [-(60 + a[0]) * q, (-236 + (k ? 6 : 0) + a[1]) * q, -9, 288 * HS * q]; };
+export const crownLose = k => { const a = rotp([HX * HS, HY * HS], 9), q = SIT; return [-(60 + a[0]) * q, (-236 + (k ? 6 : 0) + a[1]) * q, -9, 288 * HS * q]; };
 export function minnowLose(k = 0) {
   const body = () => bold(1, () => {
     const G = new Fig({ contour: 4.4 }), y = k ? 6 : 0;
@@ -99,5 +99,5 @@ export function minnowLose(k = 0) {
     return G.toString();
   });
   const dr = (k ? [[-140, -300, .75, 0], [196, -330, .6, 0], [-150, -128, .7, 0], [226, -188, .55, 0]] : [[-142, -236, .8, 0], [196, -262, .7, 0], [-120, -350, .55, 0], [-128, -520, .5, -20]]).map(q => tearDrop(...q)).join('');
-  return `<g transform="scale(${S * .765})">` + soft(`<ellipse cx="-90" cy="2" rx="210" ry="15" fill="#4B3F6E" opacity=".38"/>`, 6) + `<g transform="scale(-1 1)">${flipLight(() => body() + dr)}</g></g>`;
+  return `<g transform="scale(${SIT})">` + soft(`<ellipse cx="-90" cy="2" rx="210" ry="15" fill="#4B3F6E" opacity=".38"/>`, 6) + `<g transform="scale(-1 1)">${flipLight(() => body() + dr)}</g></g>`;
 }

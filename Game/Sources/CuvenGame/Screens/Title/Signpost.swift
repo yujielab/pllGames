@@ -25,7 +25,9 @@ final class ArrowSign: Button {
     required init?(coder aDecoder: NSCoder) { nil }
 
     /// Slaps onto the post or the wall and swings out.
-    func appear(push: Double = 5) { pop.goal = 1; if calm { pop.jump(to: 1) } else { angle.velocity = seed > 1.5 ? -push : push } }
+    func appear(push: Double = 5) { pop.goal = 1; if calm { pop.jump(to: 1); setScale(zoom) } else { angle.velocity = seed > 1.5 ? -push : push } }
+    /// Is simply there, and swings back from this angle.
+    func stand(_ a: Double) { pop.jump(to: 1); setScale(zoom); if !calm { angle.value = look.tilt + a } }
     /// A push in radians per second, for example when the post lands or a neighbour is hit.
     func shove(_ v: Double) { if !calm { angle.velocity += v } }
 
@@ -60,18 +62,26 @@ final class Signpost {
 
     init(_ s: any Services, isNew: Bool, screen: Screen, host: @escaping @MainActor () -> Void, join: @escaping @MainActor () -> Void, practise: @escaping @MainActor () -> Void) {
         services = s; note = isNew ? FirstNote(services: s, action: practise) : nil
-        let dark = Palette.hex(0x7E1B2B), deep = Palette.hex(0x0F3468)
+        let dark = Palette.coralDeep, deep = Palette.seaDeep
         signs = [
             ArrowSign(s.say(Say.Title.host), .init(board: .postCoral, down: .postCoralDown, nail: CGPoint(x: 12, y: 49), area: CGRect(x: -140, y: -64, width: 290, height: 128), tilt: 0.052, size: 74, room: 218, text: Palette.foam, rim: dark, shift: 10), seed: 1, services: s, action: host),
             ArrowSign(s.say(Say.Title.join), .init(board: .postSea, down: .postSeaDown, nail: CGPoint(x: 12, y: 42), area: CGRect(x: -128, y: -64, width: 262, height: 124), tilt: -0.042, size: 62, room: 188, text: Palette.foam, rim: deep, shift: -8), seed: 2, services: s, action: join),
             ArrowSign(s.say(Say.Title.practice), .init(board: .postCream, down: .postCreamDown, nail: CGPoint(x: 14, y: 34), area: CGRect(x: -106, y: -66, width: 214, height: 118), tilt: 0.035, size: 50, room: 146, text: Palette.navy, rim: Palette.hex(0xFFF7E4), shift: 8), seed: 3, services: s, action: practise),
         ]
+        // Whoever hears the boards instead of seeing them is told what they do.
+        let spoken = [
+            Phrase("约朋友。开一个房间，把房间号发给他。", "Play a friend. Opens a room, and you send the code."), Phrase("进房间。输入朋友的房间号。", "Join a room. Enter your friend’s code."),
+            Phrase("练习。跟电脑打一局。", "Practice. A match against the computer."),
+        ]
+        for (b, t) in zip(signs, spoken) { b.label = s.say(t) }
         let post = Sprite.post.node(); pole.addChild(post); node.addChild(pole)
         for (i, p) in [CGPoint(x: -14, y: 484), CGPoint(x: -2, y: 340), CGPoint(x: -14, y: 212)].enumerated() { signs[i].position = p; signs[i].zPosition = CGFloat(3 - i); screen.add(signs[i], to: pole) }
         if let note { note.position = CGPoint(x: -4, y: 112); note.zPosition = 4; screen.add(note, to: pole); note.hopped = { [weak self] in self?.signs[2].shove(1.6) } }
         node.isHidden = true
     }
     func enter(after s: Double) { wait = s }
+    /// Stands there already; the breaker has just gone over it, and the boards swing out.
+    func stand() { fall = 0; next = signs.count; for (i, s) in signs.enumerated() { s.stand(i % 2 == 0 ? 0.1 : -0.1) }; note?.stand() }
 
     func update(_ dt: Double) {
         clock += dt

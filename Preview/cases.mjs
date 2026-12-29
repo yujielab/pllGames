@@ -7,8 +7,8 @@ import { browser } from './drive.mjs'
 import { world, known, codeOf, view } from './phones.mjs'
 
 const inRoom = (s) => s.screen === 'RoomScreen' && !s.sheets.length, isPlaying = (s) => s.screen === 'MatchScreen' && !s.sheets.length && s.match?.clock > 0.3, isOver = (s) => s.screen === 'ResultScreen'
-const can = (label) => (s) => s.buttons.some((b) => b.on && label.test(b.label)), READY = /^(准备好了|Ready)$/, HOST = /开一局|New match/
-const LINK = (code) => `https://play.cuven.example/r/${code}`
+const can = (label) => (s) => s.buttons.some((b) => b.on && label.test(b.label)), READY = /^(准备好了|Ready)$/, HOST = /约朋友|Play a friend/
+const LINK = (code) => `https://burger.cuven.us/r/${code}`
 
 class Case {
   constructor(name, w) { this.name = name; this.wrong = []; this.w = w; this.run = w.run }
@@ -16,7 +16,7 @@ class Case {
   ok(is, what) { if (!is) this.wrong.push(what) }
   async said(p, words) { const l = await p.heard(); this.ok(l.some((x) => x.includes(words)), `${p.name} was not told "${words}", only "${l.join('", "')}"`) }
   /** Address of a room with other numbers: seconds a match takes, patience of the room. */
-  tuned({ length = 60, times = {} } = {}) { return `https://test.example/tune/${encodeURIComponent(JSON.stringify({ rules: { match: { length: length * 1000, highTide: Math.max(0, length - 10) * 1000 } }, times }))}` }
+  tuned({ length = 60, times = {}, rules = {} } = {}) { return `https://test.example/tune/${encodeURIComponent(JSON.stringify({ rules: { match: { length: length * 1000, highTide: Math.max(0, length - 10) * 1000 }, ...rules }, times }))}` }
   /** A opens a room with a tap. */
   async host(o = {}) {
     const A = await this.w.on({ name: 'A', device: 'duo', lang: 'zh', profile: known(0), server: this.tuned(o), ...o.a }); await this.run(1.2); await A.press(HOST)
@@ -46,7 +46,22 @@ const cases = {
       await A.until('the result', isOver, 45); await B.until('the result', isOver, 5); await t.run(4); await A.shoot('result'); await B.shoot('result')
       if (i === 1) { await A.press(/再来/); await t.run(1.5); await A.shoot('asks'); await B.shoot('is_asked'); await t.said(B, 'rematch'); await B.press(/Rematch/) }
     }
-    await A.press(/换人物/); await A.until('the room', inRoom, 6); await t.run(0.6); await A.press(/人物/); await t.run(0.5); await A.press(READY); await t.run(1); await A.shoot('ready'); await B.shoot('told'); await B.press(/Rematch|^Ready$/); await B.until('the third match', isPlaying); await A.until('the third match', isPlaying); await t.same(A, B)
+    await A.press(/换厨师/); await A.until('the room', inRoom, 6); await t.run(0.6); await A.press(/厨师/); await t.run(0.5); await A.press(READY); await t.run(1); await A.shoot('ready'); await B.shoot('told'); await B.press(/Rematch|^Ready$/); await B.until('the third match', isPlaying); await A.until('the third match', isPlaying); await t.same(A, B)
+  },
+  /** A pokes his friend across the water: B sees and hears the face at once and pays him back. Nobody is told about it in words. */
+  async tease(t) {
+    const { A, B } = await t.pair({ length: 60 }), poke = async (p) => { const [x, y, w, h] = (await p.state()).match.boxes.rival, f = await p.down(x + w / 2, y + h * 0.5); await t.run(0.06); await p.up(f, x + w / 2, y + h * 0.5) }
+    await t.run(2); await A.played(); await B.played(); await poke(A); await t.run(0.1); t.ok((await A.played()).some((s) => /^voice_cuven/.test(s)), 'A pokes, and his cook says nothing')
+    await t.run(0.5); await A.shoot('teases'); await B.shoot('is_teased'); t.ok((await B.played()).some((s) => /^voice_cuven/.test(s)), 'B does not hear the face of his friend')
+    await poke(B); await t.run(0.6); await A.shoot('gets_it_back'); await B.shoot('pays_back'); t.ok((await A.played()).some((s) => /^voice_keel/.test(s)), 'A does not hear the answer')
+    for (let i = 0; i < 12; i++) { await poke(A); await t.run(0.1) } t.ok((await B.played()).filter((s) => /^voice_cuven/.test(s)).length <= 3, 'whoever drums on his friend makes a machine gun of faces'); await t.run(1.6); await t.same(A, B)
+  },
+  /** Both throw: B hits the prank of A in the air. Both fall into the sea, nobody loses anything, and both phones tell the same story. */
+  async crash(t) {
+    const { A, B } = await t.pair({ length: 60, rules: { pranks: { start: 100 } } }), send = async (p, i) => { const [x, y, w, h] = (await p.state()).match.boxes.tokens[i], f = await p.down(x + w / 2, y + h / 2); await t.run(0.06); await p.up(f, x + w / 2, y + h / 2) }
+    await t.run(1.5); await A.played(); await B.played(); await send(A, 0); await t.run(0.7); await B.shoot('sees_it_coming'); await send(B, 0); await t.run(0.4); await A.shoot('crash'); await B.shoot('crash'); await t.run(0.5); await A.shoot('sea'); await B.shoot('sea')
+    for (const p of [A, B]) { t.ok((await p.played()).includes('air_crash'), `${p.name} hears no crash`); const m = (await p.state()).match; t.ok(!m.defence, `${p.name} still has to defend himself against ${JSON.stringify(m.defence)}`) }
+    await t.run(2.5); const a = await A.state(), b = await B.state(); t.ok(a.match.floats[0].fill < 0.5 && b.match.floats[0].fill < 0.5, 'a float is still full'); await t.same(A, B)
   },
   /** B drives through a tunnel for eight seconds and goes on cooking, then for half a minute: the match does not count, the room stays. */
   async tunnel(t) {
@@ -102,7 +117,7 @@ const cases = {
   async codes(t) {
     const { A, code } = await t.host(), B = await t.w.on({ name: 'B', device: 'se', lang: 'en', profile: known(1), server: t.tuned() }); await t.run(1.2); await B.press(/Join/); await t.run(0.7); const type = async (c) => { for (const d of c) await B.press(new RegExp(`^${d}$`), 0.04) }
     await type(code === '999999' ? '888888' : '999999'); await t.run(1.5); await B.shoot('wrong'); await t.said(B, 'No such room'); t.ok((await B.state()).sheets.includes('JoinSheet'), 'the keypad has gone after wrong digits'); await type(code); await B.until('the room', inRoom, 6); await t.run(1)
-    const C = await t.w.on({ name: 'C', device: 'duoc', lang: 'zh', profile: known(2), server: t.tuned(), link: LINK(code) }); await C.until('a way on', can(/我来开一局/), 8); await C.shoot('full'); await t.said(C, '两个人'); await C.press(/我来开一局/); await C.until('a room of his own', (s) => codeOf(s) && codeOf(s) !== code, 8); await A.shoot('undisturbed')
+    const C = await t.w.on({ name: 'C', device: 'duoc', lang: 'zh', profile: known(2), server: t.tuned(), link: LINK(code) }); await C.until('a way on', can(/我来约朋友/), 8); await C.shoot('full'); await t.said(C, '两个人'); await C.press(/我来约朋友/); await C.until('a room of his own', (s) => codeOf(s) && codeOf(s) !== code, 8); await A.shoot('undisturbed')
   },
   /** A taps the link of somebody else during a match: he is asked, stays, is asked again and goes. B has won, C has company. */
   async linked(t) {

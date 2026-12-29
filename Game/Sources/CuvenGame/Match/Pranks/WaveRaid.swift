@@ -6,64 +6,105 @@ final class WaveRaid: Caper {
     let kind = Prank.wave, node = SKNode(), behind = SKNode()
     private(set) var isOver = false
     private let s: Scenery
-    private let crest = Sprite.roller[0].node(z: 1), water = Sprite.roller[2].node(z: 20), ring = Sprite.holdRing.node(z: 30), hands = Sprite.handsHold.node(z: 31)
-    private var air: Beat, tail: Beat?, ending = Ending.suffered, held = 0.0, isHolding = false, grip = Spring(0, frequency: 5, damping: 0.45)
+    private let crest = Sprite.roller[0].node(z: 1), water = Sprite.roller[2].node(z: 20), ring = Sprite.holdRing.node(z: 30), hands = Sprite.handsHold.node(z: 31), face = RollerFace()
+    /// Lies over the kitchen: the shadow of the water, and a pool of sun around the ring.
+    let shade = SKNode()
+    private let dark = Sprite.waveShade.node(z: 0), sun = Sprite.deckPool.node(z: 1)
+    private var air: Beat, tail: Beat?, ending = Ending.suffered, held = 0.0, isHolding = false, isHumming = false, grip = Spring(0, frequency: 5, damping: 0.45)
+    /// When a finger has come down, by the clock of the wave, and how much of the time from there to the breaking of the water it has held on (0...1).
+    private var since: Double?, squeeze = 0.0
+    /// Seconds since the grip has been firm, and since a finger has let go too early.
+    private var firm: Beat?, slip: Beat?
 
     init(_ s: Scenery, age: Double) {
-        self.s = s; air = Beat(age); behind.addChild(crest); for n in [water, ring, hands] { node.addChild(n); n.isHidden = true }
+        self.s = s; air = Beat(age); behind.addChild(crest); behind.addChild(face.node); face.node.zPosition = 1.5; for n in [water, ring, hands] { node.addChild(n); n.isHidden = true }
+        for (n, c) in [(dark, 0x17284F), (sun, 0xFFE3A8)] as [(SKSpriteNode, UInt32)] { shade.addChild(n); n.color = Palette.hex(c); n.colorBlendFactor = 1 }; sun.blendMode = .screen; shade.isHidden = true
     }
+    var middle: CGPoint { CGPoint(x: crest.position.x, y: crest.position.y + 170 * crest.yScale) }
+    var size: CGFloat { crest.xScale }
+    var cue: (gesture: ShowingHand.Gesture, at: CGPoint)? { tail == nil && air.now > -0.45 && !isHolding ? (.hold, board) : nil }
     var isDecided: Bool { tail != nil }
+    /// When the finger has come down that holds now. `isClose` = that was hardly in time, and he is told so.
+    var began: Double? { since }
+    var isClose = false
     func strike() { air.jump(to: 0) }
     func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(0); s.fx.hush(.prank) }
 
-    /// Seconds to put a finger down, and how long it has to stay.
+    /// Seconds to put a finger down.
     private var window: Double { s.table.defence?.window ?? 0.9 }
-    private var need: Double { Double(s.table.kitchen.rules.pranks.wave.hold) / 1000 }
     /// Points per unit of the water: it always reaches from edge to edge.
     private var wide: CGFloat { max(s.unit, s.table.window.width / 1640) }
     private var foot: CGPoint { CGPoint(x: s.table.window.width / 2, y: s.edge) }
     private var board: CGPoint { s.shift(s.table.point(.board), 0, 40) }
+    /// The middle of the ring around the board; the whole ring stays in the window.
+    private var knot: CGPoint { CGPoint(x: board.x, y: max(board.y, s.table.window.safe.bottom * 0.4 + 112 * 1.4 * s.unit + 4)) }
+    /// Held: it bounces off my counter and runs home crying.
+    var rebound: CGPoint? { ending == .countered && tail?.hits(fall + 0.3) == true ? CGPoint(x: s.gap.x, y: foot.y) : nil }
     /// Seconds from the outcome until the water hits. When the time runs out it hits at once, because it has curled over before.
     private var fall: Double { ending == .suffered ? 0 : 0.1 }
 
     func update(_ dt: Double) {
-        air.step(dt); tail?.step(dt)
-        rise(); clasp(dt); if let k = tail { crash(k) }
+        air.step(dt); tail?.step(dt); firm?.step(dt); slip?.step(dt)
+        rise(dt); clasp(dt); shadow(); if let k = tail { crash(k) }
+    }
+    /// It creeps over his hands from the rope down, slowly at first and then fast: its edge tells how long he still has. Held, the sun comes back.
+    private func shadow() {
+        let t = air.now, w = s.table.window, p = Ease.ramp(t, -0.7, window), back = tail.map { Ease.ramp($0.now, 0, 0.25) } ?? 0, isGone = tail.map { ending == .suffered ? $0.now >= fall : $0.now > 0.25 } ?? false
+        shade.isHidden = t < -0.7 || isGone; guard !shade.isHidden else { return }
+        dark.position = foot; dark.xScale = w.width / 1600; dark.yScale = foot.y / 372 * CGFloat(s.isCalm ? 1 : (0.18 + 0.82 * p * p) * (1 - back)); dark.alpha = CGFloat((s.isCalm ? 0.35 : 0.6) * (s.table.isHighTide ? 0.75 : 1) * Ease.ramp(t, -0.7, -0.45) * (s.isCalm ? 1 - back : 1))
+        sun.position = knot; sun.setScale(1.75 * s.unit); sun.alpha = 0.45 * CGFloat(p * (1 - back))
     }
     /// The wall of water: small at the other shop, then it towers behind my counter and trembles.
-    private func rise() {
+    private func rise(_ dt: Double) {
         let u = s.unit, t = air.now, p = Ease.clamp(1 + t / s.flight()), g = s.glide(p), near = pow(g.way, 1.8), up = Ease.ramp(t, 0, window), left = window - t
         if air.hits(-1.7) { s.play("incoming", x: s.shop.x, volume: 0.8) }
         if air.hits(-1.5) { s.play("roller", rate: max(0.5, 1.5 / (window + 1.5))) }                  // its crest sounds when the time is up
-        if air.hits(-0.5) { s.call(Say.Match.wave, .griddle, hold: window + need + 0.5) }
-        crest.isHidden = tail.map { $0.now >= fall } ?? false; guard !crest.isHidden else { return }
+        if air.hits(-0.6) { s.table.services.feel(.coming) }
+        if air.hits(-0.5) { s.order(Say.Match.wave, .wave, above: knot, high: 112 * 1.4 * s.unit + 34, hold: window + 0.5) }
+        crest.isHidden = tail.map { $0.now >= fall } ?? false; face.node.isHidden = crest.isHidden; guard !crest.isHidden else { return }
         crest.alpha = CGFloat(Ease.ramp(p, 0, 0.12)) * g.veil
         crest.position = CGPoint(x: Ease.mix(s.shop.x, foot.x, near), y: Ease.mix(s.shop.y - 30 * u, foot.y, near))
-        let tremble = (0.02 * sin(t * 16) + 0.014 * up * sin(t * 47)) * s.swing
-        let picture = Sprite.roller[tail != nil || left < 0.13 && !isHolding ? 1 : 0], most = (s.table.window.height - foot.y - 6) / (picture.height * (1 - picture.anchor.y))         // the foam stays below the edge of the window
+        // it curls over when the time is up; when a finger has just come down it hangs there until the grip is decided
+        let tremble = (0.02 * sin(t * 16) + 0.014 * up * sin(t * 47)) * s.swing, isCurled = tail != nil || left < 0.13
+        let picture = Sprite.roller[isCurled ? 1 : 0], most = (s.table.window.height - foot.y - 6) / (picture.height * (1 - picture.anchor.y))         // the foam stays below the edge of the window
         crest.show(picture); crest.xScale = wide * CGFloat(Ease.mix(0.2, 1, near)); crest.yScale = min(most, wide * CGFloat(Ease.mix(0.14, 0.74, near) + 0.4 * Ease.out(up))) * CGFloat(1 + tremble)
-        if t > -0.4, t < window, tail == nil, (air.now * 7).rounded(.down) != (air.last * 7).rounded(.down) { s.fx.drip(Sprite.dripWater, at: CGPoint(x: foot.x + .random(in: -0.45 ... 0.45) * s.table.window.width, y: foot.y + 330 * u * CGFloat(0.7 + 0.4 * up)), size: 1.1) }
+        face.ride(crest, curled: isCurled, at: board, tail != nil ? (ending == .suffered ? .gleeful : .hurt) : squeeze > 0.33 ? .startled : left < 0.4 ? .gleeful : .sly, dt, calm: s.isCalm)
+        if t > -0.4, tail == nil, air.every(1 / 7, from: -0.4) { s.fx.drip(Sprite.dripWater, at: CGPoint(x: foot.x + .random(in: -0.45 ... 0.45) * s.table.window.width, y: foot.y + 330 * u * CGFloat(0.7 + 0.4 * up)), size: 1.1) }
     }
-    /// The ring asks for a finger, the hands answer it.
+    /// The ring asks for a finger and closes while it stays down: tight and golden it is exactly when the water breaks, so nobody lets go before. The hands hold on harder and harder.
     private func clasp(_ dt: Double) {
         let u = s.unit, t = air.now, progress = s.table.defence?.progress ?? 0
-        if tail == nil, dt > 0 { isHolding = progress > held || progress >= 1; held = progress }
-        let holds = tail.map { ending == .countered && $0.now < 1.15 } ?? isHolding, asks = t >= -0.5 && tail == nil
-        if holds, grip.goal == 0, asks { s.play("hold", x: board.x, rate: max(0.8, min(2.2, 0.6 / need))); s.table.services.feel(.soft) }     // the rope is tight when the time is done
+        let had = isHolding
+        if tail == nil, dt > 0 { isHolding = progress > held || progress >= 1; held = progress; since = isHolding ? since ?? t : nil; squeeze = since.map { Ease.clamp((t - $0) / max(0.3, window - $0)) } ?? 0 }
+        let holds = tail.map { ending == .countered && $0.now < 1.15 } ?? isHolding, asks = t >= -0.5 && tail == nil, isFirm = holds && (squeeze >= 1 || tail != nil)
+        if holds, grip.goal == 0, asks { s.play("hold", x: board.x, rate: 1.8) }
+        if holds, asks { s.table.services.hold(.coming, strength: squeeze) } else if isHumming { s.table.services.release() }                                  // the rope hums in his hands, louder and louder
+        isHumming = holds && asks
+        // let go: the ring springs open, the hands slide off, and he is told once more
+        if had, !isHolding, asks { slip = Beat(0); s.play("slip", x: board.x, volume: 0.5); s.table.services.feel(.flaw); s.order(Say.Match.wave, .wave, above: knot, high: 112 * 1.4 * s.unit + 34, hold: window - t + 0.3, always: true) }
+        if isFirm, firm == nil { firm = Beat(0); s.play("rung_4", x: board.x, volume: 0.7); s.table.services.feel(.thud); s.fx.burst(.impact, at: board, power: 1.3, inFront: true) }
+        if !isFirm { firm = nil }
         grip.goal = holds ? 1 : 0; grip.step(dt)
+        let snap = firm.map { exp(-$0.now * 9) } ?? 0, strain = !holds || tail != nil ? 0 : 0.15 + 0.85 * squeeze, open = slip.map { exp(-$0.now * 7) * cos($0.now * 26) } ?? 0
         ring.isHidden = t < -0.5 || (tail?.now ?? 0) > 0.25
         let beat = 1 + 0.09 * sin(t * 12) * s.swing, come = s.isCalm ? 1 : Ease.back(Ease.clamp((t + 0.5) / 0.25))
-        let size = 1.4 * u, low = s.table.window.safe.bottom * 0.4 + 112 * size + 4                                               // the whole ring stays in the window
-        ring.position = CGPoint(x: board.x, y: max(board.y, low)); ring.setScale(size * CGFloat(come * (isHolding ? 1.05 - 0.2 * held : beat))); ring.zRotation = CGFloat(t * 0.5 * s.swing); ring.alpha = CGFloat(Ease.ramp(t, -0.5, -0.4) * (1 - Ease.ramp(tail?.now ?? 0, 0, 0.25)))
-        let v = max(0, grip.value); hands.isHidden = v < 0.03 || t < -0.5; hands.position = s.shift(board, 0, -34); hands.alpha = CGFloat(Ease.clamp(v * 1.6)); hands.setScale(u * CGFloat(s.isCalm ? 1 : 1.5 - 0.5 * v))
+        ring.color = Palette.yellow; ring.colorBlendFactor = firm != nil ? 1 : CGFloat(squeeze * 0.8)
+        ring.position = knot; ring.setScale(1.4 * u * CGFloat(come * (isHolding ? 1.05 - 0.2 * squeeze + 0.22 * snap * s.swing : beat + 0.24 * open * s.swing))); ring.zRotation = firm == nil ? CGFloat(t * 0.5 * s.swing) : ring.zRotation
+        ring.alpha = CGFloat(Ease.ramp(t, -0.5, -0.4) * (1 - Ease.ramp(tail?.now ?? 0, 0, 0.25)))
+        let v = max(0, grip.value), shake = CGFloat(strain * s.swing); hands.isHidden = v < 0.03 || t < -0.5; hands.alpha = CGFloat(Ease.clamp(v * 1.6))
+        hands.position = s.shift(board, CGFloat(sin(t * 61)) * 3.5 * shake, -34 + CGFloat(sin(t * 47)) * 3 * shake - 8 * shake - (holds ? 0 : 26 * CGFloat(1 - v))); hands.zRotation = CGFloat(sin(t * 53)) * 0.014 * shake
+        hands.xScale = u * CGFloat(s.isCalm ? 1 : 1.5 - 0.5 * v - 0.05 * strain); hands.yScale = u * CGFloat(s.isCalm ? 1 : 1.5 - 0.5 * v + 0.06 * strain)
+        // it costs him sweat
+        if tail == nil, squeeze > 0.4, air.every(0.13, from: -0.5) { let x: CGFloat = Bool.random() ? 1 : -1; s.fx.drip(Sprite.dripWater, at: s.shift(board, x * .random(in: 190 ... 270), .random(in: 20 ... 90)), size: 0.8, inFront: true) }
     }
     private func crash(_ k: Beat) {
         let u = s.unit, t = k.now - fall, isHeld = ending == .countered
         if k.hits(fall) {
-            s.play("roller_hit", volume: isHeld ? 0.8 : 1); s.table.services.feel(isHeld ? .thud : .heavy)
-            for x: CGFloat in [0.1, 0.36, 0.64, 0.9] { s.fx.burst(.surf, at: CGPoint(x: s.table.window.width * x, y: foot.y - 10 * u), power: isHeld ? 0.8 : 1.15, inFront: true) }
+            if !isHeld { s.struck(.me, .wave) }
+            s.play("roller_hit", volume: isHeld ? 0.8 : 1); if isHeld { s.table.services.feel(.thud) }
+            s.fx.breaker(at: s.shift(foot, 0, -10), wide: s.table.window.width, power: isHeld ? 0.8 : 1.15)
         }
-        if isHeld, k.hits(fall + 0.3) { s.play("clash", x: board.x, volume: 0.7); s.table.services.feel(.success); s.call(Say.Match.steady, .griddle, .good, hold: 0.7); s.fx.burst(.spark, at: s.shift(board, 0, 40), power: 1.1, inFront: true) }
+        if isHeld, k.hits(fall + 0.3) { s.play("clash", x: board.x, volume: 0.7); s.table.services.feel(.gold); s.fx.shout(s.table.say(isClose ? Say.Joke.closeOne : Say.Match.steady), at: CGPoint(x: knot.x, y: knot.y + 112 * 1.4 * u + 40), .great, hold: 0.7); s.fx.burst(.spark, at: s.shift(board, 0, 40), power: 1.1, inFront: true) }
         // over the counter it goes, as a sheet that runs down to my feet, and leaves puddles; held, it breaks at the edge
         water.isHidden = t < 0; guard t >= 0 else { return }
         let i = t < 0.16 ? 2 : t < 0.5 && !isHeld ? 3 : 4, high = s.edge / 570

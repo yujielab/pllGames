@@ -31,7 +31,7 @@ public enum JoinState: Equatable, Sendable {
     /// The sentence under the digits, and whether it is bad news.
     var words: Phrase {
         switch self {
-        case .typing: Phrase("朋友屏幕上的那六个数字", "The six digits on your friend’s screen")
+        case .typing: Phrase("点朋友发的链接最快，也可以输房间号", "Quickest: tap your friend’s link. Or type the code")
         case .looking: Say.Join.busy
         case .found: Phrase("找到了！", "Found it!")
         case .resting: Say.Join.many
@@ -45,6 +45,19 @@ public enum JoinState: Equatable, Sendable {
             default: Say.Join.wrong
             }
         }
+    }
+    /// The keys answer.
+    var isOpen: Bool { switch self { case .typing, .failed: true; default: false } }
+    /// The code of a room in a copied text: the first six digits in a row, with or without a space in the middle.
+    static func code(in text: String) -> [Character]? {
+        var run: [Character] = []
+        for c in text + "." {
+            if c.isASCII, c.isNumber { run.append(c); continue }
+            if c == " ", run.count == 3 { continue }
+            if run.count == 6, run[0] != "0" { return run }
+            run = []
+        }
+        return nil
     }
     var isBad: Bool { switch self { case .failed, .resting: true; default: false } }
 }

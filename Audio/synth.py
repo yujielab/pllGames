@@ -13,6 +13,8 @@ import numpy as np
 SR = 44100
 TAU = 2 * np.pi
 CEILING = 10 ** (-3 / 20)          # no file peaks above -3 dBFS
+TAKE = 0                           # 1, 2, ... = the same thing recorded once more, see `another`
+LOOSE = 1.0                        # how far a take may be away from the first one: 1 = wood and meat, 0.5 = an instrument, whose pitch never moves
 
 
 # ---------------------------------------------------------------- time, random, envelopes
@@ -26,7 +28,13 @@ def clock(dur):
 
 
 def rng(seed):
-    return np.random.default_rng(seed)
+    return np.random.default_rng((seed, TAKE) if TAKE else seed)
+
+
+def another(spread, seed, shape=None):
+    """1 in the first take; in every other one a factor at most `spread` away from it: nobody hits the same thing twice
+    in the same spot, so its parts ring in another balance."""
+    return rng(seed).uniform(1 - spread, 1 + spread, shape) if TAKE else 1.0
 
 
 def curve(dur, *points, power=1.0):
@@ -239,6 +247,10 @@ def modes(freqs, amps, t60s, dur, attack=0.0006, seed=0):
     """A struck body: decaying sines, high ones dying first when t60s says so."""
     t = clock(dur)
     f, a, d = (np.asarray(v, float)[:, None] for v in (freqs, amps, t60s))
+    if TAKE:
+        if LOOSE == 1.0:
+            f = f * another(0.03, seed) * another(0.006, seed + 1, f.shape)
+        a, d = a * another(0.45 * LOOSE, seed + 2, a.shape), d * another(0.2 * LOOSE, seed + 3)
     keep = f[:, 0] < 17000
     # phases near zero so that the strike starts from silence; a little scatter keeps the peak low
     ph = rng(seed).uniform(-0.3, 0.3, len(freqs))[:, None]
@@ -249,7 +261,7 @@ def modes(freqs, amps, t60s, dur, attack=0.0006, seed=0):
 def thump(f0, f1, dur, bend=0.03, drive=2.0, t60=None):
     """Soft low hit whose pitch drops. The drive adds the harmonics a phone speaker can play."""
     t = clock(dur)
-    f = f1 + (f0 - f1) * np.exp(-t / bend)
+    f = (f1 + (f0 - f1) * np.exp(-t / bend)) * another(0.06, int(f0))
     x = tone(f) * decay(dur, t60 or dur, 0.002)
     return np.tanh(drive * x) / np.tanh(drive)
 
@@ -265,6 +277,7 @@ def wood(f, dur=0.18, t60=0.09, hard=0.5, seed=1):
 def smack(dur, centre, octaves, t60, seed, attack=0.0008, drop=0.6, edge=0.8):
     """Short noise hit; its colour falls as it dies, like a wet or flat slap. edge is the bright
     front of the contact, over in a few milliseconds. Peak is 1."""
+    centre, t60 = centre * another(0.12, seed + 1), t60 * another(0.2, seed + 2)
     c = centre * (drop + (1 - drop) * np.exp(-clock(dur) / (t60 / 4)))
     x = band_noise(dur, c, octaves, seed, 256) * decay(dur, t60, attack)
     front = band_noise(dur, min(centre * 2.8, 3600), 0.7, seed + 900, 256) * decay(dur, t60 * 0.55, attack)
@@ -273,6 +286,7 @@ def smack(dur, centre, octaves, t60, seed, attack=0.0008, drop=0.6, edge=0.8):
 
 def bubble(f, rise=1.0, amp=1.0, slow=1.0):
     """One air bubble in water (Minnaert ring): small ones are high and brief, pitch rises."""
+    f = f * another(0.14, int(f))
     r = 3.0 / f                                  # radius in metres
     damp = (0.13 / r + 0.0072 * r ** -1.5) / slow
     dur = min(0.35, 5.5 / damp)
@@ -354,6 +368,13 @@ def mallet(f, dur=0.7, warm=1.0, seed=3):
     return x + band_noise(dur, 900, 0.8, seed + 5, 256) * decay(dur, 0.03, 0.001) * 0.10
 
 
+def bar(f, dur=0.55, seed=3):
+    """Xylophone: a hard stick on rosewood. Its second tone is tuned to the twelfth; that tells it from everything that
+    is a bell."""
+    x = modes([f, f * 3.0, f * 6.05, f * 10.1], [1, 0.42, 0.17, 0.05], [0.46, 0.17, 0.07, 0.03], dur, 0.0007, seed)
+    return x + band_noise(dur, 2300, 0.8, seed + 5, 256) * decay(dur, 0.012, 0.0004) * 0.12
+
+
 def ding(f, dur=0.8, t60=0.7, bright=0.5, seed=4):
     """Small warm bell: slightly stretched partials, each a close pair, so that it shimmers."""
     fs, am, ts = [], [], []
@@ -432,6 +453,18 @@ def level(x, target, circular=False):
     m = np.concatenate([x, x]) if circular else x
     x = x * 10 ** ((target - loudness(m)) / 20)
     return limit(x) if not circular else x * min(1, CEILING / np.max(np.abs(x)))
+
+
+def settle(x, floor=-60, end=0.015):
+    """Cuts what nobody hears any more, because a player of the app stays busy as long as the file is, and takes out the
+    constant part with one slow breath that is zero at both ends, so that short knocks begin and end at zero."""
+    w = samples(0.010)
+    c = np.concatenate([[0], np.cumsum(x * x)])
+    e = (c[w:] - c[:-w]) / w
+    last = np.nonzero(e > e.max() * 10 ** (floor / 10))[0][-1] + w
+    x = fade(x[:last + samples(end)], 0, end)
+    hump = np.hanning(len(x) + 2)[1:-1]
+    return x - x.sum() * hump / hump.sum()
 
 
 def write_wav(path, x, seed=0):

@@ -1,7 +1,12 @@
 /// One text in both languages.
 public struct Phrase: Sendable, Hashable {
     public let zh: String, en: String
-    public init(_ zh: String, _ en: String) { self.zh = zh; self.en = en }
+    /// The same text in the pieces in which a cook says it. A bar in the source is the breath before the punch line; `zh` and `en` do not show it.
+    public let zhBeats: [String], enBeats: [String]
+    public init(_ zh: String, _ en: String) {
+        zhBeats = zh.split(separator: "|").map(String.init); enBeats = en.split(separator: "|").map(String.init)
+        self.zh = zhBeats.joined(); self.en = enBeats.joined(separator: " ")
+    }
     /// Fills in `{name}`.
     public func with(_ values: [String: String]) -> Phrase {
         func fill(_ s: String) -> String {
@@ -9,7 +14,7 @@ public struct Phrase: Sendable, Hashable {
             while let a = rest.firstIndex(of: "{"), let b = rest[a...].firstIndex(of: "}") { out += rest[..<a]; let k = String(rest[rest.index(after: a) ..< b]); out += values[k] ?? "{\(k)}"; rest = rest[rest.index(after: b)...] }
             return out + rest
         }
-        return Phrase(fill(zh), fill(en))
+        return Phrase(fill(zhBeats.joined(separator: "|")), fill(enBeats.joined(separator: "|")))
     }
 }
 
@@ -21,13 +26,13 @@ public enum Say {
         /// small sign under the logo
         public static let name = Phrase("码头对决", "Pier Showdown")
         /// big coral sign
-        public static let host = Phrase("开一局", "New match")
+        public static let host = Phrase("约朋友", "Play a friend")
         /// blue sign
         public static let join = Phrase("进房间", "Join a room")
         /// cream sign
         public static let practice = Phrase("练习", "Practice")
         /// bubble at the practice sign, only until the first match was played
-        public static let new = Phrase("第一次来？先练一局", "New here? Practise first")
+        public static let new = Phrase("第一次来？先练一局", "New here? Start with practice")
         /// ticket, only after the first match with a friend
         public static let last = Phrase("上次的房间", "Last room")
         /// second line on the same ticket
@@ -57,13 +62,13 @@ public enum Say {
         /// big coral button; also the stamp
         public static let ready = Phrase("准备好了", "Ready")
         /// same button after tapping it
-        public static let unready = Phrase("再等等", "Not yet")
+        public static let unready = Phrase("换厨师", "Change chef")
         /// status under the friend
-        public static let friendChoosing = Phrase("朋友还在挑人物", "Your friend is still choosing")
+        public static let friendChoosing = Phrase("朋友还在挑厨师", "Your friend is still choosing")
         /// status
         public static let friendLesson = Phrase("朋友在学做汉堡，马上来", "Your friend is having a quick lesson")
         /// status while the friend's app is in the background
-        public static let friendAway = Phrase("朋友暂时离开了一下", "Your friend stepped out for a moment")
+        public static let friendAway = Phrase("朋友走开了", "Your friend stepped out")
         /// top left, no question asked
         public static let leave = Phrase("离开", "Leave")
         /// message
@@ -87,9 +92,9 @@ public enum Say {
         /// message
         public static let full = Phrase("这间房已经有两个人了。", "This room already has two players.")
         /// keypad grey, counts down
-        public static let many = Phrase("试得太多了，歇 {n} 秒。", "Too many tries. Take a {n}-second break.")
+        public static let many = Phrase("试得太多了，{n} 秒后再来。", "Too many tries. Back in {n} seconds.")
         /// button at join.full
-        public static let own = Phrase("我来开一局", "Start my own")
+        public static let own = Phrase("我来约朋友", "Start my own")
         /// question if a link is opened during a match
         public static let leaveMatch = Phrase("现在走就算认输。", "Leaving now counts as giving up.")
         /// coral button there
@@ -105,15 +110,15 @@ public enum Say {
         /// at the warm tray
         public static let noroom = Phrase("放不下了", "No room")
         /// at the hook while a load waits for the beef
-        public static let beef = Phrase("先放牛肉", "Beef first")
+        public static let beef = Phrase("先放肉！", "Patty first!")
         /// at the missing row
-        public static let missing = Phrase("还没齐", "Not complete")
+        public static let missing = Phrase("还没齐", "Not done yet!")
         /// under the bell, 2 s
-        public static let again = Phrase("再摇一次就这样出餐", "Ring again to serve it as it is")
+        public static let again = Phrase("再摇一次就这样出餐", "Ring again to serve anyway")
         /// the words for the four grades, best first
         public static let superb = Phrase("神了！", "Superb!")
         public static let good = Phrase("不错！", "Good!")
-        public static let fair = Phrase("凑合", "Fair")
+        public static let fair = Phrase("能吃", "Edible")
         public static let oops = Phrase("翻车了", "Oops")
         /// burst
         public static let gull = Phrase("赶走它！", "Shoo!")
@@ -124,7 +129,7 @@ public enum Say {
         /// burst, only if the rules keep a fish or puffer fish
         public static let fish = Phrase("送回去！", "Send it back!")
         /// four superb burgers in a row and more have a word each; the first one is `superb`
-        public static let amazing = Phrase("绝了！", "Amazing!"), watering = Phrase("香哭了！", "Mouth-watering!"), legendary = Phrase("鲜掉眉毛！", "Legendary!")
+        public static let amazing = Phrase("绝了！", "Amazing!"), watering = Phrase("香哭了！", "Mouth-watering!"), legendary = Phrase("鲜掉眉毛！", "Eye-popping!")
         /// two pranks have met over the water
         public static let crash = Phrase("撞上了！", "Mid-air crash!")
         /// a shop is under water; the final bell
@@ -160,17 +165,17 @@ public enum Say {
         /// step 3
         public static let lift = Phrase("再到星星，点一下起锅", "At the star again, tap to take it off")
         /// step 4
-        public static let hold = Phrase("按住芝士，吊车会送过去", "Hold the cheese: the crane takes it")
+        public static let hold = Phrase("按住芝士，吊车会送过去", "Press and hold the cheese!")
         /// step 5, same touch
         public static let drop = Phrase("晃到正中间就松手", "Let go when it’s in the middle")
         /// step 6
-        public static let sauce = Phrase("按住酱瓶，挤满为止", "Hold the bottle until it stops")
+        public static let sauce = Phrase("招牌酱：按住爪印瓶，挤满为止", "House sauce: hold the paw bottle until it stops")
         /// step 7
         public static let bell = Phrase("摇铃出餐！", "Ring the bell to serve!")
         /// step 8
         public static let gull = Phrase("海鸥来偷肉，点一下赶走！", "A thief! Tap to shoo him away!")
         /// step 9, no touch needed
-        public static let tide = Phrase("潮水往对面走了，推到底就赢！", "That pushed the tide! All the way, and you win!")
+        public static let tide = Phrase("大浪吃香了，就去淹对面！淹了就赢！", "A well-fed wave floods their shop. That’s how you win!")
         /// step 10
         public static let prank = Phrase("做得好就攒恶作剧。点它，送过去！", "Good burgers earn a prank. Tap to send it!")
         /// step 11
@@ -180,7 +185,7 @@ public enum Say {
         /// only at the first wave
         public static let brace = Phrase("大浪来了，按住屏幕别松手！", "Big wave! Press anywhere and hold on!")
         /// only at the first ink
-        public static let ink = Phrase("看不见了？用力擦！", "Can't see? Rub it off!")
+        public static let ink = Phrase("看不见了？用力擦！", "Can’t see? Rub it off!")
         /// after three wrong touches in one step
         public static let bright = Phrase("往亮的地方点！", "Tap where it’s bright!")
         /// only after the first crash of two pranks
@@ -192,23 +197,23 @@ public enum Say {
         /// sign on the closed shutter of the shop over there, with the seconds left
         public static let friendLost = Phrase("朋友掉线了", "Friend offline")
         /// same sign
-        public static let friendAway = Phrase("朋友走开了", "Friend stepped away")
+        public static let friendAway = Phrase("朋友走开了", "Friend stepped out")
         /// same sign on the phone that is offline
-        public static let meLost = Phrase("网断了，接着做！", "No signal. Keep cooking!")
+        public static let meLost = Phrase("掉线了，接着做！", "Offline! Keep going!")
         /// at the bell, once, at the first burger served offline
         public static let queued = Phrase("先放着，连上就送", "Goes out when we are back online")
         /// burst when either of the two is back, 1 s
         public static let back = Phrase("回来了！", "Back again!")
         /// after 20 s
-        public static let friendGone = Phrase("朋友没能回来，这局不算。", "Your friend couldn't get back. This match doesn't count.")
+        public static let friendGone = Phrase("朋友没能回来，这局不算。", "Your friend couldn’t get back. This match doesn’t count.")
         /// after 20 s
-        public static let meGone = Phrase("你离开太久了，这局不算。", "You were away too long. This match doesn't count.")
+        public static let meGone = Phrase("你离开太久了，这局不算。", "You were away too long. This match doesn’t count.")
         /// button at both
         public static let toRoom = Phrase("回房间", "Back to the room")
         /// result screen
         public static let friendGaveUp = Phrase("朋友认输了，你赢了！", "Your friend gave up. You win!")
         /// card
-        public static let none = Phrase("没连上网。看看 Wi-Fi 或流量开了没有。", "No connection. Check Wi-Fi or mobile data.")
+        public static let none = Phrase("看看 Wi-Fi 或流量开了没有。", "Check Wi-Fi or mobile data.")
         /// second line on the same card, iPhones sold in mainland China
         public static let perm = Phrase("别的 App 能上网？去「设置」打开本游戏的「无线数据」。", "Other apps are online? Allow wireless data for this game in Settings.")
         /// cream button
@@ -216,11 +221,11 @@ public enum Say {
         /// coral button
         public static let retry = Phrase("再试一次", "Try again")
         /// cream button
-        public static let offline = Phrase("先练一局", "Practise offline")
+        public static let offline = Phrase("先练一局", "Offline practice")
         /// card: the same room was entered with another device
         public static let elsewhere = Phrase("你在另一台设备上进了这个房间。", "You have joined this room on another device.")
         /// card
-        public static let server = Phrase("码头停电了，我们正在修。过一会儿再来。", "The pier has a power cut. We are fixing our server, please try again later.")
+        public static let server = Phrase("码头停电了，我们正在修。过一会儿再来。", "The pier has lost power. We’re on it. Try again in a little while.")
     }
     public enum Version {
         /// card
@@ -242,7 +247,7 @@ public enum Say {
         /// banner if lost on time with less than 10 % of the tide
         public static let close = Phrase("差一点！", "So close!")
         /// banner
-        public static let draw = Phrase("平手！", "It's a draw!")
+        public static let draw = Phrase("平手！", "It’s a draw!")
         /// row 1
         public static let served = Phrase("出餐", "Served")
         /// row 2
@@ -258,11 +263,11 @@ public enum Say {
         /// bubble at the button
         public static let friendWants = Phrase("朋友想再来一局！", "Your friend wants a rematch!")
         /// cream button, back to the room
-        public static let chef = Phrase("换人物", "Change chef")
+        public static let chef = Phrase("换厨师", "Change chef")
         /// replaces the rematch button
-        public static let friendLeft = Phrase("朋友先走了。下次两人都点「上次的房间」就能碰头。", "Your friend has left. Next time, both tap \"Last room\" to meet.")
+        public static let friendLeft = Phrase("朋友先走了。下次两人都点「上次的房间」就能碰头。", "Your friend has left. Next time, both tap “Last room” to meet.")
         /// button
-        public static let home = Phrase("回标题", "Back to title")
+        public static let home = Phrase("回首页", "Main menu")
     }
     public enum Settings {
         /// heading
@@ -276,7 +281,7 @@ public enum Say {
         /// switch: mirrors the kitchen
         public static let left = Phrase("左手模式", "Left-handed")
         /// switch
-        public static let tap = Phrase("点两下代替按住", "Tap twice instead of holding")
+        public static let tap = Phrase("点一下抓，再点放", "Tap to grab, tap to drop")
         /// switch, starts with the system setting
         public static let calm = Phrase("少晃动", "Less motion")
         /// opens the web page
@@ -284,7 +289,7 @@ public enum Say {
         /// opens the web page
         public static let contact = Phrase("联系我们", "Contact us")
         /// text in the app
-        public static let fonts = Phrase("字体许可", "Font licences")
+        public static let fonts = Phrase("字体", "Fonts")
     }
     public enum Practice {
         /// heading
@@ -294,7 +299,7 @@ public enum Say {
         /// sign
         public static let normal = Phrase("熟手", "Regular")
         /// sign
-        public static let hard = Phrase("老船长", "Old captain")
+        public static let hard = Phrase("高手", "Expert")
         /// cream button
         public static let lesson = Phrase("再学一遍", "Lesson again")
     }

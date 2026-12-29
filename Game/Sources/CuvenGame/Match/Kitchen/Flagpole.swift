@@ -1,42 +1,53 @@
 import CuvenCore
 import SpriteKit
 
-/// The clock of one patty: a pennant climbs a pole. At the star it is time to flip or to take off, at the top it is too late.
+/// The clock of one patty: a pennant climbs a pole with a star on its tip. At the star it is time to flip or to take off; after that the cloth is singed.
 /// While the patty is on time the pennant stands exactly where the kitchen says; falling down and fluttering are its own.
+/// No meat, no pole: it shoots up out of the iron when the meat has been smashed, and sinks into it when the meat has gone.
 final class Flagpole {
     enum Mood { case rests, climbs, calls, warns }
     let node = SKNode()
-    /// Height of the star, and way of the pennant from the foot to the top, art units.
-    static let star = 0.66, way = 80.0
-    private let pole = Sprite.pole.node(), light = Sprite.starHit.node(at: CGPoint(x: -25, y: 77), z: 0.1), pennant = Sprite.pennant[0].node(z: 0.2)
-    private let coin = Sprite.starTurn[0].node(z: 0.3)
-    private var prize = 9.0, time: Double, drop = Faller(gravity: 1500, bounce: 0.3), droop = Spring(-0.55, frequency: 2.6, damping: 0.35), slap = Spring(0, frequency: 5.5, damping: 0.16), bend = Spring(0, frequency: 6, damping: 0.13), glow = Spring(0, frequency: 3.4, damping: 0.42)
+    /// Middle of the star; the collar of the pennant at the foot, and its way up to the star. Art units.
+    static let tip = 96.0
+    private static let foot = 22.0, way = 48.0
+    private let pole = Sprite.flagPole.node(), rays = Sprite.flagRays.node(at: CGPoint(x: 0, y: tip), z: 0.05), cloth = Sprite.flagCream[0].node(z: 0.2), warm = Sprite.flagCoral[0].node(z: 0.21), star = Sprite.flagStarOff.node(at: CGPoint(x: 0, y: tip), z: 0.3)
+    private var time: Double, drop = Faller(gravity: 900, bounce: 0.3), droop = Spring(-0.5, frequency: 2.6, damping: 0.35), slap = Spring(0, frequency: 5.5, damping: 0.16), bend = Spring(0, frequency: 6, damping: 0.13)
+    private var up = Spring(0, frequency: 4.6, damping: 0.42), lit = Spring(0, frequency: 3.6, damping: 0.34), size = Spring(1, frequency: 3.4, damping: 0.4), hasStar = true
 
-    init(seed: Double) { time = seed; for n in [pole, light, pennant, coin] { node.addChild(n) }; light.isHidden = true; coin.isHidden = true }
+    init(seed: Double) { time = seed; for n in [rays, pole, cloth, warm, star] { node.addChild(n) } }
 
-    /// The star is reached: the cloth cracks like a whip, the pole gives.
-    func strike() { slap.velocity = 30; bend.velocity = 2.4; glow.velocity = 26 }
-    /// Flipped right on time: the star jumps off the pole, turns over like a coin and is gone.
-    func cheer() { prize = 0 }
+    /// The star is reached: it lights up, the cloth cracks like a whip, the pole gives.
+    func strike() { slap.velocity = 30; bend.velocity = 2.4; lit.velocity = 24 }
+    /// The star leaves its pole and flies to the patty. A new one grows when the next side has begun to cook.
+    func giveStar() { hasStar = false; size.jump(to: 0); bend.velocity -= 1.8 }
     /// Too early: the star shows for a blink where the pennant has to get to.
-    func remind() { glow.velocity = 24; bend.velocity += 1.2 }
+    func remind() { lit.velocity = 20; bend.velocity += 1.2 }
     /// Something heavy has hit the iron.
     func jolt(_ power: Double) { bend.velocity += 1.5 * power; slap.velocity += 5 * power }
 
-    /// `level`: 0 = foot, `star`, 1 = top.
-    func update(_ dt: Double, level: Double, mood: Mood, calm: Bool) {
-        time += dt
+    /// `level`: 0 = foot, 1 = star. `isUp` = there is meat here.
+    func update(_ dt: Double, level: Double, mood: Mood, isUp: Bool, calm: Bool) {
+        time += dt; stand(dt, isUp, calm)
         if level * Self.way >= drop.height { drop.height = level * Self.way; drop.speed = 0 } else if drop.step(dt) { slap.velocity += 7; bend.velocity += 0.7 }
-        droop.goal = mood == .rests ? -0.55 : 0; glow.goal = mood == .calls ? 1 : 0
-        droop.step(dt); slap.step(dt); bend.step(dt); glow.step(dt)
-        let hurry = mood == .warns && !calm, shake = hurry ? sin(time * 47) * 0.035 : 0
+        droop.goal = mood == .rests ? -0.5 : 0; lit.goal = mood == .calls ? 1 : 0; if mood == .climbs { hasStar = true }; size.goal = hasStar ? 1 : 0
+        droop.step(dt); slap.step(dt); bend.step(dt); lit.step(dt); size.step(dt)
+        let isLate = mood == .warns, shake = isLate && !calm ? sin(time * 47) * 0.04 : 0
         node.zRotation = calm ? 0 : bend.value * 0.055 + shake
-        pennant.position.y = 24 + drop.height
-        pennant.show(Sprite.pennant[Int(time * (hurry ? 15 : mood == .rests ? 3.5 : 8)) % 4])
-        pennant.zRotation = droop.value + slap.value * 0.085; pennant.xScale = 1 + min(0.2, abs(slap.value) * 0.05); pennant.yScale = 2 - pennant.xScale
-        prize += dt; let c = prize / 0.6; coin.isHidden = c >= 1
-        if c < 1 { coin.show(Sprite.starTurn[calm ? 0 : Int(prize * 22) % 8]); coin.position = CGPoint(x: -25, y: 77 + (calm ? 30 * c : 118 * c * (2.1 - c))); coin.setScale(0.62 + 0.25 * sin(.pi * min(1, c * 1.2))); coin.alpha = 1 - Ease.ramp(c, 0.75, 1) }
-        let g = glow.value; light.isHidden = g < 0.02; light.alpha = Ease.clamp(g * 1.4)
-        light.setScale(max(0.01, (0.35 + 0.65 * g) * (calm ? 1 : 1 + 0.07 * sin(time * 15) * Ease.clamp(g)))); light.zRotation = calm ? 0 : sin(time * 7.5) * 0.1
+        // cream on its way, coral when it is nearly there
+        let i = Int(time * (isLate ? 15 : mood == .rests ? 3.5 : 8)) % 4, near = isLate ? 0 : Ease.ramp(level, 0.78, 0.94)
+        cloth.show(isLate ? Sprite.flagLate[i] : Sprite.flagCream[i]); warm.show(Sprite.flagCoral[i]); warm.isHidden = near < 0.01; warm.alpha = near; cloth.isHidden = near > 0.99
+        for n in [cloth, warm] {
+            n.position.y = Self.foot + drop.height; n.zRotation = droop.value + slap.value * 0.085; n.xScale = 1 + min(0.2, abs(slap.value) * 0.05); n.yScale = 2 - n.xScale
+        }
+        let g = max(0, lit.value), beat = calm ? 0 : sin(time * 11) * Ease.clamp(g)
+        star.show(g > 0.45 ? .flagStarOn : .flagStarOff); star.isHidden = size.value < 0.03; star.setScale(max(0.01, size.value * (1 + 0.42 * g + 0.06 * beat))); star.zRotation = calm ? 0 : 0.12 * beat + (isLate ? 0.2 : 0)
+        rays.isHidden = g < 0.04 || !hasStar; rays.alpha = Ease.clamp(g * 1.5); rays.setScale(max(0.01, (0.5 + 0.8 * g) * (1 + 0.07 * beat))); rays.zRotation = calm ? 0 : -time * 0.7
+    }
+    private func stand(_ dt: Double, _ isUp: Bool, _ calm: Bool) {
+        // down it goes faster, and without a second look
+        if isUp, up.goal == 0 { up.frequency = 4.6; up.damping = 0.42; droop.value = -1.2; hasStar = true; size.jump(to: 1) } else if !isUp, up.goal == 1 { up.frequency = 5; up.damping = 1 }
+        up.goal = isUp ? 1 : 0; up.step(dt)
+        let h = max(0, up.value); node.isHidden = !isUp && h < 0.03; node.alpha = calm ? min(1, h) : 1
+        node.yScale = calm ? 1 : max(0.02, h); node.xScale = calm ? 1 : max(0.4, 1 + (1 - h) * 0.3)
     }
 }

@@ -107,6 +107,7 @@ def clashes():
     names = 'C Db D Eb E F Gb G Ab A Bb B'.split()
     for name, f in music.SCORES.items():
         T = f()
+        T.listen()
         ev = [(b, b + min(d * (.45 if "'" in k else 1), .6 if p.name in ('guitar', 'pizz', 'xylophone') else 99), m, p.name)
               for p in T.parts if p.name in pitched for b, d, ms, v, k in p.notes for m in ms]
         ev.sort()

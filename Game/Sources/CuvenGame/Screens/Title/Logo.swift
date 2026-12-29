@@ -18,6 +18,8 @@ final class Logo {
         word.addChild(Sprite.logo.node(z: 2)); word.addChild(tag); node.addChild(word); node.isHidden = true
     }
     func enter(after s: Double) { wait = s }
+    /// Hangs there already; the breaker has just gone over it.
+    func stand() { wait = 0; drop.jump(to: 0); hasLanded = true; sway.velocity = -0.05; hang.velocity = -2.4 }
     /// From the middle to the tip of the paper boat.
     static let top = 230.0
     /// The box of the lettering, for the finger.

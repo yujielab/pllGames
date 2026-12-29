@@ -7,6 +7,9 @@ final class RivalCard: Button {
     let skill: PracticeNetwork.Skill, chef: Chef
     private let frame0 = Slices.card(width: 420, height: 300), porthole: Porthole, stars: [SKSpriteNode], sign: Plate, who: String, line: String
     private var words: [Lettering] = [], deal: Deal, flag: StartFlag?
+    /// Height of the stars when the name has two lines, and whether it has.
+    private var low = 0.0
+    private(set) var isLong = false
 
     /// `number` = 0, 1, 2 from the left, as many stars as that and one more. `flag` = words on a paper flag that is stuck into the card as soon as it lies there.
     init(_ number: Int, _ skill: PracticeNetwork.Skill, _ strength: String, _ look: Plate.Look, _ c: Chef, line: String, flag: String?, services: any Services, action: @escaping @MainActor () -> Void) {
@@ -26,7 +29,7 @@ final class RivalCard: Button {
         let ring = isTall ? 45 * g : min(46 * g, w * 0.235), x = isTall ? 0 : -w / 2 + 11 * g + ring, y = h / 2 - 12 * g - ring, left = isTall ? -w / 2 + 12 * g : x + ring + 5 * g, room = w / 2 - 8 * g - left, middle = isTall ? 0 : left + room / 2
         porthole.node.setScale(ring / 57); porthole.node.position = CGPoint(x: x, y: y)
         // Beside the porthole a long name goes into two lines, one word below the other; the stars follow.
-        let hasTwoWords = who.contains(" ") && !isTall, title = Lettering(who, size: 20 * g, color: Palette.navy, maxWidth: hasTwoWords ? nil : room, wrap: hasTwoWords ? room : nil), tall = title.height
+        let hasTwoWords = who.contains(" ") && !isTall, title = Lettering(who, size: 20 * g, color: Palette.navy, maxWidth: hasTwoWords ? nil : room, wrap: hasTwoWords ? room : nil), tall = title.height; isLong = title.lineCount > 1; low = y - 21.8 * g
         let under = isTall ? y - ring - 8 * g : y + tall / 2 + 11 * g; title.node.position = CGPoint(x: middle, y: hasTwoWords ? under : under - tall / 2)
         for (i, s) in stars.enumerated() { s.setScale(0.27 * g); s.position = CGPoint(x: middle + (CGFloat(i) - 1) * 22 * g, y: under - tall - 15 * g) }
         sign.resize(width: w - 22 * g, height: 48 * g); sign.position.y = -h / 2 + 12 * g + 24 * g
@@ -35,6 +38,8 @@ final class RivalCard: Button {
         for l in words { l.node.zPosition = 2; face.addChild(l.node) }
         flag?.node.position = CGPoint(x: -w / 2 + 16 * g, y: h / 2 - 5 * g); flag?.zoom = 0.44 * g
     }
+    /// The stars of the three are there to be compared: they stand on one line as soon as one of the names needs two.
+    func lower() { stars.forEach { $0.position.y = low } }
     override func pressed(_ on: Bool) { sign.isDown = on; porthole.show(on ? chef.looks.happy : chef.looks.calm) }
     /// True in the frame in which it is dealt onto the paper.
     func update(_ dt: Double, calm: Bool) -> Bool { let hit = deal.step(dt, calm: calm); deal.apply(to: self); porthole.update(dt, calm: calm); if deal.isDown { flag?.update(dt, calm: calm) }; return hit }

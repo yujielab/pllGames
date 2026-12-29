@@ -3,7 +3,7 @@ extension Kitchen {
     /// Griddle: an empty place gets a new patty, a patty is flipped, then taken off.
     @discardableResult public mutating func tap(spot i: Int) -> Refusal? {
         guard spots.indices.contains(i) else { return .nothing }
-        if isStunned { return .stunned }
+        if isStunned { guard isWaking else { return .stunned }; late = .spot(i); return nil }
         guard var p = spots[i] else {
             guard time - freed[i] >= Self.doubleTap else { return .busy }
             spots[i] = Patty(); return nil
@@ -11,7 +11,7 @@ extension Kitchen {
         guard p.stage == .first || p.stage == .second else { return .busy }
         guard p.age >= sec(rules.griddle.side - rules.griddle.good) - Self.hair else { return .notYet }
         let (points, look) = loss(p.age, second: p.stage == .second)
-        if p.stage == .first { p.firstLoss = points; p.firstLook = look; p.stage = .flipping; p.age = 0; spots[i] = p; return nil }
+        if p.stage == .first { isPatient = false; p.firstLoss = points; p.firstLook = look; p.stage = .flipping; p.age = 0; spots[i] = p; return nil }
         let straight = wanted == .patty && tray.isEmpty
         guard straight || tray.count < rules.griddle.tray else { return .noRoom }
         let beef = Beef(loss: p.firstLoss + points, look: look == .good ? p.firstLook : look)
@@ -19,10 +19,12 @@ extension Kitchen {
         if straight { put(beef: beef) } else { tray.append(beef) }
         return nil
     }
-    /// A finger rests on a crate or a bottle. While the crane is busy the crate waits for its turn;
+    /// In a moment the last star is gone. Whoever taps now does not want to be told that he was too early.
+    private var isWaking: Bool { stunnedUntil - time <= Self.waking }
+
+    /// A finger rests on a crate or a bottle. While the crane is busy or the cook stunned the crate waits for its turn;
     /// but a load that nobody holds and that is not needed next makes room at once.
     @discardableResult public mutating func hold(_ food: Food) -> Refusal? {
-        if isStunned { return .stunned }
         if order != nil, isFull { return .tooHigh }
         if load?.food == food && load?.isReleased == false || waiting?.food == food && waiting?.isReleased == false { return .busy }
         if let l = load, l.isReleased, l.waitsForBeef, l.food == food || l.food != nextGarnish { load = nil; events.append(.undone(l.food)) }
@@ -59,21 +61,31 @@ extension Kitchen {
         if let b = top.beef { hop = -0.7; if tray.count < rules.griddle.tray { tray.insert(b, at: 0) } }         // rests for a moment before it hops back; a full tray has no place for it
         busyUntil = time + sec(rules.crane.undo); events.append(.undone(top.food)); return nil
     }
-    /// The bell. An unfinished burger needs a second ring within two seconds. What is just falling still counts.
+    /// The bell. An unfinished burger needs a second ring, but nobody can read what the first one has told in less than half a second. What is just falling still counts.
     public mutating func ring() -> Ring {
-        if isStunned { return .refused(.stunned) }
+        isRingDue = false
+        if isStunned { guard isWaking else { return .refused(.stunned) }; late = .bell; return .refused(.busy) }
         guard let o = order else { return .refused(.busy) }
         let comes = load.map { ($0.stage == .falling || $0.stage == .squeezing) && $0.food == wanted } ?? false
-        if done + (comes ? 1 : 0) < o.size, time - lastRing > sec(rules.quality.ringAgain) {
-            if layers.isEmpty { return .empty }
-            lastRing = time; return .missing(row: done)
+        if done + (comes ? 1 : 0) < o.size {
+            let since = time - lastRing
+            if since < sec(rules.quality.ringGap) - Self.hair { return .refused(.busy) }
+            if since > sec(rules.quality.ringAgain) {
+                if layers.isEmpty { return .empty }
+                lastRing = time; return .missing(row: done)
+            }
         }
-        hurry()
-        guard !layers.isEmpty else { return .empty }
+        return serve().map(Ring.served) ?? .empty
+    }
+    /// The burger leaves the board; what is just falling comes along. nil = there is none.
+    private mutating func serve() -> Served? {
+        hurry(); guard !layers.isEmpty else { return nil }
         let s = judge(); order = nil; layers = []; done = 0; load = nil; lastRing = -99
         if waiting?.isReleased == true { waiting = nil }
-        return .served(s)
+        return s
     }
+    /// Time is up: the wave eats what lies on the board, finished or not. It counts like any other burger; nil = the plate is empty.
+    public mutating func lastBite() -> Served? { serve() }
     public func judge() -> Served {
         let q = rules.quality, beefs = layers.compactMap(\.beef), rest = layers.filter { $0.beef == nil }
         // Rounded up, so that a hundred means: nothing but gold.

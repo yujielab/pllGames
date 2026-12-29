@@ -107,13 +107,26 @@ import Testing
         f.go(to: end + 1); f.say(.prank(n: 0, match: 1, token: 1), from: 0); #expect(f.refusals == ["late"] && f.game?.fill[0][1] == 100)
     }
 
+    @Test func aFishThatComesBackLeavesTimeToBreathe() {
+        var f = referee(at: 20_000); f.game?.hand = [[4, 2], [1, 2]]; f.game?.fill = [[100, 0], [100, 0]]; let fish = { (f: PracticeReferee) in f.game?.air.first { $0.k == 4 } }
+        f.say(.prank(n: 0, match: 1, token: 0), from: 0); f.go(to: 21_300); f.say(.prank(n: 0, match: 1, token: 0), from: 1); #expect(f.game?.air.map(\.hit) == [21_800, 23_100])
+        f.go(to: 21_800); f.say(.parry(n: 0, match: 1, prank: fish(f)?.p ?? 0, countered: true), from: 1); #expect(fish(f)?.hit == 23_100 + r.pranks.apart)       // the gull comes first
+        f.go(to: 25_600); f.say(.parry(n: 0, match: 1, prank: fish(f)?.p ?? 0, countered: true), from: 0); #expect(fish(f)?.hit == 25_600 + 1000)
+        f.go(to: 26_600); f.say(.parry(n: 0, match: 1, prank: fish(f)?.p ?? 0, countered: true), from: 1); #expect(fish(f)?.hit == 26_600 + 800)                  // its own flights do not count
+        #expect(f.refusals.isEmpty)
+    }
+
     // MARK: The end
 
+    @Test func theLastBiteCounts() {
+        var f = referee(at: r.match.length); f.game?.tide = -200; f.serve(0, 0, 50, at: r.match.length); #expect(f.refusals.isEmpty && f.game?.tide == -200 + Referee.push(size: 3, quality: 50, lead: -200, highTide: true, golden: false))
+        f.serve(1, 0, 50, at: r.match.length + 1); #expect(f.refusals == ["late"]); for s in 0 ... 1 { f.say(.done(n: 0, match: 1), from: s) }; #expect(f.phase == .result && f.game?.res?.why == .time)
+    }
     @Test func theWaterEndsTheMatchAfterAMoment() {
         var f = referee(at: 80_000); f.game?.tide = 900; f.serve(0, 0, 95, at: 80_000); #expect(f.phase == .play && (f.game?.tide ?? 0) >= 1000)
-        var saved = f; saved.go(to: 80_300); saved.serve(1, 0, 95, at: 80_050); #expect((saved.game?.tide ?? 0) < 1000)          // his bell was as early: he is still in it
+        var saved = f; saved.go(to: 80_800); saved.serve(1, 0, 95, at: 80_050); #expect((saved.game?.tide ?? 0) < 1000)          // his bell was as early: he is still in it
         saved.go(to: 90_000); #expect(saved.phase == .play)
-        f.go(to: 80_499); #expect(f.phase == .play); f.go(to: 80_500); #expect(f.phase == .result && f.game?.res?.w == 0 && f.game?.res?.why == .tide && f.game?.res?.tide == 1000)
+        f.go(to: 80_899); #expect(f.phase == .play); f.go(to: 80_900); #expect(f.phase == .result && f.game?.res?.w == 0 && f.game?.res?.why == .tide && f.game?.res?.tide == 1000)
     }
     @Test func theFinalBell() {
         var f = referee(at: r.match.length); f.game?.tide = -3; f.say(.done(n: 0, match: 1), from: 0); #expect(f.phase == .play)

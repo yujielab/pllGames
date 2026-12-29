@@ -1,4 +1,5 @@
 // Captain Keel: the head of keel/keel.mjs with a full set of acting moods. Origin between nose and eyes, facing left, about 390 tall with cap.
+//   act.still = the ruffs stay where they are when the jaw drops (patches of the poster)
 //   keelHeadFig(mood, act)   act changes one frame: look, blink true, eyes {...}, lids, mouth, chin, brow [dy, turn], ear [near, far] degrees, hat { x, y, rot }, wsk degrees (whiskers), fish degrees
 import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, uid, at, sw, sample } from './ink.mjs';
 import { bend } from './cuven_head.mjs';
@@ -99,7 +100,7 @@ export function keelHeadFig(mood = 'calm', { wk = 1, ...A } = {}) {
   const st = (p, w) => line(p, w, { color: STR, taper: [1, .05], peak: .1 });
   F.part(C([[10, -140], [88, -120], [132, -60], [146, 10], [142 + pf * 8, 72 + c * .3], [108 + pf * 14, 118 + c * .8], [46, 140 + c], [-30, 146 + c], [-94 - pf * 12, 130 + c * .8], [-130 - pf * 12, 88 + c * .3], [-136, 30], [-124, -50], [-76, -120]]), { ...fur, sx: 22, sy: 22, blur: 14, lx: 14, ly: 14, w: 5.5, detail: st([[150, -58], [120, -46], [92, -50]], 17) + st([[160, -22], [124, -14], [100, -20]], 17) + st([[-146, -40], [-124, -30], [-108, -34]], 14) });
   // cheek ruffs
-  const b = c * .35, B = wild ? 12 : pf * 20, X = (a, s) => a.map(([x, y, k]) => { const q = Math.abs(x) > (pf > 1 ? 146 : 176) ? B * s : 0; return k ? [x + q, y + b - (q ? 6 * (B ? 1 : 0) : 0), k] : [x + q, y + b]; });
+  const b = A.still ? 0 : c * .35, B = wild ? 12 : pf * 20, X = (a, s) => a.map(([x, y, k]) => { const q = Math.abs(x) > (pf > 1 ? 146 : 176) ? B * s : 0; return k ? [x + q, y + b - (q ? 6 * (B ? 1 : 0) : 0), k] : [x + q, y + b]; });
   const rN = [[124, -22, 'c'], ...X([[166, -6], [202, 38, 'c'], [180, 34, 'c'], [205, 56], [205, 96, 'c'], [178, 80, 'c'], [186, 108], [168, 140, 'c'], [148, 116, 'c'], [142, 138], [112, 158, 'c']], 1), [84, 134 + b, 'c']];
   const rF = [[-124, -8, 'c'], ...X([[-158, 6], [-184, 42, 'c'], [-164, 38, 'c'], [-184, 60], [-184, 96, 'c'], [-160, 80, 'c'], [-164, 106], [-148, 134, 'c'], [-130, 114, 'c'], [-126, 132], [-102, 150, 'c']], -1), [-86, 132 + b, 'c']];
   const ruff = (o, i, a) => F.part(C([...o, ...i]), { ...cream, sx: 14, sy: 14, blur: 8, w: 5.5, ink: C(o, false), contour: 4, over: a });

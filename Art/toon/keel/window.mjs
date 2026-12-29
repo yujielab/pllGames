@@ -26,7 +26,7 @@ const HEADS = {
 const wear = (F, k) => { const h = HEADS[k]; return head(F, W, h.mood, { x: h.x, y: h.y, rot: h.rot, s: S0 * (h.s || 1), act: h.act }); };
 // a small line of motion or sound. The shop behind him is dark, so it is cream with an ink edge: thick in the middle, or (drop) at the far end
 const dash = (p, w = 2.6, drop = 0) => { const n = p.length - 1; return `<path d="${tube(p.map(([x, y], i) => [x, y, w * (drop ? .35 + .65 * i / n : i % n ? 1 : .35)])).d}" fill="#FFF6DF" stroke="${INK}" stroke-width="4.4" stroke-linejoin="round" paint-order="stroke"/>`; };
-const lines = (l, w, drop) => l.map(p => dash(p, w, drop)).join('');
+export const lines = (l, w, drop) => l.map(p => dash(p, w, drop)).join('');
 const sill = body => { const id = uid('w'); return `<clipPath id="${id}"><path d="M-600-900H600V0H-600Z"/></clipPath><g clip-path="url(#${id})">${body}</g>`; };
 const POSES = {
   // thumb on the tip of the nose, fingers wiggle, tongue out: nyah!

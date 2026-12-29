@@ -33,8 +33,8 @@ export function band(name) {
   const [fill, shade, glow] = INKS[name].band;
   return at(-W / 2, -510, 0, 1, cel(C([[8, 470, 'c'], [W / 2, 463], [W - 8, 470, 'c'], [W - 10, 556, 'c'], [W / 2, 550], [10, 556, 'c']]), { fill, shade, glow, glowOp: .7, sx: 6, sy: 8, lx: 5, ly: 6, blur: 6, w: 4.8 }));
 }
-/** A paper label with the print of a rubber stamp: whose cook this is. 0, 0 = its middle; free for words 134 x 36. */
-export const stamp = color => `<path d="${rrect(-80, -26, 160, 52, 9)}" transform="translate(3 5)" fill="#10264A" opacity=".4"/>` + cel(rrect(-80, -26, 160, 52, 9), { fill: '#FFF9EA', shade: '#E0C391', sx: 3, sy: 4, blur: 3, w: 3.4 }) + `<path d="${rrect(-73, -19.5, 146, 39, 6)}" fill="none" stroke="${color}" stroke-width="3.6" stroke-dasharray="58 3 90 2.5 34 4 120 3"/>`;
+/** A paper label with the print of a rubber stamp: whose cook this is. 0, 0 = its middle; free for words 146 x 40. The print keeps its distance from the word, or the word gets lost on a small telephone. */
+export const stamp = color => `<path d="${rrect(-88, -31, 176, 62, 10)}" transform="translate(3 5)" fill="#10264A" opacity=".4"/>` + cel(rrect(-88, -31, 176, 62, 10), { fill: '#FFF9EA', shade: '#E8CFA0', sx: 3, sy: 4, blur: 3, w: 3.6 }) + `<path d="${rrect(-81, -24.500, 162, 49, 7)}" fill="none" stroke="${color}" stroke-width="3.2" stroke-dasharray="64 3 98 2.5 38 4 130 3"/>`;
 /** The score of the evening on a luggage label. 0, 0 = where its string comes out from under the ticket of the last room; free for digits 122 x 40 around 0, 62. */
 export const score = () => {
   const d = C([[-56, 25, 'c'], [55, 24, 'c'], [76, 43, 'c'], [74, 95, 'c'], [-75, 97, 'c'], [-77, 45, 'c']]), string = `<path d="M-3,-30C-7,-8 -5,12 0,34M4,-30C8,-10 6,14 1,34" fill="none" stroke-linecap="round"`;

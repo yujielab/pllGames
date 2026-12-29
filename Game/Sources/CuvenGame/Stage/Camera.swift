@@ -35,6 +35,8 @@ public final class CameraRig {
     public var stance = Shot.rest
     /// 0 = no camera moves or shakes at all (Reduce Motion).
     public var strength = 1.0
+    /// The big wave has dropped on the loser: the camera has waited for that.
+    public var isDecided = false
     /// Called when all sheets have been placed, for those that have to close up with their neighbours.
     public var placed: () -> Void = {}
     private var layers: [Layer] = [], near: [(node: SKNode, middle: CGPoint, unit: CGFloat)] = [], trauma = 0.0, seed = 0.0

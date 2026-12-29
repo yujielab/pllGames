@@ -20,6 +20,8 @@ const YOLK = { fill: '#FFAE1F', shade: '#E0620E', shadeOp: .8, glow: '#FFE873', 
 const DOME = C([[-29, 5], [-27, -12], [-11, -28], [14, -34], [39, -27], [55, -11], [57, 6], [43, 18], [14, 23], [-15, 18]]);
 // it stands higher than the white: up there it brings its own black outline, which trembles with it and is gone when it bursts
 export const yolk = () => line([[-30, -5], [-26, -13], [-10, -27], [15, -33], [40, -26], [55, -12], [60, -4]], 14.5, { color: INK, taper: [.2, .2] }) + cel(DOME, { ...YOLK, over: dab(C([[-17, -1], [-13, -13], [0, -23], [13, -26], [6, -16], [-6, -7], [-10, 3]]), '#fff', .95) + shine(24, -26, 4.4, 2.6, 12) });
+/// One egg in twenty has two of them.
+export const yolks = () => [[-37, .82], [31, .78]].map(([x, k]) => `<g transform="translate(${x} ${4 - 4 * k}) scale(${k})">${yolk()}</g>`).join('');
 export const yolkRun = run => {
   const k = late => smooth(run * 1.25 - late), a = k(0), b = k(.25), w = 1 + .5 * Math.sin(Math.min(1, run * 1.3) * Math.PI / 2);
   return cel(C([[14 - 44 * w, 5], [14 - 40 * w, -8], [14, -15], [14 + 40 * w, -8], [14 + 44 * w, 6], [14 + 34 * w, 17], [43, 22], [41, 22 + 22 * a], [36, 22 + 34 * a], [27, 22 + 39 * a], [19, 22 + 31 * a], [16, 22 + 8 * a], [6, 22], [-4, 22 + 2 * b], [-6, 21 + 12 * b], [-12, 21 + 19 * b], [-19, 20 + 12 * b], [-21, 19], [14 - 36 * w, 15]]),
@@ -29,4 +31,4 @@ export function eggWhite() {
   return new Layer().part(C([[-128, -8], [-133, 4], [-118, 14], [-104, 24], [-88, 22], [-72, 14], [-52, 22], [-34, 38], [-16, 36], [-4, 24], [20, 20], [48, 22], [60, 34], [78, 38], [92, 26], [108, 13], [130, 6], [131, -7], [96, -17], [50, -22], [0, -24], [-60, -22], [-100, -16]]), { fill: '#FFFDF4', shade: '#B9A3C4', shadeOp: .65, glow: '#FFFFFF', sx: 5, sy: 8, lx: 4, ly: 4, blur: 4, line: TINT.egg, w: 3,
     over: soft(line([[-126, 8], [-104, 20], [-74, 13], [-34, 34], [-4, 21], [48, 19], [78, 33], [108, 12], [128, 4]], 5, { color: '#F0B45A', taper: [.6, .6], opacity: .75 }), 1.5) + shine(-92, 0, 14, 3.6, 8) + shine(84, 8, 9, 3, -14) }).raw(soft(dab(ellipse(16, 14, 46, 15), '#E8A23C', .5), 4));
 }
-export function egg(covered) { const F = eggWhite(); return F.raw(covered ? yolkRun(1) : yolk()); }
+export function egg(covered, two) { const F = eggWhite(); return F.raw(covered ? yolkRun(1) : two ? yolks() : yolk()); }

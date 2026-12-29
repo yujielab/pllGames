@@ -12,6 +12,8 @@ public final class MatchScreen: Screen {
     private let rig = CameraRig()
     /// The prank on my side has been answered; ink may still be on the glass.
     private var isAnswered = false
+    /// Between the layers of the parts: over the boards but under the pranks, and over everything that belongs to the match.
+    static let overBoards: CGFloat = 599, overAll: CGFloat = 899
 
     init(_ c: any Course) { course = c; super.init(); c.match = self }
     public required init?(coder aDecoder: NSCoder) { nil }
@@ -21,7 +23,7 @@ public final class MatchScreen: Screen {
     public override func build() {
         let me = flow.profile.chef
         table = Table(services: services, window: window, layout: Self.measure(window, mirrored: flow.profile.isLeftHanded), me: me, rival: Chef.allCases.first { $0 != me } ?? .keel)
-        course.build()
+        table.tell = { [weak self] in self?.say($0) }; course.build()
         world = World(table); kitchen = KitchenView(table); hud = Hud(table); pranks = PrankView(table); director = Director(table, rig: rig, counter: kitchen.node)
         table.parts = [world, kitchen, pranks, hud, director]
         world.mount(on: rig)
@@ -47,13 +49,16 @@ public final class MatchScreen: Screen {
         course.update(dt)
         hands.isOpen = course.isRunning
         if course.isRunning { table.kitchen.step(min(dt, table.clock)) }
-        hands.update(dt); defend(dt); flush()
+        hands.update(dt); defend(dt); flush(); table.spot.update(CGFloat(dt))
         table.parts.forEach { $0.update(dt) }; rig.update(dt); table.fx.update(dt)
     }
 
     // MARK: What happens
 
-    func say(_ m: Moment) { table.parts.forEach { $0.moment(m) } }
+    func say(_ m: Moment) {
+        if case .thrown(let k, _, _, leg: 0) = m, !(course is RoomCourse) { table.flown[k, default: 0] += 1 }                  // a room gives every flight its number
+        table.parts.forEach { $0.moment(m) }
+    }
     /// Tells what the kitchen has done since the last call. Runs right after every touch, so that the answer is in the next picture.
     func flush() {
         while !table.kitchen.events.isEmpty { let list = table.kitchen.events; table.kitchen.events = []; for e in list { say(.kitchen(e)); course.kitchen(e) } }
@@ -99,7 +104,7 @@ public final class MatchScreen: Screen {
     /// A finger has come down on the gull or the fish. Too early, and it dodges with a sound of scorn.
     func hit() {
         let was = table.defence?.isStartled ?? false; table.defence?.swat(); table.defence?.flick()
-        if !was, let d = table.defence, d.isStartled { services.play(d.kind == .fish ? "slip" : "gull_call_1", volume: 0.8, rate: 1.25, pan: 0); services.feel(.soft) }
+        if let d = table.defence, d.isStartled { services.play(d.kind == .fish ? "slip" : "gull_call_1", volume: was ? 0.4 : 0.8, rate: 1.25, pan: 0); services.feel(.soft) }
         judge()
     }
     func rub(from a: CGPoint, to b: CGPoint) { let d = pranks.rub(from: a, to: b); table.defence?.rub(d); judge() }
@@ -107,7 +112,7 @@ public final class MatchScreen: Screen {
     private func judge() {
         guard let d = table.defence else { return }
         if let o = d.outcome, !isAnswered {
-            isAnswered = true
+            isAnswered = true; table.deal(d.flight)
             if o == .countered { say(.countered(d.kind, by: .me)) } else {
                 if case .stolen(let l) = table.kitchen.suffer(d.kind, guarded: table.guarded) { table.loot = l } else { table.loot = nil }
                 say(.suffered(d.kind, by: .me)); flush()
@@ -130,5 +135,8 @@ public final class MatchScreen: Screen {
         table.fx.shout(here, at: table.point(.middle), .golden, hold: 1.3); services.play("ui_join", volume: 1, rate: 1, pan: 0); services.feel(.success); services.announce(here)
     }
     public override func command(_ words: [String]) { debug(words) }
-    public override var pictures: [String] { ["bay", "bay_far", "sea_high", "food", "hud", "kitchen", "pranks", "spin", "fx", "lesson"] + (course.cooks + [flow.profile.chef]).map { "\($0)" } }
+    /// The drawn words of the other language stay on the disk.
+    public override var pictures: [String] {
+        ["bay", "bay_far", "sea_high", "food", "hud", "kitchen", "pranks", "spin", "fx", "lesson", "faces", "burger", "animals", "words", services.language == .zh ? "wordszh" : "wordsen"] + (course.cooks + [flow.profile.chef]).map { "\($0)" }
+    }
 }

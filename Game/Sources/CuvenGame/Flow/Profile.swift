@@ -14,6 +14,8 @@ public struct Profile: Codable, Equatable, Sendable {
     public var isCalm = false, wasCalm = false
     /// Has finished a match, against whomever; has seen the lesson or skipped it.
     public var hasPlayed = false, hasLearnt = false
+    /// Matches that were played to the end, and whether the player has ever chosen a cook himself.
+    public var matches = 0, hasChosenChef = false
     /// The server has answered this phone once.
     public var hasSaidHello = false
     /// Hints of the match that were shown already.
@@ -32,7 +34,7 @@ public struct Profile: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let v = try? c.decode(T.self, forKey: key) { value = v } }
         read(.chefNumber, &chefNumber); read(.isLeftHanded, &isLeftHanded); read(.isSoundOn, &isSoundOn); read(.isMusicOn, &isMusicOn); read(.isVibrationOn, &isVibrationOn)
-        read(.tapsTwice, &tapsTwice); read(.isCalm, &isCalm); read(.wasCalm, &wasCalm); read(.hasPlayed, &hasPlayed); read(.hasLearnt, &hasLearnt); read(.hasSaidHello, &hasSaidHello); read(.hints, &hints); read(.pranksEase, &pranksEase)
+        read(.tapsTwice, &tapsTwice); read(.isCalm, &isCalm); read(.wasCalm, &wasCalm); read(.hasPlayed, &hasPlayed); read(.hasLearnt, &hasLearnt); read(.matches, &matches); read(.hasChosenChef, &hasChosenChef); read(.hasSaidHello, &hasSaidHello); read(.hints, &hints); read(.pranksEase, &pranksEase)
         lastRoom = try? c.decode(String.self, forKey: .lastRoom); lastWins = try? c.decode([Int].self, forKey: .lastWins)
     }
     /// The text in the storage of the phone.

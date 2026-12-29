@@ -7,25 +7,42 @@ public final class TitleScreen: Screen {
     private var backdrop: Backdrop!, chase: Chase!, post: Signpost!, logo: Logo!, gear: IconButton!, ticket: LastRoom?, toys: Toys!
     /// The logo hangs before the painting and behind the two runners. Art units, origin = middle of the window.
     private let front = SKNode()
+    /// The big entrance belongs to the first title after the start of the app. Later the breaker of the curtain has just gone over everything: it hangs there and swings.
+    private static var isFirst = true
+    /// How far the wheel has left its corner to the cross of a sheet, 0 to 1.
+    private var shade = 0.0
     public override var music: String? { "music_title" }
-    public override var pictures: [String] { Backdrop.pictures(.title) + ["hud", "fx", "pranks", "faces"] }
+    public override var pictures: [String] { Backdrop.pictures(.title) + ["hud", "fx", "title_gags", "splash"] }
 
     public override func build() {
         backdrop = Backdrop(.title, services: services); addChild(backdrop.node); addChild(front); front.zPosition = 20
         chase = Chase(services); chase.node.zPosition = 2; backdrop.stage.addChild(chase.node)
+        chase.guest.node.zPosition = 11; backdrop.node.addChild(chase.guest.node)          // in front of the water and the boats, behind the shop and the planks
         toys = Toys(chase, services: services, in: self)
         chase.burst = { [weak self] b, p, power in if let self { toys.burst(b, at: chase.node.convert(p, to: self), power: power) } }
         chase.thud = { [weak self] x in self?.shake(at: x) }
-        post = Signpost(services, isNew: !flow.profile.hasPlayed, screen: self, host: { [weak self] in self?.chase.depart(); self?.flow.openRoom() }, join: { [weak self] in self?.flow.askCode() }, practise: { [weak self] in self?.practise() })
+        post = Signpost(services, isNew: !flow.profile.hasPlayed, screen: self, host: { [weak self] in self?.flow.openRoom() }, join: { [weak self] in self?.flow.askCode() }, practise: { [weak self] in self?.practise() })
         post.node.zPosition = 30; backdrop.stage.addChild(post.node); post.landed = { [weak self] in self?.thump() }
-        logo = Logo(services); logo.node.setScale(0.93); front.addChild(logo.node)
-        gear = IconButton(.cog, size: 50, label: services.say(Say.Settings.title)) { [weak self] in self?.flow.settings() }; gear.zPosition = 110; add(gear); gear.setScale(0.001)
-        if let code = flow.profile.lastRoom { let t = LastRoom(code, services: services) { [weak self] in self?.chase.depart(); self?.flow.visit(code) }; t.zPosition = 24; add(t); ticket = t }
-        logo.enter(after: 0.12); chase.enter(after: 0.45); post.enter(after: 0.75)
-        gear.run(.sequence([.wait(forDuration: 1.15), .pop()]))
+        logo = Logo(services); front.addChild(logo.node)
+        gear = IconButton(.cog, size: 50, label: services.say(Say.Settings.title)) { [weak self] in self?.flow.settings() }; gear.zPosition = 110; add(gear)
+        if let code = flow.profile.lastRoom { let t = LastRoom(code, wins: flow.profile.lastWins, services: services) { [weak self] in self?.flow.visit(code) }; t.zPosition = 24; add(t); ticket = t }
+        guard Self.isFirst else { logo.stand(); post.stand(); ticket?.stand(); chase.enter(after: 0.55); return drip() }
+        Self.isFirst = false; logo.enter(after: 0.12); chase.enter(after: 0.45); post.enter(after: 0.75)
+        gear.setScale(0.001); gear.run(.sequence([.wait(forDuration: 1.15), .pop()]))
     }
+    /// The last drops of the breaker fall from the boards.
+    private func drip() {
+        guard !services.reduceMotion else { return }
+        run(.sequence([.wait(forDuration: 0.24), .call { [weak self] in
+            guard let self else { return }
+            for s in post.signs.prefix(2) { toys.burst(.water, at: s.parent?.convert(s.position, to: self) ?? .zero, power: 0.7) }
+            services.play("drop_wet", volume: 0.3, rate: 1, pan: 0.5)
+        }]))
+    }
+    /// The curtain comes. This way it works for a link and for a friend who starts, too.
+    public override func swept() { chase.scatter() }
     /// Before the first match the practice sign goes straight to the lesson.
-    private func practise() { if flow.profile.hasPlayed || flow.profile.hasLearnt { flow.choosePractice() } else { chase.depart(); flow.lesson() } }
+    private func practise() { if flow.profile.hasPlayed || flow.profile.hasLearnt { flow.choosePractice() } else { flow.lesson() } }
 
     public override func layout() {
         backdrop.layout(window); toys.layout(window)
@@ -36,17 +53,23 @@ public final class TitleScreen: Screen {
         let k = max(1, min(1.5, 53 / (118 * u))), x = right - 152 * k - 8 / u
         post.node.setScale(k); post.node.position = CGPoint(x: x + 14 * k, y: -452 - 110 * (k - 1))
         chase.layout(zone: left ... (x - 122 * k), edge: Double(-middle.x) / u ... Double(middle.x) / u)
-        let boards = x - 146 * k, logoX = min(24, max((left + boards) / 2 * 0.4, left + 400), boards + 92 - 384)
+        // In a narrow window the lettering grows smaller, until its C stands free of the edge.
+        let boards = x - 146 * k, edge = left + 14 / u, fit = min(0.93, (boards + 52 - edge) / 748), logoX = max(min(24, max((left + boards) / 2 * 0.4, left + 400), boards + 92 - 384), edge + 378 * fit)
+        logo.node.setScale(fit)
         // The paper boat keeps its distance from the edge of the window, a cat's ear in the middle of the picture may not hide it either.
-        logo.node.position = CGPoint(x: logoX, y: top - Double(max(14 * g, window.safe.top + 6)) / u - Logo.top * 0.93)
+        logo.node.position = CGPoint(x: logoX, y: top - Double(max(14 * g, window.safe.top + 6)) / u - Logo.top * fit)
         gear.resize(50 * g); gear.position = window.point(f.maxX - 34 * g, f.minY + 34 * g)
-        let free = (logoX - 372 - left) * u; ticket?.place(x: f.minX + free / 2, width: max(108, min(free - 22, 118 * g)), in: window)
+        // The ticket hangs to the left of the lettering; in a window without room there between the lettering and the wheel.
+        let free = (logoX - 400 * fit - left) * u, a = middle.x + (logoX + 385 * fit) * u, b = f.maxX - 66 * g, isAside = free < 118
+        ticket?.place(x: isAside ? (a + b) / 2 : f.minX + free / 2, width: isAside ? max(96, min(b - a - 14, 118 * g)) : max(108, min(free - 22, 118 * g)), in: window)
     }
-    /// Development only: gag <n> · question <n>
+    /// Development only: gag <n> · question <n> · swept (without the wave) · wins <mine> <his>, then `title`.
     public override func command(_ w: [String]) {
         switch w.first {
         case "gag": chase.begin(gag: Chase.gags[(w.count > 1 ? Int(w[1]) ?? 0 : 0) % Chase.gags.count])
         case "question": stage.present(QuestionSheet.sample(w.count > 1 ? Int(w[1]) ?? 0 : 0))
+        case "swept": swept()
+        case "wins": flow.profile.lastWins = w.dropFirst().compactMap { Int($0) }
         default: break
         }
     }
@@ -63,6 +86,7 @@ public final class TitleScreen: Screen {
     }
     public override func update(_ dt: Double) {
         backdrop.update(dt); chase.update(dt); post.update(dt); logo.update(dt); ticket?.update(dt); toys.update(dt)
+        shade = Ease.clamp(shade + (stage.sheets.isEmpty ? -dt : dt) / 0.12); gear.alpha = 1 - shade
     }
     public override func touch(_ f: Finger) {
         guard f.phase == .down else { return }

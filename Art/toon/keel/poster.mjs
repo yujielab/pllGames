@@ -4,10 +4,10 @@
 import { INK, C, cel, Fig, line, shine, ellipse, tube, uid, at, put, bold } from '../rivals/ink.mjs';
 import { torso, arm, HS } from '../rivals/chefs.mjs';
 import { keelHeadFig } from '../rivals/keel_head.mjs';
-import { grip } from '../../lib/hands.mjs';
+import { grip, grab } from '../../lib/hands.mjs';
 import { TEAL, TEAL_S, TEAL_G } from './props.mjs';
 export const S = 1.264, FLOOR = 382;                       // from the units of the window figures (origin on the sill) to the poster
-const INKW = .58, W = 'keel', LENS = [-99, -121], R = 31, HAND = .56;
+const INKW = .58, W = 'keel', LENS = [-102, -125], R = 28.5, HAND = .55;
 const HEAD = { x: 4, y: 0, rot: -3 };
 const skull = o => { const act = { look: [.06, .12], lids: [[.12, .16], [.34, .26]], ear: [-4, 4], wsk: 6, hat: { y: -2, rot: 2 }, brow: [-6, 5], ...o }; return put(new Fig(), INKW, () => new Fig().sub(keelHeadFig('cook', act), { x: 0, y: -146 }), { x: HEAD.x, y: HEAD.y - 106, rot: HEAD.rot, s: HS[W] }); };
 const brass = { fill: '#FFC93C', shade: '#B9660F', shadeOp: .8, glow: '#FFF3B0', glowOp: .9 };
@@ -22,18 +22,23 @@ const hoop = () => { const o = R + 5.5, i = R - 1.5, c = r => `M${-r} 0A${r} ${r
   `<path d="M${-R - 1} 9A${R + 2} ${R + 2} 0 0 1 -9 ${-R - 1}" fill="none" stroke="#FFF6C8" stroke-width="2.6" stroke-linecap="round"/><path d="M${R + 1} -8A${R + 2} ${R + 2} 0 0 1 8 ${R + 1.2}" fill="none" stroke="#C26A17" stroke-width="3" stroke-linecap="round"/>`; };
 export function posterKeel({ blink = false, talk = null } = {}) {
   return bold(INKW, () => {
-    const F = new Fig(), T = new Fig(), id = uid('pk'), [lx, ly] = LENS, wrist = [-88, -14], d = Math.hypot(lx - wrist[0], ly - wrist[1] + 74 * HAND) / HAND, tilt = Math.atan2(lx - wrist[0], -(ly - wrist[1] + 74 * HAND)) * 180 / Math.PI;
+    const F = new Fig(), N = new Fig(), T = new Fig(), id = uid('pk'), [lx, ly] = LENS, wrist = [-87, -9], d = Math.hypot(lx - wrist[0], ly - wrist[1] + 74 * HAND) / HAND, tilt = Math.atan2(lx - wrist[0], -(ly - wrist[1] + 74 * HAND)) * 180 / Math.PI;
     // the trunk goes on behind the name band
     F.sub(torso(W), { x: 0, y: 44 }); F.sub(torso(W), { x: 0, y: 0 });
-    const o = { ...(blink ? { blink: true, brow: [0, 2] } : {}), ...(talk === null ? {} : talk ? { mouth: 'say1', chin: 22 } : { mouth: 'say0', chin: 3 }) }, face = skull(o).toString();
-    F.raw(face);
-    arm(T, W, [[104, 112], [101, 50], [97, 6], [86, -22]], { cut: .5 });
-    T.sub(grip('', { handle: null, tilt: 12, k: INKW / HAND, light: -1 }), { x: 86, y: -22, rot: -34, sx: -HAND, sy: HAND });
-    arm(T, W, [[-106, 112], [-106, 50], [-100, 14], [wrist[0], wrist[1]]], { cut: .5 });
-    // the glass: what lies behind it, 1.7 times as large
-    const z = 1.7, glass = `<clipPath id="${id}"><circle r="${R}"/></clipPath><g transform="translate(${lx} ${ly})"><g clip-path="url(#${id})"><circle r="${R}" fill="#CDEFFA"/><g transform="scale(${z}) translate(${-lx - 7} ${-ly})">${skull(o)}</g><circle r="${R}" fill="#8FD6F2" opacity=".2"/><path d="M-34 6L6 -34H20L-34 20Z" fill="#fff" opacity=".5"/><path d="M-20 34L34 -20V-13L-13 34Z" fill="#fff" opacity=".32"/></g>${hoop()}</g>`;
+    const o = { still: 1, ...(blink ? { blink: true, brow: [0, 2] } : {}), ...(talk === null ? {} : talk ? { mouth: 'say1', chin: 22 } : { mouth: 'say0', chin: 3 }) };
+    F.raw(skull(o).toString());
+    // his other glove at the corner of the bib, like a man who owns the harbour
+    arm(N, W, [[80, 116], [90, 62], [97, 14], [93, -30]], { cut: .24 });
+    N.sub(grab('', { handle: null, tilt: 30, k: INKW / HAND, light: -1 }), { x: 92, y: -32, rot: -46, sx: -HAND, sy: HAND });
+    arm(T, W, [[-78, 116], [-91, 62], [-97, 22], [wrist[0], wrist[1]]], { cut: .24 });
+    // in the glass: two of his whiskers like ropes, one of them with its curl
+    const rope = (p, w) => line(p, w + 6.4, { taper: [1, .55], peak: .1 }) + line(p, w, { color: '#FFFBEE', taper: [1, .4], peak: .1 });
+    const glass = `<clipPath id="${id}"><circle r="${R}"/></clipPath><g transform="translate(${lx} ${ly})"><g clip-path="url(#${id})"><circle r="${R}" fill="#A9E0F2"/><circle cx="7" cy="9" r="${R}" fill="#D6F5FB"/>` +
+      rope([[40, -7], [18, -11], [0, -9], [-13, -1], [-15, 9], [-7, 13], [-2, 7]], 6.4) + rope([[40, 13], [24, 13], [10, 18], [2, 27], [-2, 38]], 6.4) +
+      `<path d="M-36 -2L-4 -36H6L-36 9Z" fill="#fff" opacity=".7"/></g>${hoop()}</g>`;
     T.sub(grip(ring(d).toString(), { handle: [TEAL, TEAL_S, TEAL_G], tilt, k: INKW / HAND }), { x: wrist[0], y: wrist[1], rot: 0, s: HAND });
-    return at(0, FLOOR, 0, S, `<clipPath id="${id}b"><path d="M-300 -400H300V${(490 - FLOOR) / S}H-300Z"/></clipPath><g clip-path="url(#${id}b)">${F}${T}${glass}</g>`);
+    const low = (490 - FLOOR) / S, side = 146 / S;       // only glass, fist and forearm on the left may leave the paper
+    return at(0, FLOOR, 0, S, `<clipPath id="${id}b"><path d="M${-side} -400H${side}V${low}H${-side}Z"/></clipPath><clipPath id="${id}c"><path d="M-300 -400H300V${low}H-300Z"/></clipPath><g clip-path="url(#${id}b)">${F}${N}</g><g clip-path="url(#${id}c)">${T}${glass}</g>`);
   });
 }
 // lower edge of the lower lip, there the tail of the speech balloon points to

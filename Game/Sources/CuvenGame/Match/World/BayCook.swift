@@ -3,8 +3,9 @@ import SpriteKit
 
 /// The rival's cook in his window. He does what the other phone tells about its kitchen, and shows what he thinks of everything else.
 final class BayCook {
-    /// `starts` and `fumes`: somebody has poked him. `loses` and `stares` are for the end: he hides behind his sill, or looks across the water without a word.
-    enum Mood { case cooks, serves, cheers, gloats, hurts, starts, fumes, loses, stares }
+    /// `blown`: a burp has hit him, and he waits until the wind is over. `whistles`: he sends me something. `robbed`, `slapped` and `drips`: the gull, the fish and the roller have been there. `starts` and `fumes`: somebody has poked him, or he is angry.
+    /// The last three are for the end: he hides behind his sill, looks across the water without a word, or hangs over the sill because nobody has won.
+    enum Mood { case cooks, serves, cheers, gloats, teases, whistles, blown, hurts, robbed, slapped, drips, starts, fumes, loses, stares, hangs }
     /// Registration point of all pictures: middle of the sill, where this node lies.
     let node = SKNode()
     /// Water that runs over the sill when he stands in it. The shop puts it in front of its ledge.
@@ -14,9 +15,17 @@ final class BayCook {
     /// The shutter comes down: he pulls his head in behind the sill. Afterwards he pops up again and is glad to be back.
     var isDucked = false { didSet { if !isDucked, oldValue { feel(.cheers, for: 1.1) } } }
     private(set) var mood = Mood.cooks
+    /// Where the wind of a burp comes from: 1 = from the left.
+    var wind: CGFloat = 1
+    /// His arms hang over the front of the sill: he belongs in front of the ledge.
+    var isOutside: Bool { mood == .hangs && !isDucked }
     /// Where the burger lies that he holds up with the bell in his other hand, in the units of the bay, and how wide it is there.
     var plate: (at: CGPoint, width: CGFloat) { looks.serve.mark("plate").map { (CGPoint(x: $0.x * 0.76, y: $0.y * 0.76), $0.width * 0.76) } ?? (CGPoint(x: looks.looksRight ? -88 : 88, y: 152), 70) }
     private let picture = SKSpriteNode(texture: nil, size: .zero)
+    /// What sits on his face goes wherever his face goes: two rings of ink round the eyes, and the print of a fin on the cheek.
+    private let face = SKNode(), rings = Sprite.ringPanda.node(), fin = Sprite.finPrint.node()
+    /// The last prank that has left a mark on him, and for how long one still sees it. What he does after what he does now.
+    private var trace: (Prank, left: Double)?, later: [(mood: Mood, seconds: Double)] = [], slid: CGFloat = 0
     private var chef: Chef, looks: Chef.Looks, shown: Sprite, low = 0.0, left = 0.0, since = 0.0, time = Double.random(in: 0 ... 9), frame = 0.0, wait = 0.6, thump = 0.0
     /// Seconds until he blinks. Below zero the eyes are shut.
     private var blink = 1.4
@@ -24,13 +33,23 @@ final class BayCook {
     private var pokes = 0, sincePoke = 9.0, hides = 0.0
     private var stretch = Spring(0, frequency: 4.2, damping: 0.32), lean = Spring(0, frequency: 2.4, damping: 0.4)
 
-    init(_ c: Chef) { chef = c; looks = c.looks; shown = c.looks.cook[0]; node.addChild(picture); node.setScale(0.76); spill.setScale(0.76); picture.show(shown); spill.isHidden = true }
+    init(_ c: Chef) { chef = c; looks = c.looks; shown = c.looks.cook[0]; node.addChild(picture); node.setScale(0.76); spill.setScale(0.76); picture.show(shown); spill.isHidden = true; face.zPosition = 0.1; picture.addChild(face); for n in [rings, fin] { n.isHidden = true; face.addChild(n) } }
 
     func become(_ c: Chef) { if c != chef { chef = c; looks = c.looks } }
     /// A mood lasts for some seconds, then he cooks on. A new one replaces the old one at once.
     func feel(_ m: Mood, for seconds: Double) {
         if mood != m { stretch.velocity += m == .hurts || m == .loses ? -7 : 5; frame = 0; since = 0 }
-        mood = m; left = seconds
+        mood = m; left = seconds; later = []
+    }
+    /// A prank has hit him. First it hurts, then he deals with it in his own way, and for three seconds one can see what it was.
+    func suffer(_ p: Prank) {
+        trace = (p, 3)
+        switch p {
+        case .gull: feel(.hurts, for: 0.6); later = [(.robbed, 2), (.fumes, 0.9)]
+        case .ink: feel(.hurts, for: 0.7); later = [(.stares, 2.2)]
+        case .wave: feel(.hurts, for: 0.5); later = [(.drips, 1.8), (.starts, 0.3)]
+        case .fish: feel(.slapped, for: 0.5); later = [(.stares, 1.2)]
+        }
     }
 
     /// A finger has touched him: he jumps. Who goes on gets a fist to see, and then he hides for a moment. Returns how often in a row, 0 = he has other things on his mind.
@@ -43,8 +62,8 @@ final class BayCook {
 
     func update(_ dt: Double, act: Act, isCalm: Bool) {
         sincePoke += dt; hides -= dt
-        time += dt; left -= dt; since += dt; if left <= 0, mood != .cooks { mood = .cooks; frame = 0; wait = 0.3; stretch.velocity += 2 }
-        var turn = 0.012 * sin(time * 1.3), isSoaked = false, slide = 0.0
+        time += dt; left -= dt; since += dt; if left <= 0, !later.isEmpty { let n = later.removeFirst(), rest = later; feel(n.mood, for: n.seconds); later = rest }; if left <= 0, mood != .cooks { mood = .cooks; frame = 0; wait = 0.3; stretch.velocity += 2 }
+        var turn = 0.012 * sin(time * 1.3), isSoaked = false, slide = 0.0, reach = 0.0, side: CGFloat = 1
         let shudder = isCalm ? 0 : 9 * sin(time * 85) * max(0, 1 - since * 1.8)
         switch mood {
         case .cooks where act == .rings: show(looks.serve); turn += 0.035 * sin(time * 19)
@@ -55,7 +74,20 @@ final class BayCook {
         case .gloats:
             // Minnow giggles behind her hand before she laughs out loud
             if chef == .cook, frame < 6 { frame += dt * 8; show(Sprite.cookGiggle[Int(frame) % 2]) } else if loop(looks.gloat, 5.5, dt) { stretch.velocity += 1.3 }
+        case .teases:
+            // he leans out of his window, and nose and tongue wobble
+            show(chef.tease); turn += 0.035 * sin(time * 17); reach = 0.09 * Ease.back(Ease.ramp(since, 0, 0.2), 1.6) * (1 - Ease.ramp(-left, -0.12, 0)); if Int(since * 7) != Int((since - dt) * 7) { stretch.velocity += 1.5 }
+        case .whistles: show(chef.whistle); turn -= 0.03
+        case .hangs: show(chef.stunned); lean.goal = 0
+        case .blown:
+            // flat in the wind, then one dry blink
+            if left > 0.45 { show(chef.blown); side = wind; turn -= wind * (0.03 + 0.012 * sin(time * 60)) } else { show(left > 0.3 || left < 0.14 ? looks.cook[0] : chef.blink) }
         case .hurts: show(looks.ouch); turn -= 0.05
+        case .robbed: show(chef.empty); turn += 0.02 * sin(time * 1.9)
+        case .slapped:
+            // left, right, left
+            show(looks.ouch); side = Int(since / 0.12) % 2 == 0 ? -1 : 1; turn += side * 0.12
+        case .drips: loop(looks.soaked, 6, dt); turn += 0.02 * sin(time * 2.6)
         case .starts: show(isWet ? looks.soaked[0] : chef.start); isSoaked = isWet
         case .fumes where isWet: rage(dt); isSoaked = true
         case .fumes: if loop(chef.fist, 9, dt) { stretch.velocity += 1.2 }
@@ -69,12 +101,19 @@ final class BayCook {
         spill.isHidden = !isWet; if isSoaked { spill.show(looks.spill[Int(frame) % looks.spill.count]) } else if isWet { spill.show(Sprite.swash[Int(time * 6) % 2]) }
         let down = isDucked || hides > 0.6; low = max(0, min(1, low + (down ? dt / 0.26 : hides > 0 && low <= 0.9 ? 0 : -dt / 0.3))); let d = isCalm ? 0 : low == 0 ? slide : down ? Ease.windUp(low, 1.4) : 1 - Ease.back(1 - low, 1.6); if d > 0 { sink(min(0.96, d)) }; picture.alpha = isCalm ? 1 - low : 1
         let s = (isCalm ? 0 : stretch.step(dt)) + max(0, -d), breath = 0.011 * sin(time * 2.3)
-        picture.yScale = 1 + 0.32 * s + breath; picture.xScale = 1 - 0.2 * s - breath * 0.6; picture.zRotation = isCalm ? 0 : turn + lean.step(dt); picture.position.x = mood == .hurts || mood == .loses ? shudder : 0
+        picture.yScale = (1 + 0.32 * s + breath) * (1 + reach); picture.xScale = (1 - 0.2 * s - breath * 0.6) * (1 + reach) * (isCalm ? 1 : side); picture.zRotation = isCalm ? 0 : turn + lean.step(dt); picture.position.x = mood == .hurts || mood == .loses ? shudder : 0; wear(dt)
     }
-    private func show(_ s: Sprite) { shown = s; picture.show(s) }
+    /// The marks of a prank stay on his face, whatever he does. In the end they shrink to nothing.
+    private func wear(_ dt: Double) {
+        rings.isHidden = true; fin.isHidden = true; guard let t = trace else { return }; trace?.left -= dt; if t.left <= 0 { trace = nil; return }
+        let n = t.0 == .ink ? rings : fin, k = CGFloat(Ease.back(Ease.ramp(3 - t.left, 0, 0.16), 2) * Ease.ramp(t.left, 0, 0.16)); face.position.y = -slid
+        guard t.0 == .ink || t.0 == .fish, let m = shown.mark(t.0 == .ink ? "eyes" : "cheek") else { return }
+        n.isHidden = false; n.position = m.point; n.zRotation = m.angle; n.setScale(k * (t.0 == .ink ? m.width / 40 : 1))
+    }
+    private func show(_ s: Sprite) { shown = s; slid = 0; picture.show(s) }
     /// The picture slides down behind the sill by a part of its height. What would come out below is cut off.
     private func sink(_ part: Double) {
-        let s = shown, h = s.height * (1 - part); picture.setScale(1)
+        let s = shown, h = s.height * (1 - part); picture.setScale(1); slid = s.height * part
         picture.texture = SKTexture(rect: CGRect(x: 0, y: part, width: 1, height: 1 - part), in: s.texture); picture.size = CGSize(width: s.width, height: h); picture.anchorPoint.y = s.anchor.y * s.height / h
     }
     /// True whenever the picture changes.
@@ -109,5 +148,12 @@ private extension Chef {
     var blink: Sprite { switch self { case .cuven: .cuvenBlink; case .keel: .keelBlink; case .granny: .grannyBlink; case .cook: .cookBlink } }
     /// Poked: he jumps, and he shakes his fist.
     var start: Sprite { switch self { case .cuven: .cuvenStart; case .keel: .keelStart; case .granny: .grannyStart; case .cook: .cookStart } }
+    /// He thumbs his nose at me, he whistles, and he hangs over his sill.
+    var tease: Sprite { switch self { case .cuven: .cuvenTease; case .keel: .keelTease; case .granny: .grannyTease; case .cook: .cookTease } }
+    var whistle: Sprite { switch self { case .cuven: .cuvenWhistle; case .keel: .keelWhistle; case .granny: .grannyWhistle; case .cook: .cookWhistle } }
+    /// A burp blows him flat, and he looks for the patty that does not come down again.
+    var blown: Sprite { switch self { case .cuven: .cuvenBlown; case .keel: .keelBlown; case .granny: .grannyBlown; case .cook: .cookBlown } }
+    var empty: Sprite { switch self { case .cuven: .cuvenEmpty; case .keel: .keelEmpty; case .granny: .grannyEmpty; case .cook: .cookEmpty } }
+    var stunned: Sprite { switch self { case .cuven: .cuvenStunned; case .keel: .keelStunned; case .granny: .grannyStunned; case .cook: .cookStunned } }
     var fist: [Sprite] { switch self { case .cuven: Sprite.cuvenFist; case .keel: Sprite.keelFist; case .granny: Sprite.grannyFist; case .cook: Sprite.cookFist } }
 }

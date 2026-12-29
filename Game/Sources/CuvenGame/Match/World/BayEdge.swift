@@ -1,3 +1,4 @@
+import CuvenCore
 import SpriteKit
 
 /// What is close to our eyes: the planks I cook on with the rope at their back edge, the awning over me, and the water that slaps over the edge when we are losing.
@@ -7,12 +8,17 @@ final class BayEdge {
     let awning = Sprite.awning.node()
     /// My own burger, when the wave has spat it back: it slides down between the bay and my planks.
     let splat = Splat()
+    /// The light on my planks, and the sea that comes over them when I am losing.
+    let light = PierLight(), flood: PierFlood
     private let planks = Sprite.counter.node(), spray = Splashes(drying: 1.5)
     private var time = 0.0, frame: BayFrame?
 
-    init() { node.addChild(planks); node.addChild(spray.node); spray.node.zPosition = 1; node.addChild(splat.node); splat.node.zPosition = -5 }
-    func layout(_ f: BayFrame) {
-        frame = f; let k = f.near
+    init(_ s: any Services) {
+        flood = PierFlood(s); light.wash(.planks, [planks]); light.wash(.awning, [awning])
+        for (n, z) in [(planks, 0), (light.node, 0.3), (flood.node, 0.6), (light.glow, 0.8), (spray.node, 1), (splat.node, -5)] as [(SKNode, CGFloat)] { n.zPosition = z; node.addChild(n) }
+    }
+    func layout(_ f: BayFrame, _ w: Window, _ l: MatchLayout) {
+        frame = f; let k = f.near; light.layout(f, w, l); flood.layout(f, w, l)
         planks.setScale(k); planks.position = CGPoint(x: -768 * k, y: f.counter + 500 * k); awning.setScale(k); awning.position = CGPoint(x: -768 * k, y: f.half.height)
     }
     /// Water shoots over the rope at `x`, in units from the middle of the window.

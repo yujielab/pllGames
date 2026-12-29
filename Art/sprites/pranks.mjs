@@ -34,7 +34,7 @@ Object.assign(sprites, wiping);                              // my glove with a 
 add('inkball', inkball, .42, [-100, -100, 260, 200]);
 for (const k of ['a', 'b', 'c']) frames(`ink_${k}`, 4, i => splat(k, i), .6, [-300, -260, 600, 520]);
 // ---------- wave: at = middle of the back edge of the counter ----------
-frames('roller', 5, roller, 1, [-900, -480, 1800, 1100], { k: 1.6 });
+frames('roller', 5, roller, 1, [-900, -480, 1800, 1100], { k: 1 });          // it rolls through in two seconds: the eye cannot tell it from 1.6
 add('hold_ring', B.holdRing, 1, [-160, -160, 320, 320]);
 add('hands_hold', B.holdHands, 1, [-340, -140, 680, 280]);   // at = middle of the board
 // ---------- fish: flying at = middle of the body; on the board at = the board under its belly ----------
@@ -46,10 +46,10 @@ add('fish_puffed', puffFish, FS, FB);
 add('puddle', B.puddle, 1, [-220, -80, 440, 160]);
 // ---------- float: all pieces at = middle of the glass; order: glow, back, water (cut at the level), icon, float ----------
 const RB = [-170, -170, 340, 340];
-add('float', B.floatShell, 1, RB); add('float_back', B.floatBack, 1, RB); add('float_glow', B.floatGlow, 1, RB); add('float_water', B.floatWater, 1, RB);
+add('float', B.floatShell, 1, RB); add('float_back', B.floatBack, 1, RB);
 const round = body => { const c = uid('ic'); return `<clipPath id="${c}"><circle r="61"/></clipPath><g clip-path="url(#${c})">${body}</g>`; };
 const grey = body => { const q = uid('ig'); return `<filter id="${q}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix values=".22 .30 .10 0 .30  .20 .32 .10 0 .36  .18 .30 .14 0 .42  0 0 0 .8 0"/></filter><g filter="url(#${q})">${body}</g>`; };
-for (const k of ['gull', 'ink', 'wave', 'fish']) { const pic = () => at(0, 1, 0, .92, B.icon(k)); add(`float_water_${k}`, () => B.floatWater(k), 1, RB); add(`icon_${k}`, () => round(pic()), 1, RB); add(`icon_${k}_off`, () => grey(round(pic())), 1, RB); }
+for (const k of ['gull', 'ink', 'wave', 'fish']) { const pic = () => at(0, 1, 0, .92, B.icon(k)); add(`icon_${k}`, () => round(pic()), 1, RB); add(`icon_${k}_off`, () => grey(round(pic())), 1, RB); }
 // ---------- comic effects ----------
 [.93, 1, 1.04].forEach((s, i) => add(`burst_${i}`, () => boom(i), s, [-340, -240, 680, 480]));
 frames('stars', 4, B.dizzyStars, .85, [-200, -100, 400, 200]);

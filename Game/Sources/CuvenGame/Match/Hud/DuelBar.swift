@@ -29,9 +29,9 @@ final class DuelBar {
         glass.xScale = (2 * long + 17) / Sprite.barGlass.width; collars[0].position.x = -long + 32; collars[1].position.x = long - 32
     }
 
-    /// The room has counted a burger. Its wave needs as long as the swell in the bay, see `World`. `delay` = until it starts.
-    func push(by s: Side, amount a: Double, delay: Double) {
-        let used = Set(shoves.map(\.picture)), own = s == .me ? [0, 1] : [2, 3], i = own.first { !used.contains($0) } ?? own[0], long = s == .me ? (a < 0.22 ? 0.9 : 0.95) : a < 0.16 ? 0.8 : 1.2
+    /// The room has counted a burger. Its small wave reaches the crest in the moment in which the swell hits the shop over there, `lands` seconds from now.
+    func push(by s: Side, amount a: Double, lands: Double) {
+        let used = Set(shoves.map(\.picture)), own = s == .me ? [0, 1] : [2, 3], i = own.first { !used.contains($0) } ?? own[0], long = min(max(0.3, lands), 0.95), delay = max(0, lands - long)
         shoves.removeAll { $0.picture == i }; shoves.append(Shove(side: s, amount: a, delay: delay, long: long, picture: i))
     }
     /// The match is over: nothing that is still on its way counts any more.

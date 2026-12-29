@@ -27,5 +27,5 @@ extension CookSkill {
     /// The same person in a hurry, or with more patience: lets go when the hook passes the middle for the `n`th time.
     func waiting(for n: Int) -> CookSkill { var s = self; s.pass = n; return s }
 }
-/// For tests that know only whether somebody has ducks at all.
-extension PracticeReferee { mutating func enter(_ seat: Int, chef: Int, aid: Bool) { enter(seat, chef: chef, ducks: aid ? 1 : 0) } }
+/// For vectors that know only whether the patty lies in second place.
+extension Referee { static func order(size: Int, patties: Int, beefSecond: Bool, _ dice: inout Dice, _ r: Rules) -> Order { order(size: size, patties: patties, beefAt: beefSecond ? 1 : nil, &dice, r) } }

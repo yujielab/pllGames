@@ -4,7 +4,7 @@ import SpriteKit
 /// Switches of `flow.profile`; every one of them works at once. Below them the way to the help on a board of its own, and one line of small print.
 public final class SettingsSheet: Screen {
     static let help = Phrase("怎么玩", "How to play")
-    static let licences = Phrase("这些字体按 SIL 开放字体许可证 1.1 使用：\n站酷庆科黄油体、站酷快乐体、\nLilita One、Grandstander", "These fonts are used under the SIL Open Font License 1.1:\nZCOOL QingKe HuangYou, ZCOOL KuaiLe,\nLilita One, Grandstander")
+    static let licences = Phrase("这些字体按 SIL 开放字体许可证 1.1 使用：\n站酷快乐体（含我们加粗的一款）、\nLilita One、Grandstander", "These fonts are used under the SIL Open Font License 1.1:\nZCOOL KuaiLe (also in a bolder cut of our own),\nLilita One, Grandstander")
     private var sheet: Sheet!, rows: [Toggle] = [], help: SignButton!, links: [LinkWord] = []
     public override var pictures: [String] { ["hud"] }
 
@@ -14,7 +14,7 @@ public final class SettingsSheet: Screen {
             row(Say.Settings.music, .iconMusic, \.isMusicOn),
             row(Say.Settings.sound, .iconSound, \.isSoundOn) { $0.services.play("bell", volume: 0.5, rate: 1, pan: 0) },
         ]
-        if services.canVibrate { rows.append(row(Say.Settings.haptic, .iconVibrate, \.isVibrationOn) { $0.services.feel(.heavy) }) }
+        if services.canVibrate { rows.append(row(Say.Settings.haptic, .iconVibrate, \.isVibrationOn) { $0.services.feel(.gold) }) }
         rows += [
             row(Say.Settings.left, .iconHand, \.isLeftHanded),
             row(Say.Settings.tap, .iconTap2, \.tapsTwice),
@@ -23,7 +23,7 @@ public final class SettingsSheet: Screen {
         help = SignButton(services.say(Self.help), .coral) { [weak self] in guard let self else { return }; sheet.close(then: flow.help) }; add(help, to: sheet.content)
         links = [
             LinkWord(services.say(Say.Settings.privacy)) { [weak self] in self?.services.openLink(Flow.home + "/privacy") },
-            LinkWord(services.say(Say.Settings.contact)) { [weak self] in self?.services.openLink(Flow.home + "/contact") },
+            LinkWord(services.say(Say.Settings.contact)) { [weak self] in self?.services.openLink(Flow.home + "/support") },
             LinkWord(services.say(Say.Settings.fonts)) { [weak self] in self?.stage.present(QuestionSheet(Say.Settings.fonts, detail: Self.licences, [])) },
         ]
         links.forEach { add($0, to: sheet.content) }

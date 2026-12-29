@@ -4,7 +4,7 @@ import SpriteKit
 /// The menu of a match. A match with a friend goes on behind it, practice stands still.
 /// Giving up is asked twice: first the sign, then a question on the same paper.
 final class MatchMenu: Screen {
-    private static let paused = Phrase("歇一会儿", "Take a breather"), stop = Phrase("不练了", "Stop practising")
+    private static let paused = Phrase("歇一会儿", "Take a breather"), stop = Phrase("不练了", "End practice")
 
     private let isPractice: Bool, closed: () -> Void
     private var sheet: Sheet!, signs: [SignButton] = [], switches: [Toggle] = [], question: Lettering?, sure: [SignButton] = []
@@ -18,7 +18,7 @@ final class MatchMenu: Screen {
         sheet = Sheet(self, title: services.say(isPractice ? Self.paused : Say.Menu.on)); addChild(sheet.node)
         func sign(_ p: Phrase, _ look: SignButton.Look, _ action: @escaping @MainActor () -> Void) -> SignButton { let s = SignButton(services.say(p), look, action: action); add(s, to: sheet.content); return s }
         signs = [sign(Say.Menu.play, .coral) { [weak self] in self?.sheet.close() }, sign(isPractice ? Self.stop : Say.Menu.quit, .cream) { [weak self] in self?.quit() }]
-        sure = [sign(Say.Menu.back, .coral) { [weak self] in self?.sheet.close() }, sign(Say.Menu.quit, .cream) { [weak self] in self?.flow.leave() }]
+        sure = [sign(Say.Menu.back, .coral) { [weak self] in self?.sheet.close() }, sign(Say.Menu.quit, .cream) { [weak self] in self?.flow.giveUp() }]
         func toggle(_ p: Phrase, _ icon: Sprite, _ key: WritableKeyPath<Profile, Bool>) -> Toggle {
             let t = Toggle(services.say(p), icon: icon, isSet: flow.profile[keyPath: key], width: 200) { [weak self] on in self?.flow.profile[keyPath: key] = on }; add(t, to: sheet.content); return t
         }

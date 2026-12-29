@@ -1,8 +1,10 @@
-/// The referee of a practice match. He decides like the room on the server (`Server/src/match.ts`) and speaks the same messages,
+/// The referee of a practice match. He decides like the room on the server (`Server/src/match.ts`, `room.ts`) and speaks the same messages,
 /// but both players are in this phone, so nobody gets lost and no message is ever late.
 /// Times are whole milliseconds on his own clock, which starts at 0. Seat 0 = the person, seat 1 = the computer.
 struct PracticeReferee {
     static let code = "100000"
+    /// So many milliseconds the winner has to choose what the loser gets on his head, as in the room on the server.
+    private static let choice = 18_000
     let rules: Rules
     private(set) var now = 0
     private(set) var phase = Wire.Phase.lobby, match = 0
@@ -11,13 +13,15 @@ struct PracticeReferee {
     /// What he has to say, `to` nil = to both. Emptied by whoever carries the messages.
     var mail: [(to: Int?, message: Wire.Down)] = []
     private var dice: Dice
-    /// The last action of each seat that was counted.
-    private var counted = [0, 0]
+    /// The last action of each seat that was counted, and when it has made a face last.
+    private var counted = [0, 0], teasedAt = [-1000, -1000]
+    /// What goes on from match to match, and what this match will be remembered for.
+    private var evening = Evening(), story = Story()
 
     // The match that is running
     private var deck: [Prank] = [], dealt = [0, 0], pranks = 0
-    /// When a seat has rung last, and the latest impact that is planned for it.
-    private var rang: [Int?] = [nil, nil], lastImpact: [Int?] = [nil, nil]
+    /// When a seat has rung last, and every impact that was planned for it. `first` = the number of the prank, or with which a fish that comes back was thrown.
+    private var rang: [Int?] = [nil, nil], impacts: [[(first: Int, hit: Int)]] = [[], []], firsts: [Int: Int] = [:]
     /// Golden burgers between which he has not decided yet.
     private var claims: [(seat: Int, at: Int, quality: Int)] = [], hasTriedGold = [false, false]
     /// When he decides about them, and when a shop that is under water has lost: a moment later, because the other bell may have been first.
@@ -30,7 +34,7 @@ struct PracticeReferee {
     var matchTime: Int? { phase == .play ? game.map { now - $0.at } : nil }
     func room(for seat: Int) -> Wire.Room {
         var g = game; if let t = g?.tide { g?.tide = Self.cut(t) }
-        return Wire.Room(code: Self.code, you: seat, ph: phase, m: match, now: now, until: 0, n: counted[seat], seats: seats, g: g)
+        return Wire.Room(code: Self.code, you: seat, ph: phase, m: match, now: now, until: 0, n: counted[seat], seats: seats, wins: evening.wins, pile: evening.pile, offer: evening.offer, g: g)
     }
     /// The water stops at the shops for everybody who looks at it.
     private static func cut(_ tide: Int) -> Int { max(-Referee.full, min(Referee.full, tide)) }
@@ -45,20 +49,23 @@ struct PracticeReferee {
     private mutating func tellRoom() { for s in 0 ... 1 where seats[s] != nil { mail.append((s, .room(room(for: s)))) } }
 
     private mutating func start() {
-        let m = rules.match, fill = [rules.pranks.start, 0], gold = rules.golden
+        let m = rules.match, gold = rules.golden
         let orders = Referee.orders(&dice, rules).map(\.text), best = Referee.goldenOrder(&dice, rules).text
         let call = gold.from + dice.pick(gold.to - gold.from + 1)
         deck = Referee.deck(&dice, rules); dealt = [2, 2]; pranks = 0
-        rang = [nil, nil]; lastImpact = [nil, nil]; claims = []; hasTriedGold = [false, false]; goldDue = nil; fullDue = nil; isDone = [false, false]
+        rang = [nil, nil]; impacts = [[], []]; firsts = [:]; claims = []; hasTriedGold = [false, false]; goldDue = nil; fullDue = nil; isDone = [false, false]
         for s in 0 ... 1 { seats[s]?.rdy = false }
+        evening.choose(-1, &dice); story = Story()                           // whoever wants to go on at once leaves the choice to the gull
         match += 1; phase = .play
-        let hand = [deck[0].wire, deck[1].wire]
+        let hands = [0, 1].map { s in [0, 1].map { Referee.dealt(deck, $0, seat: s).wire } }
         game = Wire.Game(at: now + m.curtain + m.countdown, dur: m.length, high: m.highTide, orders: orders, gold: Wire.Gold(at: call, o: best, w: -1), tide: 0,
-                         serves: [0, 0], best: [0, 0], landed: [0, 0], next: [0, 0], hand: [hand, hand], fill: [fill, fill], air: [], res: nil)
+                         serves: [0, 0], best: [0, 0], landed: [0, 0], next: [0, 0], hand: hands, fill: Referee.floats(first: 0, rules), air: [], res: nil)
     }
     private mutating func finish(winner: Int, _ why: Wire.Why, gone: Int? = nil) {
         guard var g = game, phase == .play else { return }
-        g.air = []; g.res = Wire.Result(w: winner, why: why, tide: Self.cut(g.tide), serves: g.serves, best: g.best, landed: g.landed, gone: gone)
+        g.air = []; g.res = Wire.Result(w: winner, why: why, tide: Self.cut(g.tide), serves: g.serves, best: g.best, landed: g.landed, gone: gone,
+                                        head: story.head(winner: winner, why, tide: Self.cut(g.tide), serves: g.serves, length: g.dur, rules))
+        if winner >= 0 { _ = evening.won(winner, why, story, length: g.dur, until: now + Self.choice, &dice, rules) }        // the ducks it offers stay away, see `pick`
         game = g; phase = .result; tellRoom()
     }
 
@@ -80,6 +87,12 @@ struct PracticeReferee {
         case .prank(let n, let m, let float): count(seat, n, m) { $0.throwPrank(seat, float) }
         case .parry(let n, let m, let prank, let countered): count(seat, n, m) { $0.answer(seat, prank, countered) }
         case .done(let n, let m): count(seat, n, m) { $0.finalBell(seat) }
+        case .hat(let m, let i):
+            guard m == match, phase == .result, evening.offer?.by == seat else { return }
+            evening.choose(i, &dice); tellRoom()
+        case .tease(let k):
+            guard phase != .play, now - teasedAt[seat] >= 500 else { return }
+            teasedAt[seat] = now; mail.append((1 - seat, .tease(k)))
         default: break
         }
     }
@@ -121,11 +134,13 @@ struct PracticeReferee {
     /// A burger counts: water, numbers, prank floats.
     private mutating func burger(_ seat: Int, _ place: Int, size: Int, _ quality: Int, _ at: Int, golden: Bool) {
         guard var g = game else { return }
+        let before = g.tide
         let ducks = [seat, 1 - seat].map { seats[$0]?.aid ?? 0 }
         let by = Referee.push(size: size, quality: quality, lead: seat == 0 ? g.tide : -g.tide, highTide: at >= g.high, golden: golden, ducks: ducks, rules)
         g.tide = Referee.tide(g.tide, seat: seat, push: by, at: at, rules)
         g.serves[seat] += 1; g.best[seat] = max(g.best[seat], quality); g.fill[seat] = Referee.earn(g.fill[seat], percent: Referee.fill(quality, ducks: ducks[0], rules))
-        game = g; fullDue = abs(g.tide) < Referee.full ? nil : fullDue ?? now + rules.golden.hold
+        story.burger(seat, quality: quality, at: at, before: before, after: g.tide, gold: golden ? by : 0, rules)
+        game = g; fullDue = abs(g.tide) < Referee.full ? nil : fullDue ?? now + rules.match.brink
         mail.append((nil, .tide(Wire.Tide(seat: seat, o: place, q: quality, push: by, gold: golden ? 1 : 0, tide: Self.cut(g.tide),
                                           serves: g.serves, best: g.best, next: g.next, hand: g.hand, fill: g.fill))))
     }
@@ -136,26 +151,28 @@ struct PracticeReferee {
         guard let g = game, now >= g.at, 0 ... 1 ~= i, g.fill[seat][i] >= 100 else { return "none" }
         let kind = g.hand[seat][i], met = Referee.crash(at: now - g.at, g.air, seat: seat, rules)
         if met != nil { add(kind, from: seat, hit: now - g.at + rules.pranks.flight, leg: 0) } else if !launch(kind, from: seat, leg: 0) { return "late" }
-        game?.hand[seat][i] = deck[dealt[seat] % deck.count].wire; game?.fill[seat][i] = 0; dealt[seat] += 1
+        game?.hand[seat][i] = Referee.dealt(deck, dealt[seat], seat: seat).wire; game?.fill[seat][i] = 0; dealt[seat] += 1
         tellFlight()
-        if let met, let mine = game?.air.last { land(met, .crashed); land(mine, .crashed) }
+        if let met, let mine = game?.air.last { land(met, .crashed); land(mine, .crashed); story.over(met.k, victim: seat, End.crashed.rawValue) }        // told once, not for each of the two
         return nil
     }
-    /// False = it would arrive too late.
-    private mutating func launch(_ kind: Int, from seat: Int, leg: Int) -> Bool {
-        guard let g = game, let hit = Referee.impact(at: now - g.at, last: lastImpact[1 - seat], leg: leg, rules) else { return false }
-        lastImpact[1 - seat] = max(lastImpact[1 - seat] ?? hit, hit); add(kind, from: seat, hit: hit, leg: leg); return true
+    /// False = it would arrive too late. `first` = with which number a fish that comes back was thrown.
+    private mutating func launch(_ kind: Int, from seat: Int, leg: Int, first: Int? = nil) -> Bool {
+        let last = impacts[1 - seat].filter { $0.first != first }.map(\.hit).max()
+        guard let g = game, let hit = Referee.impact(at: now - g.at, last: last, leg: leg, rules) else { return false }
+        add(kind, from: seat, hit: hit, leg: leg); firsts[pranks] = first ?? pranks; impacts[1 - seat].append((first ?? pranks, hit)); return true
     }
-    private mutating func add(_ kind: Int, from seat: Int, hit: Int, leg: Int) { pranks += 1; game?.air.append(Wire.Flight(p: pranks, k: kind, from: seat, hit: hit, leg: leg)) }
+    private mutating func add(_ kind: Int, from seat: Int, hit: Int, leg: Int) { pranks += 1; story.thrown(leg: leg); game?.air.append(Wire.Flight(p: pranks, k: kind, from: seat, hit: hit, leg: leg)) }
     private mutating func tellFlight() { if let g = game, let f = g.air.last { mail.append((nil, .prank(f, hand: g.hand, fill: g.fill))) } }
     private mutating func answer(_ seat: Int, _ p: Int, _ countered: Bool) -> String? {
         guard let f = game?.air.first(where: { $0.p == p && $0.from != seat }) else { return "none" }
         land(f, countered ? .countered : .hit)
-        if countered, f.k == Prank.fish.wire, f.leg + 1 < rules.pranks.fish.legs, launch(f.k, from: seat, leg: f.leg + 1) { tellFlight() }
+        if countered, f.k == Prank.fish.wire, f.leg + 1 < rules.pranks.fish.legs, launch(f.k, from: seat, leg: f.leg + 1, first: firsts[f.p]) { tellFlight() }
         return nil
     }
     private enum End: Int { case hit, countered, crashed }                     // the number is `Wire.Out.r`
     private mutating func land(_ f: Wire.Flight, _ end: End) {
+        if end != .crashed { story.over(f.k, victim: 1 - f.from, end.rawValue) }
         game?.air.removeAll { $0.p == f.p }; if end == .hit { game?.landed[f.from] += 1 }
         if let g = game { mail.append((nil, .out(Wire.Out(p: f.p, r: end.rawValue, landed: g.landed)))) }
     }
@@ -169,7 +186,8 @@ struct PracticeReferee {
     }
     private mutating func settle() {
         if goldDue != nil { decideGold() }
-        let t = game?.tide ?? 0; finish(winner: t > 0 ? 0 : t < 0 ? 1 : -1, abs(t) >= Referee.full ? .tide : .time)
+        guard let g = game else { return }
+        finish(winner: g.tide > 0 ? 0 : g.tide < 0 ? 1 : -1, abs(g.tide) >= Referee.full && now < g.at + g.dur ? .tide : .time)            // after the whistle nobody is swallowed any more
     }
     /// Works off everything that becomes due until `time`, the oldest first.
     mutating func advance(to time: Int) {
@@ -184,6 +202,7 @@ struct PracticeReferee {
             else { settle() }
         }
         now = max(now, time)
+        if phase == .result, let o = evening.offer, now >= o.until { evening.choose(-1, &dice); tellRoom() }
     }
 }
 

@@ -5,6 +5,14 @@ import SpriteKit
 struct WavePath {
     /// The way it looks when it rolls to the rival: 1 = right. For left-handers it stands on the other side of his shop.
     let toRival: Double
+    /// Middle of the window in units from the sill.
+    let lens: CGPoint
+    /// Points per unit, and the middle of the window in points.
+    private let unit: CGFloat, middle: CGPoint
+    /// Where it waits before the bell when its place in the match is too far away from the shop for the look at the rival.
+    private(set) var waits: (x: Double, y: Double, scale: Double)?
+    /// How much it may grow in the high tide.
+    let grows: Double
     /// For tide -1, -0.5, 0, 0.5, 1: middle of its face and its foot in units from the sill, and its scale.
     private var stops: [(x: Double, y: Double, scale: Double)] = []
     /// What hangs at the top of the window, in units from the sill, y up: the bar, the two portraits with their names, the clock, and the edge of the window itself.
@@ -15,7 +23,7 @@ struct WavePath {
     static let nod = 17.0
 
     init(_ w: Window, _ l: MatchLayout) {
-        let f = BayFrame(w, l), u = Double(f.unit), W = Double(w.width), H = Double(w.height), big = l.isRegular, dir = l.isMirrored ? -1.0 : 1; toRival = dir
+        let f = BayFrame(w, l), u = Double(f.unit), W = Double(w.width), H = Double(w.height), big = l.isRegular, dir = l.isMirrored ? -1.0 : 1; toRival = dir; grows = big ? 0.15 : 0.08; lens = CGPoint(x: -f.sill.x, y: -f.sill.y); unit = f.unit; middle = CGPoint(x: w.width / 2, y: w.height / 2)
         let sill = (x: W / 2 + Double(f.sill.x) * u, y: H / 2 - Double(f.sill.y) * u)                                               // window points, y down, as in the layout
         let line = l.bar.y + (big ? 42 : 29), face = 57 * (big ? 0.60 : 0.43), arm = l.bar.w / 2 - face, tag = line + (big ? 60 : 44), rim = line + (big ? 26 : 18), ring = big ? 40.0 : 30, ringEnd = line + (big ? 98 : 70)
         for b in [Box(0, -H, W, H + 4), Box(l.bar.x, 0, l.bar.w, rim), Box(l.bar.midX - arm - face, 0, 2 * face, tag), Box(l.bar.midX + arm - face, 0, 2 * face, tag), Box(l.bar.midX - ring, 0, 2 * ring, ringEnd)] {
@@ -35,8 +43,11 @@ struct WavePath {
             k[1] = min(k[1], 0.92 * k[0]); k[3] = min(k[3], 0.94 * k[4]); k[2] = min(k[2], 0.93 * k[1], 0.93 * k[3]); return k
         }
         let best = sizes[1].reduce(0, +) > 1.25 * sizes[0].reduce(0, +) ? 1 : 0
+        if best == 1 { waits = (-300 * dir, -94, 0.85) }
         stops = wanted.enumerated().map { i, want in let k = sizes[best][i]; return (x: -dir * max(frame + (i < 2 ? Self.back : Self.lip) * k, strips[best].near + Self.half * k), y: -want.down, scale: k) }
     }
+    /// A point of the window in units from the sill.
+    func bay(_ p: CGPoint) -> CGPoint { CGPoint(x: lens.x + (p.x - middle.x) / unit, y: lens.y + (p.y - middle.y) / unit) }
     func at(_ tide: Double) -> (x: Double, y: Double, scale: Double) {
         let u = max(0, min(3.999, (tide + 1) * 2)), i = Int(u), f = u - Double(i), a = stops[i], b = stops[i + 1]
         return (Ease.mix(a.x, b.x, f), Ease.mix(a.y, b.y, f), Ease.mix(a.scale, b.scale, f))

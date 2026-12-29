@@ -21,7 +21,7 @@ export async function film(out, o, act) {
     }
   }
   await act(g); ff.stdin.end(); await ended
-  const seconds = frames / fps, m = await g.page.evaluate(async ([from, seconds]) => { const { mix } = await import('/mix.js'), r = await mix(game.events, from, seconds); let s = ''; const u = new Uint8Array(r.wav); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return { b: btoa(s), peak: r.peak, over: r.over, missing: [...game.missing], sounds: game.events.filter((e) => e[0] >= from && e[1] !== 4).map(([t, k, x]) => [t - from, ['', '', 'loop ', 'music '][k] + x]) } }, [from, seconds])
+  const seconds = frames / fps, m = await g.page.evaluate(async ([from, seconds]) => { const { mix } = await import('/mix.js'), r = await mix(game.events, from, seconds); let s = ''; const u = new Uint8Array(r.wav); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return { b: btoa(s), peak: r.peak, over: r.over, missing: [...game.missing], sounds: game.events.filter((e) => e[0] >= from && e[1] !== 4).map(([t, k, x]) => [t - from, (['', '', 'loop ', 'music ', '', 'feel '][k] ?? 'hush ') + x]) } }, [from, seconds])
   writeFileSync(wav, Buffer.from(m.b, 'base64')); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]); rmSync(tmp)
   await b.close(); return { out, seconds, peak: +m.peak.toFixed(2), samplesOver: m.over, missing: m.missing, errors: g.errors, sounds: m.sounds }
 }

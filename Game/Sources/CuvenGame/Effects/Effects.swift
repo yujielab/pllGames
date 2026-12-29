@@ -13,8 +13,8 @@ public final class Effects {
         /// Something falls into the water, water slaps over an edge, drops.
         case splash, surf, water
         case feathers, ink, confetti
-        /// Dry ink that comes off, glass and rope of a float, the gleam of something clean.
-        case flakes, glass, gleam
+        /// Dry ink that comes off, glass and rope of a float, the gleam of something clean, soap bubbles.
+        case flakes, glass, gleam, suds
         /// Strokes running outwards from a hit.
         case impact
     }
@@ -29,6 +29,7 @@ public final class Effects {
     var window = Window(size: CGSize(width: 852, height: 393), safe: .zero)
     let air: Air, shouts: Shouts, flights: Flights
     private let tint = SKSpriteNode(color: Palette.foam, size: .zero)
+    private var foams: [FoamWord] = []
     private var tintLeft = 0.0, tintTime = 1.0, tintAlpha: CGFloat = 0
 
     public init(services: any Services) {
@@ -46,10 +47,16 @@ public final class Effects {
     /// A word in a comic burst: pops, trembles, goes. It moves aside when it would leave the window or cover another word.
     /// `room` = the free part of the picture, in window points, that it has to fit into.
     public func shout(_ text: String, at p: CGPoint, _ look: Shout = .good, hold: Double = 0.8, room: CGRect? = nil) { shout(text, at: p, look, hold: hold, rooms: room.map { [$0] } ?? []) }
-    /// The same with several free parts to choose from: it takes the one in which it comes out largest.
-    func shout(_ text: String, at p: CGPoint, _ look: Shout, hold: Double, rooms: [CGRect]) {
+    /// The same with several free parts to choose from: it takes the one in which it comes out largest, and returns where it stands.
+    @discardableResult func shout(_ text: String, at p: CGPoint, _ look: Shout, hold: Double, rooms: [CGRect]) -> CGPoint {
+        if shouts.isOrdering, look == .good || look == .great || look == .bad { return p }                    // an order goes first
         let q = shouts.say(text, at: p, look, hold: hold, rooms: rooms, in: self)
         if !isCalm, look == .great || look == .golden { burst(.stars, at: q, power: 1.2, inFront: true) }
+        return q
+    }
+    /// Letters of foam that ride from a to b, in front of a burp, and burst there. `size` in art units.
+    public func foam(_ text: String, from a: CGPoint, to b: CGPoint, size: CGFloat = 96) {
+        let w = FoamWord(text, from: a, to: b, size: max(24, size * unit), calm: isCalm); foams.append(w); front.addChild(w.node); w.update(0, in: self)
     }
     /// One drop that swells and falls: drool, sweat, water from a wet edge.
     func drip(_ f: [Sprite], at p: CGPoint, size: CGFloat = 0.8, inFront: Bool = false) {
@@ -57,8 +64,13 @@ public final class Effects {
     }
     /// The words of this look have done their work: they burst now instead of later.
     public func hush(_ look: Shout) { shouts.hush(look) }
-    /// A small remark at the thing it is about, "Not yet". A sentence needs a longer `hold`; it is broken into two lines if it has to be.
-    public func note(_ text: String, at p: CGPoint, color: SKColor = Palette.foam, hold: Double = 0.9) { shouts.note(text, at: p, color: color, hold: hold, in: self) }
+    /// A small remark at the thing it is about, "Not yet". A sentence is broken into two lines if it has to be. nil = it stays as long as it takes to read it.
+    public func note(_ text: String, at p: CGPoint, color: SKColor = Palette.foam, hold: Double? = nil) { shouts.note(text, at: p, color: color, hold: hold ?? Self.reading(text), in: self) }
+    /// Seconds to find a line and to read it, with the 0.2 in which it fades: 17 letters or 7 Chinese signs a second, as in subtitles for children.
+    public static func reading(_ text: String) -> Double {
+        let signs = text.unicodeScalars.filter { $0.value >= 0x2E80 }.count, letters = text.count - signs
+        return max(0.9, 0.35 + Double(signs) / 7 + Double(letters) / 17) + 0.2
+    }
 
     /// Moves a node along a high arc and hands it back for the landing. The node must have no parent; it is removed at the end.
     /// It stretches along its way, spins `turns` times and grows or shrinks to `shrink`; a shadow follows it on the ground.
@@ -76,18 +88,20 @@ public final class Effects {
 
     public func update(_ dt: Double) {
         air.update(dt); shouts.update(dt, in: self); flights.update(dt)
+        for f in foams { f.update(dt, in: self); if f.isOver { f.node.removeFromParent() } }
+        foams.removeAll(where: \.isOver)
         if tintLeft > 0 { tintLeft -= dt; tint.alpha = tintAlpha * CGFloat(Ease.clamp(tintLeft / tintTime)); tint.isHidden = tintLeft <= 0 }
     }
     /// Takes everything away at once.
-    public func clear() { air.clear(); shouts.clear(); flights.clear(); tintLeft = 0; tint.isHidden = true }
+    public func clear() { foams.forEach { $0.node.removeFromParent() }; foams = []; air.clear(); shouts.clear(); flights.clear(); tintLeft = 0; tint.isHidden = true }
 
-    /// For film strips: burst dust 300 200 1 · shout good 300 300 Superb! · note 300 200 Not yet · fly 100 100 500 200 · flash. Points from the top left corner.
+    /// For film strips: burst dust 300 200 1 · shout good 300 300 Superb! · note 300 200 Not yet · fly 100 100 500 200 · foam 200 200 500 180 BURP! · flash. Points from the top left corner.
     func debug(_ w: [String]) {
         func number(_ i: Int, _ d: Double = 0) -> CGFloat { CGFloat(w.count > i ? Double(w[i]) ?? d : d) }
         func at(_ i: Int) -> CGPoint { window.point(number(i), number(i + 1)) }
         let bursts: [String: Burst] = [
             "spark": .spark, "stars": .stars, "dust": .dust, "puff": .puff, "steam": .steam, "smoke": .smoke, "grease": .grease, "bun": .bun, "splash": .splash, "surf": .surf, "water": .water,
-            "feathers": .feathers, "ink": .ink, "confetti": .confetti, "flakes": .flakes, "glass": .glass, "gleam": .gleam, "impact": .impact,
+            "feathers": .feathers, "ink": .ink, "confetti": .confetti, "flakes": .flakes, "glass": .glass, "gleam": .gleam, "suds": .suds, "impact": .impact,
         ]
         let looks: [String: Shout] = ["good": .good, "great": .great, "bad": .bad, "prank": .prank, "golden": .golden, "tide": .tide]
         switch w.first {
@@ -97,6 +111,7 @@ public final class Effects {
         case "shout": shout(w.dropFirst(4).joined(separator: " "), at: at(2), looks[w[1]] ?? .good)
         case "note": note(w.dropFirst(3).joined(separator: " "), at: at(1))
         case "fly": fly(Sprite.meatDone.node(scale: unit), from: at(1), to: at(3), height: number(5, 200) * unit, duration: 0.6, turns: 1) { [self] in burst(.dust, at: at(3)) }
+        case "foam": foam(w.dropFirst(5).joined(separator: " "), from: at(1), to: at(3))
         case "flash": flash()
         default: break
         }

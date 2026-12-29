@@ -3,7 +3,7 @@ extension Kitchen {
     /// `gold` = it costs nothing, `good` = a few points at most, `flaw` = more, `wrong` = it is not on the order.
     public enum Mark: Int, CaseIterable, Sendable { case gold, good, flaw, wrong }
     /// What cost most.
-    public struct Reason: Sendable, Equatable { public var mark: Mark, food: Food }
+    public struct Reason: Sendable, Equatable { public var mark: Mark, food: Food; public init(mark: Mark, food: Food) { self.mark = mark; self.food = food } }
 
     /// One for every row of the order that lies on the bun, from the bottom up; and `wrong` for the next row as long as something lies there that does not belong.
     public var marks: [Mark] { layers.filter(\.isRight).map(mark) + (layers.last?.isRight == false ? [.wrong] : []) }

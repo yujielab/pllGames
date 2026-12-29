@@ -1,6 +1,6 @@
 import SpriteKit
 
-/// What leaves the mouth of the big wave: the ring of a burp, the bubble of a hiccup, a drop of drool. `node` lies in the units of the bay, like the wave itself.
+/// What leaves the mouth of the big wave: the ring of a burp, the bubble of a hiccup and a drop of drool. `node` lies in the units of the bay, like the wave itself.
 final class WaveBreath {
     let node = SKNode()
     /// Middle of the open mouth in the bay, scale of the wave and which way it looks; the wave sets them in every frame.
@@ -15,9 +15,10 @@ final class WaveBreath {
     init() { for n in rings.map(\.picture) + [ball, drop] + glitter { n.isHidden = true; node.addChild(n) } }
 
     func mouth(ahead x: CGFloat, up y: CGFloat) -> CGPoint { CGPoint(x: home.x + side * x * scale, y: home.y + y * scale) }
-    /// Three rings, one behind the other, the first one is the largest.
-    func blow(size: Double, isGolden g: Bool, side s: Double) {
+    /// Three rings, one behind the other, the first one is the largest. `isMore` = the last one of them goes to another side than the others.
+    func blow(size: Double, isGolden g: Bool, side s: Double, isMore: Bool = false) {
         isGolden = g
+        if isMore { let r = rings[2]; r.age = 0; r.from = home; r.size = size; r.side = s; r.picture.isHidden = true; return }
         for (i, r) in rings.enumerated() { r.age = -0.11 * Double(i); r.from = home; r.size = size * [1, 0.72, 0.5][i]; r.side = s; r.picture.isHidden = true }
         if size < 1 { rings[2].age = 9 }
     }

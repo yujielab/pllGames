@@ -4,14 +4,14 @@
 @MainActor public final class PracticeNetwork: Network {
     public enum Skill: Int, CaseIterable, Sendable { case easy, normal, hard }
 
-    private var referee: PracticeReferee
+    private var referee: PracticeReferee, manners: ComputerManners
     private(set) var cook: ComputerCook
     private let chef: Int
     private var hear: (@MainActor (LineEvent) -> Void)?
     /// What happens with the next tick: a network never answers while it is still being asked.
     private var soon: [@MainActor () -> Void] = []
     private var last: Double?, clock = 0.0, lived = 0.0
-    private var pose = Wire.Pose(a: 0, b: 0, g: 0), posedAt = 0.0, seen = Wire.Pose(a: 0, b: 0, g: 0), agreesAt = 0
+    private var pose = Wire.Pose(a: 0, b: 0, g: 0), posedAt = 0.0, seen = Wire.Pose(a: 0, b: 0, g: 0)
     /// The match for which the computer has got ready, and the last one whose end he has seen.
     private var cookedFor = 0, sawEndOf = 0
     /// The computer thinks 50 times a second, no matter how fast the screen is.
@@ -20,6 +20,7 @@
     /// `chef` = number of the cook the computer plays.
     public init(skill: Skill, chef: Int, seed: UInt32, rules: Rules = .standard) {
         self.chef = chef; referee = PracticeReferee(seed: seed, rules: rules); cook = ComputerCook(.practice(skill), seat: 1, seed: seed ^ 0x5EA_D06, rules: rules)
+        manners = ComputerManners(seed: seed ^ 0xB0A_7)
     }
 
     // MARK: Network
@@ -61,10 +62,10 @@
     }
     private func live() {
         guard let g = referee.game else { return }
-        if let t = referee.matchTime {
-            if t >= 0 { for u in cook.live(until: Double(t) / 1000, g, other: seen) { referee.hear(u, from: 1); deliver() }; show(); agreesAt = referee.now + 1600 }
-        } else if referee.phase == .result, referee.now >= agreesAt, referee.seats[1]?.rdy == false { referee.hear(.ready(match: referee.match, on: true), from: 1); deliver() }
+        guard let t = referee.matchTime else { return say(manners.speaks(referee.now)) }
+        if t >= 0 { say(cook.live(until: Double(t) / 1000, g, other: seen)); show() }
     }
+    private func say(_ all: [Wire.Up]) { for u in all { referee.hear(u, from: 1); deliver() } }
     /// Tells what his kitchen looks like, at most four times a second like a real phone.
     private func show() {
         let k = cook.kitchen, p = Wire.Pose(a: cook.act.rawValue, b: min(15, k.layers.count), g: k.spots.count { $0 != nil })
@@ -78,7 +79,9 @@
             if m.to != 1 { hear?(.text(m.message.text)) }
             guard m.to != 0 else { continue }
             if case .pose(let p) = m.message { seen = p }
-            guard case .room(let r) = m.message, let g = r.g else { continue }
+            if case .tease(let k) = m.message { manners.isTeased(k, now: referee.now) }
+            guard case .room(let r) = m.message else { continue }
+            manners.sees(r); guard let g = r.g else { continue }
             if r.ph == .play, r.now < g.at, r.m != cookedFor { cookedFor = r.m; cook.prepare(match: r.m, g, ducks: r.seats[1]?.aid ?? 0) }
             if let end = g.res, r.m != sawEndOf { sawEndOf = r.m; cook.remember(winner: end.w) }
         }

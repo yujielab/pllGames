@@ -90,11 +90,22 @@ export const WORDS = {
   },
   smash: { // the hit that ends a long rally: the letters lean into it and grow, something bursts where it lands
     zh: () => say(line('扣杀！', { em: 146, gap: .1, s: [.94, 1.06, 1.2], r: [-1, 1, 4], dy: [.05, 0, -.04] }), 'gold', { em: 130, margin: 120, bend: lean(.17), under: (w, L) => [rush(w), bang(...on(L[2], 22, 102), 74)] }),
-    en: () => say(line('Smash!', { em: 124, gap: .085, s: i => .92 + i * .055, r: [-2, 1, -1, 2, 0, 4], dy: i => .05 - i * .02 }), 'gold', { em: 122, margin: 120, bend: lean(.17), under: (w, L) => [rush(w), bang(...on(L[5], 24, 102), 70)] }),
+    en: () => say(line('Slam!', { em: 140, gap: .085, s: i => .92 + i * .065, r: [-2, 1, -1, 1, 4], dy: i => .05 - i * .025 }), 'gold', { em: 130, margin: 120, bend: lean(.17), under: (w, L) => [rush(w), bang(...on(L[4], 24, 102), 74)] }),
   },
   steady: { // the wave breaks on it and it does not move: the only word whose letters stand quite straight
     zh: () => say(line('稳！', { em: 168, r: [0, 3], dy: [0, -.01], last: 1.02 }), 'gold', { em: 138, margin: 140, under: w => surf(w, 1.25) }),
     en: () => say(line('Steady!', { em: 122, turn: 0, hop: 0, r: i => i === 6 ? 3 : 0, last: 1.06, gap: .08 }), 'gold', { margin: 140, under: w => surf(w, 1.1) }),
+  },
+  phew: { // the burger that has pulled the shop back from the brink: the row sags like somebody who breathes out, and the sweat still runs
+    zh: () => say(line('好险！', { em: 152, arc: -12, last: 1.06 }), 'coral', { em: 134, margin: 120, under: w => sigh(w, 1.1), over: (w, L) => sweat(L[0], 14, -2, 1.15) }),
+    en: () => say(line('Phew!', { em: 138, arc: -12, s: i => i ? 1 : 1.12 }), 'coral', { em: 130, margin: 120, under: w => sigh(w, 1.1), over: (w, L) => sweat(L[0], 20, -4, 1.1) }),
+  },
+  closeone: { // the same for a prank that was sent back at the last moment; in Chinese that is 好险！ too
+    en: () => say(two('Close', 'one!', { em: 112 }, .98, { a: { x: -26, s: i => i ? 1 : 1.08 }, b: { em: 116, x: 50 } }), 'coral', { em: 118, margin: 120, under: w => sigh(w, 1), over: (w, L) => sweat(L[0], 16, -4, 1) }),
+  },
+  close: { // for the one who almost had him: the exclamation mark tips over and misses
+    zh: () => say(line('差一点！', { em: 104, r: [-3, 2, -2, 19], dy: [.02, -.02, .02, .06], last: 1.02 }), 'coral', { em: 106, over: (w, L) => slip(L[3]) }),
+    en: () => say(line('So close!', { em: 88, wide: .95, r: [-3, 3, -3, 2, -3, 3, -2, 19], dy: [.02, -.02, .02, -.02, .02, -.01, .02, .06], last: 1.04 }), 'coral', { em: 98, over: (w, L) => slip(L[7]) }),
   },
   burgerhead: {
     zh: () => say(line('汉堡头！', { em: 126, last: 1.08, turn: .8 }), 'coral', { em: 118, margin: 190, bay: .2, under: w => bun(w, 150) }),
@@ -127,6 +138,12 @@ export const DIGITS = {
 };
 // the cloth of the result banner in its own units (446 wide): 1 = the coral one, it waves; -1 = the wet one, it sags
 function cloth(kind) { const y = x => kind > 0 ? -7 * Math.cos(2 * Math.PI * x / 225) : 0 - 16 * (x / 225) ** 2; return (x, v) => [x, v + y(x)]; }
+// two drops of sweat on the shoulder of a letter
+const sweat = (l, x, y, k) => [drop(...on(l, x, y), 17 * k, -26, 2.1), drop(...on(l, x - 17, y + 27), 9.5 * k, -46, 2.1)];
+// the breath that leaves the word at its lower right end
+const sigh = (w, k) => { const [, , b, u] = w.box; return bubbles([[-14, -22, 20], [12, -16, 20], [35, -25, 15], [24, -40, 14]].map(([p, q, r]) => [b + p * k, u + q * k, r * k]), { fill: '#FFFDF6', shade: '#B9CFE6' }) + bubbles([[64, -34, 9]].map(([p, q, r]) => [b + p * k, u + q * k, r * k]), { fill: '#FFFDF6', shade: '#B9CFE6' }); };
+// it slips: little lines beside its head
+const slip = l => { const [x, y] = on(l, 62, 4), [u, v] = on(l, 60, 30); return [dash([[x, y], [x + 13, y + 5]], 5), dash([[u, v], [u + 11, v + 8]], 5)]; };
 // letters that lean to the right like somebody who runs
 const lean = k => (x, v) => [x - v * k, v];
 // three lines that say how fast it came

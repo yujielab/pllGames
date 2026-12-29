@@ -41,6 +41,8 @@ public final class Lettering {
     private let face: Face, outline: (SKColor, CGFloat)?, shadow: (SKColor, CGVector)?, align: SKLabelHorizontalAlignmentMode, wrap: CGFloat?
     public let size: CGFloat
     public private(set) var text = ""
+    /// Lines of the text as it is broken now.
+    public private(set) var lineCount = 1
     private var inner = CGSize.zero
     /// Widest line the text may take. Longer text is scaled down to fit.
     public var maxWidth: CGFloat? { didSet { fit() } }
@@ -61,7 +63,7 @@ public final class Lettering {
     private func write(_ s: String) {
         text = s; font = face.font(for: s); node.accessibilityLabel = s
         let lines = wrap.map { LineBreaks.lines(s, font: font.name, width: $0 / size) } ?? s.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        while rows.count < lines.count { rows.append(row()) }
+        while rows.count < lines.count { rows.append(row()) }; lineCount = max(1, lines.count)
         let step = font.line * size, full = CGFloat(max(1, lines.count) - 1) * step + (font.top - font.bottom) * size
         var y = (wrap == nil ? full / 2 : 0) - font.top * size, widest: CGFloat = 0
         for (i, r) in rows.enumerated() {
@@ -69,6 +71,12 @@ public final class Lettering {
             y -= step
         }
         inner = CGSize(width: widest, height: full); fit()
+    }
+    /// Shows only so many lines from the top; the size of the whole stays. `jolt` = the lines that are new come a little too big and settle.
+    public func show(lines n: Int, jolt: CGFloat = 1) {
+        for (i, r) in rows.enumerated() where r.node.isHidden != (i >= n) {
+            r.node.isHidden = i >= n; if i < n, jolt != 1 { r.node.setScale(jolt); r.node.run(.scale(to: 1, duration: 0.12, curve: Ease.out)) }
+        }
     }
     private func fit() { if let m = maxWidth { node.setScale(inner.width > m ? m / inner.width : 1) } }
 }

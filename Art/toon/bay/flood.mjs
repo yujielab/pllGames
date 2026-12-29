@@ -92,4 +92,3 @@ export function ledgeStage(i = 0) {
 }
 /** Stage 4 in two parts, for the end of a match: the whole house without any water, and the water with everything that floats in it. */
 export const shopWreck = () => house(4, building(4)) + sill(4), shopFlood = () => fx('e1', railTips(4)) + front(4);
-export const bubble = () => bubbles([[0, 0, 13]]);

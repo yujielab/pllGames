@@ -64,10 +64,9 @@ import Testing
 
     @Test func theFishStopsEveryFinger() {
         var k = kitchen("LTBk"); k.tap(spot: 0); k.step(5.4); k.hold(.lettuce); k.step(0.45); k.hold(.tomato)
-        #expect(k.suffer(.fish) == .stunned && k.isStunned && k.waiting == nil)
-        #expect(k.tap(spot: 0) == .stunned && k.hold(.onion) == .stunned && k.undo() == .stunned && k.ring() == .refused(.stunned))
-        k.step(0.3); #expect(k.burger == "L")                                  // what hung on the hook fell where it was
-        k.step(1.31); #expect(!k.isStunned && k.tap(spot: 0) == nil)
+        #expect(k.suffer(.fish) == .stunned && k.isStunned && k.tap(spot: 0) == .stunned && k.undo() == .stunned && k.ring() == .refused(.stunned))
+        k.step(0.3); #expect(k.burger == "L" && k.load == nil)                 // what hung on the hook fell where it was, and the crane stands still
+        k.step(1.31); #expect(!k.isStunned && k.tap(spot: 0) == nil && k.load?.food == .tomato)
     }
     @Test func inkDoesNotTouchTheKitchen() {
         var k = kitchen("LBk"); k.stack(.lettuce); let before = k.layers

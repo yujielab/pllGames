@@ -20,7 +20,8 @@ export const hd = (F, mood, { x = 0, y = 0, rot = 0, s = HS, ...o } = {}) => { c
 // a tool in the hand on the left side; lean = how far its handle leans to the right in its own drawing
 const spade = (T, tool, { x, y, rot, s = .56, lean = 0 }) => T.sub(H.grip(at(0, 0, -lean, .94, bold(U / s / .94, () => tool().toString())), { tilt: lean, slide: -10, k: U / s, light: -1 }), { x, y, rot, sx: -s, sy: s });
 
-export const swish = l => l.map(p => line(p, 5, { taper: [.1, .1], peak: .5 })).join('');
+// strokes of motion: cream with an ink edge, so that they can be seen in the dark shop and against the sky
+export const swish = l => l.map(p => line(p, 9.6, { taper: [.3, .3], peak: .5 }) + line(p, 5, { color: '#FFF6DE', taper: [.12, .12], peak: .5 })).join('');
 // trunk with apron; b = belly push, dy = shoulders up or down
 export function trunk(F, { dx = 0, dy = 0 } = {}) {
   const P = p => p.map(([x, y, c]) => { const k = Math.max(0, Math.min(1, -y / 110)); return [x + dx * k, y + dy * k, c]; });
@@ -31,21 +32,19 @@ export function trunk(F, { dx = 0, dy = 0 } = {}) {
 export const cape = (F, { dx = 0, dy = 0, l = 0, r = 0, sway = 0 } = {}) => poncho(F, { N: [[-46, -112], [-26, -104], [0, -101], [26, -104], [46, -114]].map(([x, y]) => [x + dx, y + dy]), H: [[-104 + dx, -70 + dy + l], [-62 + dx * .8, -55 + dy], [0 + dx * .7, -49 + dy], [62 + dx * .8, -55 + dy], [106 + dx, -72 + dy + r]], Bu: [[-10, -8], [-5, 1], [0, 3], [5, 1], [12, -8]], n: 17, h: 13, k: .52, sway });
 
 const POSE = {
-  // three patties in the air at any time; the right hand catches them and passes them on below the ledge, the spatula sends them up again. She does not even break a sweat.
+  // juggles three patties. 0 = rest: one lies on the spatula, two on her palm (the game holds this picture between two rounds, and when she stares); 1 = all three fly up; 2 = highest point; 3 = down again, two of them have changed sides. She does not even break a sweat.
   cook(F, T, n, eyes) {
-    const dy = [2, -3, -1, 3][n], sx = [-3, -1, 2, 1][n], L = [[-126, -116], [-128, -106], [-124, -96], [-122, -88]][n], R = [[136, -92], [136, -44], [132, -62], [134, -98]][n], lr = [6, 0, -4, -10][n];
+    const dy = [2, -3, -1, 3][n], sx = [-3, -1, 2, 1][n], L = [[-126, -106], [-128, -124], [-124, -100], [-124, -110]][n], R = [[136, -84], [138, -108], [134, -72], [136, -92]][n], lr = [2, -4, -2, 4][n];
     trunk(F, { dy, dx: sx });
-    arm(F, [[-62, -84 + dy], [-106, -42 + (n > 1) * 5], [-147, -40 + (L[1] + 100) * .5 + (n > 1) * 3], [L[0] - 4, L[1] + 8]]); arm(F, n === 1 || n === 2 ? [[62, -84 + dy], [98, -58], [R[0] - 6, R[1] + 6]] : [[62, -84 + dy], [104, -48], [146, -48 + (R[1] + 94) * .4], [R[0] + 1, R[1] + 8]]);
-    cape(F, { dx: sx, dy, l: [-6, -2, 2, 4][n], r: [2, 6, 2, -4][n], sway: [.12, -.1, -.16, .06][n] });
-    hd(F, 'cook', { eyes, x: sx * 1.6, y: dy * 1.4 + 15, s: .58, rot: [-3, 0, 4, 1][n], lag: [[4, 5], [2, -6], [-5, -4], [-2, 5]][n], cl: [[2, 5], [2, -4], [-3, -4], [-2, 4]][n], ey: { look: [[-.75, -.55], [-.5, -.95], [.3, -.95], [.55, -.6]][n] }, j: [9, 3, 5, 14][n], by: [-10, -4, -8, -14][n], mo: { twinkle: [0, .6, 1, .5][n] } });
+    arm(F, [[-62, -84 + dy], [-106, -42 + (n > 1) * 5], [-147, -40 + (L[1] + 100) * .5 + (n > 1) * 3], [L[0] - 4, L[1] + 8]]); arm(F, [[62, -84 + dy], [104, -48], [146, -48 + (R[1] + 94) * .4], [R[0] + 1, R[1] + 8]]);
+    cape(F, { dx: sx, dy, l: [-4, -6, 2, 0][n], r: [2, -4, 4, 0][n], sway: [.06, -.14, .1, .04][n] });
+    hd(F, 'cook', { eyes, x: sx * 1.6, y: dy * 1.4 + 15, s: .58, rot: [-3, 0, 4, 1][n], lag: [[4, 5], [2, -6], [-5, -4], [-2, 5]][n], cl: [[2, 5], [2, -4], [-3, -4], [-2, 4]][n], ey: { look: [[-.75, -.55], [-.5, -.95], [.2, -.98], [.6, -.6]][n] }, j: [9, 3, 5, 14][n], by: [-10, -4, -8, -14][n], mo: { twinkle: [0, .6, 1, .5][n] } });
     spade(T, spatulaToss, { x: L[0], y: L[1], rot: lr, lean: 25.7 });
-    const air = [0, 1, 2].map(i => (i + n / 4) / 3 + .02), pos = t => [-158 + 308 * t, -206 - 122 * (1 - Math.abs(2 * t - 1) ** 2.7) + 30 * t], full = (x, y, r, q = 1) => put(T, U, patty, { x, y, rot: r, s: .36, sq: q });
-    const load = n === 0 || n === 3;
-    put(T, U, () => palmUp(), { x: R[0], y: R[1], rot: [4, 14, 8, -4][n], s: .54 });
-    if (n === 0) full(142, -141, 4, .84);
-    if (n === 3) full(-156, -168, -6, .9);
-    air.forEach((t, i) => { if (n === 0 && i === 0) return full(-156, -206, -10, 1.08); const [x, y] = pos(t); full(x, y, -52 + t * 104, [.94, .72, .95, .8][(i + n) % 4]); });
-    const s = n % 2 ? 4 : 0; return swish([[[-196, -196 - s], [-206, -220 - s], [-200, -246 - s]], [[176, -164 + s], [188, -190 + s], [184, -214 + s]]]) + (n === 0 ? juice(-180, -170, 20, .6) + juice(-134, -168, -14, .7) : n === 1 ? juice(-176, -196, 40, .6) + juice(-124, -190, -20, .55) : '');
+    put(T, U, () => palmUp(), { x: R[0], y: R[1], rot: [4, -4, 8, 2][n], s: .54 });
+    const full = (x, y, r, q = 1) => put(T, U, patty, { x, y, rot: r, s: .36, sq: q });
+    for (const f of [[[-141, -239, -4, .9], [145, -131, 6, .84], [134, -157, -9, .92]], [[-150, -290, -42, .9], [150, -192, 26, .9], [116, -244, -20, .85]], [[-76, -298, -26, .85], [36, -314, 12, .95], [116, -276, 44, .8]], [[-134, -282, 14, .92], [66, -302, 34, .84], [144, -194, -12, .92]]][n]) full(...f);
+    const two = (x, y, h) => [-17, 17].map(d => [[x + d, y], [x + d * 1.06, y + h * .5], [x + d, y + h]]);
+    return swish([[], [...two(-142, -268, 24), ...two(152, -170, 26)], [[[-196, -196], [-206, -220], [-200, -246]], [[176, -164], [188, -190], [184, -214]]], [...two(-134, -334, 26), ...two(146, -248, 28)]][n]) + (n === 1 ? juice(-182, -248, 40, .55) + juice(-112, -252, -20, .5) : '');
   },
   blink: (F, T) => POSE.cook(F, T, 0, 'joy'),
   // up to the chest in the sea: one hand wrings out the hair, the fist shakes at you

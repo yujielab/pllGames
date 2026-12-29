@@ -9,10 +9,13 @@ import * as X from '../toon/duelhud/extras.mjs';
 import { lastTicket, cord } from '../toon/duelhud/lastticket.mjs';
 import { HUD as PROPS } from '../toon/props/register.mjs';
 import { ticketGold } from '../toon/words/cards.mjs';
+import { duck } from '../toon/counter/duck.mjs';
 const box = (w, h = w, x = 0, y = 0) => [x - w / 2, y - h / 2, w, h], one = (draw, b, o = {}) => ({ draw, box: b, ...o });
 const seq = (name, n, draw, b, o) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${name}_${i}`, one(() => draw(i), b, o)]));
 const BTN = box(480, 180);
 export const sprites = {
+  // the lucky duck: crane rail, name plate, result. Origin = middle of what it sits on, looks to the right
+  ...seq('duck', 3, duck, [-62, -112, 126, 122], { k: 2.5 }),
   // the bar
   bar_glass: one(P.barGlass, box(690, 120)), bar_left: one(() => P.water('left'), box(220, 80)), bar_right: one(() => P.water('right'), box(220, 80)),
   ...seq('bar_wave', 4, i => P.barWave(i / 4), box(250, 130)), ...seq('bar_wave_his', 4, i => P.barWave(i / 4, { his: true }), box(250, 130)),
@@ -26,7 +29,7 @@ export const sprites = {
   ticket_rope: one(P.ticketRope, [-30, -40, 500, 90]), peg: one(() => U.peg(0, 0), box(60, 90), { k: 2.5 }), tick: one(() => U.tick(0, 0), box(60), { k: 3 }), cross: one(P.cross, box(60), { k: 3 }), arrow: one(P.pointer, box(60), { k: 3 }),
   cog: one(() => P.roundButton('cog'), box(120), { k: 3 }), pause: one(() => P.roundButton('pause'), box(120), { k: 3 }),
   // line, floats and points: hook at = eye, post at = knot, the others at = middle
-  line_rope: one(X.lineRope, [0, -16, 88, 32]), line_tie: one(X.lineTie, box(60, 80), { k: 3 }), ...seq('float_foam', 4, X.floatFoam, box(140, 50)), float_hook: one(X.brassHook, box(60, 150), { k: 3 }), line_post: one(X.linePost, box(120, 520)), float_shut: one(X.floatShut, box(200)), armed: one(() => X.smallFloat(true), box(80, 90), { k: 4 }), unarmed: one(() => X.smallFloat(false), box(80, 90), { k: 4 }),
+  line_rope: one(X.lineRope, [0, -16, 88, 32]), line_tie: one(X.lineTie, box(60, 80), { k: 3 }), ...seq('float_foam', 4, X.floatFoam, box(140, 50)), float_hook: one(X.brassHook, box(60, 150), { k: 3 }), line_post: one(X.linePost, box(120, 520)), armed: one(() => X.smallFloat(true), box(80, 90), { k: 4 }), unarmed: one(() => X.smallFloat(false), box(80, 90), { k: 4 }),
   ...Object.fromEntries(Object.entries(X.COST).map(([n, draw]) => [`cost_${n}`, one(draw, box(180, 140), { k: 3 })])), gold_coin: one(X.goldCoin, box(90), { k: 3 }),
   // boards
   ...Object.fromEntries(['coral', 'sea', 'cream'].flatMap(c => [[`sign_${c}`, one(() => P.signBoard(c), BTN)], [`sign_${c}_down`, one(() => P.signBoard(c, true), BTN)]])),

@@ -1,12 +1,13 @@
 // Small things for the effects of the game: drops, crumbs, puffs, splashes, strokes round a hit. Everything that flies looks along +x.
 import { INK, C, cel, Fig, line, dab, shine, ellipse, soft, tube, at, poly } from '../lib/toon.mjs';
+import { drip, plop } from '../toon/bay/spray.mjs';
 export const sprites = {};
 const seq = (name, list, box, k = 3) => list.forEach((draw, i) => { sprites[`${name}_${i}`] = { draw: () => String(draw()), box, k }; });
 const fig = (d, o) => new Fig({ contour: 1.3, dx: .7, dy: 1 }).part(d, { shadeOp: .75, glowOp: .85, sx: 4, sy: 4, lx: 3, ly: 3, blur: 2.2, w: 2.7, ...o });
 
-// ---------- drops: a tear with its head in front, and a round one ----------
+// ---------- drops of a sauce: a tear with its head in front, and a round one ----------
 const LIQUID = {
-  water: { fill: '#8FE3F5', shade: '#2F86D6', glow: '#FFFFFF' }, ketchup: { fill: '#EE3630', shade: '#9E1230', glow: '#FF9A86' }, house: { fill: '#FFB07A', shade: '#E06A34', glow: '#FFE9CC' },
+  ketchup: { fill: '#EE3630', shade: '#9E1230', glow: '#FF9A86' }, house: { fill: '#FFB07A', shade: '#E06A34', glow: '#FFE9CC' },
   mustard: { fill: '#FFC93C', shade: '#DB7F1A', glow: '#FFF3B0' }, ink: { fill: '#43358A', shade: '#0F0826', glow: '#9C8AF0' }, fat: { fill: '#FFC04D', shade: '#D9761E', glow: '#FFF6C8' },
 };
 for (const [n, c] of Object.entries(LIQUID)) seq('drip_' + n, [
@@ -77,24 +78,9 @@ const curl = (high, wide, round, lean, from) => {
 };
 seq('puff_wisp', [() => curl(26, 15, 9, 0, 0), () => curl(58, 15, 13, 4, 0), () => curl(84, 11, 16, 8, .16), () => curl(104, 7, 18, 14, .42)], [-70, -150, 150, 170], 2);
 
-// ---------- a small thing falls into the water: `at` = the surface ----------
-const WET = { fill: '#8FE3F5', shade: '#2F86D6', shadeOp: .7, glow: '#FFFFFF', glowOp: .9, sx: 6, sy: 8, lx: 5, ly: 5, blur: 4, w: 4.4 };
-const tongue = (x, h, lean, w) => tube([[x, 2, w * 1.5], [x + lean * .16, -h * .3, w * .95], [x + lean * .5, -h * .7, w * .5], [x + lean * 1.15, -h, .5]], { cap0: 0, cap1: .5 }).d;
-/// A ring of water that stands up: tongues at the back, tongues in front, all leaning outwards.
-const crown = (rx, h, spread) => {
-  const lip = (y, k) => C([[-rx, y], [-rx * .5, y - 11 * k], [0, y - 13 * k], [rx * .5, y - 11 * k], [rx, y], [rx * .6, y + 10 * k], [0, y + 14 * k], [-rx * .6, y + 10 * k]]);
-  const row = (list, o) => { const d = list.map(([u, s, w]) => tongue(u * rx * .72, h * s, u * (spread + rx * .12), w)).join('') + lip(0, 1); return new Fig({ contour: 1.8, dx: 1, dy: 1.6 }).edge(d, 4).raw(`<path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/>`, cel(d, { ...WET, w: 0, ...o })); };
-  return row([[-.6, .74, 10], [.12, .92, 12], [.68, .66, 9]], { fill: '#57BFE4', shade: '#1F6FBE' }) + row([[-1, .6, 10], [-.3, 1, 13], [.42, .72, 11], [1, .84, 11]], { over: line([[-rx * .7, 2], [-rx * .1, 7], [rx * .5, 3]], 4, { color: '#fff', taper: [.2, .2] }) + line([[-rx * .3, -h * .2], [-rx * .32 - spread * .2, -h * .6]], 4.4, { color: '#fff', taper: [.2, .2], opacity: .9 }) });
-};
-const ring = (rx, ry, w, op = 1) => `<g opacity="${op}"><ellipse rx="${rx}" ry="${ry}" fill="none" stroke="${INK}" stroke-width="${w + 5}"/><ellipse rx="${rx}" ry="${ry}" fill="none" stroke="#FFFFFF" stroke-width="${w}"/></g>`;
-const bead = (x, y, r) => cel(ellipse(x, y, r, r * 1.12), { ...WET, sx: r * .3, sy: r * .35, lx: r * .3, ly: r * .3, blur: r * .2, w: 3.6 }) + shine(x - r * .3, y - r * .35, r * .22, r * .3, 20);
-seq('plop', [
-  () => ring(50, 12, 4) + crown(26, 58, 14),
-  () => ring(70, 16, 5) + crown(42, 104, 34) + bead(-84, -92, 7) + bead(88, -84, 8) + bead(14, -132, 9),
-  () => ring(92, 22, 5) + crown(54, 62, 40) + bead(-104, -96, 8) + bead(106, -84, 7) + bead(26, -144, 9) + bead(-34, -118, 6),
-  () => ring(100, 24, 4.4) + ring(52, 12, 3.6) + bead(-100, -40, 7) + bead(98, -30, 7) + bead(30, -84, 7),
-  () => ring(116, 28, 3, .85) + ring(74, 17, 2.8, .85) + ring(30, 7, 2.6, .85),
-], [-140, -170, 280, 220], 2);
+// ---------- a small thing falls into the water: `at` = the surface. Water is painted, without ink ----------
+seq('plop', [0, 1, 2, 3, 4].map(i => () => plop(i)), [-140, -170, 280, 220], 2);
+seq('drip_water', [0, 1].map(i => () => drip(i)), [-48, -26, 88, 52]);
 
 // ---------- glass and rope of a broken float ----------
 const GLASS = { fill: '#D4F4F3', shade: '#4FA3BE', shadeOp: .7, glow: '#FFFFFF', glowOp: 1, sx: 5, sy: 5, lx: 4, ly: 4, blur: 2.4, w: 3.6 };

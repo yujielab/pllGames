@@ -40,7 +40,7 @@ export async function browser({ scratch = join(here, process.env.SCRATCH ?? ".bu
     port: srv.port,
     async open({ device = 'duo', scale = 1, lang = 'zh', before = [], seed = 7, live = false } = {}) {
       const [w, h, ...safe] = Array.isArray(device) ? device : DEVICES[device], ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale }), page = await ctx.newPage(), errors = []
-      page.on('pageerror', (e) => errors.push(String(e.message ?? e).split('\n')[0])); page.on('console', (m) => { if ((m.type() === 'error' && !/net::ERR_/.test(m.text())) || m.text().includes('Fatal error')) errors.push(m.text()) })
+      page.on('pageerror', (e) => errors.push(String(e.message ?? e).split('\n')[0])); page.on('console', (m) => { if ((m.type() === 'error' && !/net::ERR_/.test(m.text())) || m.text().startsWith('LATE ') || m.text().includes('Fatal error')) errors.push(m.text()) })
       await page.addInitScript((s) => { globalThis.MANUAL = true }, 0); await page.goto(`http://localhost:${srv.port}/`); await page.waitForFunction(() => globalThis.start)
       await page.evaluate(async ([size, safe, scale, before, live]) => { globalThis.game = await globalThis.start({ size, safe, scale, before }); if (live) game.manual = false }, [[w, h], safe, scale, [`lang ${lang}`, ...before], live])
       let finger = 0

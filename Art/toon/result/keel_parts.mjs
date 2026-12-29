@@ -76,7 +76,7 @@ export function headFig(mood = 'doubtful', { nearWhiskers = true, farWhiskers = 
   } else if (wet) {
     const e = C([[0, -48], [26, -30], [33, 10], [20, 44], [0, 49], [-20, 44], [-33, 10], [-26, -30]]);
     F.raw(`<g transform="translate(-72 -18) rotate(3)">` + cel(e, { fill: FLID, shade: FS, shadeOp: .5, glow: FG, glowOp: .8, sx: 7, sy: 8, lx: 6, ly: 7, blur: 5, w: 5, over: line([[-34, 12], [-16, 28], [6, 30], [34, 14]], 10, { taper: [.5, .5] }) + line([[-20, -24], [-2, -31], [16, -24]], 4, { color: FS, opacity: .7 }) }) + `</g>`,
-      blink ? `<g transform="translate(14 -16) rotate(-3) scale(1.3 1.08)">` + cel(e, { fill: FLID, shade: FS, shadeOp: .5, glow: FG, glowOp: .8, sx: 7, sy: 8, lx: 6, ly: 7, blur: 5, w: 4.6, over: line([[-32, 6], [-14, 20], [10, 21], [32, 6]], 9, { taper: [.5, .5] }) }) + `</g>` : catEye(14, -16, 88, 108, { rot: -3, look: look || [-0.85, 0.05], lid: 0.27, lidRot: 5 }));
+      blink ? `<g transform="translate(14 -16) rotate(-3) scale(1.3 1.08)">` + cel(e, { fill: FLID, shade: FS, shadeOp: .5, glow: FG, glowOp: .8, sx: 7, sy: 8, lx: 6, ly: 7, blur: 5, w: 4.6, over: line([[-32, 6], [-14, 20], [10, 21], [32, 6]], 9, { taper: [.5, .5] }) }) + `</g>` : catEye(14, -16, 88, 108, { rot: -3, look: look || [-.12, -1.15], lid: .13, lidRot: -5 }));   // the open eye rolls up to the fish on his cap
   } else if (wait) {
     F.raw(catEye(-72, -18, 66, 98, { rot: 3, look: [0.35, -1.15], lid: 0.2, lidRot: 2 }), catEye(14, -16, 84, 106, { rot: -3, look: [0.35, -1.15], lid: 0.24, lidRot: -2 }));
   } else {
@@ -93,7 +93,7 @@ export function headFig(mood = 'doubtful', { nearWhiskers = true, farWhiskers = 
     // stern little mouth, one corner already giving in
     F.raw(line([[-41, 50], [-41, 62], [-40, wait ? 85 : 74]], 5.5, { taper: [0.8, 0.9] }));
     if (wait) F.raw(line([[-72, 92], [-54, 84], [-34, 84], [-12, 90], [14, 88], [34, 79]], 7.5, { taper: [0.1, 0.5] }), line([[30, 68], [40, 78], [37, 94]], 6, { taper: [0.1, 0.1] }), line([[-40, 112], [-18, 105], [2, 111]], 4, { color: '#B9743C' }));
-    else if (wet) F.raw(line([[-90, 104], [-76, 90], [-58, 84], [-40, 84], [-18, 88], [6, 84], [30, 68]], 7.5, { taper: [.3, .5] }), line([[22, 58], [36, 64], [40, 80]], 6, { taper: [.1, .1] }), line([[-58, 112], [-38, 106], [-18, 112]], 4, { color: '#B9743C' }));
+    else if (wet) F.raw(line([[-94, 118], [-84, 100], [-62, 88], [-40, 86], [-14, 87], [16, 95], [34, 116]], 8, { taper: [.35, .35] }), line([[-106, 110], [-95, 119], [-82, 121]], 6, { taper: [.1, .1] }), line([[24, 120], [37, 117], [46, 107]], 6, { taper: [.1, .1] }), line([[-62, 116], [-36, 106], [-8, 114]], 5, { color: '#B9743C' }));   // offended: both corners down, lower lip out
     else F.raw(line([[-40, 74], [-60, 82], [-84, 88], [-100, 102]], 7, { taper: [0.8, 0.1], peak: 0.3 }), line([[-40, 74], [-18, 90], [18, 90], [46, 66]], 7, { taper: [0.8, 0.5], peak: 0.4 }), line([[36, 58], [50, 62], [54, 76]], 6, { taper: [0.1, 0.1] }), line([[-58, 114], [-36, 108], [-14, 114]], 4, { color: '#B9743C' }));
   }
   F.raw([[-98, 62], [-84, 74], [-80, 56], [8, 60], [22, 72], [28, 54]].map(p => `<circle cx="${p[0]}" cy="${p[1] - (melt ? 6 : 0)}" r="3" fill="#C98545"/>`).join(''));

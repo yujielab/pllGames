@@ -5,7 +5,9 @@ One small tune runs through everything: the "pier hook", scale steps 3 5 6, a
 breath, 5.  The title whistles it, the match runs with it, the rush panics over
 it, the loser trips on it.  Notation: note:beats with > accent, ' short, ~ wide
 vibrato, _ slur, ^ scoop from below, v fall off, u rip up, w plunger mute, g
-glide into this note, % growl, < swell, - soft.  All eighths are swung.
+glide into this note, % growl, < swell, - soft, * grace note, t trill, z roll.
+All eighths are swung.  Two phones on one table are one band: the loser's first
+two bars are the winner's, and their two loops are written over each other.
 """
 import sys
 import time
@@ -45,6 +47,7 @@ def slide(track, part, beat, beats, m0, m1, vel=.8, curve=1.0):
 def title():
     """F major.  intro 4, A 8 clarinet, A' 8 xylophone, B 4 trumpet, A'' 8 all."""
     T = Track('music_title', 112, 32, swing=.64, key='F major', loose=.006, dip=0, wet=1.4)
+    T.arc = [(1, .86), (4, .84), (5, .85), (12, .9), (12.9, .94), (13, .97), (20.9, 1.03), (21, .88), (24, 1.05), (25, 1.1), (30, 1.12), (31, .98), (33, .76)]
     whistle = T.part('whistle', I.WHISTLE, -21.5, .10, .40, legato=True, lag=.010)
     clar = T.part('clarinet', I.CLARINET, -20.5, -.25, .30, legato=True, lag=.012)
     xylo = T.part('xylophone', XYLO, -20, .35, .22)
@@ -102,14 +105,16 @@ def title():
 
     # B: trumpet with the plunger, claps, pizzicato chatter
     trp.at(21, "D5:1' F5:1' G5:1.5w F5:.5 | D5:1' F5:1' Ab5:1.5w F5:.5 | C5:.5 D5:.5 F5:.5 A5:.5 F#5:1w D5:1' | "
-               "B4:.5 D5:.5 F5:1w E5:.5 D5:.5 C5:1'", .75)
-    clar.at(21, "r:4 | r:4 | r:4 | r:2 G4:1/3 A4:1/3 Bb4:1/3 C5:1/3 D5:1/3 E5:1/3", .7)
+               "B4:.5 D5:.5 F5:1w> r:2", .88)
+    clar.at(24, "r:3 Bb4:.5'- C5:.5'-", .7)                        # everybody stops, the tuba burps, the clarinet begs your pardon
     xylo.at(21, "r:3 Bb5:.5' D6:.5' | r:3 B5:.5' D6:.5' | r:4 | r:4", .6)
-    tuba.at(21, "Bb1:1' r:1 F2:1' r:1 | B1:1' r:1 F2:1' r:1 | C2:1' r:1 D2:1' A1:1' | G1:1' B1:1' C2:1' E2:1'", .75)
-    bass.bass(21, b, 'two')
-    pizz.comp(21, b, '.xxx.xxx', centre=62, vel=.55)
-    gtr.comp(21, b, '..x...x.', dur=.13, centre=56, vel=.6)
-    clap.hits(21, '..x...x.', .7, times=4)
+    tuba.at(21, "Bb1:1' r:1 F2:1' r:1 | B1:1' r:1 F2:1' r:1 | C2:1' r:1 D2:1' A1:1' | G1:1' B1:1' C2:1.1%v> r:.9", .8)
+    bass.bass(21, b.rsplit('|', 1)[0], 'two')
+    bass.at(24, "G1:1 B1:1' r:2", .8)
+    pizz.comp(21, b.rsplit('|', 1)[0], '.xxx.xxx', centre=62, vel=.55)
+    pizz.comp(24, 'G7', '.xxx....', centre=62, vel=.55)
+    gtr.comp(21, b.rsplit('|', 1)[0], '..x...x.', dur=.13, centre=56, vel=.6)
+    clap.hits(21, '..x...x. ..x...x. ..x...x. ..X.....', .7)
 
     # A'': somebody whistles along with the clarinet, everyone else decorates
     whistle.at(25, tune + end2, .75, tr=12)
@@ -124,10 +129,17 @@ def title():
     reeds.comp(25, a, 'x.......', dur=1.5, centre=58, vel=.6)
     slide(T, sw, 127, .9, 72, 84, .6)
 
+    fills = {4: '..x..oxx', 8: '..x..ox.', 12: '..xo.xxx', 16: '..x.x...', 20: '..x.oxxx', 23: '..x...xx', 28: '..x..ox.', 31: '..x...x.', 32: '..x.....'}
     for bar in range(1, 33):
+        if bar == 24:                                            # the whole pier holds its breath
+            tap.hits(bar, '..x.....', .7)
+            kick.hits(bar, 'x...X...', .8)
+            continue
         swish.hits(bar, 'x...x...', .6)
-        tap.hits(bar, '..x...xo' if bar % 4 else '..x..xxx', .7)
-        kick.hits(bar, 'x...o...' if bar < 32 else 'x..xx...', .7)
+        if bar > 2:                                              # the drummer comes last
+            tap.hits(bar, fills.get(bar, '..x...xo' if bar % 2 else '..x...x.'), .7)
+        if bar > 3:
+            kick.hits(bar, 'x...o...' if bar < 13 or bar > 30 else 'x..ox...' if bar % 4 == 3 else 'x...x...', .7)
     return T
 
 
@@ -144,8 +156,13 @@ STABS = ("r:4 | r:2.5 F4:.5'> F4:1w | r:4 | r:2.5 A4:.5'> C5:1w | r:4 | r:1 G4:.
 
 
 def match():
-    """Bb major, 153.6 bpm so that 48 bars last exactly 75 s."""
-    T = Track('music_match', 153.6, 48, swing=.585, key='B flat major', loose=.004, dip=-4.5, wet=1.05)
+    """B flat major, 153.6 bpm: 96 bars are exactly the 150 s until high tide, played once from the bell to the rush.
+    First half: intro 4, A 8 xylophone, A' 8 clarinet, B 8 G minor, C 8 stop time, A'' 8 all, tag 4.
+    Second half: D 8 the low brass marches in, E 8 pizzicato thieves (the breath), F 8 a canon of four, G 8 shout,
+    H 8 the tune once more, handed round bar by bar, I 8 the water rises over a low G."""
+    T = Track('music_match', 153.6, 96, swing=.585, loop=False, key='B flat major', loose=.005, dip=-4.5, wet=1.05, bits=13)
+    T.arc = [(1, .78), (4, .85), (5, .92), (12, .95), (13, .97), (20.9, 1.0), (21, .84), (28, .92), (29, 1.0), (36.9, 1.05), (37, 1.07), (44.9, 1.05),
+             (45, .86), (48.9, .8), (49, .97), (56.9, 1.0), (57, .64), (63.9, .66), (65, .8), (72.9, 1.03), (73, 1.12), (80.9, 1.1), (81, 1.0), (88.9, .97), (89, .76), (96, 1.15)]
     xylo = T.part('xylophone', XYLO_SOFT, -20, .30, .18)
     clar = T.part('clarinet', I.CLARINET, -21.5, -.35, .25, legato=True)
     trp = T.part('trumpet', I.TRUMPET, -22.5, .45, .25)
@@ -162,6 +179,8 @@ def match():
     roll = T.part('roll', ROLL, -28, .12, .18)
     cym = T.part('cymbal', CYMBAL, -36, .25, .2)
     sw = T.part('slide', lambda *a: None, -26, .50, .3)
+    solo = T.part('trombone solo', I.TROMBONE, -20, -.25, .25, lag=.006)
+    thief = T.part('pizz solo', PIZZ, -20, .30, .3)
 
     # intro 1-4: tiptoe before the sprint
     tuba.at(1, "Bb1:1' r:1 F2:1' r:1 | B1:1' r:1 F2:1' r:1 | C2:1' r:1 G2:1' r:1 | F2:1' C2:1' F2:1' r:1", .8)
@@ -243,20 +262,119 @@ def match():
     gtr.comp(45, tag, '..x...x.', dur=.09, centre=57, vel=.6)
     block.at(47, "r:3 C5:.5 G4:.5 | r:4", .65)
 
-    for bar in [*range(5, 29), *range(37, 48)]:
-        grid = ('..x...x.', '..x...xo', '..x...x.', '..x..xxx')[bar % 4 - 1]
+    # D 49-56, E flat: the low brass marches in with its chest out, the small ones chatter off the beat
+    march = 'Eb6 | Eb6 | Bb7/D | Bb7 | Fm7 | Bb7 | Eb6 C7 | F7 Bb7'
+    solo.at(49, "Bb2:1'> Eb3:1 G3:1.5g Bb3:.5 | C4:1'> Bb3:.5 G3:.5 Eb3:1' r:1 | D3:1'> F3:1 Ab3:1.5g C4:.5 | Bb3:2~v r:2 | "
+                "C4:1'> C4:.5 Ab3:.5 F3:1' Ab3:1' | F3:1'> F3:.5 D3:.5 Bb2:1' D3:1' | Eb3:1' G3:1' E3:1 G3:1g | A3:1' C4:1' Bb3:1'> r:1", .9)
+    clar.at(49, "r:.5 G4:.5' r:.5 G4:.5' r:.5 Bb4:.5' r:.5 Bb4:.5' | r:.5 G4:.5' r:.5 G4:.5' r:.5 C5:.5' Bb4:.5' G4:.5' | "
+                "r:.5 F4:.5' r:.5 F4:.5' r:.5 Ab4:.5' r:.5 Ab4:.5' | r:1 Bb5:2.5t r:.5 | r:.5 Ab4:.5' r:.5 Ab4:.5' r:.5 C5:.5' r:.5 C5:.5' | "
+                "r:.5 F4:.5' r:.5 F4:.5' r:.5 Ab4:.5' r:.5 Ab4:.5' | r:.5 G4:.5' r:.5 Bb4:.5' r:.5 G4:.5' r:.5 Bb4:.5' | r:.5 A4:.5' r:.5 Eb5:.5' D5:1' r:1", .6)
+    xylo.at(50, "r:3 Bb5:.5' G5:.5' | r:4 | r:3.5 D6:.5 | r:3 F6:.5' C6:.5' | r:3 D6:.5' F6:.5' | r:4 | r:3 Ab5:1/3 Bb5:1/3 D6:1/3", .68)
+    trp.at(52, "r:2.5 F4:.5' Ab4:1w | r:4 | r:4 | r:4 | r:2 D5:.5' D5:.5' D5:1'>", .66)
+    bass.bass(49, march, 'two', low=31)
+    tuba.at(49, "Eb2:1' r:1 Bb1:1' r:1 | Eb2:1' r:1 Bb1:1' r:1 | D2:1' r:1 F2:1' r:1 | Bb1:1' r:1 D2:1' r:1 | F2:1' r:1 C2:1' r:1 | Bb1:1' r:1 D2:1' r:1 | "
+                "Eb2:1' r:1 C2:1' r:1 | F2:1' r:1 Bb1:1' r:1", .85)
+    gtr.comp(49, march, '..x...x.', dur=.09, centre=57, vel=.7)
+
+    # E 57-64, C minor: thieves on tiptoe, then nothing at all but a clock
+    dark = 'Cm6 | Cm6 | Fm6 | Fm6 | G7 | G7 | Cm6'
+    thief.at(57, "r:.5 G4:.5 C5:.5 Eb5:.5 D5:.5 r:.5 C5:.5 r:.5 | r:.5 G4:.5 C5:.5 Eb5:.5 D5:.5 r:1.5 | r:.5 C4:.5 F4:.5 Ab4:.5 G4:.5 r:.5 F4:.5 r:.5 | "
+                 "r:.5 C4:.5 F4:.5 Ab4:.5 C5:.5 r:.5 D5:.5 r:.5 | B4:.5 r:.5 D5:.5 r:.5 F5:.5 r:.5 D5:.5 r:.5 | Eb5:.5 D5:.5 B4:.5 G4:.5 Ab4:.5 G4:.5 F4:.5 D4:.5 | "
+                 "Eb4:.5 r:.5 G4:.5 r:.5 C5:.5 r:1.5", .95)
+    trp.at(58, "r:2.5 Eb5:.5'w C5:1w | r:4 | r:2.5 C5:.5'w Ab4:1w | r:4 | r:4 | r:3 G4:.5'w B4:.5'w", .72)
+    bass.at(57, "C2:1' r:1 G2:1' r:1 | C2:1' Eb2:1' E2:1' r:1 | F2:1' r:1 C2:1' r:1 | F2:1' Ab2:1' F2:1' Gb2:1' | G2:1' r:1 D2:1' r:1 | "
+                "G2:1' F2:1' Eb2:1' D2:1' | C2:1' r:1 Eb2:1' r:1 | G1:1' r:3", .85)
+    gtr.comp(57, dark, '......x.', dur=.07, centre=55, vel=.6)
+    block.at(57, "r:3.5 G4:.5 | r:4 | r:3.5 G4:.5 | r:4 | r:4 | r:4 | r:4 | r:1 C5:.5 r:.5 G4:.5 r:.5 C5:.5 r:.5", .8)
+
+    # F 65-72, E flat: a canon, one more voice every two bars, everybody always in the right by accident
+    ring = 'Eb6 C7 | Fm7 Bb7'
+    m1 = "G5:.5 Bb5:.5 C6:1' r:.5 Bb5:.5 G5:.5 E5:.5 | F5:1' Ab5:1' D5:1' r:1"
+    m2 = "r:.5 Eb5:.5 G5:.5 Bb5:.5 C6:.5' r:.5 E5:.5' r:.5 | r:.5 F5:.5 Ab5:.5 C6:.5 Bb5:.5' r:.5 D5:.5' r:.5"
+    m3 = "Eb6:1' r:.5 D6:.5 C6:1' r:.5 Bb5:.5 | Ab5:1' r:.5 G5:.5 F5:1' r:1"
+    m4 = "G5:.5 Eb5:.5 G5:.5 Bb5:.5 E5:.5 G5:.5 Bb5:.5 C6:.5 | Ab5:.5 F5:.5 Ab5:.5 C6:.5 Bb5:.5 G5:.5 Db5:.5 Eb5:.5"
+    xylo.at(65, f'{m1} | {m2} | {m3} | {m4}', .76)
+    clar.at(67, f'{m1} | {m2} | {m3}', .72, tr=-12)
+    trp.at(69, f'{m1} | {m2.replace("D5:.5", "Db5:.5")}', .66, tr=-12)
+    solo.at(71, "G3:.5 Bb3:.5 C4:1' r:.5 Bb3:.5 G3:.5 E3:.5 | F3:1' Ab3:1' Db4:1'> r:1", .8)
+    bass.bass(65, f'{ring} | {ring} | {ring} | Eb6 C7 | Fm7 Eb7', 'two', low=31)
+    gtr.comp(65, f'{ring} | {ring} | {ring} | Eb6 C7 | Fm7 Eb7', '..x...x.', dur=.09, centre=57, vel=.7)
+    roll.at(71, "r:2 C4:2 | C4:3.8 r:.2", .8)
+
+    # G 73-80, A flat: everybody stands up; brass shouts, woodwind answers
+    shout = 'Ab6 | Ab6 | Db6 | Db6 Ddim7 | Ab6/Eb F7 | Bb7 | Eb7 | Ab6 Eb7'
+    call = ("r:.5 Eb5:.5'> r:.5 Eb5:.5' F5:.5 Ab5:1.5w> | r:4 | r:.5 F5:.5'> r:.5 F5:.5' Ab5:.5 Bb5:1.5w> | r:4 | "
+            "C5:1'> C5:.5' Eb5:.5' Eb5:1w> C5:1' | D5:1'> D5:.5' F5:.5' Ab5:1w> F5:1' | G5:.5'> r:.5 G5:.5'> r:.5 G5:1%< Db5:1' | C5:1'> r:3")
+    trp.at(73, call, .84)
+    solo.at(73, call, .8, tr=-12)
+    reply = ("r:4 | r:.5 C6:.5 Bb5:.5 Ab5:.5 F5:.5 Ab5:.5 Eb5:1' | r:4 | r:.5 Db6:.5 Bb5:.5 Ab5:.5 F5:.5 B5:.5 D6:1' | "
+             "Eb6:1' C6:1' A5:.5 C6:.5 Eb6:1' | r:2 D6:.5 F6:.5 D6:.5 Bb5:.5 | Eb5:.5 F5:.5 G5:.5 Ab5:.5 Bb5:.5 C6:.5 Db6:.5 D6:.5 | Eb6:1'> r:3")
+    xylo.at(73, reply, .84)
+    clar.at(73, reply, .74, tr=-12)
+    bass.bass(73, shout.rsplit('|', 1)[0], 'walk', low=31)
+    bass.at(80, "Ab1:1' r:1 G2:.5 Eb2:.5 Db2:.5 Bb1:.5", .9)
+    tuba.at(73, "Ab1:1' r:1 Eb2:1' r:1 | Ab1:1' r:1 Eb2:1' r:1 | Db2:1' r:1 Ab1:1' r:1 | Db2:1' r:1 D2:1' r:1 | Eb2:1' r:1 F2:1' r:1 | "
+                "Bb1:1' r:1 F2:1' r:1 | Eb2:1' r:1 Bb1:1' r:1 | Ab1:1' r:1 G2:.5' Eb2:.5' Db2:.5' Bb1:.5'", .88)
+    gtr.comp(73, shout, '..x...x.', dur=.09, centre=57, vel=.8)
+
+    # H 81-88, A flat: the tune once more, open trumpet; then it goes round, one bar each
+    tune = [q.strip() for q in (RUN + RUN_END1).split('|')]
+    trp.at(81, ' | '.join(tune[:4]), 1.0, tr=-2)
+    clar.at(81, "Bb4:2 D5:2 | F5:3^ r:1 | E5:2 C5:2 | Eb5:1 C5:1 A4:1 r:1", .46, tr=-2)
+    for bar, p, v, up in ((85, xylo, .8, -2), (86, solo, .85, -14), (87, clar, .82, -2), (88, trp, .98, -2)):
+        p.at(bar, tune[bar - 81], v, tr=up)
+    bass.bass(81, 'Ab6 | F7 | Bb7 | Eb7 | Ab6 | Db6 Ddim7 | Ab6/Eb F7 | Bb7 Eb7', 'two', low=31)
+    tuba.at(81, "Ab1:1' r:1 Eb2:1' r:1 | F2:1' r:1 C2:1' r:1 | Bb1:1' r:1 F2:1' r:1 | Eb2:1' r:1 Bb1:1' r:1", .72)
+    gtr.comp(81, 'Ab6 | F7 | Bb7 | Eb7 | Ab6 | Db6 Ddim7 | Ab6/Eb F7 | Bb7 Eb7', '..x...x.', dur=.09, centre=57, vel=.72)
+
+    # I 89-96: the water rises over a low G, step by step, and breaks into C major with the rush
+    xylo.at(89, "D5:.5 F5:.5 Ab5:.5 F5:.5 C5:.5 F5:.5 Ab5:.5 F5:.5 | F5:.5 Ab5:.5 B5:.5 Ab5:.5 F5:.5 Ab5:.5 B5:.5 Ab5:.5 | "
+                "G5:.5 C6:.5 Eb6:.5 C6:.5 G5:.5 C6:.5 Eb6:.5 C6:.5 | A5:.5 C6:.5 Eb6:.5 C6:.5 A5:.5 C6:.5 F#6:.5 C6:.5 | "
+                "B5:.5 D6:.5 F6:.5 D6:.5 B5:.5 D6:.5 F6:.5 D6:.5 | D6:.5 F6:.5 Ab6:.5 F6:.5 D6:.5 F6:.5 Ab6:.5 F6:.5 | "
+                "G6:.5 F6:.5 D6:.5 B5:.5 G5:.5 B5:.5 D6:.5 F6:.5 | G6:.5'> r:.5 B5:.5'> r:.5 G6:1'> r:1", .8)
+    clar.at(89, "C5:4 | D5:4 | Eb5:4 | F#5:4 | G5:4t | Ab5:4t | B5:2 D6:2 | B5:.5'> r:.5 D5:.5'> r:.5 B5:1'> r:1", .72)
+    trp.at(90, "r:2 B4:1.5w r:.5 | r:4 | r:2 Eb5:1.5w r:.5 | r:2 F5:1'w F5:1'w | F5:1'w F5:1'w Ab5:1'w Ab5:1'w | G5:1'> G5:1'> G5:1'> G5:1'> | "
+               "F5:.5'> r:.5 F5:.5'> r:.5 F5:1'> r:1", .8)
+    solo.at(89, "C3:1 F3:1g r:2 | D3:1 G3:1g r:2 | Eb3:1 G3:1g r:2 | F#3:1 C4:1g r:2 | G3:1 B3:1g r:2 | Ab3:1 D4:1g r:2 | B3:2% D4:2%g | "
+                "D4:.5'> r:.5 G3:.5'> r:.5 D4:1'> r:1", .85)
+    bass.at(89, "G2:1' r:1 G1:1' r:1 | G2:1' r:1 G1:1' r:1 | G2:1' G1:1' G2:1' G1:1' | G2:1' G1:1' G2:1' G1:1' | " + "G2:.5' G2:.5' G1:.5' G1:.5' G2:.5' G2:.5' G1:.5' G1:.5' | " * 3
+                + "G1:.5'> r:.5 G1:.5'> r:.5 G1:1'> r:1", .9)
+    tuba.at(89, "G1:1' r:3 | G1:1' r:3 | G1:1' r:1 G1:1' r:1 | G1:1' r:1 G1:1' r:1 | " + "G1:1' G1:1' G1:1' G1:1' | " * 3 + "G1:.5'> r:.5 G1:.5'> r:.5 G1:1'> r:1", .85)
+    gtr.comp(89, 'Fm6/G | G7b9 | Cm6/G | F#dim7/G | G7 | G7b9 | G7', '..x...x.', dur=.09, centre=57, vel=.75)
+    roll.at(93, "C4:3.95 r:.05 | C4:3.95 r:.05 | C4:3.95 r:.05", .85)
+    slide(T, sw, 94 * 4, 3.9, 67, 91, .9, 1.3)
+
+    for bar in [*range(5, 29), *range(37, 48), *range(65, 73), *range(81, 89)]:
+        grid = ('..x...x.', '..x...xo', '..x...x.', '..x..xxx')[bar % 4 - 1] if bar % 8 < 5 else ('..x..ox.', '..x...x.', '..x.o.x.', 'x.xx.xxx')[bar % 4 - 1]
         tap.hits(bar, grid, .75)
-        kick.hits(bar, 'x...x...', .7)
+        kick.hits(bar, 'x...x...' if bar % 4 else 'x...x.x.', .7)
     for bar in range(37, 45):
-        snare.hits(bar, '..x...x.', .55)
-    for bar in (5, 13, 37):
+        snare.hits(bar, '..x...x.' if bar % 4 else '..x..xxx', .55)
+    for bar in range(49, 57):                                    # a parade, one size too large
+        snare.hits(bar, ('x.x.x.xx', 'x.x.xxx.', 'x.x.x.xx', 'x.xxx.xx')[bar % 4 - 1], .5)
+        kick.hits(bar, 'X...x...', .85)
+    for bar in range(57, 64):
+        tap.hits(bar, '......x.' if bar % 2 else '...x..x.', .7)
+    for bar in range(73, 80):
+        snare.hits(bar, '..X...X.' if bar % 2 else '..X..xXx', .75)
+        kick.hits(bar, 'x.x.x.x.', .8)
+    snare.hits(80, 'X..x.xxX', .7)
+    for bar in range(89, 96):
+        kick.hits(bar, 'x...x...' if bar < 91 else 'x.x.x.x.', .75 if bar < 93 else .9)
+    snare.hits(96, 'X.X.X...', .95)
+    kick.hits(96, 'X.X.X...', .95)
+    for bar in (5, 13, 37, 49, 73, 77):
         cym.hits(bar, 'x.......', .8)
+    cym.hits(96, '....X...', .8)
     return T
 
 
 def rush():
-    """C major, 176 bpm: 22 bars are exactly 30 s, so it ends on the closing horn."""
-    T = Track('music_rush', 176, 22, swing=.555, key='C major', loose=.0035, dip=-2.5, wet=.9)
+    """C major, 180 bpm, once, exactly the last 30 s.  Alarm 2, the tune 8, brass 5; at 20.0 s the band ducks and falls into
+    three-four: from here a bar is a second and every ONE sits on a tick of the clock.  Ten bars, each a semitone higher,
+    from a whisper to everything; the last chord at 29.33 s, then the breath before the whistle."""
+    T = Track('music_rush', 180, 22.5, swing=.555, loop=False, key='C major', tail=.6, loose=.0035, dip=-2.5, wet=.9, bits=13)
+    T.arc = [(1, 1.0), (3, .96), (10.9, 1.0), (11, 1.04), (15.9, 1.12), (16, .6), (18.25, .74), (21, 1.0), (22.75, 1.2), (24, 1.2)]
     xylo = T.part('xylophone', XYLO_SOFT, -18, .30, .15, tr=2)
     clar = T.part('clarinet', I.CLARINET, -21, -.35, .2, legato=True, tr=2)
     trp = T.part('trumpet', I.TRUMPET, -19, .45, .22, tr=2)
@@ -268,7 +386,7 @@ def rush():
     kick = T.part('kick', KICK, -24.5, 0, .05)
     snare = T.part('snare', SNARE, -24.5, .1, .16)
     roll = T.part('roll', ROLL, -23.5, .1, .16)
-    cym = T.part('cymbal', CYMBAL, -34, .25, .2)
+    cym = T.part('cymbal', lambda m, v, d, q: I.cymbal(v, q, .7), -34, .25, .2)
     sw = T.part('slide', lambda *a: None, -25, .5, .3)
 
     # intro: alarm in the brass (written in B flat, the band reads up a tone)
@@ -286,47 +404,64 @@ def rush():
     tbn.at(3, "r:1 Bb3:.5'> r:.5 Bb3:.5' r:1.5 | r:2 G3:1 D4:1g | r:1 Bb3:.5'> r:.5 Bb3:.5' r:1.5 | r:2 F3:1 C4:1g | "
               "r:1 G3:.5'> r:.5 Bb3:.5' r:1.5 | G3:1'> r:1 G3:1'> r:1 | F3:.5' r:.5 Bb3:1'> G3:.5' r:.5 B3:1'> | Bb3:.5' r:.5 G3:.5' r:.5 A3:1> r:1", .75)
 
-    # second time the brass has the tune and the woodwinds scurry above it
-    trp.at(11, RUN + RUN_END2, .8)
-    tbn.at(11, RUN + RUN_END2, .62, tr=-12)
+    # second time the brass has the tune and the woodwinds scurry above it, until everybody stops dead
+    brass = ' | '.join(q.strip() for q in RUN.split('|')[:4])
+    trp.at(11, brass + " | C5:.5'> r:.5 Eb5:.5'> r:.5 F5:1w> r:1", 1.0)
+    tbn.at(11, brass + " | C5:.5'> r:.5 C5:.5'> r:.5 A4:1> r:1", .72, tr=-12)
     xylo.at(11, "r:2 Bb5:.5 D6:.5 Bb5:.5 F5:.5 | r:2 B5:.5 D6:.5 B5:.5 G5:.5 | r:2 Bb5:.5 C6:.5 Bb5:.5 G5:.5 | "
-                "r:2 A5:.5 C6:.5 Eb6:.5 C6:.5 | r:2 Bb5:.5 D6:.5 Bb5:.5 G5:.5 | G5:.5 Bb5:.5 Eb6:.5 Bb5:.5 G5:.5 Bb5:.5 E6:.5 Bb5:.5 | "
-                "C6:.5' r:.5 Bb5:.5' r:.5 A5:.5' r:.5 F5:.5' r:.5 | D5:.5 F5:.5 Bb5:.5 D6:.5 F6:1'> r:1", .7)
-    clar.at(11, "F5:2 D5:2 | F5:4~ | G5:2 E5:2 | Eb5:3~ r:1 | F5:2 D5:2 | G5:2 Bb5:2 | G5:2 F5:2 | D5:1' F5:1' D5:1' r:1", .6)
+                "r:2 A5:.5 C6:.5 Eb6:.5 C6:.5 | Eb6:.5'> C6:.5 A5:.5'> F5:.5 C6:1'> r:1", .6)
+    clar.at(11, "F5:2 D5:2 | F5:4~ | G5:2 E5:2 | Eb5:3~ r:1 | A5:.5'> r:.5 F5:.5'> r:.5 Eb5:1'> r:1", .5)
 
-    # tag: up the stairs, two at a time
-    tag = 'Bb6 Bdim7 | Cm7 C#dim7 | Bb6/D Eb6 | Edim7 F7'
-    xylo.at(19, "D5:.5 F5:.5 G5:.5 F5:.5 D5:.5 F5:.5 Ab5:.5 F5:.5 | Eb5:.5 G5:.5 Bb5:.5 G5:.5 E5:.5 G5:.5 Bb5:.5 G5:.5 | "
-                "F5:.5 Bb5:.5 D6:.5 Bb5:.5 G5:.5 Bb5:.5 Eb6:.5 Bb5:.5 | E5:.5 G5:.5 Bb5:.5 C#6:.5 C6:1'> r:1", .8)
-    clar.at(19, "D5:.5 F5:.5 G5:.5 F5:.5 D5:.5 F5:.5 Ab5:.5 F5:.5 | Eb5:.5 G5:.5 Bb5:.5 G5:.5 E5:.5 G5:.5 Bb5:.5 G5:.5 | "
-                "Bb5:4~ | Bb5:2 A5:1'> r:1", .65)
-    trp.at(19, "F4:1'> F4:1' Ab4:1'> Ab4:1' | G4:1'> G4:1' Bb4:1'> Bb4:1' | Bb4:1'> Bb4:1' C5:1'> C5:1' | C#5:2%< C5:1'> r:1", .8)
-    tbn.at(19, "Bb3:1'> r:1 B3:1'> r:1 | C4:1'> r:1 C#4:1'> r:1 | D4:1'> r:1 Eb4:1'> r:1 | E4:2%< F4:1'> r:1", .85)
-    slide(T, sw, 21 * 4, 2.0, 67, 88, .8, 1.2)
+    # the last ten seconds: a waltz on the ticks (bars of three, counted from beat 60)
+    w, steps = 16, 'Bb6 | Bdim7 | Cm7 | C#dim7 | Bb6/D | Eb6 | Edim7 | Bb6/F | F#dim7'
+    xylo.at(w, "D5:.5 F5:.5 G5:1' F5:1' | D5:.5 F5:.5 Ab5:1' F5:1' | Eb5:.5 G5:.5 Bb5:1' G5:1' | E5:.5 G5:.5 Bb5:1' C#6:1' | "
+               "D6:.5 Bb5:.5 F5:.5 Bb5:.5 D6:.5 F6:.5 | Eb6:.5 C6:.5 G5:.5 C6:.5 Eb6:.5 G6:.5 | E6:.5 C#6:.5 Bb5:.5 C#6:.5 E6:.5 G6:.5 | "
+               "F6:.5 D6:.5 Bb5:.5 D6:.5 F6:.5 D6:.5 | F#6:.5 Eb6:.5 C6:.5 Eb6:.5 F#6:.5 A6:.5 | Eb6:.5'> r:.5 F6:1'> r:1", .85, per_bar=3)
+    clar.at(w, "D4:.5 F4:.5 G4:1' F4:1' | D4:.5 F4:.5 Ab4:1' F4:1' | Eb4:.5 G4:.5 Bb4:1' G4:1' | E4:.5 G4:.5 Bb4:1' C#5:1' | "
+               "F5:3t | G5:3t | Bb5:3t | Bb5:3t | C6:3t | C6:.5'> r:.5 Bb5:1'> r:1", .75, per_bar=3)
+    trp.at(w + 3, "r:1 Bb4:1'w Bb4:1'w | r:1 C5:1'w C5:1'w | r:1 C#5:1'w E5:1'w | D5:1' D5:1' F5:1' | Eb5:1'> Eb5:1'> F#5:1'> | "
+                  "Eb5:.5'> r:.5 F5:1'> r:1", .8, per_bar=3)
+    tbn.at(w + 2.25, "r:1 E3:1 Bb3:1g | r:1 F3:1' F3:1' | r:1 G3:1' G3:1' | r:1 G3:1 Bb3:1g | D4:1' D4:1' D4:1' | Eb4:1'> Eb4:1'> Eb4:1'> | "
+                     "C4:.5'> r:.5 D4:1'> r:1", .82, per_bar=3)
+    low = ("Bb1:1' r:2 | B1:1' r:2 | C2:1' r:2 | C#2:1' r:2 | D2:1' r:2 | Eb2:1' r:2 | E2:1' r:1 E2:1' | F2:1' F2:1' F2:1' | F#2:1' F#2:1' F#2:1' | "
+           "F2:.5'> r:.5 Bb1:1'> r:1")
+    bass.at(w, low, .9, per_bar=3)
+    tuba.at(w, low, .85, per_bar=3)
+    gtr.comp(w, steps, '..x.x.', dur=.08, centre=57, vel=.75, per_bar=3)
+    gtr.comp(22.75, 'F7', 'X.....', dur=.08, centre=57, vel=.9, per_bar=3)
+    gtr.comp(23, 'Bb6', 'X...', dur=.16, centre=57, vel=.9, per_bar=2)
+    slide(T, sw, 81, 6.7, 65, 91, .85, 1.4)
 
-    for bar, prog in ((3, CHASE), (11, CHASE2), (19, tag)):
+    for bar, prog in ((3, CHASE), (11, 'Bb6 | G7 | C7 | F7')):
         bass.bass(bar, prog, 'walk', low=31)
         gtr.comp(bar, prog, '..x...x.', dur=.08, centre=57, vel=.75)
-    tu = ("Bb1:1' r:1 F2:1' r:1 | G1:1' r:1 D2:1' r:1 | C2:1' r:1 G1:1' r:1 | F2:1' r:1 C2:1' r:1 | Bb1:1' r:1 F2:1' r:1 | "
-          "Eb2:1' r:1 E2:1' r:1 | ")
-    tuba.at(3, tu + "F2:1' r:1 G2:1' r:1 | C2:1' G2:1' F2:1' r:1", .78)
-    tuba.at(11, tu + "C2:1' r:1 F2:1' r:1 | Bb1:1' F2:1' Bb1:1' r:1", .78)
-    tuba.at(19, "Bb1:1' r:1 B1:1' r:1 | C2:1' r:1 C#2:1' r:1 | D2:1' r:1 Eb2:1' r:1 | E2:1' E2:1' F2:1'> r:1", .85)
+    bass.at(15, "F2:1' A2:1' C3:1'> r:1", .9)
+    gtr.comp(15, 'F7', 'X.X.X...', dur=.08, centre=57, vel=.85)
+    tu = ("Bb1:1' r:1 F2:1' r:1 | G1:1' r:1 D2:1' r:1 | C2:1' r:1 G1:1' r:1 | F2:1' r:1 C2:1' r:1 | ")
+    tuba.at(3, tu + "Bb1:1' r:1 F2:1' r:1 | Eb2:1' r:1 E2:1' r:1 | F2:1' r:1 G2:1' r:1 | C2:1' G2:1' F2:1' r:1", .78)
+    tuba.at(11, tu + "F2:.5'> r:.5 A1:.5'> r:.5 C2:1'> r:1", .78)
 
-    for bar in range(3, 23):
-        kick.hits(bar, 'x.x.x.x.' if bar < 22 else 'x.x.X...', .75)
-        if bar not in (6, 10, 14, 18, 21, 22):
-            snare.hits(bar, '..X..xX.' if bar % 2 else '..X.oxXx', .7)
-        block.hits(bar, 'x.o.x.o.', .55) if bar < 19 else None
+    for bar in range(3, 15):
+        kick.hits(bar, 'x.x.x.x.', .75)
+        if bar not in (6, 10, 14):
+            snare.hits(bar, ('..X..xX.', '..X.oxXx')[bar % 2] if bar < 11 else ('..X.oxXx', 'x.X.x.Xx')[bar % 2], .7)
+        block.hits(bar, 'x.o.x.o.', .55)
     for bar in (6, 14):
         roll.at(bar, "r:1 C4:2.8 r:.2", .8)
-    for bar in (10, 18):
-        snare.hits(bar, 'X.x.X...', .8)
-        roll.at(bar, "r:3 C4:.9 r:.1", .75)
-    roll.at(21, "C4:4 | C4:2 r:2", .9)
-    snare.hits(22, '....X...', .9)
-    for bar in (3, 11, 19):
+    snare.hits(10, 'X.x.X...', .8)
+    roll.at(10, "r:3 C4:.9 r:.1", .75)
+    snare.hits(15, 'X.X.X...', .95)
+    kick.hits(15, 'X.X.X...', .95)
+    block.hits(w, '..x.o.', .8, times=6, per_bar=3)               # tick (the clock in the kitchen), tock, tock
+    snare.hits(w + 3, '..x.x.', .7, times=3, per_bar=3)
+    kick.hits(w + 3, 'x.....', .75, times=3, per_bar=3)
+    kick.hits(w + 5.25, 'x.x.x.', .85, times=2, per_bar=3)
+    roll.at(w + 5.25, "C4:5.9 r:.1", 1.0, per_bar=3)
+    snare.hits(w + 6.75, 'X.X...', 1.0, per_bar=3)
+    kick.hits(w + 6.75, 'X.X...', 1.0, per_bar=3)
+    for bar in (3, 11):
         cym.hits(bar, 'X.......', .8)
+    cym.hits(23, 'X...', .9, per_bar=2)
     return T
 
 
@@ -335,6 +470,7 @@ def rush():
 def room():
     """D minor, 96 bpm: two cooks circle each other."""
     T = Track('music_room', 96, 16, swing=.65, key='D minor', loose=.007, dip=-1, wet=1.7)
+    T.arc = [(1, .88), (3, .9), (10.9, 1.0), (11, .86), (14.9, 1.14), (15, 1.02), (17, .88)]
     clar = T.part('clarinet', I.CLARINET, -20, -.50, .35, legato=True, lag=.012)
     trp = T.part('trumpet', I.TRUMPET, -20.5, .50, .35, lag=.010)
     bass = T.part('bass', BASS, -19.5, 0, .12)
@@ -353,8 +489,8 @@ def room():
                "C#2:1' E2:1' G2:.5 A2:.5 r:1 | Bb1:1' r:3 | A1:1' r:3 | Bb1:1' r:.5 F2:.5 Bb2:1' r:1 | A2:1' G2:1' E2:1' C#2:1' | "
                "E2:1 r:.5 G2:.5 A2:1' A1:1' | D2:1' F2:.5 E2:.5 D2:.5 C#2:.5 r:1", .8)
     # 3-6: clarinet asks, trumpet mocks
-    clar.at(3, "r:1.5 A4:.5 D5:.5 F5:.5 E5:1^ | r:4 | r:1.5 Bb4:.5 D5:.5 G5:.5 F5:1^ | r:4", .72)
-    trp.at(3, "r:4 | r:1.5 D5:.5w C#5:.5' D5:.5' A4:1w | r:4 | r:1.5 C#5:.5' E5:.5' G5:.5' E5:1w~", .7)
+    clar.at(3, "r:1.5 A4:.5 D5:.5 F5:.5 E5:1^ | r:4 | r:1.5 Bb4:.5 D5:.5 G5:.5 F5:1^ | r:4", .86)
+    trp.at(3, "r:4 | r:1.5 D5:.5w C#5:.5' D5:.5' A4:1w | r:4 | r:1.5 C#5:.5' E5:.5' G5:.5' E5:1w~", .82)
     # 7-10: roles swapped, closer on each other's heels
     trp.at(7, "r:.5 A4:.5 D5:.5 F5:.5 E5:1w r:1 | r:4 | r:.5 Bb4:.5 D5:.5 G5:.5 F5:1w r:1 | r:2 C#5:.5' E5:.5' A5:1wv", .72)
     clar.at(7, "r:3 F5:.5' E5:.5' | D5:.5 C5:.5 A4:.5 F#4:.5 A4:1 r:1 | r:3 G5:.5' F5:.5' | E5:.5 C#5:.5 A4:1 r:2", .7)
@@ -382,9 +518,13 @@ def room():
 
 # --------------------------------------------------------------------- results
 
+WIN_GAIN = -10.64                                                # what the mastering of music_win comes to, printed by its render: music_lose begins just as loud
+
+
 def win():
     """F major, 144 bpm: the hook as a fanfare, slide up, two hits, bell."""
     T = Track('music_win', 144, 5, swing=.58, loop=False, key='F major', tail=1.1, dip=-1, wet=2.4)
+    T.arc = [(1, 1.0), (2.9, 1.0), (3, .92), (5, 1.08)]
     trp = T.part('trumpet', I.TRUMPET, -20, .40, .25)
     clar = T.part('clarinet', I.CLARINET, -22, -.35, .25, legato=True)
     tbn = T.part('trombone', I.TROMBONE, -22, -.45, .25)
@@ -426,11 +566,12 @@ def win():
 
 
 def win_loop():
-    """F major, 108 bpm, 12 bars: feet up on the pier."""
+    """F major, 108 bpm, 12 bars: feet up on the pier.  Fits bar by bar to music_lose_loop on the other phone."""
     T = Track('music_win_loop', 108, 12, swing=.64, key='F major', loose=.006, dip=0, wet=1.4)
+    T.arc = [(1, .9), (4.9, .95), (5, 1.0), (8.9, 1.05), (9, 1.05), (11, 1.1), (12, .95), (13, .88)]
     wh = T.part('whistle', I.WHISTLE, -21.5, .15, .4, legato=True, lag=.012, tr=12)
     clar = T.part('clarinet', I.CLARINET, -21, -.30, .3, legato=True, lag=.012)
-    mar = T.part('marimba', MARIMBA, -22, .35, .25)
+    mar = T.part('marimba', MARIMBA, -23.5, .35, .25)
     trp = T.part('trumpet', I.TRUMPET, -24, .45, .3)
     reeds = T.part('concertina', REEDS, -29, -.5, .3)
     bass = T.part('bass', BASS, -21.5, 0, .08)
@@ -441,7 +582,7 @@ def win_loop():
     bell = T.part('bell', BELL, -31, .6, .45)
     prog = 'F6 | Dm7 | Gm7 | C7 | F6 | F7 | Bb6 | Bbm6 | F6/C | D7 | Gm7 C7 | F6 C7'
     clar.at(1, "A4:2 C5:1 D5:1 | F5:3~ r:1 | D5:2 Bb4:1 D5:1 | C5:3 r:1 | r:4 | r:4 | r:4 | r:4 | "
-               "A4:1.5 C5:.5 D5:1 r:.5 C5:.5 | A5:1.5 F#5:.5 D5:1 C5:1 | Bb4:.5 D5:.5 G5:1 E5:1 D5:.5 C5:.5 | F5:2~ r:2", .7)
+               "A4:1.5 C5:.5 D5:1 r:.5 C5:.5 | A5:1.5 F#5:.5 D5:1 C5:1 | Bb4:.5 D5:.5 G5:1* E5:1 D5:.5 C5:.5 | F5:2~ r:2", .7)
     wh.at(5, "A4:1.5 C5:.5 D5:1 C5:1 | Eb5:1.5 D5:.5 C5:1 A4:1 | D5:2 F5:1 G5:1 | F5:1 Db5:1 Bb4:1 r:1", .75)
     wh.at(12, "r:2 C5:.5 F5:.5 A5:1^", .6)
     mar.at(1, "F4:.5 A4:.5 r:.5 C5:.5 A4:.5 r:.5 F4:.5 r:.5 | F4:.5 A4:.5 r:.5 D5:.5 C5:.5 r:.5 A4:.5 r:.5 | "
@@ -458,59 +599,85 @@ def win_loop():
     bell.at(1, "r:4 | r:4 | r:4 | r:4 | F5:.5 F5:1.5 r:2 | " + "r:4 | " * 6 + "r:4", .6)
     for bar in range(1, 13):
         swish.hits(bar, 'x...x...', .6)
-        tap.hits(bar, '..x...xo' if bar % 4 else '..x..xxo', .65)
-        kick.hits(bar, 'x...o...', .65)
+        tap.hits(bar, {4: '..x.x.xo', 8: '..x..oxo', 12: '..x.....'}.get(bar, '..x...xo' if bar % 2 else '..x...x.'), .65)
+        kick.hits(bar, 'x...o...' if bar % 4 else 'x..ox...', .65)
     return T
 
 
 def lose():
-    """D minor by way of F, 104 bpm: the hook sets off, slips on a fish and sits down."""
-    T = Track('music_lose', 104, 3.5, swing=.62, loop=False, key='F major to D minor', tail=.75, dip=-1, wet=2.4)
-    tbn = T.part('trombone', I.TROMBONE, -18.5, -.10, .3)
-    tuba = T.part('tuba', I.TUBA, -22, .10, .2)
+    """The fanfare of music_win, the same band, the same two bars, so two phones side by side set off together; then one
+    trumpet steps on a fish.  Slip 3.33 s, splat 3.75 s; the sighs F E Eb D fit under the winner's cadence, he sits down
+    on the winner's last chord (7.50 s)."""
+    T = Track('music_lose', 144, 5, swing=.58, loop=False, key='F major to D minor', tail=1.1, dip=-1, wet=2.4, gain=WIN_GAIN)
+    T.borrow(win(), 8)
+    trp = T.part('slipping trumpet', I.TRUMPET, -23, .40, .25)
+    tbn = T.part('sad trombone', I.TROMBONE, -20, -.10, .3)
+    tuba = T.part('sitting tuba', I.TUBA, -21, .10, .2)
     pizz = T.part('pizz', PIZZ, -24, .45, .35)
-    block = T.part('block', BLOCK, -26, .35, .35)
-    xylo = T.part('xylophone', XYLO_SOFT, -25, .40, .4)
-    tap = T.part('brush', TAP, -29, .1, .2)
-    kick = T.part('kick', KICK, -25, 0, .1)
-    # bar 1 strides out, the top note slips; bar 2 tumbles; bar 3 sits and sulks
-    tbn.at(1, "A3:.5 C4:.5 D4:1> r:.5 C4:.5 D4:.5 F4:.5> | Gb4:1 Ab3:1g r:2 | F3:1w E3:.5w r:.5 Eb3:1w D3:1w~v | r:4", .85)
-    tuba.at(1, "F2:1' r:1 C2:1' r:1 | D2:1'> r:3 | r:4 | r:.5 D2:.5'> r:3", .85)
-    pizz.at(1, "r:1 A3+C4+F4:1 r:1 A3+C4+F4:1 | r:4 | r:1.5 G4:.5' r:1.5 F4:.5' | r:4", .7)
-    block.at(1, "r:4 | r:2 A5:.25 G5:.25 E5:.25 D5:.25 C5:.25 A4:.25 G4:.5 | r:4 | r:4", .8)
-    xylo.at(1, "r:4 | r:4 | r:4 | r:1 C#6:.5' r:2.5", .5)
-    tap.hits(1, '..x...xx X....... ........ .x......', .7)
-    kick.hits(1, 'x...x... X......x ........ .x......', .8)
+    block = T.part('block', BLOCK, -25, .35, .35)
+    xylo = T.part('things that fall', XYLO_SOFT, -23, .40, .4)
+    snare = T.part('splat snare', SNARE, -22, .1, .3)
+    clap = T.part('splat', CLAP, -22, -.1, .35)
+    kick = T.part('thud', KICK, -20, 0, .1)
+    sw = T.part('slip', lambda *a: None, -22, .30, .35)
+    trp.at(3, "A5:.9%v> r:3.1", .85)
+    slide(T, sw, 8.12, .82, 91, 55, .9, .8)
+    kick.at(3, "r:1 C3:1> r:2", .9)
+    snare.at(3, "r:1 C3:1> r:2", .8)
+    clap.at(3, "r:1 C3:1> r:2", .9)
+    tuba.at(3, "r:1 D2:.8'> r:2.2", .9)
+    # his things roll away: hat, spoon, the lid last
+    for beat, m, v in ((9.8, 84, .6), (10.0, 81, .62), (10.2, 77, .6), (10.4, 74, .55), (10.65, 72, .5), (10.95, 69, .45), (11.35, 65, .4)):
+        xylo.notes.append((beat, .3, [m], v, ''))
+        block.notes.append((beat, .3, [m - 3], v, ''))
+    tbn.at(4, "F3:1.75w~ r:.25 E3:1.75w~ r:.25 | Eb3:1.75w~ r:.25 D3:3.4w~v r:2.6", .85)
+    pizz.at(4, "r:1 Bb3+D4:.5' r:1.5 G3+Bb3:.5' r:.5 | r:1 A3+C4:.5' r:.5 A3+D4+F4:1' r:1", .7)
+    tuba.at(5, "r:2 D2:1.4^> r:.6", .8)
+    kick.at(5, "r:2 C3:1 r:1", .6)
+    xylo.at(6, "r:.5 D6:.5' r:3", .5)
     return T
 
 
 def lose_loop():
-    """D minor waltz with a limp, 120 bpm, 16 bars."""
-    T = Track('music_lose_loop', 120, 16, per_bar=3, swing=.60, key='D minor', loose=.008, dip=0, wet=1.5)
-    clar = T.part('clarinet', I.CLARINET, -20, -.30, .35, legato=True, lag=.015)
-    tbn = T.part('trombone', I.TROMBONE, -20.5, .30, .3, lag=.015)
+    """D minor, 108 bpm, 12 bars, wet feet: he starts the winner's tune an octave lower and sinks where the other rises.
+    Same tempo, same length, chords made of the same notes as music_win_loop: two phones on one table play a duet."""
+    T = Track('music_lose_loop', 108, 12, swing=.64, key='D minor', loose=.008, dip=0, wet=1.5)
+    T.arc = [(1, .95), (3, 1.0), (5, .95), (8, 1.08), (9, 1.0), (10.5, 1.08), (12, .9), (13, .9)]
+    clar = T.part('clarinet', I.CLARINET, -19.5, -.30, .35, legato=True, lag=.018)
+    tbn = T.part('trombone', I.TROMBONE, -20, .30, .3, lag=.018)
     tuba = T.part('tuba', I.TUBA, -23.5, 0, .2)
-    bass = T.part('bass', BASS, -23, 0, .1)
+    bass = T.part('bass', BASS, -22.5, 0, .1)
     pizz = T.part('pizz', PIZZ, -24, .45, .3)
-    reeds = T.part('concertina', REEDS, -28.5, -.5, .3)
-    mar = T.part('marimba', MARIMBA, -25, .35, .35)
-    block = T.part('block', BLOCK, -29, .25, .35)
+    reeds = T.part('concertina', REEDS, -28, -.5, .3)
+    mar = T.part('marimba', MARIMBA, -25.5, .35, .35)
+    drip = T.part('drip', XYLO_SOFT, -28, .55, .6)
+    block = T.part('block', BLOCK, -30, .25, .35)
     swish = T.part('swish', SWISH, -32, .1, .15)
-    prog = 'Dm6 | Dm6 | Gm6 | Gm6 | A7 | A7 | Dm6 | A7 | F6 | C7/E | D#dim7 | D7 | Gm6 | Dm/A | Em7b5 A7 | Dm A7'
-    clar.at(1, "F4:1.5 A4:.5 B4:1 | A4:2^~ r:1 | G4:1.5 Bb4:.5 C5:1 | Bb4:2 r:1 | C#5:1 E5:1 G5:1 | F5:.5 E5:.5 C#5:1 A4:1 | D5:2~v r:1 | r:3 | "
-               "r:3 | r:3 | r:3 | r:3 | Bb4:1 D5:1 G5:1 | F5:1.5 E5:.5 D5:1 | Bb4:1 G4:1 C#5:1^ | D5:1' r:2", .72)
-    tbn.at(7, "r:3 | E3:1w C#3:1w A2:1w | A3:1.5 C4:.5 D4:1 | C4:2~v r:1 | A3:1.5 C4:.5 Eb4:1g | D4:2~ r:1 | r:3 | r:3 | r:3 | r:1.5 A2:.5' D3:1wv", .75)
-    mar.at(1, "r:3 | r:1 D5:.5' F5:.5' A5:1' | r:3 | r:1 G5:.5' D5:.5' Bb4:1' | r:3 | r:3 | r:2 A5:.5' G#5:.5' | r:3 | r:3 | r:1 G5:.5' E5:.5' C5:1' | "
-              "r:3 | r:1 F#5:.5' A5:.5' C6:1' | D4:.5 G4:.5 Bb4:.5 D5:.5 Bb4:.5 G4:.5 | D4:.5 F4:.5 A4:.5 D5:.5 A4:.5 F4:.5 | r:3 | r:3", .6)
-    bass.bass(1, prog, 'two', low=31)
-    tuba.at(1, "D2:1' r:2 | A1:1' r:2 | G1:1' r:2 | D2:1' r:2 | A1:1' r:2 | E2:1' r:2 | D2:1' r:2 | A1:1' r:1.5 A1:.5' | F2:1' r:2 | E2:1' r:2 | "
-               "Eb2:1' r:2 | D2:1' r:2 | G1:1' r:2 | A1:1' r:2 | E2:1' r:1 A1:1' | D2:1' r:2", .7)
-    # the limp: beat three comes late and soft
-    pizz.comp(1, prog, '..x..o', centre=61, vel=.7)
-    reeds.comp(9, 'F6 | C7/E | D#dim7 | D7 | Gm6 | Dm/A', 'x.....', dur=1.25, centre=58, vel=.6)
-    block.at(8, "r:2 C5:.5 G4:.5 | r:3 | r:3 | r:3 | r:3 | r:3 | r:3 | r:3 | r:1 G4:.5 r:1.5", .6)
-    for bar in range(1, 17):
-        swish.hits(bar, 'x.o.o.', .6)
+    prog = 'Dm7 | Dm7/C | Gm7/Bb | Em7b5/A | Dm7 | Am7b5 | Gm7 | Gm7b5 | Dm7/A | D7b9/F# | Gm7 Em7b5/A | Dm7 Em7b5/A'
+    # 1-4 the clarinet, low: the winner's first bar, and down he goes
+    clar.at(1, "A3:2 C4:1 D4:1 | A3:1.5v G3:.5 F3:2~ | Bb3:2 G3:1 Bb3:1 | E3:3~ r:1", .74)
+    tbn.at(2, "r:3 A3:.5'w F3:.5'w | r:4 | r:1.5 Bb3:.5w A3:1w~v r:1", .7)
+    # 5-8 the trombone complains into its plunger
+    tbn.at(5, "r:1 A3:1w F3:1.5w~ r:.5 | r:1 C4:1w A3:.5 G3:.5 Eb3:1w | D3:1.5 Bb3:.5 D4:1.5w~ r:.5 | Db4:1.5w~v Bb3:.5 G3:1w r:1", .76)
+    clar.at(5, "r:4 | r:3.5 C4:.5' | r:4 | r:2 F4:1.5v r:.5", .62)
+    # 9-12 he tries it once more, half a bar late, and sits down
+    clar.at(9, "r:2 A3:.5 C4:.5 D4:1 | r:1 F#4:1.5^ Eb4:.5 C4:1 | Bb3:2 G3:1 E3:1 | F3:1 E3:.5 F3:.5 D3:1~ r:1", .74)
+    tbn.at(12, "r:2.5 A2:.5' D3:1wv", .7)
+    bass.at(1, "D2:1.4 r:.6 A2:1 r:1 | C2:1.4 r:.6 A2:1 r:1 | Bb1:1.4 r:.6 F2:1 r:1 | A1:1.4 r:.6 E2:1 G1:1 | "
+               "D2:1.4 r:.6 A1:1 r:1 | C2:1.4 r:.6 Eb2:1 A1:1 | G1:1.4 r:.6 D2:1 r:1 | G1:1.4 r:.6 Db2:1 G1:1 | "
+               "A1:1.4 r:.6 D2:1 r:1 | F#2:1.4 r:.6 D2:1 C2:1 | G1:1 D2:1 A1:1 E2:1 | D2:1' r:1 A1:1' r:1", .78)
+    tuba.at(1, "D2:1' r:3 | C2:1' r:3 | Bb1:1' r:3 | A1:1' r:2.5 A1:.5' | D2:1' r:3 | C2:1' r:3 | G1:1' r:3 | G1:1' r:3 | "
+               "A1:1' r:3 | F#1:1' r:3 | G1:1' r:1 A1:1' r:1 | D2:1' r:3", .7)
+    # the limp: the second chord comes late and soft
+    pizz.comp(1, prog, '..x....o', centre=61, vel=.7)
+    reeds.comp(5, 'Dm7 | Am7b5 | Gm7 | Gm7b5', 'x.......', dur=2.6, centre=58, vel=.6)
+    mar.at(9, "D4:.5 F4:.5 A4:.5 C5:.5 A4:.5 F4:.5 D4:.5 r:.5 | C4:.5 Eb4:.5 F#4:.5 A4:.5 F#4:.5 Eb4:.5 C4:.5 r:.5 | "
+              "Bb3:.5 D4:.5 F4:.5 G4:.5 E4:.5 G4:.5 Bb4:.5 r:.5 | A3:.5 D4:.5 A4:1' r:2", .6)
+    # it drips from his hat, never where one waits for it
+    drip.at(1, "r:4 | r:2.5 D6:.5' r:1 | r:4 | r:3.5 G5:.5' | r:1.5 A5:.5' r:2 | r:4 | r:.5 D6:.5' r:3 | r:4 | r:4 | r:3.5 C6:.5' | r:4 | r:3 D6:.5' r:.5", .6)
+    block.at(4, "r:3 C5:.5 G4:.5 | r:4 | r:4 | r:4 | r:3 C5:.5 G4:.5 | r:4 | r:4 | r:4 | r:3.5 G4:.5", .6)
+    for bar in range(1, 13):
+        swish.hits(bar, 'x...o...', .6)
     return T
 
 
@@ -549,4 +716,4 @@ if __name__ == '__main__':
         T = SCORES[name.removeprefix('music_')]()
         x = T.render()
         print(f'{T.name:16s} {T.key:22s} {T.bpm:6} bpm {T.bars:5} bars of {T.per_bar}/4  {x.shape[1] / 32000:8.4f} s  '
-              f'crest {20 * np.log10(np.abs(x).max() / np.sqrt((x ** 2).mean())):.1f} dB  rendered in {time.time() - t0:.1f} s')
+              f'crest {20 * np.log10(np.abs(x).max() / np.sqrt((x ** 2).mean())):.1f} dB  gain {T.applied:.2f} dB  rendered in {time.time() - t0:.1f} s')

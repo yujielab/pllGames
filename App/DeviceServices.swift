@@ -22,29 +22,24 @@ final class DeviceServices: NSObject, Services {
     var reduceMotion: Bool { UIAccessibility.isReduceMotionEnabled }
     let canVibrate = UIDevice.current.userInterfaceIdiom == .phone
 
-    func active(_ on: Bool) { box.active(on) }
+    func active(_ on: Bool) { box.active(on); haptics.active(on); if on, screen.attention != .relaxed { haptics.wake() } }
     func play(_ sound: String, volume: Double, rate: Double, pan: Double) { box.play(sound, volume: Float(volume), rate: Float(rate), pan: Float(pan)) }
     func loop(_ sound: String, volume: Double, rate: Double) { box.loop(sound, volume: Float(volume), rate: Float(rate)) }
-    func music(_ track: String?, fade: Double, then next: String?) { box.music(track, fade: fade, then: next) }
+    func music(_ track: String?, fade: Double, then next: String?, at time: Double?) { box.music(track, fade: fade, then: next, at: time) }
+    func hush(_ seconds: Double) { box.hush(seconds) }
     func setVolumes(sound: Double, music: Double) { box.setVolumes(sound: Float(sound), music: Float(music)) }
 
-    private let light = UIImpactFeedbackGenerator(style: .light), soft = UIImpactFeedbackGenerator(style: .soft), medium = UIImpactFeedbackGenerator(style: .medium), heavy = UIImpactFeedbackGenerator(style: .heavy), notice = UINotificationFeedbackGenerator()
-    func feel(_ h: Haptic) {
-        switch h {
-        case .tap: light.impactOccurred(); light.prepare()
-        case .soft: soft.impactOccurred(); soft.prepare()
-        case .thud: medium.impactOccurred(); medium.prepare()
-        case .heavy: heavy.impactOccurred(); heavy.prepare()
-        case .success: notice.notificationOccurred(.success)
-        case .warning: notice.notificationOccurred(.warning)
-        case .error: notice.notificationOccurred(.error)
-        }
-    }
+    private let haptics = Haptics()
+    func feel(_ h: Haptic, strength: Double) { haptics.feel(h, strength: strength) }
+    func hold(_ h: Haptic?, strength: Double) { haptics.hold(h, strength: strength) }
 
     func attention(_ a: Attention) {
         guard a != screen.attention else { return }
         screen.attention = a; UIApplication.shared.isIdleTimerDisabled = a != .relaxed
+        if a != .relaxed { haptics.wake() }
+        host?.attentionChanged()
     }
+    func pace(_ isLively: Bool) { host?.pace(isLively) }
 
     func load(_ key: String) -> String? { UserDefaults.standard.string(forKey: key) }
     func save(_ key: String, _ value: String?) { UserDefaults.standard.set(value, forKey: key) }
@@ -57,6 +52,7 @@ final class DeviceServices: NSObject, Services {
         host.present(sheet, animated: true)
     }
     func copy(_ text: String) { UIPasteboard.general.string = text }
+    func pasted() -> String? { UIPasteboard.general.hasStrings ? UIPasteboard.general.string : nil }
     func openLink(_ link: String) { if let url = URL(string: link) { UIApplication.shared.open(url) } }
     func announce(_ text: String) { UIAccessibility.post(notification: .announcement, argument: text) }
 

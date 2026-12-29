@@ -16,7 +16,7 @@ final class HelpPanel {
 
     init(_ i: Int, _ caption: String, after s: Double) {
         number = i; text = caption; deal = Deal(after: s, number: i)
-        let frame = Slices.card(width: 506, height: 410), picture = Sprite.help[i].node(z: 1), digit = Lettering("\(i + 1)", size: 34, color: Palette.foam, face: .digit, outline: (Palette.ink, 3))
+        let frame = Slices.card(width: 506, height: 410), picture = Sprite.help[i].node(z: 1), digit = Lettering("\(i + 1)", size: 34, color: Palette.foam, face: .digit, outline: (Palette.coralDeep, 2.5))
         badge.addChild(Sprite.dotOn.node(scale: 1.75)); badge.addChild(digit.node); digit.node.zPosition = 1; badge.position = CGPoint(x: -236, y: 184); badge.zPosition = 3
         [frame, picture, badge].forEach { card.addChild($0) }; node.addChild(card); node.alpha = 0
         node.isAccessibilityElement = true; node.accessibilityLabel = caption

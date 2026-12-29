@@ -41,3 +41,9 @@ export function shade(x0 = -1300, x1 = 1300) {
 export function pool(r = 126) {
   const q = uid('pl'); return `<radialGradient id="${q}">${Array.from({ length: 13 }, (_, i) => { const t = i / 12; return `<stop offset="${t.toFixed(3)}" stop-color="#fff" stop-opacity="${(Math.pow(1 - t * t, 1.7) * (1 - .28 * t)).toFixed(3)}"/>`; }).join('')}</radialGradient><circle r="${r}" fill="url(#${q})"/>`;
 }
+/** The shadow that a wall of water throws ahead of itself on the planks: straight above, seven round lobes of foam below, all of them different. 0, 0 = middle of the upper edge. */
+export function billow() {
+  const wide = [178, 262, 196, 306, 206, 296, 196], notch = [246, 268, 236, 272, 240, 276, 232, 262], fat = [.36, .41, .34, .4, .38, .39, .35]; let x = 820, d = `M-820,0H820V${notch[7]}`;
+  for (let i = 6; i >= 0; i--) { const w = wide[i], a = notch[i + 1], b = notch[i], h = w * fat[i] * 1.34, k = i % 2 ? .06 : -.02; d += `C${x + w * .07},${a + h * (1 + k)} ${x - w * 1.07},${b + h * (1 - k)} ${x - w},${b}`; x -= w; }
+  return `<path d="${d}Z" fill="#fff"/>`;
+}

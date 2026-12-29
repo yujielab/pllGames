@@ -20,7 +20,7 @@ struct BayFrame {
     let near: CGFloat
     /// Where a burger hits my window that the wave has spat back: in the wider gap beside the bar, in units from the middle of the window. And how wide it may be there.
     let pane: (at: CGPoint, width: CGFloat)
-    /// Where his swells reach our counter: in the open water beside the tickets.
+    /// Where his swells reach our counter: in the open water beside the tickets, on the side of the big wave.
     let strand: CGPoint
     /// Place of the buoy: beside the bell, or left of it where there is no room.
     let buoy: CGFloat
@@ -41,7 +41,7 @@ struct BayFrame {
         let isRight = l.bell.midX > l.burger.midX; isMirrored = !isRight; let bell = CGFloat(isRight ? l.bell.x : l.bell.maxX), room = w.width - CGFloat(l.bell.maxX)
         let left = CGFloat(l.bar.x), right = w.width - CGFloat(l.bar.maxX), isThere = abs(right - left) < 2 ? isRight : right > left
         pane = (CGPoint(x: (isThere ? w.width - right * 0.48 : left * 0.48) / u - half.width, y: half.height * 0.62), min(0.66 * max(left, right), 0.27 * w.height) / u)
-        strand = CGPoint(x: max(-380, 200 - x / u), y: -158)
+        strand = CGPoint(x: isRight ? max(-380, 200 - x / u) : min(380, (w.width - x) / u - 200), y: -158)
         buoy = !isRight ? 376 : room > 130 * u ? (w.width - room / 2 - x) / u : (bell - x) / u - 60
     }
     /// How far down my kitchen must go to be out of the picture, when it is seen at this size.

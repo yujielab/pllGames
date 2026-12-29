@@ -1,21 +1,43 @@
 import CuvenCore
 import SpriteKit
 
+/// A coral board with a whole sentence on it, in two lines where that keeps the letters larger.
+final class BoastSign: Button {
+    private let board = Slices.sign(.signCoral, width: 420), words = SKNode(), text: String
+    private var high: CGFloat = 58
+    init(_ text: String, label: String, action: @escaping @MainActor () -> Void) {
+        self.text = text; super.init(SKNode(), area: .zero, label: label, action: action)
+        words.zPosition = 1; face.addChild(board); face.addChild(words)
+    }
+    required init?(coder aDecoder: NSCoder) { nil }
+    func resize(width: CGFloat, height h: CGFloat) {
+        high = h; area = CGRect(x: -width / 2, y: -h / 2, width: width, height: h); board.setScale(h / 130); board.resize(width: width / (h / 130)); words.removeAllChildren()
+        func line(_ share: CGFloat, wrap: CGFloat?) -> Lettering { Lettering(text, size: h * share, color: Palette.foam, outline: (Palette.coralDeep, h * share * 0.12), maxWidth: width - h * 0.7, wrap: wrap) }
+        var l = line(0.42, wrap: nil); if l.node.xScale < 0.8 { l = line(0.32, wrap: width - h * 0.7); l.node.position.y = l.height / 2 }
+        words.addChild(l.node); pressed(isDown)
+    }
+    override func pressed(_ on: Bool) { let k = high / 130; board.show(on ? .signCoralDown : .signCoral); words.position = on ? CGPoint(x: 5 * k, y: -5 * k) : CGPoint(x: 0, y: 7 * k) }
+}
+
 /// "Rematch" and its back: one board that turns over when I have said yes, and back when I take it back. While my own line is down the back says so.
 final class RematchSign {
     enum Side { case ask, waiting, lost }
-    let node = SKNode(), again: SignButton, waiting: Button
+    let node = SKNode(), waiting: Button
+    /// The plain board, or the one with the excuse of somebody who has just lost.
+    private let plain: SignButton?, boast: BoastSign?
+    var again: Button { plain ?? boast ?? waiting }
     private let back = SKNode(), board = Slices.sign(.signCream, width: 420), glass = Sprite.iconWait[0].node(z: 2), services: any Services
     private var word: Lettering?, side = Side.ask, size = CGSize(width: 176, height: 58), clock = 0.0
 
-    init(_ screen: Screen, ask: @escaping @MainActor (Bool) -> Void) {
-        services = screen.services; back.addChild(board); back.addChild(glass)
-        again = SignButton(services.say(Say.Result.again), .coral, icon: .iconAgain) { ask(true) }
+    /// `boast` = what I say instead of "Rematch"; VoiceOver adds what the board is for.
+    init(_ screen: Screen, boast b: Phrase?, ask: @escaping @MainActor (Bool) -> Void) {
+        services = screen.services; back.addChild(board); back.addChild(glass); let usual = screen.services.say(Say.Result.again), words = b.map(screen.services.say)
+        boast = words.map { BoastSign($0, label: "\($0) \(usual)") { ask(true) } }; plain = words == nil ? SignButton(usual, .coral, icon: .iconAgain) { ask(true) } : nil
         waiting = Button(back, area: .zero, label: "") { ask(false) }; waiting.isHidden = true; waiting.sound = "ui_back"
         screen.add(again, to: node); screen.add(waiting, to: node)
     }
     func resize(_ s: CGSize) {
-        size = s; again.resize(width: s.width, height: s.height); waiting.area = again.area
+        size = s; plain?.resize(width: s.width, height: s.height); boast?.resize(width: s.width, height: s.height); waiting.area = again.area
         board.setScale(s.height / 130); board.resize(width: s.width / (s.height / 130)); write()
     }
     /// The hourglass and the words beside it. Long words take two lines if their letters stay larger that way.
@@ -48,14 +70,15 @@ final class TallyTicket {
     let node = SKNode()
     private let digits: [Lettering], new: [Int]
 
-    init(_ services: any Services, me: Chef, friend: Chef, before: [Int], after: [Int]) {
+    /// `cooks`, `before`, `after`: left and right as they stand in the picture. `mine` = my place among them.
+    init(_ services: any Services, cooks: [Chef], before: [Int], after: [Int], mine: Int) {
         new = after; node.addChild(Sprite.ferryTicket.node())
         let title = Lettering(services.say(Phrase("这间房", "This room")), size: 42, color: Palette.navy, face: .hand, maxWidth: 230); title.node.position = CGPoint(x: -44, y: 62); node.addChild(title.node)
-        digits = zip(before, [ScoreRow.mine, ScoreRow.his]).map { Lettering(String($0), size: 88, color: $1, face: .digit, outline: (Palette.ink, 7), maxWidth: 58) }
+        digits = before.enumerated().map { Lettering(String($1), size: 88, color: $0 == mine ? ScoreRow.mine : ScoreRow.his, face: .digit, outline: ($0 == mine ? Palette.tealDeep : Palette.seaDeep, 5), maxWidth: 58) }
         let colon = Lettering(":", size: 66, color: Palette.navy, face: .digit)
         for (l, x) in [(digits[0], -86.0), (colon, -44), (digits[1], -2)] { l.node.position = CGPoint(x: x, y: l === colon ? -8 : -20); node.addChild(l.node) }
         // our two heads, looking at each other
-        for (c, side) in [(me, -1.0), (friend, 1)] { let n = c.looks.happy.node(at: CGPoint(x: -44 + side * 113, y: -28), scale: 0.72); if c.looks.looksRight == (side > 0) { n.xScale *= -1 }; node.addChild(n) }
+        for (c, side) in zip(cooks, [-1.0, 1]) { let n = c.looks.happy.node(at: CGPoint(x: -44 + side * 113, y: -28), scale: 0.72); if c.looks.looksRight == (side > 0) { n.xScale *= -1 }; node.addChild(n) }
         node.children.dropFirst().forEach { $0.zPosition = 1 }
     }
     /// The new number is stamped on.

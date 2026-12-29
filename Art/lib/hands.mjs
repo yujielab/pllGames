@@ -63,13 +63,13 @@ export function grab(tool, { tilt = 0, handle = CORAL, slide = 0, k, light } = {
   F.wrist = [0, 0, 0]; F.hold = [0, -84, tilt - 90];
   return F;
 }
-// AN OPEN HAND, thumb to the left. palm = true shows the inside, otherwise the back with its darts. spread 0 (fingers closed) .. 1 (wide), wag -1 .. 1 bends the ends of the fingers to the side.
+// AN OPEN HAND, thumb to the left. palm = true shows the inside ('bare' = without its folds, to write on), otherwise the back with its darts. spread 0 (fingers closed) .. 1 (wide), wag -1 .. 1 bends the ends of the fingers to the side.
 export function open({ palm = false, spread = .7, wag = 0, k, light } = {}) {
   const h = kit({ k, light }), F = h.F, fan = [-27, 3, 34].map(a => a * (.3 + spread * .7)), root = [[-24, -72], [5, -80], [32, -66]], len = [66, 74, 62];
   const fing = fan.map((a, i) => { const s = Math.sin(a * D), c = Math.cos(a * D), [x, y] = root[i], b = wag * 15 + (i - 1) * 5 * spread, L = len[i]; return tube([[x - s * 26, y + c * 26, 18.5], [x + s * L * .5 + b * .2, y - c * L * .5, 18.5], [x + s * L + b, y - c * L + Math.abs(b) * .2, 20]]).d; });
   const ta = (-60 - spread * 10) * D, th = tube([[-12, -28, 20], [-16 + Math.sin(ta) * 34, -34 - Math.cos(ta) * 34, 18], [-26 + Math.sin(ta) * 56, -54 - Math.cos(ta) * 60, 19]]).d;
   h.fused([...fing, th, [[-24, 2], [-40, -34], [-42, -70], [-14, -92], [28, -86], [48, -58], [40, -26], [24, 2]]]);
-  F.raw(palm ? h.line([[-37, -60], [-14, -56], [0, -36], [-3, -12]], 4.8, { taper: [.7, .05], peak: .15 }) + h.line([[-18, -80], [8, -71], [38, -78]], 4.4, { taper: [.1, .1] })
+  F.raw(palm === 'bare' ? '' : palm ? h.line([[-37, -60], [-14, -56], [0, -36], [-3, -12]], 4.8, { taper: [.7, .05], peak: .15 }) + h.line([[-18, -80], [8, -71], [38, -78]], 4.4, { taper: [.1, .1] })
     : [[-14, -52, -8], [5, -55, 1], [24, -50, 10]].map(([x, y, r]) => h.line([[x - r * .5, y + 14], [x, y], [x + r * .6, y - 13]], 5.4)).join(''));
   roll(h);
   F.wrist = [0, 0, 0];

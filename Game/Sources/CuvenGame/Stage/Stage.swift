@@ -75,7 +75,7 @@ public final class Stage: SKScene {
         let s = make(); foresee(s); coming = s; after = then
         switch turn {
         case .rest:
-            cancelFingers(); turn = .closing; services.play("ui_whoosh", volume: 0.8, rate: 1, pan: 0)
+            cancelFingers(); turn = .closing; screen?.swept(); services.play("ui_whoosh", volume: 0.8, rate: 1, pan: 0)
             guard let c = curtain else { return }
             if c.parent == nil { addChild(c) }
             c.isCalm = services.reduceMotion; c.close { [weak self] in self?.change() }
@@ -98,11 +98,7 @@ public final class Stage: SKScene {
         loading = nil; install(s); s.speed = 0; isLoaded = true
     }
     private func load(_ s: Screen, then: @escaping @MainActor () -> Void) {
-        #if canImport(UIKit)
         Textures.shared.prepare(s.pictures, then: then)
-        #else
-        Textures.shared.prepare(s.pictures) {}; then()                                          // the browser has them already
-        #endif
     }
     /// With the first frame in which everything is ready.
     private func open() {
@@ -117,18 +113,14 @@ public final class Stage: SKScene {
     }
     private func install(_ s: Screen) {
         if let old = screen { old.disappeared(); old.removeFromParent() }
-        Textures.shared.turn()
+        Textures.shared.turn(s.pictures)
         screen = s; s.stage = self; addChild(s); s.build(); s.layout()
         if let m = s.music { services.music(m, fade: 0.6, then: nil) }
     }
     /// Without the wave, for tests.
     public func put(_ s: Screen) {
-        coming = nil; after = nil; turn = .rest; curtain?.removeFromParent()
-        #if canImport(UIKit)
-        s.stage = self; Textures.shared.prepare(s.pictures) { [weak self] in self?.install(s) }
-        #else
-        install(s)
-        #endif
+        coming = nil; after = nil; turn = .rest; curtain?.removeFromParent(); s.stage = self
+        load(s) { [weak self] in self?.install(s) }
     }
     public func present(_ s: Screen) {
         cancelFingers(); sheets.append(s); s.stage = self; s.zPosition = 5000 + CGFloat(sheets.count) * 100
@@ -145,7 +137,9 @@ public final class Stage: SKScene {
         last = nil; screen?.active(on); sheets.forEach { $0.active(on) }
     }
     /// The app has really gone to the background, or comes back. (A banner or the control centre only calls `active`.)
-    public func asleep(_ on: Bool) { flow.client?.active(!on) }
+    public func asleep(_ on: Bool) { flow.client?.active(!on); if !on { idle = 0; flow.cameBack() } }
+    /// Told by the phone: somebody has shaken it.
+    public func shaken() { if turn == .rest || turn == .opening { (sheets.last ?? screen)?.shaken() } }
     /// One step back. While a wave rolls there is nothing to go back from.
     public func goBack() -> Bool { turn == .closing || turn == .closed || (sheets.last ?? screen)?.back() ?? false }
 

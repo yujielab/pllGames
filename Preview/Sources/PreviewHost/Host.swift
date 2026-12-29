@@ -12,15 +12,26 @@ final class WebServices: Services {
     private func call(_ kind: Int32, _ text: String) { withText(text) { js_service(kind, $0, $1) } }
     func play(_ sound: String, volume: Double, rate: Double, pan: Double) { call(1, "\(sound)|\(volume)|\(rate)|\(pan)") }
     func loop(_ sound: String, volume: Double, rate: Double) { call(2, "\(sound)|\(volume)|\(rate)") }
-    func music(_ track: String?, fade: Double, then next: String?) { call(3, "\(track ?? "")|\(fade)|\(next ?? "")") }
+    func music(_ track: String?, fade: Double, then next: String?, at time: Double?) { call(3, "\(track ?? "")|\(fade)|\(next ?? "")|\(time.map { "\($0)" } ?? "")") }
+    func hush(_ seconds: Double) { call(17, "\(seconds)") }
     func setVolumes(sound: Double, music: Double) { call(4, "\(sound)|\(music)") }
-    func feel(_ h: Haptic) { call(5, "\(h)") }
+    func feel(_ h: Haptic, strength: Double) { call(5, "\(h)|\(rounded(strength))") }
+    /// Written when it begins, when it has changed by a fifth, and when it ends (strength 0).
+    private var held: (h: Haptic, strength: Double)?
+    func hold(_ h: Haptic?, strength: Double) {
+        if let old = held, old.h != h { call(5, "\(old.h)|hold|0") } else if let old = held, abs(old.strength - strength) < 0.2 { return }
+        held = h.map { ($0, strength) }
+        if let h { call(5, "\(h)|hold|\(rounded(strength))") }
+    }
+    private func rounded(_ x: Double) -> Double { (x * 100).rounded() / 100 }
     func attention(_ a: Attention) { call(15, "\(a)") }
     func load(_ key: String) -> String? { store[key] }
     func save(_ key: String, _ value: String?) { store[key] = value; call(6, value == nil ? key : "\(key)=\(value!)") }
     func preload(_ key: String, _ value: String) { store[key] = value }
     func share(_ text: String, link: String, from: CGRect) { call(7, "\(text) \(link)") }
-    func copy(_ text: String) { call(8, text) }
+    private var copied: String?
+    func copy(_ text: String) { copied = text; call(8, text) }
+    func pasted() -> String? { copied }
     func openLink(_ link: String) { call(9, link) }
     func announce(_ text: String) { call(10, text) }
     func post(_ url: String, token: String, answer: @escaping @MainActor (Int, String) -> Void) { posts[next] = answer; call(11, "\(next)|\(url)|\(token)"); next += 1 }

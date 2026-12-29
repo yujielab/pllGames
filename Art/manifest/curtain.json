@@ -5,7 +5,7 @@
     "ax": 0.998,
     "ay": 0.0552,
     "k": 1.25,
-    "hash": "6635a539747d"
+    "hash": "aacb8afbbbfb"
   },
   "curtain_tail": {
     "w": 980.8,
@@ -13,7 +13,7 @@
     "ax": 0.002,
     "ay": 0.055,
     "k": 1.25,
-    "hash": "ec1d4c56c0fd"
+    "hash": "fda0f76a1416"
   },
   "curtain_flow_0": {
     "w": 616,
@@ -21,7 +21,7 @@
     "ax": 0.3588,
     "ay": 0.5119,
     "k": 1,
-    "hash": "a5f73649d0dd"
+    "hash": "e20f3f91ac81"
   },
   "curtain_flow_1": {
     "w": 588,
@@ -29,7 +29,7 @@
     "ax": 0.5595,
     "ay": 0.5119,
     "k": 1,
-    "hash": "87d6d0e45d74"
+    "hash": "915b8a57e3d4"
   },
   "curtain_flow_2": {
     "w": 669,
@@ -37,7 +37,7 @@
     "ax": 0.441,
     "ay": 0.5085,
     "k": 1,
-    "hash": "3217a3ae6b29"
+    "hash": "d9ccfe2bc7f3"
   },
   "curtain_bubble_0": {
     "w": 38,
@@ -45,7 +45,7 @@
     "ax": 0.5,
     "ay": 0.5,
     "k": 2,
-    "hash": "63cb11b9718e"
+    "hash": "0fd0f71627a1"
   },
   "curtain_bead_0": {
     "w": 33.5,
@@ -53,7 +53,7 @@
     "ax": 0.4627,
     "ay": 0.5205,
     "k": 2,
-    "hash": "a1249c1ca454"
+    "hash": "26be98df0fec"
   },
   "curtain_bubble_1": {
     "w": 23,
@@ -61,7 +61,7 @@
     "ax": 0.5,
     "ay": 0.5,
     "k": 2,
-    "hash": "874e0b110417"
+    "hash": "7ce477f2c603"
   },
   "curtain_bead_1": {
     "w": 21.5,
@@ -69,6 +69,6 @@
     "ax": 0.4419,
     "ay": 0.4727,
     "k": 2,
-    "hash": "d5cce3b41810"
+    "hash": "7d2e27cc2aa9"
   }
 }

@@ -69,7 +69,7 @@ def limiter(x, ceiling):
 
 # ----------------------------------------------------------------------- notes
 
-TOKEN = re.compile(r"^(r|(?:[A-G][#b]*\d\+?)+):([0-9./]+)([>'~_^vuwg%<\-]*)$")
+TOKEN = re.compile(r"^(r|(?:[A-G][#b]*\d\+?)+):([0-9./]+)([>'~_^vuwg%<\-*tz]*)$")
 
 
 def parse(text, per_bar):
@@ -106,33 +106,58 @@ def chords(text, per_bar):
     return out
 
 
+def arches(line):
+    """How a player breathes: a phrase grows towards its highest note and lets go, the last note is set down, and in a
+    run of eighths the weak one gets the tongue."""
+    out, i = [1.0] * len(line), 0
+    while i < len(line):
+        j = i                                                    # it ends where he takes the instrument from his mouth
+        while j + 1 < len(line) and line[j + 1][0] - line[j][0] - line[j][1] < .45:
+            j += 1
+        if j - i > 1:
+            top = max(range(i, j + 1), key=lambda k: (line[k][2][-1], line[k][1]))
+            mean = np.mean([q[2][-1] for q in line[i:j + 1]])
+            for k in range(i, j + 1):
+                a, b = (line[i][0], line[top][0]) if k <= top else (line[j][0], line[top][0])
+                x = 1.0 if a == b else (line[k][0] - a) / (b - a)
+                out[k] = .86 + .18 * I.smooth(x) + .008 * float(np.clip(line[k][2][-1] - mean, -6, 6))
+                if line[k][1] <= .5:
+                    out[k] *= 1.05 if line[k][0] % 1 > .4 else .97
+            out[j] *= .95
+        i = j + 1
+    return out
+
+
 class Part:
     def __init__(self, track, name, kind, level, pan, send, legato, lag, tr):
         self.__dict__.update(track=track, name=name, kind=kind, level=level, pan=pan, send=send,
-                             legato=legato, lag=lag, tr=tr, notes=[], raw=[])
+                             legato=legato, lag=lag, tr=tr, notes=[], raw=[], leads=[])
         self.rng = np.random.default_rng(zlib.crc32(f'{track.name}/{name}'.encode()))
 
-    def at(self, bar, text, vel=0.75, tr=0):
+    # `per_bar` in the next four: a passage in another metre; its first bar is then given as a fraction, 1 + beat / 4.
+
+    def at(self, bar, text, vel=0.75, tr=0, per_bar=None):
         b0 = (bar - 1) * self.track.per_bar
-        for pos, d, ms, mods in parse(text, self.track.per_bar):
-            self.notes.append((b0 + pos, d, [m + tr + self.tr for m in ms], vel, mods))
+        line = parse(text, per_bar or self.track.per_bar)
+        for (pos, d, ms, mods), a in zip(line, arches(line)):
+            self.notes.append((b0 + pos, d, [m + tr + self.tr for m in ms], vel * a, mods))
         return self
 
-    def hits(self, bar, grid, vel=0.75, step=0.5, times=1):
+    def hits(self, bar, grid, vel=0.75, step=0.5, times=1, per_bar=None):
         """Drum grid: X accent, x normal, o soft, . rest."""
         g = [c for c in grid if c in 'Xxo.']
-        assert abs(len(g) * step / self.track.per_bar % 1) < 1e-6, grid
+        assert abs(len(g) * step / (per_bar or self.track.per_bar) % 1) < 1e-6, grid
         for i, c in enumerate(g * times):
             if c != '.':
                 self.notes.append(((bar - 1) * self.track.per_bar + i * step, step, [60 + self.tr],
                                    vel * {'X': 1.25, 'x': 1.0, 'o': 0.6}[c], ''))
         return self
 
-    def comp(self, bar, prog, grid, dur=0.4, centre=60, voices=3, vel=0.65, step=0.5, mods=''):
+    def comp(self, bar, prog, grid, dur=0.4, centre=60, voices=3, vel=0.65, step=0.5, mods='', per_bar=None):
         """Chords on a rhythm grid, voiced close to the voicing before."""
         g = [c for c in grid if c in 'Xxo.']
         prev = centre
-        for pos, d, root, tones, _ in chords(prog, self.track.per_bar):
+        for pos, d, root, tones, _ in chords(prog, per_bar or self.track.per_bar):
             pcs = [(root + q) % 12 for q in tones]
             if voices < len(pcs):
                 pcs = pcs[1:] if len(pcs) == 4 and voices == 3 else pcs[:voices]
@@ -158,9 +183,9 @@ class Part:
                 i += 1
         return self
 
-    def bass(self, bar, prog, style='two', low=29, vel=0.75):
+    def bass(self, bar, prog, style='two', low=29, vel=0.75, per_bar=None):
         """'two': root and fifth with a chromatic lead-in; 'walk': four in the bar."""
-        pb = self.track.per_bar
+        pb = per_bar or self.track.per_bar
         cs = chords(prog, pb)
         near = lambda pc, m: min((q for q in range(low, low + 20) if q % 12 == pc), key=lambda q: abs(q - m))
         last = low + 7
@@ -171,14 +196,16 @@ class Part:
             nxt = near(cs[i + 1][4], fifth) if i + 1 < len(cs) else r
             lead = nxt + (1 if nxt < fifth else -1)
             if style == 'two':
-                line = {1: [(0, 1, r)], 2: [(0, 1, r), (1, 1, lead if i % 2 else fifth)], 3: [(0, 1, r)],
-                        4: [(0, 1.4, r), (2, 1.0, fifth)] + ([(3, .9, lead)] if i % 2 else [])}[int(d)]
+                line = {1: [(0, 1, r)], 2: [(0, 1, r), (1, 1, lead, nxt) if i % 2 else (1, 1, fifth)], 3: [(0, 1, r)],
+                        4: [(0, 1.4, r), (2, 1.0, fifth)] + ([(3, .9, lead, nxt)] if i % 2 else [])}[int(d)]
             else:
-                line = [(0, .95, r), (1, .95, third), (2, .95, fifth), (3, .95, lead)][:int(d)]
+                line = [(0, .95, r), (1, .95, third), (2, .95, fifth), (3, .95, lead, nxt)][:int(d)]
                 if d == 2:
-                    line = [(0, .95, r), (1, .95, fifth if nxt == r else lead)]
-            for p, l, m in line:
-                self.notes.append(((bar - 1) * pb + pos + p, l, [m + self.tr], vel * (1.08 if p == 0 else 0.95), ''))
+                    line = [(0, .95, r), (1, .95, fifth) if nxt == r else (1, .95, lead, nxt)]
+            for p, l, m, *to in line:
+                self.notes.append(((bar - 1) * self.track.per_bar + pos + p, l, [m + self.tr], vel * (1.08 if p == 0 else 0.95), ''))
+                if to:
+                    self.leads.append((len(self.notes) - 1, to[0] + self.tr))
             last = line[-1][2]
         return self
 
@@ -186,14 +213,22 @@ class Part:
 
     def _events(self):
         T, rng, out = self.track, self.rng, []
+        # A player does not throw dice for every note, he drifts: slow waves of a few milliseconds that carry his neighbours along.
+        waves = [(rng.uniform(.08, .4), rng.uniform(0, 6.28)) for _ in range(3)]
         for beat, d, ms, vel, mods in sorted(self.notes, key=lambda q: q[0]):
             t0, t1 = T.time(beat), T.time(beat + d)
-            jitter = float(np.clip(rng.normal(0, T.loose), -2.2 * T.loose, 2.2 * T.loose))
-            v = vel * (1 + rng.normal(0, .055)) * (1.05 if abs(beat % 2) < 1e-6 else 0.98)
+            jitter = T.loose * float(.7 * sum(np.sin(6.283 * f * t0 + p) for f, p in waves) + .35 * np.clip(rng.normal(), -2, 2))
+            v = vel * T.strength(beat) * (1 + rng.normal(0, .045)) * (1.04 if abs(beat % 2) < 1e-6 else 0.985)
             v *= 1.28 if '>' in mods else 1
             v *= 0.62 if '-' in mods else 1
             out.append([max(0.001, t0 + jitter + self.lag), t1, ms, float(np.clip(v, .05, 1.15)), mods, t0, d])
         return out
+
+    def played(self, n):
+        """The whole part in n samples at its place in the mix."""
+        b = np.zeros(n)
+        self.render(b)
+        return b if self.level is None else b * 10 ** ((self.level - loudness(b)) / 20)
 
     def render(self, buf):
         """Mix the part, mono, into buf (circular when the track loops)."""
@@ -229,11 +264,18 @@ class Part:
         cache = {}
         for t, t1, ms, v, mods, t0, d in ev:
             dur = max(.05, (t1 - t0) * (.45 if "'" in mods else .92))
-            for j, m in enumerate(ms):
-                key = (m, round(v * 8), round(dur, 2), int(self.rng.integers(3)))
-                if key not in cache:
-                    cache[key] = self.kind(m, max(key[1], 1) / 8, dur, self.rng)
-                put(t + j * (.007 if len(ms) > 1 else 0) + (self.rng.uniform(0, .003) if j else 0), cache[key] * v ** 1.3)
+            strokes = [(t, 0, v)]
+            if '*' in mods:                                          # the mallet stumbles over the bar next to it
+                strokes.append((max(0, t - .052), -1, .5 * v))
+            if 'z' in mods:                                          # a roll: two mallets, thirteen strokes a second
+                n = max(1, int((t1 - t) / .076))
+                strokes += [(t + k * .076 + self.rng.uniform(-.004, .004), 0, v * (.62 if k % 2 else .72) * (.8 + .35 * k / n)) for k in range(1, n)]
+            for at, off, w in strokes:
+                for j, m in enumerate(ms):
+                    key = (m + off, round(w * 8), round(dur, 2), int(self.rng.integers(3)))
+                    if key not in cache:
+                        cache[key] = self.kind(m + off, max(key[1], 1) / 8, dur, self.rng)
+                    put(at + j * (.007 if len(ms) > 1 else 0) + (self.rng.uniform(0, .003) if j else 0), cache[key] * w ** 1.3)
         for beat, y in self.raw:
             put(self.track.time(beat), y)
 
@@ -252,9 +294,37 @@ def friendly(n):
 
 class Track:
     def __init__(self, name, bpm, bars, per_bar=4, swing=.62, loop=True, key='', tail=0.0, loose=.0045,
-                 dip=-3.0, wet=1.0, target=-18.0):
+                 dip=-3.0, wet=1.0, target=-18.0, gain=None, bits=14):
         self.__dict__.update(name=name, bpm=bpm, bars=bars, per_bar=per_bar, swing=swing, loop=loop, key=key,
-                             tail=tail, loose=loose, dip=dip, wet=wet, target=target, parts=[], stems=None)
+                             tail=tail, loose=loose, dip=dip, wet=wet, target=target, gain=gain, bits=bits, parts=[], stems=None, arc=[(1, 1.0)])
+
+    def strength(self, beat):
+        """How hard the band plays here: `arc` = [(bar, factor on every velocity), ...], straight lines between them."""
+        return float(np.interp(beat / self.per_bar + 1, *zip(*self.arc)))
+
+    def listen(self):
+        """The bass player has ears: where his chromatic step would rub against a note that somebody holds, he takes another way."""
+        tunes = [(b, b + d * (.45 if "'" in k else 1), ms[-1]) for p in self.parts if isinstance(p.kind, I.Wind) or p.name == 'xylophone' for b, d, ms, _, k in p.notes]
+        for p in self.parts:
+            for i, to in p.leads:
+                b, d, (m,), v, k = p.notes[i]
+                held = [q for s, e, q in tunes if min(e, b + d) - max(s, b) >= .4]
+                for q in (m, 2 * to - m, to + 2, to - 2, to - 5, to + 7, to):
+                    if not any((q - h) % 12 in (1, 11) for h in held):
+                        p.notes[i] = (b, d, [q], v, k)
+                        break
+            p.leads = []
+
+    def borrow(self, other, beats):
+        """Begins as another piece does, sample for sample: on two phones side by side it is one band."""
+        n = int(other.time(beats) * SR)
+        other.listen()
+        for p in other.parts:
+            b = p.played(other.samples())
+            b = b[:n]
+            b[-160:] *= I.smooth(np.arange(160, 0, -1) / 160)
+            q = self.part(p.name, None, None, p.pan, p.send)
+            q.raw.append((0, b))
 
     def time(self, beat):
         b = np.floor(beat + 1e-9)
@@ -268,15 +338,17 @@ class Track:
         self.parts.append(p)
         return p
 
+    def samples(self):
+        return friendly(round((self.bars * self.per_bar * 60 / self.bpm + self.tail) * SR))
+
     def render(self):
-        n = friendly(round((self.bars * self.per_bar * 60 / self.bpm + self.tail) * SR))
+        n = self.samples()
+        self.listen()
         if self.loop:                                            # a loop is exactly its bars, to the sample
             self.bpm = self.bars * self.per_bar * 60 * SR / n
         dry, wet = np.zeros((2, n)), np.zeros((2, n))
         for p in self.parts:
-            b = np.zeros(n)
-            p.render(b)
-            b *= 10 ** ((p.level - loudness(b)) / 20)
+            b = p.played(n)
             if self.stems is not None:
                 self.stems[p.name] = b.astype(np.float32)
             ang = (p.pan + 1) * np.pi / 4
@@ -299,18 +371,21 @@ class Track:
         mid, side = np.fft.irfft(X, size, axis=1)[:, :n]
         x = np.stack([mid + side, mid - side])
         if not self.loop:
-            a, r = int(.002 * SR), int(min(.35, self.tail * .5) * SR)
+            a, r = int(.002 * SR), int(np.clip(self.tail * .5, .05, .35) * SR)
             x[:, :a] *= I.smooth(np.arange(a) / a)
             x[:, -r:] *= I.smooth(np.arange(r, 0, -1) / r - 1 / r)
-        for _ in range(4):
-            x *= 10 ** ((self.target - loudness(x)) / 20)
-            x = limiter(x, 10 ** (-2.6 / 20))
+        self.applied = 0.0                                       # dB; `gain` = take the number of another piece instead of the loudness
+        for _ in range(4 if self.gain is None else 1):
+            g = self.target - loudness(x) if self.gain is None else self.gain
+            self.applied += g
+            x = limiter(x * 10 ** (g / 20), 10 ** (-2.6 / 20))
         self.write(x)
         return x
 
     def write(self, x):
         OUT.mkdir(parents=True, exist_ok=True)
-        pcm = np.clip(np.round(x.T * 32767), -32768, 32767).astype('<i2').tobytes()
+        step, top = 2 ** (16 - self.bits), 2 ** (self.bits - 1)  # what the last bits hold lies 65 dB under the band and was a third of the file
+        pcm = (step * np.clip(np.round(x.T * (top - 1)), -top, top - 1)).astype('<i2').tobytes()
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-map_metadata', '-1',
                         '-fflags', '+bitexact', '-flags', '+bitexact', '-c:a', 'flac', '-sample_fmt', 's16',
                         '-compression_level', '12', str(OUT / f'{self.name}.flac')], input=pcm, check=True)

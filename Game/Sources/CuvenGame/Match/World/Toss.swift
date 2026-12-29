@@ -12,6 +12,7 @@ final class Toss {
 
     init() { node.isHidden = true }
     func fly(_ w: Way, after d: Double = 0, landed l: @escaping () -> Void) { way = w; time = -d; landed = l; isOn = true; node.isHidden = true }
+    func stop() { isOn = false; landed = nil; node.isHidden = true }
     func update(_ dt: Double) {
         guard isOn else { return }
         time += dt; let t = time / way.duration; guard t >= 0 else { return }

@@ -12,6 +12,8 @@ final class ParcelPile {
     init() { for (i, n) in parcels.enumerated() { n.isHidden = true; n.zPosition = CGFloat(i) * 0.1; node.addChild(n) } }
     func layout(_ p: KitchenPlan) { node.position = p.parcels.at; unit = p.parcels.unit; node.setScale(unit) }
 
+    func cast(_ s: KitchenShades) { for n in parcels { s.add(.parcel, of: n) } }
+
     /// Where the next one comes to lie and where the last one lies, window points.
     var next: CGPoint { place(shown + coming) }
     var last: CGPoint { place(max(0, shown - 1)) }

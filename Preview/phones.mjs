@@ -98,6 +98,8 @@ export async function world(b, { shots } = {}) {
     p.wake = async () => { const n = Math.floor((srv.t - p.born) * 0.06) - p.done; await g.page.evaluate((s) => { game.time += s }, n / 60); p.done += n; p.isAsleep = false; await g.command('asleep 0'); await g.command('active 1') }
     /** The system closes the app. What it has stored is the answer: { profile, room }. */
     p.kill = async () => { all.splice(all.indexOf(p), 1); await g.close(); for (const l of p.lines.values()) srv.later(() => srv.hangUp(l, 1006), p.way); return { profile: JSON.parse(p.shelf.profile ?? '{}'), room: p.shelf.room } }
+    /** Names of the sounds since the last call. */
+    p.played = () => g.page.evaluate(() => game.sounds.splice(0))
     /** What VoiceOver has read out since the last call. */
     p.heard = async () => p.words.splice(0)
     all.push(p); return p

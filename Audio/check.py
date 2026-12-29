@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from effects import SOUNDS
 from synth import SR, filt, loudness, read_wav, write_png
 
 FOLDER = Path(__file__).resolve().parent.parent / "App" / "Sounds"
@@ -75,12 +76,13 @@ def main(args):
     print(f"{'name':16}{'sec':>6}{'peak':>7}{'S200':>7}{'whole':>7}{'dc':>9}  <200 -2k -5k  >5k  phone  first/last  seam")
     for name in names:
         x, sr = read_wav(FOLDER / f"{name}.wav")
+        ring = SOUNDS[name][4] if name in SOUNDS else name.endswith("_loop")
         peak = 20 * np.log10(np.abs(x).max())
-        w = filt(np.concatenate([x, x]) if name.endswith("_loop") else x, ("high", 1500, 0.71, 4.0), ("hp", 38, 0.5))
+        w = filt(np.concatenate([x, x]) if ring else x, ("high", 1500, 0.71, 4.0), ("hp", 38, 0.5))
         whole = -0.691 + 10 * np.log10(np.mean(w ** 2))
         dc = x.mean()
         seam = ""
-        if name.endswith("_loop"):
+        if ring:
             step = np.abs(np.diff(x))
             a, b = (np.sqrt(np.mean(v ** 2)) for v in (x[:4410], x[-4410:]))
             seam = f"jump {abs(x[0] - x[-1]) / step.std():.1f} sd, level {20 * np.log10(a / b):+.1f} dB"

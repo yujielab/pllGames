@@ -1,6 +1,6 @@
 import SpriteKit
 
-/// The banner between two poles. It falls into the picture, swings out, and then its letters hop on one after the other; they ride on the waves of the cloth.
+/// The banner between two poles. It falls into the picture, swings out, and then its word lands on it: drawn in one piece, or letters that hop on one after the other. They ride on the waves of the cloth.
 /// Art units of the stage.
 final class ResultRibbon {
     let node = SKNode()
@@ -10,9 +10,11 @@ final class ResultRibbon {
     /// Told for every letter that lands.
     var clicked: @MainActor (Int) -> Void = { _ in }
 
-    init(_ text: String, isGrey: Bool) {
+    /// `drawn` = the word as a picture that is bent along the cloth; without one it is written with letters.
+    init(_ text: String, drawn: Sprite?, isGrey: Bool) {
         self.isGrey = isGrey; cloth = (isGrey ? Sprite.ribbonGrey : .ribbon).node(); node.addChild(cloth); node.isHidden = true
-        write(text)
+        guard let drawn else { write(text); return }
+        let n = SKNode(); n.addChild(drawn.node(scale: min(1, 520 / drawn.width))); n.zPosition = 1; n.isHidden = true; cloth.addChild(n); letters = [(n, .zero, 0)]
     }
     /// Height of the middle of the cloth at x, measured in the picture: the coral one waves, the wet one sags.
     private func wave(_ x: CGFloat) -> CGFloat { isGrey ? -20 + 20 * pow(x / 225, 2) : -8 + 9 * cos(2 * .pi * x / 225) }
@@ -22,7 +24,7 @@ final class ResultRibbon {
         func make(_ size: CGFloat) -> [(Lettering?, CGFloat)] {
             signs.map { c in
                 if c == " " { return (nil, size * 0.3) }
-                let l = Lettering(String(c), size: size, color: Palette.cream, face: .hand, outline: (Palette.ink, size * 0.1), shadow: (Palette.ink, CGVector(dx: size * 0.05, dy: -size * 0.07)))
+                let l = Lettering(String(c), size: size, color: Palette.cream, face: .hand, outline: (Palette.seaDeep, size * 0.06), shadow: (Palette.seaDeep, CGVector(dx: size * 0.04, dy: -size * 0.05)))
                 return (l, l.width + size * air)
             }
         }

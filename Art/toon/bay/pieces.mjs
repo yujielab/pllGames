@@ -16,12 +16,23 @@ export function seaBack() {                                                     
   for (let i = 0; i < 96; i++) { const u = r(), yy = y + 20 + u * 100, x = R(r, A0, A1), l = R(r, 26, 90) * (.7 + u * .6); b += P(dab(x, yy, l, 2.4 + u * 3, r, R(r, -2, 2)), '#F2FBF4', R(r, .4, .85)) + (r() < .4 ? P(dab(x + l * .5, yy + 6, l * .5, 2 + u * 2, r), '#F2FBF4', .5) : ''); }
   return fade(y, h, o + fx('silkH', a) + fx('e1', b), [[0, '#000'], [.32, '#999'], [.55, '#fff'], [1, '#fff']]);
 }
-export function seaFront() {                                                    // the near swell: a row of short, plump waves, top at y 462, nothing to see below 500 (our counter)
-  const L = 189.3, y0 = 484, top = [], r = rng(57); for (let x = A0; x <= A1; x += 8) { const v = (x - A0) / L, n = Math.floor(v), t = v - n, k = .55 + .6 * hash(n), s = t < .62 ? Math.pow(Math.sin(t / .62 * Math.PI / 2), 1.7) : Math.pow(Math.cos((t - .62) / .38 * Math.PI / 2), 1.2); top.push([x, y0 - 21 * s * k]); }
-  const d = poly([...top, [A1, 590], [A0, 590]]), g = grad([[0, '#4CBFCB'], [.16, '#2B9DB6'], [.45, '#1D82A3'], [1, '#1A779A']]); let o = `<g transform="translate(0 -5)" opacity=".5">${blur(P(d, '#1C6D92'), 5, [A0, 400, A1 - A0, 210])}</g>` + g.def + fx('e1', P(d, g.fill)), a = '', f = '', c = [];
-  for (let i = 0; i < 170; i++) { const u = r(), x = R(r, A0, A1); a += P(flat(x, y0 - 12 + u * 60, R(r, 70, 190), 4 + u * 9, R(r, -3, 3), r, { rag: 1.4, taper: .6, bend: R(r, -5, 2) }), tone(['#8FE4DE', '#46B7C6', '#2391AF', '#156C93'], u * .55 + R(r, 0, .5)), R(r, .4, .7)); }
-  for (let n = 0; n < 15; n++) { const k = .55 + .6 * hash(n), x = A0 + n * L + L * .62; c.push([[x - 70, y0 - 9 * k + 1], [x - 36, y0 - 18 * k], [x + 2, y0 - 21 * k], [x + 34, y0 - 15 * k], [x + 58, y0 - 4 * k + 2]]); for (let j = 0; j < 3; j++) f += P(dab(x - 40 + j * 30, y0 + 8 + j * 6, 90 - j * 14, 3.4, r, -2), '#E9FBF5', .75); }
-  return fade(410, 180, o + clip(d, fx('silkH', a) + fx('e1', f)) + c.map((l, n) => foamLine(l, 6 + 5 * hash(n + 9), n + 3)).join(''), [[0, '#fff'], [1, '#fff']]);
+/** Waves of very different length and height side by side: [{ x, w, h, p }], p = where the crest stands. */
+const swells = (r, from, to, w0, w1, h0, h1) => { const out = []; for (let x = from; x < to;) { const u = r(), w = lerp(w0, w1, u); out.push({ x, w, h: lerp(h0, h1, u) * R(r, .82, 1.14), p: R(r, .54, .68), big: u }); x += w; } return out; };
+const crestAt = (list, x) => { const q = list.find(q => x < q.x + q.w) ?? list[list.length - 1], t = Math.min(1, Math.max(0, (x - q.x) / q.w)); return q.h * (t < q.p ? Math.pow(Math.sin(t / q.p * Math.PI / 2), 1.7) : Math.pow(Math.cos((t - q.p) / (1 - q.p) * Math.PI / 2), 1.2)); };
+export function seaFront() {                                                    // the near swell in two rows: plump waves, no two alike, top at y 460; the second row, nearer to us, is seen when the water stands high and in the finales. Our counter begins at 500
+  const r = rng(61), rows = [[484, swells(r, A0 - 90, A1 + 60, 104, 300, 8, 23), ['#4CBFCB', '#2B9DB6', '#1D82A3', '#1A7DA0']], [543, swells(r, A0 - 160, A1 + 60, 190, 430, 9, 24), ['#3DB0C2', '#2492B0', '#1B7C9F', '#1A779A']]]; let o = '';
+  rows.forEach(([y0, list, c], row) => {
+    const top = []; for (let x = A0; x <= A1; x += 7) top.push([x, y0 - crestAt(list, x)]);
+    const d = poly([...top, [A1, 590], [A0, 590]]), g = grad([[0, c[0]], [row ? .3 : .2, c[1]], [row ? .7 : .5, c[2]], [1, c[3]]]); let a = '', f = '', s = '';
+    for (let i = 0; i < 130; i++) { const u = r(), x = R(r, A0, A1); a += P(flat(x, y0 - 12 + u * (row ? 52 : 74), R(r, 70, 190), 4 + u * 8, R(r, -3, 3), r, { rag: 1.4, taper: .6, bend: R(r, -5, 2) }), tone(['#8FE4DE', '#46B7C6', '#2391AF', '#156C93'], u * .55 + R(r, .08, .5)), R(r, .35, .65)); }
+    list.forEach((q, n) => {
+      const m = q.x + q.w * q.p, l = q.w * R(r, .2, .34), k = q.w * R(r, .14, .26), pts = [-l, -l * .5, 0, k * .55, k].map((v, i) => [m + v, y0 - crestAt(list, m + v) + (i % 4 ? 0 : 2)]);
+      if (q.big > .22 || n % 3 === 0) s += foamLine(pts, (row ? 5 : 4.6) + 5.4 * q.big * R(r, .7, 1.1), n + 3 + 40 * row);
+      const more = q.big > .6 ? 3 : q.big > .25 ? 2 : 1; for (let j = 0; j < more; j++) f += P(dab(m - q.w * R(r, .02, .24) + j * R(r, 14, 34), y0 + 7 + j * R(r, 5, 9), q.w * R(r, .2, .42), R(r, 2.6, 4), r, R(r, -3, 1)), '#E9FBF5', R(r, .55, .8));
+    });
+    o += `<g transform="translate(0 -5)" opacity=".5">${blur(P(d, '#1C6D92'), 5, [A0, 400, A1 - A0, 210])}</g>` + g.def + fx('e1', P(d, g.fill)) + clip(d, fx('silkH', a) + fx('e1', f)) + s;
+  });
+  return fade(410, 180, o, [[0, '#fff'], [1, '#fff']]);
 }
 
 // ---------- a wave slaps over the back edge of our counter: 0, 0 = middle of the rope, planks below ----------
@@ -72,9 +83,4 @@ export function farbird(i) {
 export function foamPatch(i) {
   const T = [[[[-104, 6], [-60, 0], [-16, 5], [22, 1]], [[-18, 17], [30, 13], [78, 17], [108, 13]], [[-66, 27], [-30, 24], [6, 27]]], [[[-34, 0], [8, 4], [50, 0], [92, 4]], [[-92, 13], [-50, 16], [-8, 12]]], [[[-140, 8], [-92, 3], [-44, 8]], [[-62, 20], [-6, 15], [48, 20], [96, 16]], [[60, 5], [100, 1], [142, 5]], [[-20, 32], [18, 29], [56, 32]]]][i], r = rng(80 + i); let o = '';
   for (let k = 0; k < 8; k++) o += P(dab(R(r, -96, 96), R(r, -2, 30), R(r, 26, 74), R(r, 2.6, 4.6), r), '#EEFBF6', R(r, .55, .85)); return fx('e1', o) + T.map((l, n) => foamLine(l, [9, 8, 5, 5][n], 4 + i * 3 + n)).join('');
-}
-/** One drop for particles: round, falling, flying */
-export function drop(i) {
-  const d = [C([[0, -10], [9.4, -1], [6.6, 8], [0, 10.4], [-6.6, 8], [-9.4, -1]]), C([[0, -19, 's'], [4.4, -7], [9.6, 3], [6, 11.4], [0, 13], [-6, 11.4], [-9.6, 3], [-4.4, -7]]), C([[-15, -8, 's'], [-4, -8], [8, -4], [12, 4], [6, 11], [-3, 8], [-9, 1]])][i], g = grad([[0, '#E6FBF6'], [.5, '#8EDDE0'], [1, '#3FA9C2']], .15, 0, .8, 1), c = [[-2.6, -3], [-2.6, 1.6], [1, .4]][i];
-  return g.def + `<path d="${d}" fill="${g.fill}" stroke="#2A86A6" stroke-width="2.2" stroke-linejoin="round"/>` + `<ellipse cx="${c[0]}" cy="${c[1]}" rx="2.6" ry="3.6" transform="rotate(24 ${c[0]} ${c[1]})" fill="#fff"/>` + `<circle cx="${c[0] + 5}" cy="${c[1] + 6}" r="1.4" fill="#fff" opacity=".9"/>`;
 }

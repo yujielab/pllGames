@@ -19,6 +19,7 @@ import Testing
         #expect(r.quality.neatFree < r.crane.fine && r.crane.fine < r.crane.wobbly && r.crane.wobbly < r.crane.reach)
         #expect(r.match.knockoutFrom < r.match.highTide && r.match.highTide < r.match.length && r.golden.to < r.match.highTide && r.golden.from > r.golden.notice)
         #expect(r.orders.count < Referee.golden && r.orders.repeatFrom < r.orders.sizes.count && r.orders.rushSize >= 3 && r.orders.sizes.allSatisfy { $0 >= 3 })
+        #expect(r.orders.sizes.prefix(r.orders.beefLast).allSatisfy { $0 < r.orders.twoPattiesFrom } && r.griddle.warm.allSatisfy { $0 < r.griddle.side } && r.quality.ringGap < r.quality.ringAgain)
         #expect(r.push.grades.map { $0[0] } == r.push.grades.map { $0[0] }.sorted(by: >) && r.push.grades.last?[0] == 0 && r.push.leaderLoses < 100)
         #expect(r.pranks.kinds.count == Prank.allCases.count && r.pranks.answer > r.pranks.ink.window * r.pranks.ease.most / 100)
         // No window becomes impossible, and a fish that comes back is in the air longer than the startled one stays away.

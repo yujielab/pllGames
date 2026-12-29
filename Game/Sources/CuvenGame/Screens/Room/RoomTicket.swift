@@ -37,6 +37,9 @@ final class RoomTicket {
     /// The message is on the clipboard: a green tick is stamped on the stub.
     func copied() { tick.removeAllActions(); tick.isHidden = false; tick.setScale(3.4); tick.alpha = 1; tick.run(.sequence([.pop(to: 1.7, duration: 0.26), .wait(forDuration: 2.4), .fadeOut(withDuration: 0.25), .hide()])) }
 
+    /// Somebody pulls at the stub: the paper follows and turns round its string.
+    func hang(_ pull: CGFloat) { button.face.position.x = pull; button.face.zRotation = -pull * 0.0028 }
+
     func step(_ dt: Double, calm: Bool) {
         clock += dt; badge.zRotation = calm ? 0 : CGFloat(sin(clock * 2.2)) * 0.06
         guard stopped < digits.count else { return }

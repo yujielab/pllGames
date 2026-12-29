@@ -32,8 +32,10 @@ public extension Sprite {
     func mark(_ place: String) -> Mark? { Sprite.marks["\(name)/\(place)"] }
     /// The plain white shape of this picture, same size and registration point. Only pictures with `cast` in Art/sprites have one.
     var cast: Sprite? { Sprite.casts[name] }
+    /// The bright rim of this picture on the side the light comes from. Only pictures with `edge` in Art/export.mjs or Art/sprites have one.
+    var edge: Sprite? { Sprite.edges[name] }
 }
-/// The one hard shadow of this world: every prop throws it to the lower right.
+/// The one hard shadow of this world: every prop throws it to the lower right at noon, longer and to the front when the sun is low.
 public enum Shade {
     public static let day = Palette.navy, gold = Palette.hex(0x7A4A64), storm = Palette.hex(0x1C2F4F), alpha: CGFloat = 0.34, shift = CGPoint(x: 9, y: -7)
     /// The shadow of a picture, coloured and dark, at its place beside the thing. Whoever moves or turns the thing moves the shadow along: it always falls to the lower right.
@@ -42,6 +44,34 @@ public enum Shade {
         let n = c.node(at: shift, z: z); n.color = day; n.colorBlendFactor = 1; n.alpha = alpha
         return n
     }
+    /// The bright rim of a picture, a child for the node that shows it. When that node changes its picture, call `follow` too.
+    public static func edge(_ s: Sprite, _ color: SKColor, alpha: CGFloat) -> SKSpriteNode? {
+        guard let e = s.edge else { return nil }
+        let n = e.node(z: 0.05); n.color = color; n.colorBlendFactor = 1; n.alpha = alpha; n.blendMode = .screen
+        return n
+    }
+    public static func follow(_ rim: SKSpriteNode?, _ s: Sprite) {
+        guard let rim else { return }
+        if let e = s.edge { rim.isHidden = false; rim.show(e) } else { rim.isHidden = true }
+    }
+
+    /// What the light of the hour does to a shadow. The bay knows the hour, everybody who throws a shadow may ask.
+    public struct Hour: Equatable, Sendable {
+        /// 0 to 1 each: the golden order, the rosy time after it, the night of the last thirty seconds.
+        public var gold: CGFloat = 0, late: CGFloat = 0, night: CGFloat = 0
+        public init(gold: CGFloat = 0, late: CGFloat = 0, night: CGFloat = 0) { self.gold = gold; self.late = late; self.night = night }
+        private func mix(_ noon: CGFloat, _ g: CGFloat, _ l: CGFloat, _ n: CGFloat) -> CGFloat {
+            let x = noon + (l - noon) * late, y = x + (g - x) * gold
+            return y + (n - y) * night
+        }
+        public var shift: CGPoint { CGPoint(x: mix(9, 4, 5, 0), y: mix(-7, -14, -10, -5)) }
+        public var alpha: CGFloat { mix(0.34, 0.40, 0.36, 0.52) }
+        public var color: SKColor {
+            let c: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [(0x24, 0x7A, 0x4E, 0x0F), (0x40, 0x4A, 0x44, 0x1E), (0x6E, 0x64, 0x70, 0x3C)], v = c.map { mix($0.0, $0.1, $0.2, $0.3) / 255 }
+            return SKColor(red: v[0], green: v[1], blue: v[2], alpha: 1)
+        }
+    }
+    @MainActor public static var hour = Hour()
 }
 
 public extension SKSpriteNode {
@@ -55,75 +85,92 @@ public extension SKSpriteNode {
 }
 
 /// Keeps every texture once, but only as long as the screen that uses it. Small screens shrink the pictures a lot, so all of them use mipmaps.
+/// On the device the pictures of a group lie on a few big sheets, an atlas (`App/Art.xcassets/<group>.spriteatlas`). It is loaded as a whole, and one after the other: asked for a
+/// hundred single pictures of one sheet, SpriteKit reads the whole sheet a hundred times at once, which took seven seconds and four gigabytes.
 @MainActor public final class Textures {
     public static let shared = Textures()
-    private var cache: [String: SKTexture] = [:], old: [String: SKTexture] = [:]
-    /// Pictures that are being loaded in the background, and those that are there. SpriteKit crashes when the main thread asks for the size of a picture that the
+    /// The group of a picture.
+    private static let home = Dictionary(Sprite.groups.flatMap { g in g.value.map { ($0, g.key) } }) { a, _ in a }
+    private var cache: [String: SKTexture] = [:], old: [String: SKTexture] = [:], atlases: [String: SKTextureAtlas] = [:]
+    /// What the current screen has ordered. It stays, also when no node shows it yet.
+    private var kept: Set<String> = []
+    /// Groups that are being loaded in the background or wait for it, and those that are there. SpriteKit crashes when the main thread touches a picture that the
     /// background is just loading, so nobody ever gets one of the first kind: whoever cannot wait gets a copy of his own.
-    private var coming: Set<String> = [], ready: Set<String> = [], copies: [String: SKTexture] = [:]
-    private var waiting: [(names: Set<String>, done: @MainActor () -> Void)] = []
+    private var coming: Set<String> = [], ready: Set<String> = [], queue: [String] = [], isBusy = false, copies: [String: SKTexture] = [:]
+    private var waiting: [(groups: Set<String>, done: @MainActor () -> Void)] = []
+    #if DEBUG
+    private let start = ProcessInfo.processInfo.systemUptime
+    /// Groups that somebody has asked for although no list names them: their pictures are read from the disk in the middle of the game, and it stops for that long.
+    public private(set) var late: [String: String] = [:]
+    private func note(_ t: String) {
+        print(t + " \(Int((ProcessInfo.processInfo.systemUptime - start) * 1000))")
+        #if canImport(UIKit)
+        fflush(nil)
+        #endif
+    }
+    #endif
 
     public subscript(name: String) -> SKTexture {
-        if coming.contains(name) {
+        let g = Self.home[name] ?? name
+        if coming.contains(g) {
             if let c = copies[name] { return c }
-            let c = Self.make(name); copies[name] = c
+            let c = SKTexture(imageNamed: name); c.usesMipmaps = true; copies[name] = c
             return c
         }
-        ready.insert(name)                                                                            // whoever asks uses it at once, and SpriteKit loads it then
-        return known(name)
-    }
-    /// For the measurement on the Mac: 0 = picture by picture, 1 = whole atlases at once, 2 = one atlas after the other, 3 = picture by picture, one atlas after the other, the first picture alone.
-    private static let way = UserDefaults.standard.integer(forKey: "way")
-    private static let home = Dictionary(Sprite.groups.flatMap { g in g.value.map { ($0, g.key) } }) { a, _ in a }
-    private static var atlases: [String: SKTextureAtlas] = [:]
-    private static func atlas(_ g: String) -> SKTextureAtlas { if let a = atlases[g] { return a }; let a = SKTextureAtlas(named: g); atlases[g] = a; return a }
-    private static func make(_ name: String) -> SKTexture {
-        let t: SKTexture = if way == 1 || way == 2, let g = home[name] { atlas(g).textureNamed(name) } else { SKTexture(imageNamed: name) }
-        t.usesMipmaps = true
-        return t
-    }
-    private func known(_ name: String) -> SKTexture {
+        if ready.insert(g).inserted {                                                                 // whoever asks uses it at once, and SpriteKit loads it then
+            #if DEBUG
+            late[g] = name; note("LATE \(g) (\(name))")
+            #endif
+        }
         if let t = cache[name] { return t }
-        let t = old[name] ?? Self.make(name)
-        cache[name] = t
+        let t = old[name] ?? atlas(g).textureNamed(name)
+        t.usesMipmaps = true; cache[name] = t
         return t
     }
-    /// The next screen begins. What it shares with the last one is not loaded again; the rest is given back by `forget`.
-    public func turn() { old.merge(cache) { a, _ in a }; cache = [:] }
-    public func forget() { old = [:]; ready.formIntersection(cache.keys) }
-    /// Brings single pictures and all pictures of these groups (the folders `App/Art.xcassets/<group>.spriteatlas`) into memory, so that nothing stutters when it appears for the first time.
-    /// `then` runs when all of them are there, whoever asked for them first.
-    public func prepare(_ groups: [String], then done: @escaping @MainActor () -> Void) {
-        let names = Set(groups.flatMap { Sprite.groups[$0] ?? [$0] }), fresh = names.filter { !ready.contains($0) && !coming.contains($0) }      // a group or a single picture
-        guard !names.isDisjoint(with: coming) || !fresh.isEmpty else { return done() }
-        waiting.append((names, done))
-        guard !fresh.isEmpty else { return }
-        let list = fresh.map(known); coming.formUnion(fresh)
-        let start = ProcessInfo.processInfo.systemUptime, homes = Set(fresh.compactMap { Self.home[$0] }).sorted(), single = fresh.filter { Self.home[$0] == nil }.map(known), n = homes.count
-        let over: @Sendable () -> Void = { Task { @MainActor in print("LOAD \(fresh.count) pictures, \(n) atlases: \(Int((ProcessInfo.processInfo.systemUptime - start) * 1000)) ms"); self.arrived(Set(fresh)) } }
-        switch Self.way {
-        case 1: SKTextureAtlas.preloadTextureAtlases(homes.map(Self.atlas)) { over() }
-        case 2: oneByOne(homes) { SKTexture.preload(single, withCompletionHandler: over) }
-        case 3: oneByOne(homes, of: Set(fresh)) { SKTexture.preload(single, withCompletionHandler: over) }
-        default: SKTexture.preload(list, withCompletionHandler: over)
+    private func atlas(_ g: String) -> SKTextureAtlas {
+        if let a = atlases[g] { return a }
+        let a = SKTextureAtlas(named: g); atlases[g] = a
+        return a
+    }
+    /// The next screen begins and has ordered these groups. What it shares with the last one is not loaded again; the rest is given back by `forget`.
+    public func turn(_ list: [String]) { old.merge(cache) { a, _ in a }; cache = [:]; kept = Self.groups(list) }
+    public func forget() {
+        old = [:]; let used = kept.union(cache.keys.map { Self.home[$0] ?? $0 })
+        ready.formIntersection(used); atlases = atlases.filter { used.contains($0.key) || coming.contains($0.key) }
+    }
+    /// The groups of a list in which single pictures may stand too.
+    private static func groups(_ list: [String]) -> Set<String> { Set(list.map { Sprite.groups[$0] == nil ? home[$0] ?? $0 : $0 }) }
+    /// Brings these groups into memory, so that nothing stutters when it appears for the first time. `then` runs when all of them are there, whoever asked for them first.
+    public func prepare(_ list: [String], then done: @escaping @MainActor () -> Void) {
+        let groups = Self.groups(list)
+        #if canImport(UIKit)
+        let fresh = groups.filter { !ready.contains($0) && !coming.contains($0) }.sorted()
+        guard !fresh.isEmpty || !groups.isDisjoint(with: coming) else { return done() }
+        waiting.append((groups, done)); coming.formUnion(fresh)
+        queue = fresh + queue.filter(groups.contains) + queue.filter { !groups.contains($0) }          // the last wish first
+        if !isBusy { next() }
+        #else
+        ready.formUnion(groups); done()                                                               // the browser has them already
+        #endif
+    }
+    private func next() {
+        isBusy = !queue.isEmpty
+        guard isBusy else { return }
+        let g = queue.removeFirst(), a = atlas(g)
+        Sprite.groups[g]?.forEach { a.textureNamed($0).usesMipmaps = true }                           // now, so that they are made in the background too
+        a.preload {
+            Task { @MainActor in
+                #if DEBUG
+                self.note("LOAD \(g)")
+                #endif
+                self.arrived(g); self.next()
+            }
         }
     }
-    private func oneByOne(_ rest: [String], then: @escaping @MainActor () -> Void) {
-        guard let g = rest.first else { return then() }
-        Self.atlas(g).preload { Task { @MainActor in self.oneByOne(Array(rest.dropFirst()), then: then) } }
-    }
-    private func oneByOne(_ rest: [String], of names: Set<String>, then: @escaping @MainActor () -> Void) {
-        guard let g = rest.first else { return then() }
-        let l = names.filter { Self.home[$0] == g }.sorted()
-        SKTexture.preload([known(l[0])]) {
-            Task { @MainActor in SKTexture.preload(l.map { self.known($0) }) { Task { @MainActor in self.oneByOne(Array(rest.dropFirst()), of: names, then: then) } } }
-        }
-    }
-    private func arrived(_ names: Set<String>) {
-        coming.subtract(names); names.forEach { copies[$0] = nil }
-        ready.formUnion(names.filter { cache[$0] != nil || old[$0] != nil })
-        let done = waiting.filter { $0.names.isDisjoint(with: coming) }
-        waiting.removeAll { $0.names.isDisjoint(with: coming) }
+    private func arrived(_ g: String) {
+        coming.remove(g); ready.insert(g); copies = copies.filter { Self.home[$0.key] != g }
+        let done = waiting.filter { $0.groups.isDisjoint(with: coming) }
+        waiting.removeAll { $0.groups.isDisjoint(with: coming) }
         done.forEach { $0.done() }
     }
 }

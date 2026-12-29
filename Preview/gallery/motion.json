@@ -25,5 +25,5 @@
   "kitchen_left_complete": [["do", "left-handed"], ["do", "match"], ["do", "left 179.9"], ["do", "parcels 2"], ["do", "order BCLTk"], ["wait", "0.3"], ["do", "lay 5"], ["wait", "1.3"]],
   "kitchen_bot": [["do", "match"], ["do", "left 179.9"], ["bot", "0.9,24"]],
   "kitchen_bot_weak": [["do", "match"], ["do", "left 179.9"], ["bot", "0.35,40,3"]],
-  "curtain_comes": [["do", "title"], ["wait", "1.5"], ["do", "match"], ["wait", "0.2"]]
+  "curtain_comes": [["do", "title"], ["wait", "1.5"], ["do", "practise easy"], ["wait", "0.2"]]
 }

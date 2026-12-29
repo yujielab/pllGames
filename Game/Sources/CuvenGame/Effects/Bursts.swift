@@ -63,6 +63,11 @@ extension Effects {
         case .flakes: spray(8, 0, 360, 40 ... 160) { Bit(frames: [Sprite.flake[$0 % 2]], gravity: fall * 0.35, drag: 1, angle: any(0, 6), spin: any(-6, 6), size: any(0.5, 1) * k, life: time(0.5, 0.9), fadeOut: 0.25, sway: 40 * k) }
         case .glass: spray(7, 0, 360, 360 ... 700) { Bit(frames: [Sprite.shard[$0 % 4]], gravity: fall, angle: any(0, 6), spin: any(-12, 12), size: any(0.8, 1.15) * k, life: time(0.5, 0.8)) }
         case .gleam: for i in 0 ..< (calm ? 2 : 4) { put(Bit(frames: Sprite.gleam, fps: 11, at: CGPoint(x: any(-90, 90), y: any(-60, 60)), size: any(0.7, 1.2) * k, life: 0.36, delay: Double(i) * 0.08, fadeOut: 0.06)) }
+        case .suds:
+            for i in 0 ..< (calm ? 1 : 3) {
+                let s = any(0.6, 1.3) * k
+                put(Bit(frames: [Sprite.suds[i % 2]], at: CGPoint(x: any(-60, 60), y: any(-30, 40)), speed: CGVector(dx: any(-50, 50), dy: any(90, 190)), drag: 0.9, size: s * 0.5, end: s, life: time(0.5, 1.2), delay: Double(i) * 0.04, fadeIn: 0.05, fadeOut: 0.05, sway: 50 * k))
+            }
         case .confetti:
             for i in 0 ..< (calm ? 14 : 44) {
                 air.add(Bit(frames: [Sprite.confetti[i % 6]], at: CGPoint(x: any(0, window.width), y: window.height + any(10, 60)), speed: CGVector(dx: any(-30, 30), dy: any(-190, -90)), angle: any(0, 6), spin: any(-3, 3), size: any(0.55, 1) * unit, life: time(2.6, 4), delay: time(0, 1.6), fadeOut: 0.3, sway: 40, tumble: any(0.5, 1.4), z: 80), front: true)
@@ -75,9 +80,19 @@ extension Effects {
         }
     }
 
+    /// A roller breaks over a counter as wide as `wide`: foam all along the edge, and nine drops in three sizes that fly outwards in arcs. `p` = the middle of the edge.
+    func breaker(at p: CGPoint, wide: CGFloat, power: CGFloat) {
+        let k = unit * power, calm = isCalm
+        for x: CGFloat in [-0.4, -0.14, 0.14, 0.4] { air.add(Bit(frames: Sprite.splash, fps: 12, at: CGPoint(x: p.x + x * wide, y: p.y), size: 0.55 * k, life: 0.56, delay: Double(abs(x)) * 0.12, fadeOut: 0.14), front: true) }
+        for i in 0 ..< (calm ? 0 : 9) {
+            let side = CGFloat(i) / 4 - 1, big = [1.05, 0.62, 0.36][(i * 2) % 3], out = side == 0 ? 0.12 : side
+            air.add(Bit(frames: [Sprite.dripWater[i % 2]], at: CGPoint(x: p.x + side * 0.36 * wide + any(-12, 12), y: p.y + 14 * k), speed: CGVector(dx: out * any(300, 460) * k, dy: (760 + 420 * (1 - abs(side)) - 260 * CGFloat(big)) * k),
+                        gravity: 1500 * unit, size: CGFloat(big) * 1.7 * k, life: time(0.62, 0.85), delay: time(0, 0.06), stretch: 0.35), front: true)
+        }
+    }
     /// One of my prank floats bursts open: glass, rope and water fly, and a little of what was inside.
     func pop(_ p: Prank, at q: CGPoint) {
-        burst(.impact, at: q, power: 1.1, inFront: true); burst(.glass, at: q, inFront: true); burst(.water, at: q, power: 1.2, inFront: true); burst(.puff, at: q, power: 1.8, inFront: true)
+        services.feel(.throw); burst(.impact, at: q, power: 1.1, inFront: true); burst(.glass, at: q, inFront: true); burst(.water, at: q, power: 1.2, inFront: true); burst(.puff, at: q, power: 1.8, inFront: true)
         if p == .ink { burst(.ink, at: q, power: 0.8, inFront: true) }
         if p == .gull { burst(.feathers, at: q, power: 0.8, inFront: true) }
     }

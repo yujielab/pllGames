@@ -17,7 +17,8 @@ const TOP = scallops(L, RR, .5), jamb = (x, y0, y1, a) => { const o = []; for (l
 /** The exact visible opening (path string, plate coordinates): clip the chef's lower and side parts to it, or let him lean out over rivalLedge(). */
 export const RIVAL_WINDOW = poly([...TOP, ...jamb(RR, TOP[TOP.length - 1][1], BOT, 3), ...jamb(L, TOP[0][1], BOT, -3).reverse()]);
 
-function interior() {
+/** `lit`: seen by the light of its lamp, without the shadow of the awning (the picture for the storm). */
+function interior(lit = false) {
   const r = rng(88), D = 'M1020,195H1330V390H1020Z', g = grad([[0, '#6E4438'], [.45, '#A5704A'], [1, '#6B4334']]); let o = g.def + P(D, g.fill), t = '';
   for (let i = 0; i < 10; i++) { const x = 1026 + i * 31, k = Math.abs(x + 15 - 1180) / 170; t += surf(box(x, 190, 30, 172, r, { j: .8, amp: .6 }), k < .55 ? ['#E3B07A', '#C48C5B', '#A06C48'] : ['#C28E62', '#9C6B49', '#7B5140'], { n: 9, len: 60, w: 7, dir: 90, seed: 10 + i, hi: .22, lo: .4, ew: 2.4 }); }
   o += fx('e1', t);
@@ -28,6 +29,7 @@ function interior() {
     surf(box(1024, 352, 310, 12, r), ['#B98058', '#93613F', '#6E4637'], { n: 14, w: 6, hi: .3, seed: 2 }) + P(box(1024, 363, 310, 30, r), '#4C2E2C'));
   // lamp
   o += P(poly([[1187, 200], [1189, 200], [1190, 226], [1188, 226]]), '#3F2A2C') + glow(1189, 246, 150, 118, '#FFD88E', .75) + fx('e1', P(C([[1172, 238, 'c'], [1181, 226], [1197, 226], [1206, 238, 'c'], [1189, 241]]), '#3F6F74') + P(C([[1176, 235], [1183, 228], [1190, 227], [1183, 234]]), '#8CC4C0', .8) + P(dab(1189, 241, 18, 8, r), '#FFF6D2'));
+  if (lit) return clip(RIVAL_WINDOW, o);
   o += mul(glow(1032, 310, 60, 150, '#5B3A44', .8) + glow(1322, 330, 66, 160, '#5B3A44', .75));
   const s = grad([[0, '#3A2636', .8], [.4, '#4A3040', .42], [1, '#4A3040', 0]]); o += s.def + `<rect x="1020" y="200" width="310" height="86" fill="${s.fill}"/>`;
   o += fx('e1', P(poly([[1311, 205], [1303, 216], [1304, 372], [1316, 384]]), '#7E6650', .95) + P(poly([[1040, 205], [1047, 218], [1046, 372], [1034, 384]]), '#36242E', .75));

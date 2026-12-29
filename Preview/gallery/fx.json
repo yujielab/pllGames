@@ -2,7 +2,6 @@
   "fx_gull_comes": [["do", "match"], ["wait", "5"], ["do", "moment incoming gull"], ["wait", "1.1"]],
   "fx_gull_hovers": [["do", "match"], ["wait", "5"], ["do", "moment incoming gull"], ["wait", "2.3"]],
   "fx_gull_swatted": [["do", "match"], ["wait", "5"], ["do", "moment incoming gull"], ["wait", "2.3"], ["do", "moment countered gull"], ["wait", "0.35"]],
-  "fx_gull_dizzy": [["do", "match"], ["wait", "5"], ["do", "moment incoming gull"], ["wait", "2.3"], ["do", "moment countered gull"], ["wait", "1.25"]],
   "fx_gull_steals": [["do", "match"], ["wait", "5"], ["do", "moment incoming gull"], ["wait", "2.95"]],
   "fx_gull_leaves": [["do", "match"], ["wait", "5"], ["do", "moment incoming gull"], ["wait", "3.7"]],
   "fx_ink_ball": [["do", "match"], ["wait", "5"], ["do", "moment incoming ink"], ["wait", "0.5"]],
@@ -32,5 +31,17 @@
   "fx_send_fish_slaps": [["do", "match"], ["wait", "5"], ["do", "moment send fish"], ["wait", "2.3"], ["do", "moment suffered fish rival"], ["wait", "0.2"]],
   "fx_word_and_prank": [["do", "match"], ["wait", "5"], ["do", "fx shout great 330 200 Superb!"], ["do", "moment incoming gull"], ["wait", "1.9"], ["do", "fx shout good 330 200 Good!"], ["wait", "0.4"]],
   "fx_notes": [["do", "match"], ["wait", "5"], ["do", "fx note 640 120 Ring again to serve it as it is"], ["do", "fx note 60 170 Not yet"], ["wait", "0.4"]],
-  "fx_confetti": [["do", "match"], ["wait", "5"], ["do", "fx burst confetti 330 200 1"], ["wait", "0.9"]]
+  "fx_confetti": [["do", "match"], ["wait", "5"], ["do", "fx burst confetti 330 200 1"], ["wait", "0.9"]],
+  "fx_gull_flees": [["do", "match"], ["wait", "5"], ["do", "moment incoming gull"], ["wait", "2.3"], ["do", "moment countered gull"], ["wait", "0.72"]],
+  "fx_gull_boot": [["do", "match"], ["wait", "5"], ["do", "moment incoming gull"], ["wait", "2.3"], ["do", "moment countered gull"], ["wait", "0.45"]],
+  "fx_boot_at_me": [["do", "match"], ["wait", "5"], ["do", "moment send gull"], ["wait", "2.4"], ["do", "moment countered gull rival"], ["wait", "0.55"]],
+  "fx_ink_wad": [["do", "match"], ["wait", "5"], ["do", "moment incoming ink"], ["wait", "2.6"], ["do", "moment countered ink"], ["wait", "0.5"]],
+  "fx_wave_shadow": [["do", "match"], ["wait", "5"], ["do", "moment incoming wave"], ["wait", "2.62"]],
+  "fx_wave_flees": [["do", "match"], ["wait", "5"], ["do", "moment incoming wave"], ["wait", "2.2"], ["do", "moment countered wave"], ["wait", "0.75"]],
+  "fx_send_wave_rears": [["do", "match"], ["wait", "5"], ["do", "moment send wave"], ["wait", "2.45"]],
+  "fx_fish_number": [["do", "match"], ["wait", "5"], ["do", "moment incoming fish 5"], ["wait", "2.0"]],
+  "fx_fish_deflates": [["do", "match"], ["wait", "5"], ["do", "moment incoming fish 3"], ["wait", "2.3"], ["do", "moment suffered fish"], ["wait", "1.05"]],
+  "fx_blow": [["do", "match"], ["wait", "5"], ["do", "moment incoming fish"], ["wait", "2.3"], ["do", "moment suffered fish"], ["wait", "0.02"]],
+  "fx_crash_gull_fish": [["do", "match"], ["wait", "5"], ["do", "moment send fish"], ["wait", "0.3"], ["do", "moment incoming gull"], ["wait", "0.7"], ["do", "moment crash gull fish"], ["wait", "0.34"]],
+  "fx_crash_ink_wave": [["do", "match"], ["wait", "5"], ["do", "moment send wave"], ["wait", "0.3"], ["do", "moment incoming ink"], ["wait", "0.5"], ["do", "moment crash ink wave"], ["wait", "0.34"]]
 }

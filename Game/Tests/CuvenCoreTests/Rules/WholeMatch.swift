@@ -8,6 +8,8 @@ struct WholeMatch: Sendable {
     private(set) var seconds = 0.0
     /// All burgers of both seats together, by quality and by grade, and how far the water stood after so many seconds (plus = good for seat 0).
     private(set) var quality = [0, 0], grades = [[0, 0, 0, 0], [0, 0, 0, 0]], tideAt: [Int: Int] = [:]
+    /// Burgers of each seat without a single flaw, and how far each of them was behind at his worst moment.
+    private(set) var golds = [0, 0], behind = [0, 0]
     /// Pranks of each kind that arrived, how many of them were countered, and how many met one of the other side in the air.
     private(set) var arrived = [0, 0, 0, 0], countered = [0, 0, 0, 0], crashed = 0
     /// Both players as they are after the match.
@@ -42,9 +44,10 @@ struct WholeMatch: Sendable {
                 switch m.message {
                 case .tide(let w):
                     grades[w.seat][Referee.grade(w.q, r).rawValue] += 1; serves[w.seat] += 1; quality[w.seat] += w.q
+                    if w.q == 100 { golds[w.seat] += 1 }; behind = [max(behind[0], -w.tide), max(behind[1], w.tide)]
                     water = Referee.tide(water, seat: w.seat, push: w.push, at: t, r)
                     check(max(-Referee.full, min(Referee.full, water)) == w.tide, "tide \(w.tide), the pushes say \(water)")
-                    check(0 ... r.push.most ~= w.push && (w.q >= 50) == (w.push > 0), "quality \(w.q) pushes \(w.push)")
+                    check(0 ... (w.gold == 1 ? r.push.goldenMost : r.push.most) ~= w.push && (w.q >= 50) == (w.push > 0), "quality \(w.q) pushes \(w.push)")
                     check(abs(water) < Referee.full || t >= r.match.knockoutFrom, "somebody went under after \(t) ms")
                     check(w.serves == serves && w.fill.allSatisfy { $0.allSatisfy { 0 ... 100 ~= $0 } }, "serves \(w.serves), floats \(w.fill)")
                 case .prank(let f, _, let fill):
@@ -64,7 +67,7 @@ struct WholeMatch: Sendable {
         guard let end = referee.game?.res else { faults.append("it never ended"); return }
         result = end; seconds = Double(referee.now - first.at) / 1000
         check(end.w == (end.tide > 0 ? 0 : end.tide < 0 ? 1 : -1), "winner \(end.w) with tide \(end.tide)")
-        check((end.why == .tide) == (abs(end.tide) == Referee.full) && end.tide == max(-Referee.full, min(Referee.full, water)), "\(end.why) with tide \(end.tide)")
+        check(end.why == (abs(end.tide) == Referee.full && seconds < Double(r.match.length) / 1000 ? .tide : .time) && end.tide == max(-Referee.full, min(Referee.full, water)), "\(end.why) with tide \(end.tide)")
         check(end.serves == serves && seconds <= Double(r.match.length + r.match.settle) / 1000, "serves \(end.serves) after \(seconds) s")
     }
     private mutating func check(_ isTrue: Bool, _ fault: String) { if !isTrue { faults.append(fault) } }

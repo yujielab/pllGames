@@ -5,7 +5,7 @@ import SpriteKit
 /// Screens call the functions below; they never change the screen themselves. What rooms and matches report: `Flow/Flow+Room.swift`.
 public final class Flow {
     /// The address of our server, the only one the app knows. `/r/<code>` is a room, `/get` leads to the App Store.
-    public static let home = "https://play.cuven.example"
+    public static let home = "https://burger.cuven.us"
     unowned let stage: Stage
     /// Debug command `server`: another address for tests.
     var server = Flow.home
@@ -17,8 +17,8 @@ public final class Flow {
     var isLearning = false
     /// The room of the match that is running or has just ended: the computer's or my friend's.
     public var arena: RoomClient? { practice?.client ?? client }
-    /// Matches won in this room.
-    public internal(set) var tally = (me: 0, friend: 0)
+    /// Matches won since the two of us have been playing with each other. The room counts them.
+    public var tally: (me: Int, friend: Int) { client?.room.map { ($0.wins[$0.you], $0.wins[1 - $0.you]) } ?? (0, 0) }
     /// Something that has to wait for a moment: seconds, and what comes then.
     var soon: (left: Double, then: () -> Void)?
 
@@ -27,8 +27,11 @@ public final class Flow {
     var returning: Return?
     /// From the start of the app until my screen is there: the curtain waits for it, so that the title does not flash up in between.
     var isComingBack: Bool { returning != nil || soon != nil }
-    /// Whoever comes to a friend who is waiting already has said "ready" by coming: the stamp falls after a moment. "Not yet" or another cook takes that back.
+    /// Whoever comes by link, by code or to the last room, comes back from a chat or from a match that did not count has said by that that he wants to play:
+    /// the stamp falls by itself after a moment. "Not yet" or another cook takes that back. Whoever only opens a room is asked.
     var isWilling = false
+    /// I have given up the match that is running.
+    var hasGivenUp = false
     /// Seconds both of us have been standing in the room, and seconds until the server hears from this phone for the first time.
     var together = 0.0, hello = 2.5
     var attention = Attention.relaxed
@@ -55,7 +58,10 @@ public final class Flow {
     /// The lesson is over or was skipped. A friend who is waiting comes first, else it gets serious. Whoever has skipped it gets its sentences as hints in the first match.
     func learnt(isSkipped: Bool) {
         profile.hasLearnt = true; if !isSkipped { profile.hints.formUnion(Hint.basics.map(\.rawValue)) }
-        if isFriendHere { isWilling = true; backToRoom() } else { practise(.easy) }
+        guard isFriendHere, let c = client else { return practise(.easy) }
+        if c.room?.seats[c.me.other.rawValue]?.rdy == true {                                   // he has been waiting for nothing else: straight into the match
+            endPractice(); ready(true); soon = (3, { [weak self] in self?.backToRoom() })
+        } else { isWilling = true; backToRoom() }
     }
     public func practise(_ skill: PracticeNetwork.Skill, rival: Chef? = nil) { endPractice(); practice = PracticeRoom(skill, me: profile.chef, rival: rival) }
     /// While the friend is on his way: plays the computer until he comes. Newcomers learn first.
@@ -84,10 +90,10 @@ public final class Flow {
     private func enter(_ code: String) { endPractice(); meet(code) { $0.join(code, chef: self.profile.chefNumber, reopen: true, ticket: $1) }; stage.go { RoomScreen() } }
     /// A new visit. My place in the last room is given up, unless it is the same room: then its ticket brings me back to my own place.
     private func meet(_ code: String? = nil, _ how: (RoomClient, _ ticket: String?) -> Void) {
-        let mine = client?.ticket ?? savedTicket, isSame = code != nil && mine?.hasPrefix("\(code ?? "").") == true
-        if isSame { client?.active(false) } else { client?.leave(); forget(); tally = (0, 0) }
-        returning = nil; isWilling = false; soon = nil
-        let c = RoomClient(server: server, network: DeviceNetwork(stage.services)); client = c; c.tick(stage.now); how(c, isSame ? mine : nil)
+        let mine = code.flatMap { c in [client?.ticket, savedTicket, stage.services.load(Self.lastShelf)].compactMap { $0 }.first { $0.hasPrefix(c + ".") } }
+        if mine != nil, client?.code == nil || client?.code == code { client?.active(false) } else { giveUpPlace() }
+        returning = nil; isWilling = code != nil; soon = nil
+        let c = RoomClient(server: server, network: DeviceNetwork(stage.services)); client = c; c.tick(stage.now); how(c, mine)
     }
     private func meet(_ how: (RoomClient) -> Void) { meet(nil) { c, _ in how(c) } }
 
@@ -98,25 +104,32 @@ public final class Flow {
     public func share(from: CGRect = .null) { stage.services.share(invitation, link: link, from: from) }
     public func copyInvitation() { stage.services.copy(invitation) }
     /// Another cook, in the room or on the roster.
-    public func pick(_ c: Chef) { isWilling = false; profile.chef = c; client?.pick(chef: c.rawValue) }
+    public func pick(_ c: Chef) { isWilling = false; profile.chef = c; profile.hasChosenChef = true; client?.pick(chef: c.rawValue) }
     /// "Ready", and after a match "Rematch". The match begins when both have said so.
     public func ready(_ on: Bool) { isWilling = false; arena?.ready(on) }
     public func again() { ready(true) }
     /// From the result back to the room, to change the cook; from practice to the title, or to the room that is still waiting for a friend.
     public func backToRoom() { endPractice(); if client == nil { title() } else { stage.go { RoomScreen() } } }
+    /// I give this match up but stay with my friend: the wave gets me, and we can play again at once. In a tunnel nobody hears that, so I simply go.
+    public func giveUp() {
+        guard practice == nil, !isLearning, let c = client, c.state == .online else { return leave() }
+        _ = c; leave()
+    }
     /// Leaves whatever is going on. Practice while waiting for a friend leads back to the room, everything else to the title.
     public func leave() {
         if practice != nil || isLearning, client != nil { return backToRoom() }
-        endPractice(); client?.leave(); client = nil; forget(); title()
+        endPractice(); giveUpPlace(); client = nil; title()
     }
 
     // MARK: My place in the room, also after the app was closed
 
     /// The ticket of the room I am in, and "play" behind it as long as a match runs.
-    private static let shelf = "room"
+    /// The ticket of the room I have left stays on another shelf: whoever comes back by "Last room" gets his wins and his ducks back.
+    private static let shelf = "room", lastShelf = "last"
     private var savedTicket: String? { stage.services.load(Self.shelf)?.split(separator: " ").first.map(String.init) }
     func keepPlace(_ c: RoomClient, isPlaying: Bool) { if let t = c.ticket { stage.services.save(Self.shelf, isPlaying ? t + " play" : t) } }
     func forget() { stage.services.save(Self.shelf, nil) }
+    private func giveUpPlace() { if let t = client?.ticket { stage.services.save(Self.lastShelf, t) }; client?.leave(); forget() }
     /// The system has closed the app while I was with my friend, in a match or because I was looking for him in another app: straight back to him.
     /// Until the room has answered the title is there as always.
     func comeBack() {

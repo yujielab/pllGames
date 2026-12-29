@@ -42,7 +42,7 @@ extension Kitchen {
     // MARK: Griddle
 
     /// Seconds beside the star on the first side -> points lost.
-    @Test(arguments: [(0.0, 0), (0.5, 0), (-0.5, 0), (0.7, 4), (-1, 10), (1.3, 16), (3, 20)])
+    @Test(arguments: [(0.0, 0), (0.8, 0), (-0.8, 0), (1, 3), (-1, 3), (1.3, 7), (3, 20)])
     func flippingBesideTheStar(late: Double, loss: Int) {
         var k = kitchen("BLk")
         k.tap(spot: 1); k.step(0.45 + 5 + late)
@@ -73,7 +73,7 @@ extension Kitchen {
     }
     @Test func smokeBeginsExactlyWhenPointsAreLost() {
         var k = kitchen("LBk")
-        k.tap(spot: 0); k.step(0.45 + 5.49); #expect(!k.has(.smoking(spot: 0)))
+        k.tap(spot: 0); k.step(0.45 + 5.79); #expect(!k.has(.smoking(spot: 0)))
         k.step(0.02); #expect(k.has(.smoking(spot: 0)))
     }
     @Test func theTrayHoldsThree() {
@@ -91,9 +91,9 @@ extension Kitchen {
         k.step(0.1); #expect(k.tap(spot: 0) == nil)
     }
     @Test func twoPattiesLieReadyAtTheBell() {
-        var k = Kitchen(); k.warmUp(); k.begin(Order("kBL")!)
-        k.step(1.4); #expect(k.has(.star(spot: 0, side: 1)) && !k.has(.star(spot: 1, side: 1)))
-        k.step(1.2); #expect(k.has(.star(spot: 1, side: 1)) && k.spots[2] == nil && k.spots[3] == nil)
+        var k = Kitchen(); k.warmUp(); k.begin(Order("kBL")!); k.step(3.3); #expect(!k.has(.star(spot: 0, side: 1)))             // first there is time to read
+        k.step(0.1); #expect(k.has(.star(spot: 0, side: 1)) && !k.has(.star(spot: 1, side: 1)))
+        k.step(1.5); #expect(k.has(.star(spot: 1, side: 1)) && k.spots[2] == nil && k.spots[3] == nil)
     }
 
     // MARK: Crane and bottles
@@ -138,7 +138,7 @@ extension Kitchen {
         k.hold(.ketchup); k.step(0.25 + 0.35); k.release(.ketchup)
         #expect(k.burger == "k" && abs(k.layers[0].amount - 0.5) < 0.01)
         k.ready(); k.step(0.3); k.stack(.lettuce)
-        #expect(k.serve()?.neatness == 8)                                      // half of 30 points on one of two layers
+        #expect(k.serve()?.neatness == 11)                                     // half of 45 points on one of two layers
     }
     @Test func aBottleThatIsOnlyTappedStillGivesADrop() {
         var k = kitchen("kBL")

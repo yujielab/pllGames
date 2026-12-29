@@ -13,9 +13,9 @@ public final class PracticeSheet: Screen {
     }
     private static func boast(_ c: Chef) -> [Phrase] {
         switch c {
-        case .cook: [Phrase("我第二天上班，你第几天？", "It's my second day. What's yours?"), Phrase("规则我都写在手上了。", "I wrote the rules on my hand.")]
+        case .cook: [Phrase("我第二天上班，你第几天？", "It’s my second day. What’s yours?"), Phrase("规则我都写在手上了。", "I wrote the rules on my hand.")]
         case .cuven: [Phrase("我先替你尝一口，就一口。", "Let me taste yours first. One bite."), Phrase("要是我脚滑，算你赢。", "If I slip, you win. Deal?")]
-        case .granny: [Phrase("乖，婆婆先让你三道浪。", "I'll spare you three waves, dear."), Phrase("快点打，下午还有浪呢。", "Quick, the surf is up at three.")]
+        case .granny: [Phrase("乖，婆婆先让你三道浪。", "I’ll spare you three waves, dear."), Phrase("快点打，下午还有浪呢。", "Quick, the surf is up at three.")]
         case .keel: [Phrase("谁输了谁擦甲板。", "The loser scrubs my deck."), Phrase("赢我？分数是我打的。", "Beat me? I do the scoring here.")]
         }
     }
@@ -36,6 +36,7 @@ public final class PracticeSheet: Screen {
         let isTall = window.free.width < 640 * g; sheet.layout(width: 650 * g, height: (isTall ? 378 : 324) * g)
         let w = sheet.size.width, h = sheet.size.height, one = (w - 2 * edge - 2 * gap) / 3, tall = h - 32 * g - foot - 32 * g
         for (i, c) in cards.enumerated() { c.resize(one, tall, g, isTall: isTall); c.position = CGPoint(x: (CGFloat(i) - 1) * (one + gap), y: h / 2 - 32 * g - tall / 2) }
+        if cards.contains(where: \.isLong) { cards.forEach { $0.lower() } }
         lesson.resize(width: 220 * g, height: foot); lesson.position = CGPoint(x: 0, y: -h / 2 + 19 * g + foot / 2)
     }
     public override func update(_ dt: Double) {

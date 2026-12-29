@@ -6,5 +6,5 @@ import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFile
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../three/frames');
 if (!fs.existsSync(path.join(dir, 'index.json'))) throw new Error('spin: render the frames first (they are not in git): cd Art/three && npm i && node render.mjs');
 const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json')));
-export const sprites = Object.fromEntries(Object.entries(index).map(([name, { box: [x, y, w, h], hash }]) => [name, { box: [x, y, w, h], at: [0, /^fall_patty/.test(name) ? 24 : /^fall/.test(name) ? 4 : 0], k: 2,
+export const sprites = Object.fromEntries(Object.entries(index).map(([name, { box: [x, y, w, h], hash }]) => [name, { box: [x, y, w, h], at: [0, /^fall_patty/.test(name) ? 24 : /^fall/.test(name) ? 4 : 0], k: /^burger_spin/.test(name) ? 1 : 2,                   // a burger that flies turns so fast and so small that half the pixels are enough
   draw: () => `<image href="${pathToFileURL(path.join(dir, name + '.png')).href}" x="${x}" y="${y}" width="${w}" height="${h}" data-v="${hash}"/>` }]));

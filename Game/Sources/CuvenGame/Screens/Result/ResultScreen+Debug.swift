@@ -1,0 +1,37 @@
+import CuvenCore
+
+/// Results without a match, for pictures and tests.
+extension ResultScreen {
+    /// result <name> [practice] [pile]: shows a result of `ResultStory.sample`. `pile` = none (a match that changes nothing), first (nobody wears anything yet, the default), second (the loser has one layer),
+    /// lid (he has two, the lid follows), pass (the winner has two, they jump over), eat (the loser has worn the whole burger). head:<kind> = another headline.
+    /// A second command `result state <name>` changes the friend on the same screen: here, wants, asked, start, away, gone, lost.
+    public static func debug(_ words: [String], _ stage: Stage) {
+        if words.first == "state", let r = stage.screen as? ResultScreen {
+            var s = r.state; s.line = .fine; s.me.isReady = false; s.friend = .init(chef: r.story.rival)
+            switch words.last {
+            case "wants": s.friend?.isReady = true
+            case "asked": s.me.isReady = true
+            case "start": s.me.isReady = true; s.friend?.isReady = true
+            case "away": s.friend?.isHere = false; s.friend?.isElsewhere = true
+            case "gone": s.friend = nil
+            case "lost": s.line = .lost
+            default: break
+            }
+            return r.preview = s
+        }
+        let isPractice = words.contains("practice"), kind = words.first { $0.hasPrefix("head:") }.map { String($0.dropFirst(5)) }
+        let s = ResultStory.sample(words.first ?? "win", head: kind, me: stage.flow.profile.chef, isPractice: isPractice), hasWon = s.outcome == .win
+        var room = RoomState(line: .fine, code: "482913", me: .init(chef: s.me), friend: .init(chef: s.rival)), before: RoomState.Pile?
+        room.wins = isPractice ? [0, 0] : [hasWon ? 4 : 3, hasWon || s.outcome == .draw ? 2 : 4]
+        func pile(_ of: String, onLoser: Bool = true) -> RoomState.Pile { .init(isMine: hasWon != onLoser, of: of) }
+        let isOver = s.outcome == .draw || words.contains("gaveup") || words.contains("quit") || words.contains("none")
+        if isOver { before = pile("LT"); room.pile = before }
+        else if words.contains("second") { before = pile("L"); room.pile = before; room.offer = .init(isMine: hasWon, of: "TOE") }
+        else if words.contains("lid") { before = pile("LE"); room.pile = pile("LE^") }
+        else if words.contains("pass") { before = pile("TC", onLoser: false); room.pile = pile("TC^") }
+        else if words.contains("eat") { before = pile("LE^"); room.offer = .init(isMine: hasWon, of: "TOC") }
+        else { room.offer = .init(isMine: hasWon, of: "LTE") }
+        lastWorn = before
+        stage.put(ResultScreen(s, tally: isPractice ? nil : (room.wins[0], room.wins[1]), preview: room)); stage.screen?.appeared()
+    }
+}

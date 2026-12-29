@@ -5,6 +5,7 @@ extension MatchScreen {
     /// tide 0.5 · left 25 · chefs 1 2 · floats gull 0.4 ink 1 · rivalfloats 2 · parcels 2 · ping 600 · hint tomato | bell | spot 2 | nothing
     /// streak 3 0 · ducks 2 0 (mine, his) · pile me LTO | rival LE^ | none · rivalorder BCLT 2 (and how many layers lie on his bun)
     /// step <smash|flip|lift|hold|drop|sauce|bell|tide|gull|prank|real> (in the lesson) · tip <smash|flip|lift|hold|drop|bell|send|gull|ink|wave|fish|undo> (in a practice match)
+    /// moment struck rival gull [returned] · moment gone me gull · match 2 (its number: which ending is played)
     /// order [golden] BCLTKPhEs · lay 3 | wrong (the next layers lie on the bun at once) · moment <name> [values]
     func debug(_ w: [String]) {
         func number(_ i: Int) -> Double { w.count > i ? Double(w[i]) ?? 0 : 0 }
@@ -18,6 +19,7 @@ extension MatchScreen {
         case "rivalfloats": table.rivalFloats = Int(number(1))
         case "ping": table.ping = number(1)
         case "streak": table.streak = (Int(number(1)), Int(number(2)))
+        case "match": table.matchNumber = Int(number(1))
         case "ducks": table.ducks = (Int(number(1)), Int(number(2)))
         case "pile": table.pile = w.count > 2 ? (w[1] == "me" ? .me : .rival, w[2]) : nil
         case "rivalorder": table.rivalOrder = w.count > 1 ? Order(w[1]) : nil; table.pose.b = Int(number(2))
@@ -53,6 +55,7 @@ extension MatchScreen {
         let lost = 100 - quality
         s.quality = quality; s.grade = Referee.grade(quality); if !table.kitchen.layers.isEmpty { s.layers = table.kitchen.layers }; s.neatness = w.contains("crooked") ? lost : 0; s.mistakes = w.contains("wrong") ? lost : 0; s.doneness = s.neatness + s.mistakes > 0 ? 0 : lost
         for i in s.layers.indices where s.layers[i].beef != nil { s.layers[i].beef = Kitchen.Beef(loss: s.doneness, look: w.contains("pale") ? .pale : w.contains("dark") ? .dark : .good) }
+        s.marks = s.layers.map { table.kitchen.mark($0) }
         table.count(quality, of: .me); say(.served(s))
     }
     /// The name of the moment, then a side (me, rival), a prank (gull, ink, wave, fish) or a number, in any order.
@@ -88,6 +91,8 @@ extension MatchScreen {
             let k = w.compactMap { n in Prank.allCases.first { "\($0)" == n } }; table.defence = nil; say(.crashed(his: k.first ?? .gull, mine: k.count > 1 ? k[1] : .ink))
         case "strikes": arrive(in: 0)
         case "countered": if who == .me { table.defence = nil }; say(.countered(kind, by: who))
+        case "struck": say(.struck(who, kind, returned: w.contains("returned")))
+        case "gone": say(.gone(who, kind))
         case "suffered":
             if who == .me { table.defence = nil; if case .stolen(let l) = table.kitchen.suffer(kind) { table.loot = l } else { table.loot = nil } }
             say(.suffered(kind, by: who)); flush()
@@ -96,6 +101,7 @@ extension MatchScreen {
         case "parked": table.parcels += 1; say(.parked)
         case "posted": table.parcels = max(0, table.parcels - 1); say(.posted)
         case "ko": table.tide = who == .me ? 1 : -1; say(.knockOut(winner: who))
+        case "zero": say(.zero); say(.lastBite(.me, table.kitchen.layers)); say(.lastBite(.rival, table.rivalOrder?.layers.prefix(3).map(Kitchen.Layer.seen) ?? []))
         case "time": say(.timeUp(winner: side))
         default: break
         }

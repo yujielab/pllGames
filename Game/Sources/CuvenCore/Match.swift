@@ -13,6 +13,10 @@ public enum Prank: Int, CaseIterable, Codable, Sendable { case gull, ink, wave, 
 /// Pure functions, whole numbers only: times in ms since the opening bell, the tide in thousandths of the way to a shop.
 public enum Referee {
     public static let full = 1000
+    /// The floats of both at the bell. Seat `first` begins: one of his is half full, the other player has a little in both.
+    public static func floats(first: Int, _ r: Rules = .standard) -> [[Int]] {
+        (0 ... 1).map { $0 == first ? [r.pranks.start[0], 0] : [r.pranks.start[1], r.pranks.start[1]] }
+    }
     public static let golden = 100
 
     // MARK: Dealing
@@ -21,17 +25,19 @@ public enum Referee {
     public static func orders(_ dice: inout Dice, _ r: Rules = .standard) -> [Order] {
         (0 ..< r.orders.count).map { i in
             let s = r.orders.sizes, n = i < s.count ? s[i] : s[r.orders.repeatFrom + (i - s.count) % (s.count - r.orders.repeatFrom)]
-            return order(size: n, patties: n >= r.orders.twoPattiesFrom ? 2 : 1, beefSecond: i < r.orders.beefSecond, &dice, r)
+            let two = n >= r.orders.twoPattiesFrom, row = i < r.orders.beefLast && !two ? n - 1 : i < r.orders.beefSecond ? 1 : nil
+            return order(size: n, patties: two ? 2 : 1, beefAt: row, &dice, r)
         }
     }
-    public static func goldenOrder(_ dice: inout Dice, _ r: Rules = .standard) -> Order { order(size: r.golden.size, patties: r.golden.patties, beefSecond: false, &dice, r) }
-    /// One patty, or two with one layer between them and one above, at most one sauce, toppings without repetition, never a patty on top of everything.
-    static func order(size n: Int, patties: Int, beefSecond: Bool, _ dice: inout Dice, _ r: Rules) -> Order {
+    public static func goldenOrder(_ dice: inout Dice, _ r: Rules = .standard) -> Order { order(size: r.golden.size, patties: r.golden.patties, beefAt: nil, &dice, r) }
+    /// One patty, or two with one layer between them and one above, at most one sauce, toppings without repetition. `beefAt` = the row of the patty,
+    /// nil = anywhere but on top of everything.
+    static func order(size n: Int, patties: Int, beefAt: Int?, _ dice: inout Dice, _ r: Rules) -> Order {
         var rest: [Food] = [], pool = Array(r.orders.toppings)
         if dice.pick(100) < r.orders.saucePercent { let s = Array(r.orders.sauces); rest.append(Food(code: s[dice.pick(s.count)])!) }
         while rest.count < n - patties { rest.append(Food(code: pool.remove(at: dice.pick(pool.count)))!) }
         for i in stride(from: rest.count - 1, to: 0, by: -1) { rest.swapAt(i, dice.pick(i + 1)) }
-        let any = dice.pick(rest.count - patties + 1), first = beefSecond ? 1 : any
+        let any = dice.pick(rest.count - patties + 1), first = beefAt ?? any
         rest.insert(.patty, at: first)
         if patties == 2 { rest.insert(.patty, at: first + 2) }
         return Order(rest)
@@ -44,12 +50,14 @@ public enum Referee {
         layers.insert(.patty, at: min(o.layers.firstIndex(of: .patty) ?? 0, n - 2))
         return Order(layers)
     }
-    /// The kinds of pranks in the order in which they are dealt, the same for both: every kind once before any kind comes again.
+    /// The kinds of pranks in the order in which they are dealt: every kind once before any kind comes again. See `dealt` for who gets what.
     public static func deck(_ dice: inout Dice, count: Int = 24, _ r: Rules = .standard) -> [Prank] {
         var out: [Prank] = []
         while out.count < count { var bag = Prank.allCases; for i in stride(from: bag.count - 1, to: 0, by: -1) { bag.swapAt(i, dice.pick(i + 1)) }; out += bag }
         return Array(out.prefix(count))
     }
+    /// The prank a seat gets as its `i`th one, counted from 0. Both get the same four in every round, but the guest is two ahead, so that they never hold the same animals.
+    public static func dealt(_ deck: [Prank], _ i: Int, seat: Int) -> Prank { let j = i % deck.count; return deck[j - j % 4 + (j + 2 * seat) % 4] }
 
     // MARK: A burger is served
 
@@ -66,7 +74,7 @@ public enum Referee {
         let l = max(-full, min(full, lead)), d = (Rules.Ducks.pick(r.ducks.push, ducks[0]) * Rules.Ducks.pick(r.ducks.against, ducks[1]) + 50) / 100
         // 64 bits: the browser preview counts with 32
         let p = Int((Int64(r.push.perLayer * size * g) * Int64(m * (100 * full - r.push.leaderLoses * l)) * Int64(d) + 50_000_000_000) / 100_000_000_000)
-        return min(r.push.most, p)
+        return min(golden ? r.push.goldenMost : r.push.most, p)
     }
     /// The tide after a burger that was served at `at`. In the first part of the match it stops at the doorstep: nobody goes under that early.
     /// Later it may go beyond `full`, so that two burgers at the same moment both count, whichever is heard of first.
@@ -86,9 +94,10 @@ public enum Referee {
     }
     /// How long a prank is in the air. A fish that is thrown back flies faster every time.
     public static func flight(leg: Int, _ r: Rules = .standard) -> Int { leg == 0 ? r.pranks.flight : max(r.pranks.fish.least, r.pranks.fish.back - r.pranks.fish.sooner * (leg - 1)) }
-    /// When a prank that is thrown at `now` arrives; nil = there is no time left for it. `last` = the last impact planned for the same victim.
+    /// When a prank that is thrown at `now` arrives; nil = there is no time left for it. `last` = the last impact planned for the same victim;
+    /// for a fish that comes back (`leg` > 0) its own flights do not count, it only leaves the victim time to breathe after the others.
     public static func impact(at now: Int, last: Int?, leg: Int = 0, _ r: Rules = .standard) -> Int? {
-        let soonest = now + flight(leg: leg, r), hit = leg == 0 ? max(soonest, (last ?? -r.pranks.gap) + r.pranks.gap) : soonest
+        let gap = leg == 0 ? r.pranks.gap : r.pranks.apart, hit = max(now + flight(leg: leg, r), (last ?? -gap) + gap)
         return hit > r.match.length - r.pranks.last ? nil : hit
     }
     /// Two pranks can meet: whoever throws one at `now` hits the one that is flying towards him, and both fall into the sea. It must have set off already and

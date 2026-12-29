@@ -1,29 +1,33 @@
 import CuvenCore
 import SpriteKit
 
-/// The points of the burger that has just left: a number from 0 to 100 and a small picture of what has cost the most. It pops up beside the word of praise and is gone a second later.
+extension Kitchen.Mark {
+    /// The crayon mark: a gold star with a tick, a green tick, a shaky orange one, a red cross. Four shapes, so that nobody needs the colours.
+    var picture: Sprite { switch self { case .gold: .markGold; case .good: .markGood; case .flaw: .markFlaw; case .wrong: .markWrong } }
+}
+
+/// The slip of the burger that has just left: its points from 0 to 100, and what has cost the most of them, with the same mark as on the ticket. It comes with the bell and makes room as soon as the next layer hangs in the hook.
 final class ServedCard {
     let node = SKNode()
-    private var card: SKNode?, age = 0.0, wait = 0.0, unit: CGFloat = 1
+    private var card: SKNode?, age = 0.0, end = 0.0, unit: CGFloat = 1
+    private static let hold = 1.1
 
-    /// What has cost the most points, nil when there is hardly anything to say.
-    private static func cost(_ s: Kitchen.Served) -> Sprite? {
-        let most = max(s.doneness, s.neatness, s.mistakes); guard most >= 3 else { return nil }
-        return s.mistakes == most ? .costWrong : s.neatness == most ? .costCrooked : s.layers.contains { $0.beef?.look == .dark } ? .costDark : .costPale
+    /// `p` = the middle of the word of praise, `u` = points per unit there.
+    func show(_ s: Kitchen.Served, at p: CGPoint, unit u: CGFloat) {
+        clear(); unit = u; let isTop = s.grade == .superb, k: CGFloat = 0.62, n = SKNode()
+        let number = Lettering("\(s.quality)", size: 54, color: isTop ? Palette.hex(0xC9760A) : s.grade == .good ? Palette.hex(0x2F8F3A) : s.grade == .fair ? Palette.navy : Palette.red, face: .digit), why = isTop ? nil : s.reason
+        let art: CGFloat = why == nil ? (isTop ? 58 : 0) : 116, wide = number.width + art + (art == 0 ? 48 : 64), board = Slices.card(width: wide / k, height: 84 / k); board.setScale(k); n.addChild(board)
+        number.node.zPosition = 1; number.node.position.x = -wide / 2 + 24 + number.width / 2; n.addChild(number.node)
+        let x = wide / 2 - 20 - art / 2; if isTop { n.addChild(Sprite.markGold.node(at: CGPoint(x: x, y: 2), scale: 1, z: 2)) }
+        if let why { let f = why.food.mini; n.addChild(f.node(at: CGPoint(x: x - 12, y: -8), scale: 0.78, z: 2)); n.addChild(why.mark.picture.node(at: CGPoint(x: x + 40, y: 16), scale: 0.72, z: 3)) }
+        n.position = CGPoint(x: p.x + 66 * u, y: p.y - 138 * u); n.isHidden = true; node.addChild(n); card = n; age = 0; end = Self.hold
     }
-    /// `p` = the middle of the word of praise, `u` = points per unit there. It appears `after` seconds, when the word is there.
-    func show(_ s: Kitchen.Served, at p: CGPoint, unit u: CGFloat, after: Double) {
-        card?.removeFromParent(); unit = u; let isTop = s.quality >= 90, picture = isTop ? .iconStar : Self.cost(s)
-        let number = Lettering("\(s.quality)", size: 50, color: isTop ? Palette.hex(0xC9760A) : s.quality >= 75 ? Palette.leaf : s.quality >= 50 ? Palette.navy : Palette.red, face: .digit), n = SKNode(), k: CGFloat = 0.6
-        let art: CGFloat = isTop ? 56 : picture == nil ? 0 : 86, wide = number.width + art + (art == 0 ? 44 : 64), board = Slices.card(width: wide / k, height: 78 / k); board.setScale(k); n.addChild(board)
-        number.node.zPosition = 1; number.node.position.x = -wide / 2 + 22 + number.width / 2; n.addChild(number.node)
-        if let c = picture { n.addChild(c.node(at: CGPoint(x: wide / 2 - 20 - art / 2, y: 2), scale: isTop ? 0.8 : 0.84, z: 2)) }
-        n.position = CGPoint(x: p.x + 62 * u, y: p.y - 134 * u); n.isHidden = true; node.addChild(n); card = n; age = 0; wait = after
-    }
-    func update(_ dt: Double, isCalm: Bool) {
+    func clear() { card?.removeFromParent(); card = nil }
+
+    /// `isBusy` = the next layer hangs in the hook.
+    func update(_ dt: Double, isBusy: Bool, isCalm: Bool) {
         guard let c = card else { return }
-        age += dt; let t = age - wait, out = Ease.ramp(t, 1.05, 1.25); c.isHidden = t < 0; guard t >= 0 else { return }
-        c.setScale(unit * CGFloat(isCalm ? 1 : Ease.back(Ease.ramp(t, 0, 0.26), 2.6) * (1 - Ease.into(out)))); c.alpha = isCalm ? CGFloat(min(t * 6, 1 - out)) : 1; c.zRotation = isCalm ? 0 : CGFloat(0.05 + 0.03 * sin(t * 7) * exp(-t * 2))
-        if out >= 1 { c.removeFromParent(); card = nil }
+        age += dt; if isBusy, age > 0.25 { end = min(end, age) }; let out = Ease.ramp(age, end, end + 0.12); c.isHidden = false; if out >= 1 { clear(); return }
+        c.setScale(unit * CGFloat(isCalm ? 1 : max(0.02, Ease.back(Ease.ramp(age, 0, 0.2), 2.6) * (1 - Ease.into(out))))); c.alpha = isCalm ? CGFloat(min(age * 6, 1 - out)) : 1; c.zRotation = isCalm ? 0 : CGFloat(0.05 + 0.03 * sin(age * 7) * exp(-age * 2))
     }
 }

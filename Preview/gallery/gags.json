@@ -1,0 +1,13 @@
+{
+  "gag_gull_pays": [["do", "match"], ["wait", "6"], ["do", "gag gull suffered me"], ["wait", "1.2"]],
+  "gag_gull_shares": [["do", "match"], ["wait", "6"], ["do", "gag gull suffered rival"], ["wait", "1.4"]],
+  "gag_gull_hot": [["do", "match"], ["wait", "6"], ["do", "gag gull countered me"], ["wait", "0.55"]],
+  "gag_gull_cools": [["do", "match"], ["wait", "6"], ["do", "gag gull countered me"], ["wait", "1.9"]],
+  "gag_gull_reports": [["do", "match"], ["wait", "6"], ["do", "gag gull countered rival"], ["wait", "1.1"]],
+  "gag_gull_dines": [["do", "match"], ["wait", "6"], ["do", "gag gull suffered me second"], ["wait", "1.2"]],
+  "gag_ink_eyes": [["do", "match"], ["wait", "6"], ["do", "moment crash gull ink"], ["wait", "0.1"], ["do", "moment suffered ink me"], ["wait", "1.8"]],
+  "gag_roller_hug": [["do", "match"], ["wait", "6"], ["do", "gag wave suffered me"], ["wait", "1.1"]],
+  "gag_roller_bath": [["do", "match"], ["wait", "6"], ["do", "gag wave suffered me second"], ["wait", "1.2"]],
+  "gag_fish_more": [["do", "match"], ["wait", "6"], ["do", "gag fish suffered me"], ["wait", "1.1"]],
+  "gag_fish_kiss": [["do", "match"], ["wait", "6"], ["do", "gag fish suffered me second"], ["wait", "1"]]
+}

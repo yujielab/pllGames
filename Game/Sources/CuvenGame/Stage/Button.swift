@@ -18,8 +18,8 @@ open class Button: SKNode {
     public private(set) var finger = CGPoint.zero
     /// How much the button is squashed under the finger; big things yield less.
     public var give: CGFloat = 0.09
-    /// False = pale and dead.
-    public var isEnabled = true { didSet { body.alpha = isEnabled ? 1 : 0.45 } }
+    /// False = does not answer. How that looks is up to the button, see `enabled`.
+    public var isEnabled = true { didSet { if isEnabled != oldValue { enabled(isEnabled) } } }
     /// False = looks as always but does not answer, for example while its sheet is being pulled up.
     public var isListening = true
 
@@ -38,6 +38,8 @@ open class Button: SKNode {
 
     /// Subclasses change their picture here. Called when the finger comes down, leaves the button or lets go.
     open func pressed(_ on: Bool) {}
+    /// Subclasses show here that they cannot be pressed just now, with a picture of their own.
+    open func enabled(_ on: Bool) { body.alpha = on ? 1 : 0.45 }
 
     var isOn: Bool {
         var n: SKNode? = self

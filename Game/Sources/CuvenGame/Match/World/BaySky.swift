@@ -5,7 +5,9 @@ final class BaySky {
     /// Layers for the rig with their depths, back to front.
     let layers: [(node: SKNode, depth: Double)]
     private let far = SKNode(), land = SKNode(), high = SKNode(), low = SKNode(), water = SKNode(), air = SKNode()
-    private let plate = Sprite.bayFar.node(), roof: SKSpriteNode, shore = Sprite.bayShore.node(), open = HighSea()
+    /// Hills and houses: they take their colour from the light on the pier.
+    let shore = Sprite.bayShore.node()
+    private let plate = Sprite.bayFar.node(), roof: SKSpriteNode, open = HighSea()
     private var clouds: [Drifter] = [], birds: [FarGull] = []
     private let boat = Drifter(.boat, at: CGPoint(x: -300, y: 0), scale: 0.62, speed: -3.2)
     private var time = 0.0, reach: CGFloat = 1400, floor: CGFloat = -600
@@ -38,8 +40,6 @@ final class BaySky {
         for n in [plate, roof] { n.xScale = k; n.yScale = n === roof ? -k : k; n.position = CGPoint(x: x, y: BayFrame.horizon + 313 * k - (n === roof ? 2 : 0)) }
         open.layout(left: x - 407 * k, scale: k); reach = f.half.width + 420; floor = -f.half.height
     }
-    /// Evening light on the hills, 0...1.
-    func warm(_ w: Double) { shore.color = Palette.hex(0xFFCF9A); shore.colorBlendFactor = 0.75 * w }
     /// Call when the rig has placed its layers.
     func join() { open.join(floor: floor) }
 

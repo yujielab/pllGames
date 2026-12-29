@@ -8,6 +8,12 @@ import * as F from './flag.mjs';
 import * as Q from './keys.mjs';
 import { portGull } from './gull.mjs';
 import * as T from './traces.mjs';
+import { bubble } from './bubble.mjs';
+import { label } from './labels.mjs';
+import { water as clockWater } from './clockwater.mjs';
+import { parasol } from './parasol.mjs';
+import { hitRays, hitStar } from './hits.mjs';
+import { goldBoard } from './goldboard.mjs';
 const box = (w, h = w, x = 0, y = 0) => [x - w / 2, y - h / 2, w, h], one = (draw, b, o = {}) => ({ draw, box: b, ...o });
 const seq = (name, n, draw, b, o) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${name}_${i}`, one(() => draw(i), b, o)]));
 export const HUD = {
@@ -31,17 +37,27 @@ export const HUD = {
   key: one(() => Q.key('up'), box(130)), key_down: one(() => Q.key('down'), box(130)), key_off: one(() => Q.key('off'), box(130)), field: one(() => Q.field(), box(130, 150)), field_on: one(() => Q.field(true), box(130, 150)), lifebuoy_red: one(Q.buoyRed, box(150)),
   // the gull of the question cards: origin = middle of the porthole, lies ABOVE the ring
   porthole_gull: one(() => portGull(), [-80, -110, 180, 170]), porthole_gull_blink: one(() => portGull({ shut: true }), [-80, -110, 180, 170]),
+  // the emblem of the bottle in a row of sauce: as large as the marks
+  ...Object.fromEntries(['ketchup', 'house', 'mustard'].map(n => [`label_${n}`, one(() => label(n), box(70))])),
+  // the sea in the life ring of the clock, 0 = empty, 10 = full: origin = middle of the ring, over it and under the digits
+  ...seq('clock_water', 11, clockWater, box(90)),
+  // the bubble at the nose of the sleeping wave: radius 138, origin = middle; the digit lies BELOW it
+  count_bubble: one(() => bubble(), box(310)),
   // the light of the interface; the wave of foam in a medallion; its hook: origin = middle of the thick rope
   glow_sun: one(() => sun(112), box(260), { k: 1.6 }), ...seq('float_foam', 4, M.foam, box(150, 60)), float_hook: one(M.hook, box(70, 100)),
 };
 /** Group pranks. Origin = middle of the disc (radius 62.5). icon_<prank>_off = the sticker still to be earned, _full = water and picture in one. */
 export const PRANKS = {
+  // a hit, two pictures of 50 ms: white, coloured by the code; origin = point of contact
+  hit_rays: one(() => hitRays(), box(1440), { k: .5 }), hit_star: one(() => hitStar(), box(340), { k: 1 }),
   ring_panda: one(T.panda, box(160, 150)), fin_print: one(T.finPrint, box(120)), // traces on a cook: on the mark eyes (scale = distance of the eyes / 40), on his cheek
-  float: one(M.ring, box(200, 260)), float_back: one(M.back, box(140), { cast: .5 }), float_glow: one(() => sun(126), box(290), { k: 1.6 }),
+  float: one(M.ring, box(200, 260)), float_back: one(M.back, box(140), { cast: .5 }),
   ...Object.fromEntries(['gull', 'ink', 'wave', 'fish'].flatMap(k => [[`icon_${k}_off`, one(() => M.empty(k), box(140))], [`icon_${k}_full`, one(() => M.medal(k), box(140))]])),
 };
 /** Group kitchen: the flags of the griddle, in units of the iron. flag_pole: origin = foot, mark star = middle of the star; pennants: origin = middle of the collar. */
 export const KITCHEN = {
+  // the board of the golden order: place and size of board; a paper umbrella instead of the flag in the lid, or over a slice that sails down: origin, stick and height of pin_paw
+  board_gold: { draw: () => goldBoard(), box: [580, 880, 390, 180], at: [770, 957], cast: 1 }, parasol: one(parasol, [-60, -110, 120, 125]),
   flag_pole: one(F.pole, [-40, -130, 80, 160], { points: { star: [0, F.TIP] } }), flag_star_off: one(() => F.star(false), box(60)), flag_star_on: one(() => F.star(true), box(60)), flag_rays: one(F.rays, box(110)),
   ...Object.fromEntries(['cream', 'coral', 'late'].flatMap(k => [0, 1, 2, 3].map(i => [`flag_${k}_${i}`, one(() => F.pennant(i, k), [-25, -35, 90, 70])]))),
 };

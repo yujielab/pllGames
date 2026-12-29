@@ -91,3 +91,8 @@ public struct MatchLayout: Sendable, Equatable {
         let xs = Set(crates.map { w - $0.maxX }).sorted(); for i in crates.indices { crates[i].x = xs[i % 3] }                                 // crates keep their reading order
     }
 }
+
+extension Kitchen.Layer {
+    /// A layer on the friend's board: this phone knows what it is, but not how well it lies.
+    public static func seen(_ f: Food) -> Kitchen.Layer { Kitchen.Layer(food: f, offset: 0, amount: 1, beef: f == .patty ? .init() : nil, isRight: true) }
+}

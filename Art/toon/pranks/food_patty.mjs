@@ -1,6 +1,7 @@
 // patty.mjs: patty(state) with 'ball' | 'raw' | 'cooking' | 'done' | 'burnt', about 240 wide, seen from above in three-quarter view. Origin: bottom centre.
 import { INK, C, cel, Fig, line, dab, shine, ellipse, mix, tube, soft, rng, rim, pol, scatter, TAU, MEAT } from './food_parts.mjs';
 import { crust } from './food_burger.mjs';
+import { ready } from '../food/states.mjs';
 // short curly strands of mince: a dark groove below, a lit strand above
 function mince(list, { dark, light, w = 9 }) {
   return list.map(([x, y, a, l = 1], i) => {
@@ -25,6 +26,7 @@ const fleck = l => l.map(([x, y, rx, ry = rx * 0.6, r = 0]) => `<ellipse cx="${x
 const spread = (n, seed, k = 0.84, min = 24) => { const f = scatter({ x: -112, y: -50, w: 224, h: 100, count: n, min, seed, inside: (x, y) => (x / 112) ** 2 + (y / 50) ** 2 < k * k }); return f; };
 
 export function patty(state = 'done') {
+  if (state === 'done') return `<g transform="translate(0 -57) scale(1.2)">${ready()}</g>`;                  // the same meat as on the griddle
   if (state === 'ball') {
     const F = new Fig({ contour: 4 }), cy = -86;
     const d = C(rim({ cy, rx: 93, ry: 82, n: 15, amp: 6, seed: 6, irr: 0.8, valley: undefined }).map(p => p.slice(0, 2)));

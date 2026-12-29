@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: cd Game && swift test
-      - run: apt-get -qq update && apt-get -qq install -y python3-fonttools >/dev/null && python3 Art/fonts.py --check
+      - run: apt-get -qq update && apt-get -qq install -y python3-fonttools >/dev/null && python3 Art/fonts.py --check && python3 Art/texts.py
   server:
     name: Room server
     runs-on: ubuntu-latest

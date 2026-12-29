@@ -14,20 +14,35 @@ protocol Caper: AnyObject {
     var isOver: Bool { get }
     /// It is known how it ends.
     var isDecided: Bool { get }
+    /// The animal has left the picture; what it has done may still be there.
+    var hasLeft: Bool { get }
     func update(_ dt: Double)
     /// The window has changed in the middle of it.
     func layout()
     /// It has arrived; the victim can do something about it.
     func strike()
     func end(_ e: Ending)
+    /// Where it is now, whatever a finger can do about it, and how large: points per art unit.
+    var middle: CGPoint { get }
+    var size: CGFloat { get }
     /// Where a finger has to hit, as long as hitting helps.
     var target: CGPoint? { get }
-    /// A finger rubs from a to b, in window points. Returns how many points of the way have wiped something off.
+    /// Not nil in the one frame in which it is sent home: from where something flies back to the other cook.
+    var rebound: CGPoint? { get }
+    /// What a finger has to do right now, and where: the white glove shows it.
+    var cue: (gesture: ShowingHand.Gesture, at: CGPoint)? { get }
+    /// The biggest blot of ink that is still there: somebody may paint a pair of eyes on it.
+    var biggest: Stain? { get }
+    /// A finger rubs from a to b, in window points. Returns the part of the ink that has come off with it, 1 = all of it.
     func rub(from a: CGPoint, to b: CGPoint) -> CGFloat
 }
 extension Caper {
     var target: CGPoint? { nil }
+    var rebound: CGPoint? { nil }
+    var biggest: Stain? { nil }
+    var cue: (gesture: ShowingHand.Gesture, at: CGPoint)? { nil }
     var isDecided: Bool { true }
+    var hasLeft: Bool { isOver }
     func layout() {}
     func strike() {}
     func rub(from a: CGPoint, to b: CGPoint) -> CGFloat { 0 }
@@ -66,6 +81,8 @@ struct Arc {
 /// What all pranks need to know about the picture. Window points, y up; `unit` = points per art unit.
 struct Scenery {
     let table: Table
+    /// The two hard pictures of a blow; `PrankView` shows them.
+    let impact = Impact()
     /// How big things are at the rival's shop, compared with my counter.
     static let far = 0.34
 
@@ -107,8 +124,20 @@ struct Scenery {
         if above > 40 { all.append(CGRect(x: f.minX, y: b.maxY, width: f.width, height: above)) }
         return all
     }
-    /// The short call of a prank, at the top of a free place. `beside` = a figure over there that it must not cover; then it may hide the next ticket for a moment.
-    func call(_ text: Phrase, _ p: Pocket, _ look: Effects.Shout = .prank, hold: Double, beside b: CGRect? = nil) {
+    /// A blow lands at `p`.
+    func hit(at p: CGPoint) { impact.hit(at: p, table.window, unit: unit, calm: isCalm) }
+    /// How often he has done the right thing about each prank since the app was opened. After three times the glove alone says enough.
+    static var answers: [Prank: Int] = [:]
+    func knows(_ p: Prank) -> Bool { !table.isLesson && Self.answers[p, default: 0] >= 3 }
+    /// What to do now, right above the thing that has to be touched: `high` = distance in points from there to the middle of the word.
+    /// `always` = he has just done it wrong: then even somebody who knows it is told.
+    func order(_ text: Phrase, _ p: Prank, above q: CGPoint, high: CGFloat, hold: Double, always: Bool = false) {
+        guard always || !knows(p) else { return }
+        fx.shout(table.say(text), at: CGPoint(x: q.x, y: q.y + high), .prank, hold: hold)
+    }
+    /// A short word at the top of a free place. `beside` = a figure over there that it must not cover; then it may hide the next ticket for a moment.
+    /// Returns where it has found room.
+    @discardableResult func call(_ text: Phrase, _ p: Pocket, _ look: Effects.Shout = .prank, hold: Double, beside b: CGRect? = nil) -> CGPoint {
         var r = rooms(p), at = CGPoint(x: r[0].midX, y: r[0].maxY)
         if let b {
             if p == .griddle {                                                       // from the floats to the other shop, down to the order on the board
@@ -118,11 +147,20 @@ struct Scenery {
             let free = r.flatMap { Self.rest(of: $0, beside: b) }
             at = CGPoint(x: b.midX, y: b.midY); if !free.isEmpty { r = free }
         }
-        fx.shout(table.say(text), at: at, look, hold: hold, rooms: r)
+        return fx.shout(table.say(text), at: at, look, hold: hold, rooms: r)
     }
 
     /// Progress of a flight as it is drawn, and how visible the thing is. Calm: it does not fly, it fades out where it starts and in where it arrives.
     func glide(_ p: Double) -> (way: Double, veil: CGFloat) { isCalm ? (p < 0.5 ? 0 : 1, CGFloat(abs(2 * p - 1))) : (p, 1) }
+    /// It hurts NOW: faces, voices and wet clothes wait for this. `returned` = it has come back to the one who sent it.
+    /// Two phones may lie side by side: what happens over there is hardly heard over here, but the hand of the one who has thrown feels the hit.
+    func struck(_ side: Side, _ p: Prank, returned: Bool = false) {
+        if side == .me { _ = table.spot.take(.hit, for: 1.2) }
+        table.services.feel(side == .rival ? .strike : p == .fish || p == .wave && !returned ? .stunned : .thud)
+        table.tell(.struck(side, p, returned: returned))
+    }
+    /// The animal has left this side for good: the stage is free for whoever has the last laugh.
+    func gone(_ side: Side, _ p: Prank) { table.tell(.gone(side, p)) }
     /// Bobbing, swaying and trembling are multiplied with this.
     var swing: Double { isCalm ? 0 : 1 }
 
@@ -150,6 +188,13 @@ extension SKSpriteNode {
     /// Shows the picture of a loop (or of one pass) that belongs to this time.
     func play(_ frames: [Sprite], _ time: Double, fps: Double, once: Bool = false) {
         let i = Int(max(0, time) * fps); show(frames[once ? min(i, frames.count - 1) : i % frames.count])
+    }
+    /// Shows a picture that goes down behind something by a part of its height: its lower edge stays where it is, and what would come out below is cut off.
+    func sink(_ s: Sprite, _ part: Double) {
+        show(s); guard part > 0.002 else { return }
+        let p = CGFloat(min(0.98, part)), h = s.height * (1 - p), x = xScale, y = yScale; setScale(1)
+        texture = SKTexture(rect: CGRect(x: 0, y: p, width: 1, height: 1 - p), in: s.texture); size = CGSize(width: s.width, height: h); anchorPoint.y = s.anchor.y * s.height / h
+        xScale = x; yScale = y
     }
     /// Squash and stretch: `s` = size, `k` above 0 = flat and wide, below 0 = tall and thin.
     func squash(_ s: CGFloat, _ k: Double, flipped: Bool = false) { xScale = s * CGFloat(1 + k) * (flipped ? -1 : 1); yScale = s * CGFloat(1 - k) }

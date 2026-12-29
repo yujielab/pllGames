@@ -12,6 +12,8 @@ final class Runner {
     var speed = 11.0
     /// Longer and lower (+) or shorter and higher (-); lean forwards (-) or backwards (+) in radians.
     var stretch = Spring(0, frequency: 3.2, damping: 0.34), lean = Spring(0, frequency: 2.4, damping: 0.5)
+    /// Somebody else throws it through the air: no shadow, no dust.
+    var isThrown = false
     var isUpset = false { didSet { if isUpset != oldValue { shown = -1; fright = 0 } } }
     /// Seconds that a fright lasts, seconds that stars circle over the head.
     private var fright = 0.0, daze = 0.0
@@ -22,11 +24,11 @@ final class Runner {
     /// Height above the planks, speed upwards, and how hard the ground pulls in this jump.
     private(set) var height = 0.0
     private var rise = 0.0, pull = 0.0
-    /// Middle of the ring of stars above the feet.
-    private let crown: CGPoint
+    /// Middle of the ring of stars above the feet, and where the feet stand.
+    private let crown: CGPoint, ground: Double
 
-    init(_ usual: [Sprite], upset: [Sprite], wake: [Sprite], phase: Double, shadow s: CGFloat, crown: CGPoint) {
-        self.usual = usual; self.upset = upset; self.wake = wake; self.phase = phase; self.crown = crown
+    init(_ usual: [Sprite], upset: [Sprite], wake: [Sprite], phase: Double, shadow s: CGFloat, crown: CGPoint, ground: Double) {
+        self.usual = usual; self.upset = upset; self.wake = wake; self.phase = phase; self.crown = crown; self.ground = ground; node.position.y = ground
         body = usual[0].node(z: 1); trail = wake[0].node(); shadow = Sprite.titleShadow.node(at: CGPoint(x: 10, y: -4), scale: s); stars.isHidden = true
         [shadow, trail, body, stars].forEach { node.addChild($0) }
     }
@@ -45,6 +47,7 @@ final class Runner {
     func reset(at x: Double, speed s: Double) {
         self.x = x; speed = s; facing = 1; side = 1; turning = nil; height = 0; rise = 0; pull = 0; daze = 0; isUpset = false
         stretch.jump(to: 0); lean.jump(to: 0); node.isHidden = false
+        isThrown = false; node.removeAllActions(); node.setScale(1); node.position.y = ground
     }
 
     func update(_ dt: Double) {
@@ -58,9 +61,9 @@ final class Runner {
         stretch.step(dt); lean.step(dt)
         let s = max(-0.3, min(0.4, stretch.value))
         body.xScale = side * (1 + s) * (1 + 0.14 * crouch); body.yScale = (1 - s * 0.6) * (1 - 0.3 * crouch); body.zRotation = lean.value * side; body.position.y = height
-        let far = Ease.clamp(height / 420); shadow.alpha = 1 - 0.6 * far; shadow.xScale = shadow.yScale * (1 - 0.4 * far) * (1 + s)
+        let far = Ease.clamp(height / 420); shadow.alpha = 1 - 0.6 * far; shadow.xScale = shadow.yScale * (1 - 0.4 * far) * (1 + s); shadow.isHidden = isThrown
         // Dust is only kicked up by feet that run on the ground, and never by somebody who is turning round.
-        wind += ((speed > 6 && height < 60 && turning == nil ? 1 : 0) - wind) * min(1, dt * 14)
+        wind += ((speed > 6 && height < 60 && turning == nil && !isThrown ? 1 : 0) - wind) * min(1, dt * 14)
         trail.isHidden = wind < 0.03; trail.alpha = wind; trail.xScale = side * (0.7 + 0.3 * wind); trail.yScale = 0.7 + 0.3 * wind
         if daze > 0 { daze -= dt; lean.goal = daze > 0 ? 0.1 * sin(daze * 9) : 0 }; stars.isHidden = daze <= 0
         if daze > 0 { stars.show(Sprite.stars[Int(phase + daze * 12) % Sprite.stars.count]); stars.setScale(1.25 * min(1, daze * 6)); stars.position = CGPoint(x: crown.x * side, y: crown.y * body.yScale + height) }

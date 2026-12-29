@@ -20,11 +20,11 @@ import Testing
             #expect(list.count == r.orders.count)
             for (i, o) in list.enumerated() {
                 #expect(o.size == (i < 11 ? r.orders.sizes[i] : r.orders.sizes[3 + (i - 11) % 8]))
-                #expect(o.layers.last != .patty && o.layers.count { $0 == .patty } == (o.size >= r.orders.twoPattiesFrom ? 2 : 1))
+                #expect((o.layers.last == .patty) == (i < r.orders.beefLast) && o.patties == (o.size >= r.orders.twoPattiesFrom ? 2 : 1))
                 #expect(o.layers.count(where: \.isSauce) <= 1)
                 let rest = o.layers.filter { $0 != .patty }; #expect(Set(rest).count == rest.count)
                 #expect(zip(o.layers, o.layers.dropFirst()).allSatisfy { $0 != .patty || $1 != .patty })      // two patties never lie on each other
-                if i < r.orders.beefSecond { #expect(o.layers[1] == .patty) }
+                if r.orders.beefLast ..< r.orders.beefSecond ~= i { #expect(o.layers[1] == .patty) }
                 kinds.formUnion(o.layers); firsts.insert(o.layers[0])
             }
         }
@@ -43,12 +43,17 @@ import Testing
         var d = Dice(seed: 9)
         for _ in 0 ..< 100 { let k = Referee.deck(&d, r); for i in stride(from: 0, to: k.count, by: 4) { #expect(Set(k[i ..< i + 4]).count == 4) } }
     }
+    @Test func bothGetTheSamePranksButNeverAtTheSameTime() {
+        var d = Dice(seed: 12); let deck = Referee.deck(&d, r), host = (0 ..< 48).map { Referee.dealt(deck, $0, seat: 0) }, guest = (0 ..< 48).map { Referee.dealt(deck, $0, seat: 1) }
+        #expect(host == deck + deck && zip(host, guest).allSatisfy { $0 != $1 })
+        for i in stride(from: 0, to: 48, by: 4) { #expect(Set(host[i ..< i + 4]) == Set(guest[i ..< i + 4]) && Set(host[i ... i + 1]).isDisjoint(with: guest[i ... i + 1])) }
+    }
     @Test func ticketsAreShortInTheHighTide() {
         var d = Dice(seed: 4)
         for o in (0 ..< 50).flatMap({ _ in Referee.orders(&d, r) }) {
             #expect(Referee.ticket(o, begunAt: r.match.highTide - 1, r) == o)
             let t = Referee.ticket(o, begunAt: r.match.highTide, r)
-            #expect(t.size == min(o.size, r.orders.rushSize) && t.layers.count { $0 == .patty } == 1 && t.layers.last != .patty)
+            #expect(t.size == min(o.size, r.orders.rushSize) && t.patties == 1 && (t == o || t.layers.last != .patty))
             #expect(t.layers.filter { $0 != .patty } == Array(o.layers.filter { $0 != .patty }.prefix(t.size - 1)))
         }
     }
@@ -61,7 +66,8 @@ import Testing
     @Test func betterAndBiggerBurgersPushMore() {
         func push(_ size: Int, _ q: Int, lead: Int = 0, high: Bool = false, gold: Bool = false) -> Int { Referee.push(size: size, quality: q, lead: lead, highTide: high, golden: gold, r) }
         #expect(push(3, 80) == 153 && push(4, 80) == 204 && push(3, 95) == 234 && push(3, 60) == 72 && push(3, 40) == 0)
-        #expect(push(3, 80, high: true) == 306 && push(3, 80, gold: true) == 306 && push(3, 80, high: true, gold: true) == 306)          // the bonus counts once
+        #expect(push(3, 80, high: true) == 306 && push(3, 80, gold: true) == 383 && push(3, 80, high: true, gold: true) == 383)          // the bonus counts once
+        #expect(push(4, 100, gold: true) == 780 && push(4, 100, lead: -1000, gold: true) == r.push.goldenMost)
         #expect(push(3, 80, lead: 1000) == 107 && push(3, 80, lead: -1000) == 199 && push(3, 80, lead: 5000) == 107)
         #expect(push(6, 100, lead: -1000, high: true) == r.push.most)                                                                    // no burger decides a match alone
         for lead in stride(from: -1000, through: 1000, by: 50) { for q in 0 ... 100 { #expect(push(6, q, lead: lead) >= push(5, q, lead: lead) && 0 ... r.push.most ~= push(6, q, lead: lead)) } }
@@ -87,7 +93,7 @@ import Testing
         let end = r.match.length - r.pranks.last
         #expect(Referee.impact(at: end - 1800, last: nil, r) == end && Referee.impact(at: end - 1799, last: nil, r) == nil)
         #expect(Referee.impact(at: end - 5000, last: end - 5000, r) == nil)
-        #expect(Referee.impact(at: 20_000, last: 21_000, leg: 2, r) == 20_000 + Referee.flight(leg: 2, r))                                  // a fish that comes back does not wait
+        #expect(Referee.impact(at: 20_000, last: 15_000, leg: 2, r) == 20_000 + Referee.flight(leg: 2, r) && Referee.impact(at: 20_000, last: 21_000, leg: 2, r) == 23_500)                  // a fish that comes back waits only a moment
     }
 
     // MARK: Numbers

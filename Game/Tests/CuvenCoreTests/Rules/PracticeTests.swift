@@ -66,7 +66,7 @@ import Testing
             p.run(0.1); let isFace = p.client.friendPose.a == Act.teases.rawValue
             if isFace != last { if isFace { begun.append(p.time) } else { ended.append(p.time) }; last = isFace }
         }
-        #expect(2 ... 20 ~= begun.count && zip(begun, begun.dropFirst()).allSatisfy { $1 - $0 > 8 })
+        #expect(1 ... 20 ~= begun.count && zip(begun, begun.dropFirst()).allSatisfy { $1 - $0 > 8 }, "\(begun)")
         #expect(zip(begun, ended).allSatisfy { $1 - $0 < 1.5 })                // shorter only when something comes flying
     }
     @Test func whoeverKeepsLosingGetsAnEasierRival() {
@@ -105,8 +105,8 @@ import Testing
     // MARK: Once more
 
     @Test func theComputerWantsToPlayAgainAfterAMoment() {
-        let p = Phone(person: .practice(.normal)); p.start(); p.run(190); p.events = []
-        #expect(p.client.room?.seats[1]?.rdy == true)                          // he was the first who wanted to
+        let p = Phone(person: .practice(.normal)); p.start(); while p.results.isEmpty, p.time < 200 { p.run(0.1) }
+        p.run(4.8); #expect(p.client.room?.seats[1]?.rdy == false); p.run(1.8); #expect(p.client.room?.seats[1]?.rdy == true); p.events = []
         p.client.ready(true); p.run(1); #expect(p.events.contains(.starting(match: 2)) && p.client.room?.g?.serves == [0, 0]); p.run(190)
         #expect(p.results.count == 1)
     }

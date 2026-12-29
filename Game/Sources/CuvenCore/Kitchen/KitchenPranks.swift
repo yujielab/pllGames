@@ -29,8 +29,12 @@ extension Kitchen {
         guard layers.count >= 2, layers.last?.beef == nil, let top = takeTop() else { return nil }
         events.append(.slipped(top.food)); return top.food
     }
-    /// A fish slaps the cook: he lets go of everything and nothing reacts for a while.
-    public mutating func stun(for seconds: Double) { if let f = load?.food { release(f) }; waiting = nil; stunnedUntil = max(stunnedUntil, time + seconds) }
+    /// A fish slaps the cook: he drops what he holds, nothing reacts for a while, and the griddle stands still. A finger that rests on a crate gets its turn afterwards.
+    public mutating func stun(for seconds: Double) {
+        if let f = load?.food { release(f) }
+        if waiting?.isReleased == true { waiting = nil }
+        stunnedUntil = max(stunnedUntil, time + seconds); busyUntil = max(busyUntil, stunnedUntil); late = nil
+    }
 
     /// What a prank did to the kitchen.
     public enum Harm: Sendable, Equatable {

@@ -9,6 +9,8 @@ final class BayShutter {
     private let slats: [SKSpriteNode], hem = SKSpriteNode(texture: nil, size: .zero), sign = SKNode(), board = Slices.sign(.signCream, width: 340)
     private let words = [0, 1].map { _ in Lettering("", size: 46, color: Palette.navy, maxWidth: 244) }, ring = Sprite.lifebuoyRed.node(at: CGPoint(x: 178, y: -4), scale: 0.86, z: 2), digits = Lettering("", size: 46, color: Palette.ink, face: .digit, maxWidth: 62)
     private(set) var isDown = false
+    /// Its painted parts: they take their colour from the light on the pier.
+    var walls: [SKSpriteNode] { slats + [hem] }
     private var fall = 0.0, swing = Spring(0, frequency: 1.1, damping: 0.16), hang = Spring(0, frequency: 2.6, damping: 0.45), time = 0.0
 
     /// Lower edge of the awning, under which the shutter comes out. Units above the sill.

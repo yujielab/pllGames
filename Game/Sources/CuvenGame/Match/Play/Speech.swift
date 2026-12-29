@@ -5,37 +5,45 @@ import SpriteKit
 final class Speech {
     let node = SKNode()
     private let table: Table, side: Side
-    private var bubble: Bubble?, phrase: Phrase?, left = 0.0
+    private var bubble: Bubble?, phrase: Phrase?, left = 0.0, sinceHush = 9.0
 
     init(_ t: Table, _ s: Side) { table = t; side = s }
     var isOpen: Bool { bubble != nil }
 
     /// A new sentence pushes the last one back into the porthole. `seconds` = how long it stays.
     func say(_ p: Phrase, for seconds: Double = .infinity) {
-        let wait = isOpen ? 0.14 : 0; hush(); phrase = p; left = seconds
+        hush(); phrase = p; left = seconds; let wait = max(0, 0.17 - sinceHush)              // the old balloon has gone before the new one comes
         let b = make(p), calm = table.isCalm; bubble = b; node.addChild(b.node)
         b.node.run(.sequence([.wait(forDuration: wait), .call { b.pop(calm: calm) }]))
-        table.services.announce(table.say(p))
+        table.speaker = side; table.services.announce(table.say(p))
     }
     func hush() {
         guard let b = bubble else { return }
-        bubble = nil; phrase = nil; b.node.removeAllActions(); b.hide(calm: table.isCalm)
+        sinceHush = 0; bubble = nil; phrase = nil; b.node.removeAllActions(); b.hide(calm: table.isCalm); if table.speaker == side { table.speaker = nil }
         b.node.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()]))
     }
-    func update(_ dt: Double) { if isOpen { left -= dt; if left <= 0 { hush() } } }
+    func update(_ dt: Double) { sinceHush += dt; if isOpen { left -= dt; if left <= 0 { hush() } } }
     /// Another window: the same words, broken into lines again.
     func layout() {
         guard let p = phrase, let old = bubble else { return }
         old.node.removeFromParent(); let b = make(p); bubble = b; node.addChild(b.node); b.pop(calm: true)
     }
 
-    /// The balloon hangs below the porthole, beside the cook over there and the next ticket, and above bell and floats.
+    /// The balloon hangs below the porthole: it begins under the name plate, and its tail comes from the edge of the ring.
+    /// Mine keeps to the left of the wave (on wide windows, where the wave rolls beside my porthole, to the right of it), the friend's to the right of his shop.
     private func make(_ p: Phrase) -> Bubble {
-        let l = table.layout, w = table.window, size: CGFloat = l.isRegular ? 22 : 15.5, gap: CGFloat = 8
-        let lo = side == .me ? w.free.minX + gap : CGFloat(l.rival.maxX) + gap, hi = side == .me ? CGFloat(min(l.rival.x, l.nextTicket.x)) - 4 : w.free.maxX - gap
-        var tip = table.point(.porthole(side)); tip.y -= CGFloat(l.bar.h) * 0.3
-        let line = min(hi - lo, l.isRegular ? 420 : 300) - size * 2.4, half = Bubble(table.say(p), size: size, width: line, up: false).size.width / 2
-        let b = Bubble(table.say(p), size: size, width: line, up: false, shift: max(lo + half, min(hi - half, tip.x)) - tip.x)
+        let l = table.layout, w = table.window, big = l.isRegular, gap: CGFloat = 8, high = CGFloat(l.bar.h), text = table.say(p), ring = table.point(.porthole(side))
+        let isMine = side == .me, isBeside = isMine && big && ring.x > 280
+        let lo = isMine ? isBeside ? ring.x - 34 : w.free.minX + gap : l.isMirrored ? ring.x - 34 : CGFloat(l.rival.maxX) + gap
+        let hi = isMine ? isBeside ? CGFloat(l.clock.x) - gap : ring.x + (big ? 34 : 25) : w.free.maxX - gap
+        // As large as possible, but at most two lines, three in English: it is read at one glance.
+        let font = Face.text.font(for: text).name, most = table.services.language == .zh ? 2 : 3, least: CGFloat = big ? 18 : 14
+        var size: CGFloat = big ? 22 : 15.5
+        func line() -> CGFloat { min(hi - lo, big ? 420 : 300) - size * 2.4 }
+        while size > least, LineBreaks.lines(text, font: font, width: line() / size).count > most { size -= 0.5 }
+        let words = Lettering(text, size: size, face: .text, wrap: line()), tall = max(words.height + size * 1.6, size * 2.8), half = max(words.width + size * 2.2, size * 5.4) / 2
+        let tip = CGPoint(x: ring.x + (isMine && !isBeside ? -1 : 1) * (big ? 25 : 20), y: ring.y - high * 0.62)
+        let b = Bubble(text, size: size, width: line(), up: false, shift: max(lo + half, min(hi - half, tip.x)) - tip.x, reach: tall + high * 1.04 + 4)
         b.node.position = tip; return b
     }
 }

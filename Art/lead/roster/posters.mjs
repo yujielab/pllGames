@@ -22,5 +22,4 @@ export function poster(name) {
 /** Only the cook, cut off below the name band: the sheets behind and in front of him are in sheets.mjs. Same place for all four: head in the upper two thirds of the field, 0, 0 = middle between the nails. */
 const STAND = { cook: [-94, 652, .66, chef, { trail: false }], keel: [-56, 566, .66, keel], granny: [58, 548, .74, granny], cuven: [-112, 628, .65, cuven] };
 export const figure = name => { const [x, y, s, who, o] = STAND[name], id = 'pf' + name; return `<clipPath id="${id}"><path d="M-146 -40H146V490H-146Z"/></clipPath><g clip-path="url(#${id})">${at(x, y, 0, s, who(o))}</g>`; };
-export const posterGlow = () => at(-W / 2, -20, 0, 1, soft(`<path d="${sheet(42)}" fill="#FFE98A" stroke="#FFE98A" stroke-width="34" stroke-linejoin="round"/>`, 12));
 export { wall } from './roster_wall.mjs';

@@ -43,7 +43,8 @@ import Testing
     }
     @Test func theSlipNamesWhatCostMost() {
         var k = kitchen("BLT"); k.ready(); k.step(0.4); k.stack(.lettuce)
-        guard case .missing = k.ring(), case .served(let early) = k.ring() else { Issue.record("rings twice"); return }
+        guard case .missing = k.ring() else { Issue.record("nothing is missing"); return }
+        k.step(0.5); guard case .served(let early) = k.ring() else { Issue.record("rings twice"); return }
         #expect(early.reason == Kitchen.Reason(mark: .wrong, food: .tomato))
         k = kitchen("BLT"); k.tray.append(Kitchen.Beef(loss: 12, look: .dark)); k.step(0.4); k.stack(.lettuce); k.stack(.tomato)
         #expect(k.serve()?.reason == Kitchen.Reason(mark: .flaw, food: .patty))

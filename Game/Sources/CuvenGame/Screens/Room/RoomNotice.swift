@@ -27,13 +27,13 @@ struct RoomNotice {
     /// nil = there is nothing to explain.
     init?(_ s: RoomState) {
         if case .closed(let why) = s.line { self.init(why) }
-        else if s.door == .mineIsOld { self.init(Self.update, Phrase("朋友在门口了，他的游戏比你的新。更新一下，再点「上次的房间」。", "Your friend is at the door with a newer game. Update yours, then tap “Last room”."), [.update]) }
+        else if s.door == .mineIsOld { self.init(Self.update, Phrase("朋友在门口了，就差你更新。更新好，再点「上次的房间」。", "Your friend is at the door with a newer game. Update yours, then tap “Last room”."), [.update]) }
         else { return nil }
     }
     private init?(_ why: RoomClient.Reason) {
         switch why {
         case .left: return nil
-        case .offline: self.init(Phrase("没信号", "No signal"), Say.Net.none, [.retry, .computer, .settings], detail: Say.Net.perm)
+        case .offline: self.init(Phrase("没连上网", "No internet"), Say.Net.none, [.retry, .computer, .settings], detail: Say.Net.perm)
         case .server: self.init(Phrase("停电了", "Power cut"), Say.Net.server, [.retry, .computer])
         case .full: self.init(Phrase("客满了", "Full house"), Say.Join.full, [.own, .retry])
         case .noRoom: self.init(Phrase("没找到", "Not found"), Say.Join.wrong, [.own])

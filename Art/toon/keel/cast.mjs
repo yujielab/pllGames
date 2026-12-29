@@ -6,6 +6,7 @@ import { sunk, crownSunk } from './sunk.mjs';
 import { act } from '../rivals/acting.mjs';
 import { winCrown, loseCrown } from '../result/keel_chef.mjs';
 import { overflow } from '../chef/spill.mjs';
+import { posterKeel, MOUTH } from './poster.mjs';
 // the three heads that are seen all the time are exported at 2, the short moods at 1.5 (memory)
 const heads = Object.fromEntries(Object.keys(MOODS).map(m => [`keel_duel_head_${m}`, { box: [120, -60, 1000, 980], at: D.NECK, k: /^(grin|glare|blink)$/.test(m) ? 2 : 1.5, points: { crown: D.crown(m) }, draw: () => D.head(m) }]));
 const win = (n, i, box = [-290, -390, 580, 400]) => ({ box, points: { crown: crown(n, i) }, draw: () => pose(n, i) }), port = m => ({ box: [-80, -110, 160, 170], k: 3, draw: () => face(m) });
@@ -32,4 +33,10 @@ export const pictures = {
   keel_duel_0: { box: [-130, 40, 1000, 1150], at: D.NOSE, points: { crown: D.crown('grin') }, draw: () => D.bust('grin') },
   keel_duel_1: { box: [-130, 40, 1000, 1150], at: D.NOSE, points: { crown: D.crown('glare') }, draw: () => D.bust('glare', {}, { t: 1 }) },
   keel_duel_shadow: { box: [-130, 40, 1000, 1150], at: D.NOSE, k: 1, points: { eyes: D.EYES }, draw: () => D.shadow() },
+};
+// sprites of the group menus: the film poster (figure alone) and the three patches that lie over it (the talking ones begin below the eyes, so he can blink while he talks)
+export const inMenus = {
+  poster_keel: { draw: () => posterKeel(), box: [-180, -45, 360, 540], points: { mouth: MOUTH } },
+  poster_keel_blink: { draw: () => posterKeel({ blink: true }), box: [-120, 57, 194, 119] },
+  poster_keel_talk_0: { draw: () => posterKeel({ talk: 0 }), box: [-97, 176, 198, 86] }, poster_keel_talk_1: { draw: () => posterKeel({ talk: 1 }), box: [-97, 176, 200, 98] },
 };

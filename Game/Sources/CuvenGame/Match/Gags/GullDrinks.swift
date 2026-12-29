@@ -1,0 +1,26 @@
+import CuvenCore
+import SpriteKit
+
+/// The end of every third match, for the one who has won: the other shop has gone down, only its chimney comes up again. The gull sits on it and drinks the sea with a straw.
+final class GullDrinks: Gag {
+    let node = SKNode(), behind = SKNode(), length = 2.6
+    private(set) var words: Bubble?
+    private let s: Scenery, guest = Sprite.gullStraw[0].node(z: 3), place: CGPoint, size: CGFloat, isRight: Bool
+    private static let up = 0.34, sucks = 0.5, full = 1.16
+
+    init(_ sc: Scenery) {
+        s = sc; let out: CGFloat = sc.table.layout.isMirrored ? -1 : 1; isRight = out < 0; size = sc.unit * CGFloat(Scenery.far) * 1.7; place = sc.shift(sc.shop, 30 * out, -84)
+        behind.addChild(guest); words = sc.balloon(Say.Curtain.refill, from: CGPoint(x: place.x - 108 * size * out, y: place.y + 250 * size), side: -out)
+    }
+    func still() { guest.show(Sprite.gullStraw[1]); guest.position = place; guest.squash(size, 0, flipped: isRight) }
+
+    func play(_ t: Beat) {
+        let now = t.now, k = now - Self.full, up = Ease.back(Ease.clamp(now / Self.up), 1.9), bob = 4 * sin(now * 3.2)
+        if t.hits(0) { s.play("gurgle", x: place.x, volume: 0.7, rate: 1.2); s.fx.burst(.splash, at: place, power: 0.8) }
+        if t.hits(Self.sucks) { s.play("slurp", x: place.x) }
+        if t.hits(Self.full) { words?.pop(); s.play("burp_0", x: place.x, volume: 0.7); s.fx.burst(.water, at: s.shift(place, -60 * (isRight ? -1 : 1), 20), power: 0.5) }
+        let isFull = k >= 0, draw = isFull ? 0 : Ease.ramp(now, Self.sucks, Self.full), swell = isFull ? Visitor.swing(0.26, k) + 0.012 * sin(k * 7) : -0.07 * draw + (draw > 0 ? 0.02 * sin(now * 70) : 0)
+        guest.dip(Sprite.gullStraw[isFull ? 1 : 0], 1 - min(1, max(0.02, up))); guest.position = CGPoint(x: place.x, y: place.y + CGFloat(bob) * size); guest.zRotation = 0.03 * CGFloat(sin(now * 2.6)); guest.squash(size, swell - 0.5 * max(0, up - 1), flipped: isRight)
+        if t.hits(length - 0.2) { words?.hide() }
+    }
+}

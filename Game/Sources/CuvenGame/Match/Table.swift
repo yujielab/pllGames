@@ -57,16 +57,27 @@ public enum Moment {
     case crashed(his: Prank, mine: Prank)
     /// It has arrived at my kitchen: from now on I can do something about it.
     case strikes(Prank)
-    /// `by` = the one it was thrown at.
+    /// It is decided. Pictures of what follows wait for `struck`: nobody cries before he is hit. `by` = the one it was thrown at.
     case countered(Prank, by: Side)
     /// `by` = the one it was thrown at. For me the damage is done already: patty stolen (`Table.loot`), counter rocking, cook stunned.
     case suffered(Prank, by: Side)
+    /// A prank has reached this side and hurts now, in the frame of contact: cries, faces, traces and voices belong here. Told once per prank by `PrankView`.
+    /// `returned` = it was sent home and comes down on the one who threw it.
+    case struck(Side, Prank, returned: Bool)
+    /// The animal has left this side for good, the stage is free for its last laugh. Told by `PrankView`.
+    case gone(Side, Prank)
     /// A phone does not answer, or it is back. The seconds that are left run in `Table.patience`.
     case away(Side, Bool)
     /// Only in the lesson: this step was right. The cook over there is the teacher.
     case praised
     /// A shop is under water: the match is over at once.
     case knockOut(winner: Side)
+    /// The clock has run out, on both phones in the same moment: whistle, ringing clock, fires out. Who has won follows as `timeUp`, when the room has counted the last burgers.
+    case zero
+    /// Right after `zero`, first for me, then for the friend: the wave eats what lies on this board, finished or not. It flies as it is, with or without a lid; no layers = only the plate flies.
+    /// Of the friend's layers only the food is known. The room counts both burgers, but until the water falls nothing shows it: no `pushed`, no `lead`, `Table.tide` and `Table.serves` stand still.
+    case lastBite(Side, [Kitchen.Layer])
+    /// The wave thinks it over, looks from one to the other and falls after `RoomCourse.fall` seconds: in that frame `Table.tide` jumps to its last place.
     case timeUp(winner: Side?)
 }
 
@@ -95,6 +106,12 @@ public final class Table {
     public var me: Chef, rival: Chef
     /// The cook over there is played by the computer (practice, lesson).
     public var isPractice = false
+    /// The lesson: nobody has to hurry, so the clock stays away.
+    public var isLesson = false
+    /// What a beginner who stands still should touch next: the row of the ticket may hop. nil = he gets on.
+    public var help: Place?
+    /// Who talks out of his porthole right now. His name plate makes room for the words.
+    public var speaker: Side?
     /// My griddle, crane and board.
     public var kitchen = Kitchen()
     /// Places on the griddle with a finger resting on them: no gull takes that patty.
@@ -144,6 +161,42 @@ public final class Table {
     public var isHighTide: Bool { left <= 30 && clock > 0 }
     /// No camera moves, no shaking, no wipes: the player asked for calm.
     public var isCalm: Bool { services.reduceMotion }
+    /// Who may be funny right now: only one actor at a time.
+    public let spot = Spotlight()
+    /// The water stands at somebody's edge: this side is eaten in a moment if no burger saves it. nil = nobody is in danger.
+    /// It is right already when `.pushed` is told. A burger that comes now makes no joke: no burp, no ring, no letters, no swell; the wave has made up its mind.
+    public var brink: Side? { tide >= 0.999 ? .rival : tide <= -0.999 ? .me : nil }
+    /// True only while the one `.pushed` is told that has pulled somebody back from the edge.
+    public internal(set) var isSaved = false
+    /// A good moment for this prank, it would hurt him most right now. Gull: meat lies on his griddle. Wave: his burger is high. Ink: he still has to read a new ticket. Fish: both of his hands are busy.
+    public func isRipe(_ p: Prank) -> Bool {
+        guard clock > 0, left > 0, !arePranksOver, !isRivalAway, !isOffline else { return false }
+        return switch p {
+        case .gull: pose.g >= 2
+        case .wave: pose.b >= 3
+        case .ink: pose.b <= 1
+        case .fish: pose.b >= 2 && pose.g >= 2
+        }
+    }
+    /// Number of this match in its room, counted from 1.
+    public var matchNumber = 1
+    /// How many different endings the pranks have, and how many pranks of each kind have flown in this match, both sides together.
+    static let cards = 6
+    var flown: [Prank: Int] = [:]
+    /// The number of every single flight, given in the order in which the room reports them: the same on both phones, also when two of a kind are in the air.
+    private var numbers: [Int: Int] = [:], counts: [Prank: Int] = [:]
+    func number(_ f: Wire.Flight) { guard let k = Prank(rawValue: f.k - 1) else { return }; if f.leg == 0 { counts[k, default: 0] += 1 }; numbers[f.p] = counts[k] ?? 0 }
+    /// The next joke is the one of this flight.
+    func deal(_ f: Wire.Flight) { if let n = numbers[f.p], let k = Prank(rawValue: f.k - 1) { flown[k] = n } }
+    /// Which ending this prank plays, 0 ..< cards, the same on both phones.
+    public func card(for p: Prank) -> Int { ((flown[p] ?? 0) + matchNumber) % Self.cards }
+    /// A prank of the friend is on its way to me and one of mine would still meet it in the air: a full float is a shield now.
+    public var isShieldTime: Bool {
+        guard let d = defence, d.flight.leg == 0, d.outcome == nil, !isOffline else { return false }
+        return -d.age * 1000 > Double(kitchen.rules.pranks.crash) + (ping ?? 0) / 2
+    }
+    /// A part that notices something first tells it to all of them with this, from inside its `update`.
+    public var tell: (Moment) -> Void = { _ in }
     var parts: [any MatchPart] = []
 
     public init(services: any Services, window: Window, layout: MatchLayout, me: Chef, rival: Chef) {

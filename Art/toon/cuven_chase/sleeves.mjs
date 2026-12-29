@@ -17,5 +17,5 @@ export function growSleeve(F, spine, arm, armPaint, { top = .12, low = .5, bands
   F.part(el(depth + 4, h + 12, 0), { fill: '#24477F', shade: '#0E1F40', glow: '#6C93DA', w: 5, sx: 6, sy: 7, lx: 5, ly: 5, blur: 3 });
   F.raw(cel(el(depth * .56, h - 8, 7), { fill: '#0E1A38', w: 4.5 }));
   const pt = (x, y) => { const r = a * Math.PI / 180; return [c[0] + x * Math.cos(r) - y * Math.sin(r), c[1] + x * Math.sin(r) + y * Math.cos(r)]; };
-  F.raw(`<clipPath id="${clear}"><path d="${el(depth * .56 - 2, h - 10, 7)}"/><path d="${poly(keep || [pt(7, -h + 10), pt(400, -400), pt(400, 400), pt(7, h - 10)])}"/></clipPath><g clip-path="url(#${clear})">${cel(arm, armPaint)}</g>`);
+  F.raw(`<clipPath id="${clear}"><path d="${el(depth * .56 - 2, h - 10, 7)}"/><path d="${poly(keep || [pt(7, -h + 10), pt(400, -400), pt(400, 400), pt(7, h - 10)])}"/></clipPath><g clip-path="url(#${clear})">${armPaint ? cel(arm, armPaint) : arm}</g>`);   // no paint: arm is finished markup
 }

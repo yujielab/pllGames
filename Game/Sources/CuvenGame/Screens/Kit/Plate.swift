@@ -9,7 +9,7 @@ public final class Plate: SKNode {
         var up: Sprite { self == .coral ? .signCoral : self == .sea ? .signSea : .signCream }
         var down: Sprite { self == .coral ? .signCoralDown : self == .sea ? .signSeaDown : .signCreamDown }
         /// White letters have a rim in the dark shade of their board; dark letters on the cream board need none.
-        var rim: SKColor? { self == .coral ? Palette.hex(0x7E1B2B) : self == .sea ? Palette.hex(0x0F3468) : nil }
+        var rim: SKColor? { self == .coral ? Palette.coralDeep : self == .sea ? Palette.seaDeep : nil }
     }
     private let board: Slices, words = SKNode(), icon: Sprite?, picture: SKSpriteNode?
     private var word: Lettering?, look: Look

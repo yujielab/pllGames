@@ -2,7 +2,7 @@
 import { at, soft } from '../lib/toon.mjs';
 import * as T from '../lead/title/title.mjs'; import { signpost, board, tag } from '../lead/title/signpost.mjs'; import { runCuven, cuvenTrail } from '../lead/title/run_cuven.mjs'; import { runGull, gullTrail } from '../lead/title/run_gull.mjs';
 import * as GUEST from '../lead/title/wave.mjs'; import { logo } from '../toon/logo/cuven_logo.mjs';
-import { figure, posterGlow, wall } from '../lead/roster/posters.mjs'; import * as R from '../lead/roster/sheets.mjs';
+import { figure, wall } from '../lead/roster/posters.mjs'; import * as R from '../lead/roster/sheets.mjs';
 import { bgRoom, duelBurger } from '../toon/faceoff/faceoff.mjs'; import { duelSpark, ferryTicket } from '../lead/room/pieces.mjs';
 import * as E from '../lead/result/stage.mjs'; import * as L from '../lead/layers.mjs'; import { farbird, boatSprite } from '../toon/bay/pieces.mjs'; import { glint } from '../toon/bay/surge.mjs'; import { defs } from '../toon/bay/paint.mjs';
 const { backdrop, dryPier, drownedShop } = E; import { floatingSign, signWater, scorePost, scoreBoard, scoreRow, feast } from '../lead/result/pieces.mjs';
@@ -50,8 +50,7 @@ export const sprites = {
   ...Object.fromEntries(['cuven', 'keel', 'granny', 'cook'].flatMap(n => [['poster_' + n, { draw: () => figure(n), box: [-180, -45, 360, 540] }], ['poster_field_' + n, { draw: () => R.field(n), box: [-147, -6, 294, 522] }], ['poster_band_' + n, { draw: () => R.band(n), box: [-165, -56, 330, 112] }]])),
   poster_shadow: { draw: R.shadow, box: [-172, -30, 344, 740], k: 1 }, poster_paper: { draw: R.paper, box: [-172, -30, 344, 740] }, poster_frame: { draw: R.frame, box: [-54, -54, 108, 108] },
   poster_rays: { draw: R.rays, box: [-314, -314, 628, 628], k: 1.3 }, poster_sun: { draw: R.sun, box: [-140, -140, 280, 280], k: 1.5 }, poster_pin: { draw: R.pin, box: [-20, -20, 44, 48], k: 3 }, poster_flash: { draw: R.flash, box: [-50, -50, 100, 100], k: 2.5 },
-  poster_mine: { draw: () => R.stamp('#C01824'), box: [-90, -36, 184, 76], k: 2.5 }, poster_his: { draw: () => R.stamp('#1F5FA8'), box: [-90, -36, 184, 76], k: 2.5 },
-  poster_glow: { draw: posterGlow, box: [-240, -100, 480, 880] },
+  poster_mine: { draw: () => R.stamp('#C01824'), box: [-98, -40, 200, 84], k: 2.5 }, poster_his: { draw: () => R.stamp('#1F5FA8'), box: [-98, -40, 200, 84], k: 2.5 },
   room_bg: { draw: () => `<g transform="translate(-407 0)">${bgRoom()}</g>`, ...PLATE },
   duel_burger: { draw: () => duelBurger(), box: [560, 440, 420, 420], at: [768, 830] },
   ...seq(4, i => ['duel_spark_' + i, { draw: () => duelSpark(i), box: [-140, -120, 260, 240] }]),
@@ -69,3 +68,5 @@ export const sprites = {
 import { inMenus as cuvenMenus } from '../toon/cuven/cast.mjs'; Object.assign(sprites, cuvenMenus);   // shadow_eyes_0/1, poster_cuven
 import * as BITS from '../toon/rooms/bits.mjs'; Object.assign(sprites, { duel_question: { draw: BITS.question, box: [-90, -230, 180, 240] }, headline_dot: { draw: BITS.dot, box: [-20, -20, 44, 44] } });   // the room: question mark, bubbles of the headline
 import { inMenus as grannyMenus } from '../toon/granny/cast.mjs'; Object.assign(sprites, grannyMenus);   // poster_granny and its patches
+import { inMenus as keelMenus } from '../toon/keel/cast.mjs'; Object.assign(sprites, keelMenus);   // poster_keel and its patches
+import { inMenus as cookMenus } from '../toon/chef/poster.mjs'; Object.assign(sprites, cookMenus);   // poster_cook and its patches

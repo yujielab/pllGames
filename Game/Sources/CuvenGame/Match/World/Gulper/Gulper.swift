@@ -1,9 +1,9 @@
 import SpriteKit
 
-/// The body of the big wave. While it rolls it is put together from layers with a living face between them; when it acts, one whole drawing at a time is seen instead.
+/// The body of the big wave. While it rolls it is put together from layers with a living face between them; when it acts, one whole drawing at a time is seen instead. Only when it thinks with full cheeks (`munch`) its eyes live in the drawing as well.
 /// 0, 0 = foot of the crest on the water line, drawn rolling to the right. Lengths are units of the picture.
 final class Gulper {
-    enum Pose: Equatable { case rolls, gape, open, gulp, swallow, chew(Int), bliss, full, burp(Int), bleh(Int), hic, grin, pardon }
+    enum Pose: Equatable { case rolls, gape, open, gulp, swallow, chew(Int), munch(Int), bliss, full, burp(Int), bleh(Int), hic, grin, pardon, pat(Int) }
 
     /// Where the eyes and brows of a drawing are: from ... to beside the foot (+ = the way it looks), and how high above it.
     struct Head { let from: Double, to: Double, top: Double }
@@ -21,6 +21,8 @@ final class Gulper {
     var stretch = Spring(1, frequency: 3.4, damping: 0.3), lean = Spring(0, frequency: 2.1, damping: 0.42), shift = Spring(0, frequency: 1.7, damping: 0.45), hop = Spring(0, frequency: 3, damping: 0.4)
     /// Trembling, 0 ... 1: it holds something back.
     var tremble = 0.0
+    /// Seconds since it has smelled something: its upper lip goes up twice.
+    private var sniff = 9.0
     /// How tall it may be here, 1 = as drawn: above it hang the bar and the clock.
     var room = 1.0
     private var lumpAge = 9.0, time = 0.0
@@ -35,6 +37,7 @@ final class Gulper {
         case .gulp: .gulperGulp
         case .swallow: .gulperSwallow
         case .chew(let i): Sprite.gulperChew[i % 2]
+        case .munch(let i): Sprite.gulperMunch[i % 2]
         case .bliss: .gulperBliss
         case .full: .gulperFull
         case .burp(let i): Sprite.gulperBurp[i % 2]
@@ -42,6 +45,7 @@ final class Gulper {
         case .hic: .gulperHic
         case .grin: .gulperGrin
         case .pardon: .gulperPardon
+        case .pat(let i): Sprite.gulperPat[i % 2]
         }
     }
     var head: Head {
@@ -52,18 +56,35 @@ final class Gulper {
         case .gulp: Head(from: -152, to: 85, top: 246)
         case .swallow: Head(from: -103, to: 77, top: 396)
         case .chew: Head(from: -132, to: 73, top: 308)
+        case .munch: Head(from: -113, to: 60, top: 358)
         case .bliss, .pardon: Head(from: -129, to: 74, top: 310)
         case .full: Head(from: -99, to: 107, top: 430)
         case .burp: Head(from: -213, to: -10, top: 318)                                  // its brows may go behind the clock, they are only pressed down
         case .bleh: Head(from: -133, to: 64, top: 322)
         case .hic: Head(from: -108, to: 84, top: 436)
         case .grin: Head(from: -127, to: 68, top: 326)
+        case .pat: Head(from: -110, to: 92, top: 396)
         }
     }
+    /// Middle of the mouth, or of what is left of it when it is shut, beside and above the foot.
+    var mouth: CGPoint {
+        switch pose {
+        case .burp: CGPoint(x: 168, y: 132)
+        case .full: CGPoint(x: 142, y: 92)
+        case .pat: CGPoint(x: 104, y: 200)
+        case .gulp: CGPoint(x: 200, y: 4)
+        case .swallow: CGPoint(x: 158, y: 90)
+        case .munch: CGPoint(x: 50, y: 42)
+        default: CGPoint(x: 72, y: 94)
+        }
+    }
+    /// Colour of the hour on everything that is painted: white = as drawn.
+    var light = SKColor.white { didSet { for n in [picture, lip, lump] { n.color = light; n.colorBlendFactor = 1 } } }
     func show(_ p: Pose) {
         guard p != pose else { return }
         pose = p; let s = Self.drawing(p); lip.isHidden = s != nil; face.node.isHidden = s != nil
         if let s { picture.show(s) } else { roll(to: frame) }
+        if case .munch(let i) = p { face.node.isHidden = false; face.sit(thinking: i) }
     }
     /// The next of the six rolling drawings.
     func roll(to i: Int) {
@@ -76,9 +97,11 @@ final class Gulper {
     /// What it has swallowed runs down its back.
     func sendDown() { lumpAge = 0 }
 
+    func sniffs() { sniff = 0 }
+
     static let turnTime = 0.16
     func update(_ dt: Double) {
-        time += dt; stretch.step(dt); lean.step(dt); shift.step(dt); hop.step(dt)
+        time += dt; sniff += dt; lip.position.y = sniff < 0.44 ? 12 * abs(sin(sniff / 0.22 * .pi)) : 0; stretch.step(dt); lean.step(dt); shift.step(dt); hop.step(dt)
         var broad = 1.0
         if let t = turning {
             let u = t / Self.turnTime; turning = t + dt; if u >= 0.5 { side = heading }

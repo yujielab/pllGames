@@ -8,9 +8,18 @@ public struct RoomState: Equatable, Sendable {
         public var isHere = true, isElsewhere = false
         /// False = the room has forgotten which cook he is; he says it again when he is back.
         public var isKnown = true
-        /// He takes the lesson first.
-        public var isLearning = false
+        /// He has the lesson first and is so far with it, 0 to 1.
+        public var lesson: Double?
+        public var isLearning: Bool { lesson != nil }
+        /// In his lesson he has just thrown the first gull of his life. It hits me.
+        public var isMean = false
+        /// Lucky ducks he wears, and how many swim in his pond, which are the ones he may take.
+        public var ducks = 0, pond = 0
     }
+    /// The toppings on the head of whoever has lost the last match, from the bottom up, "^" = the lid.
+    public struct Pile: Equatable, Sendable { public var isMine: Bool, of: String }
+    /// The winner chooses the next one from these three. `isMine` = I am the winner; `isOpen` false = I have chosen already.
+    public struct Offer: Equatable, Sendable { public var isMine: Bool, of: String, isOpen = true }
     public enum Line: Equatable, Sendable {
         /// Asking the server for a room, or entering one.
         case opening
@@ -28,11 +37,13 @@ public struct RoomState: Equatable, Sendable {
     /// Somebody stood at the door and could not come in, because one of the two apps is too old.
     public enum Door: Sendable { case quiet, hisIsOld, mineIsOld }
     public var door = Door.quiet
+    /// Matches won this evening, mine first, and what the last loser wears or is about to get.
+    public var wins = [0, 0], pile: Pile?, offer: Offer?
     public var isStarting: Bool { me.isReady && friend?.isReady == true }
 
     public init(line: Line = .opening, code: String? = nil, me: Cook, friend: Cook? = nil) { self.line = line; self.code = code; self.me = me; self.friend = friend }
 
-    /// `mine` = the cook of the profile, until the room knows better.
+    /// `mine` = the cook of the profile, as long as the room has not said who I am.
     @MainActor public init(_ client: RoomClient?, mine: Chef) {
         me = Cook(chef: mine)
         guard let client else { return }
@@ -44,14 +55,19 @@ public struct RoomState: Equatable, Sendable {
         }
         guard let room = client.room else { return }
         code = room.code
-        func cook(_ s: Seat) -> Cook? { room.seats.indices.contains(s.rawValue) ? room.seats[s.rawValue].map { Cook(chef: Chef(wire: $0.ch), isReady: $0.rdy, isHere: $0.on, isElsewhere: $0.isElsewhere, isKnown: $0.ch >= 0) } : nil }
+        func cook(_ s: Seat) -> Cook? { room.seats.indices.contains(s.rawValue) ? room.seats[s.rawValue].map { Cook(chef: Chef(wire: $0.ch), isReady: $0.rdy, isHere: $0.on, isElsewhere: $0.isElsewhere, isKnown: $0.ch >= 0, ducks: $0.aid, pond: $0.pond) } : nil }
         let isPlaying = room.ph == .play                                                             // the room takes the word back when the match starts, but both have given it
-        me.isReady = cook(client.me)?.isReady ?? false || isPlaying; friend = cook(client.me.other); if isPlaying { friend?.isReady = true }
+        me.isReady = client.isReady; friend = cook(client.me.other); if isPlaying { friend?.isReady = true }
         door = friend != nil ? .quiet : room.knock == -1 ? .hisIsOld : room.knock == 1 ? .mineIsOld : .quiet
-        friend?.isLearning = client.isFriendLearning
+        if client.isFriendLearning { let p = client.friendPose; friend?.lesson = min(1, Double(p.b) / Double(max(1, p.g))); friend?.isMean = p.g > 1 && p.b == p.g - 1 }
+        let seat = client.me.rawValue
+        if let mine = room.seats.indices.contains(seat) ? room.seats[seat] : nil { me.ducks = mine.aid; me.pond = mine.pond; if mine.ch >= 0 { me.chef = Chef(wire: mine.ch) } }      // the room may have given me another one, so that we are not twins
+        if room.wins.count == 2 { wins = [room.wins[seat], room.wins[1 - seat]] }
+        pile = room.pile.map { Pile(isMine: $0.seat == seat, of: $0.of) }
+        offer = room.offer.map { Offer(isMine: $0.by == seat, of: $0.of, isOpen: $0.by != seat || client.isMyChoice) }
     }
 
-    /// The states by name, for debug commands: opening, alone, both, ready, friend, start, away, offlinefriend, unknown, lesson, lost, alonelost, hisold, myold, and the reasons why a room is closed.
+    /// The states by name, for debug commands: opening, alone, both, ready, friend, start, away, offlinefriend, unknown, lesson, lesson2, lesson3, lost, alonelost, hisold, myold, evening, lid, ducks, and the reasons why a room is closed.
     public static func sample(_ name: String, me: Chef = .cuven) -> RoomState {
         let rival: Chef = me == .keel ? .granny : .keel
         var s = RoomState(line: .fine, code: "482913", me: Cook(chef: me), friend: Cook(chef: rival))
@@ -66,7 +82,12 @@ public struct RoomState: Equatable, Sendable {
         case "hisold": s.friend = nil; s.door = .hisIsOld
         case "myold": s.friend = nil; s.door = .mineIsOld
         case "unknown": s.friend?.isHere = false; s.friend?.isKnown = false
-        case "lesson": s.friend?.isLearning = true
+        case "lesson": s.friend?.lesson = 0.3
+        case "lesson2": s.friend?.lesson = 0.8
+        case "lesson3": s.friend?.lesson = 0.92; s.friend?.isMean = true
+        case "evening": s.wins = [2, 1]; s.pile = Pile(isMine: false, of: "LE")
+        case "ducks": s.wins = [1, 5]; s.me.ducks = 1; s.me.pond = 3; s.friend?.ducks = 1; s.pile = Pile(isMine: true, of: "O")
+        case "lid": s.wins = [2, 4]; s.pile = Pile(isMine: true, of: "TC^")
         case "lost": s.line = .lost
         case "alonelost": s.friend = nil; s.line = .lost
         case "update": s.friend = nil; s.line = .closed(.updateFriend)

@@ -21,14 +21,14 @@ public final class QuestionSheet: Screen {
         case Say.Net.meGone: face(me, me.looks.wet)
         case Say.Join.leaveMatch: face(me, me.looks.panic)
         case Say.Net.elsewhere, Say.Version.mine: face(me, me.looks.calm)
-        default: answers.isEmpty ? nil : (.iconGull, true)
+        default: answers.isEmpty ? nil : (.portholeGull, false)
         }
     }
     public override func build() {
         sheet = Sheet(self, isClosable: answers.isEmpty); addChild(sheet.node)
         signs = answers.map { a in SignButton(services.say(a.text), a.isMain ? .coral : .cream) { [weak self] in self?.sheet.close(then: a.action) } }
         signs.forEach { add($0, to: sheet.content) }
-        if let head { let p = Porthole(head.0, isFlipped: head.isFlipped); p.node.zPosition = 8; sheet.content.addChild(p.node); porthole = p; if !services.reduceMotion { p.pop(after: 0.34) } }
+        if let head { let isGull = head.0 == .portholeGull, p = Porthole(head.0, lids: isGull ? .portholeGullBlink : nil, isFlipped: head.isFlipped, bursts: isGull); p.node.zPosition = 8; sheet.content.addChild(p.node); porthole = p; if !services.reduceMotion { p.pop(after: 0.34) } }
     }
     public override func appeared() { services.announce([services.say(text), detail.map(services.say) ?? ""].joined(separator: " ")) }
     public override func layout() {
@@ -37,7 +37,7 @@ public final class QuestionSheet: Screen {
         let need = signs.map(\.need).max() ?? 0, wide = max(440 * g, need * sign * count + gap * (count - 1) + 2 * edge), width = min(wide + ring, window.free.width - 48 - ring)
         let inner = width - 2 * edge - ring
         words?.node.removeFromParent(); small?.node.removeFromParent()
-        let w = Lettering(services.say(text), size: 24 * g, color: Palette.navy, wrap: inner), d = detail.map { Lettering(services.say($0), size: 16 * g, color: Palette.brown, face: .text, wrap: inner) }
+        let w = Lettering(services.say(text), size: 24 * g, color: Palette.navy, wrap: inner), d = detail.map { Lettering(services.say($0), size: 16 * g, color: Palette.brown, face: .text, wrap: min(inner, 380 * g)) }          // clear of the beak
         let foot = signs.isEmpty ? 6 * g : gap * 1.3 + sign, height = 32 * g + w.height + (d.map { $0.height + gap } ?? 0) + foot + 26 * g
         sheet.layout(width: width, height: height)
         let x = ring / 2; var y = sheet.size.height / 2 - 30 * g

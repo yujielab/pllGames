@@ -1,6 +1,7 @@
 // The front door: opens rooms, checks everything that needs no room, and serves the few web pages.
 import { COOKS, CODE, DUCKS, PLACES, REFUSE, TOKEN, ipKey, makeCode, placeDigit, type Tune } from "./protocol.ts";
 import { BOOKS } from "./rules.ts";
+import { file } from "./files.ts";
 import { page } from "./pages.ts";
 import type { Room } from "./room.ts";
 export { Room } from "./room.ts";
@@ -57,7 +58,7 @@ export default {
       if (t?.[2] === "peek") return Response.json(await room(env, t[1]!).peek());
       if (t) { await room(env, t[1]!).crash().catch(() => {}); return new Response("ok"); }
     }
-    return page(path, req, env);
+    return file(path, req) ?? page(path, req, env);
   },
 } satisfies ExportedHandler<Env>;
 

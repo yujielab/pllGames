@@ -6,15 +6,18 @@ import { growSleeve } from '../../toon/cuven_chase/sleeves.mjs';
 import { boot, BODY } from '../../toon/cuven_chase/chase.mjs';
 import { roar } from './run_head.mjs';
 import { wave, turn, mixPts } from './flutter.mjs';
+import { grip } from '../../lib/hands.mjs';
+import { rimLight, elbow } from '../../toon/cuven/rim.mjs';
+import { furry } from '../../toon/cuven/roombody.mjs';
 const NAVY = '#17355E', APR = '#FFF1D4', APR_S = '#D9A873', GLV = '#FFFDF6', GLV_S = '#A9B4DC', SHIRT_S = '#8C97C8', DART = '#6F79AC';
 const TR = { fill: '#24477F', shade: '#0E1F40', glow: '#6C93DA', sx: 12, sy: 12, blur: 7, w: 5 }, TRF = { ...TR, fill: '#1F3D70' };
 const CUFF = { fill: '#24477F', shade: '#0E1F40', glow: '#6C93DA', w: 4.5, sx: 5, sy: 6, lx: 5, ly: 5, blur: 3 };
 const gl = (o = {}) => ({ fill: GLV, shade: GLV_S, shadeOp: .75, sx: 8, sy: 10, blur: 6, w: 5, ...o });
-function spatula(F, x, y, rot, s = 1, whip = 0) {   // whip: the thin neck bends back while the hand swings
+function spatula(F, x, y, rot, s = 1, whip = 0, L = 1) {   // whip: the thin neck bends back while the hand swings; L -1 = it will be mirrored, the light stays
   const S = new Fig({ contour: 4 }), a = whip * Math.PI / 180, nx = Math.sin(a) * 60, B = new Fig({ contour: 4 });
-  S.part(tube([[0, 50, 11], [0, -122, 10]]).d, { fill: CORAL, shade: '#B72F33', glow: '#FFB3A2', sx: 5, sy: 4, lx: 4, ly: 3, blur: 3, w: 5 });
+  S.part(tube([[0, 74, 14], [0, 20, 13], [0, -122, 10.5]]).d, { fill: CORAL, shade: '#B72F33', glow: '#FFB3A2', sx: 5 * L, sy: 4, lx: 4 * L, ly: 3, blur: 3, w: 5, over: `<circle cx="0" cy="60" r="4" fill="${INK}"/>` });
   S.part(tube([[0, -118, 6], [nx * .25, -160, 6], [nx, -206, 6]], { cap0: 0, cap1: 0 }).d, { fill: '#C9D6E6', w: 4.5 });
-  B.part(C([[-28, 10, 's'], [28, 10, 's'], [46, -12], [56, -120, 's'], [-56, -120, 's'], [-46, -12]]), { fill: '#DCE7F2', shade: '#7F93B8', glow: '#fff', glowOp: .9, sx: 12, sy: 10, blur: 0, shadeOp: .6, w: 5.5, over: [-24, 0, 24].map(q => `<rect x="${q - 6}" y="-92" width="12" height="58" rx="6" fill="${INK}"/>`).join('') });
+  B.part(C([[-28, 10, 's'], [28, 10, 's'], [46, -12], [56, -120, 's'], [-56, -120, 's'], [-46, -12]]), { fill: '#DCE7F2', shade: '#7F93B8', glow: '#fff', glowOp: .9, sx: 12 * L, sy: 10, lx: 12 * L, blur: 0, shadeOp: .6, w: 5.5, over: [-24, 0, 24].map(q => `<rect x="${q - 6}" y="-92" width="12" height="58" rx="6" fill="${INK}"/>`).join('') });
   S.sub(B, { x: nx, y: -206, rot: whip * 1.6 }); F.sub(S, { x, y, rot, s });
 }
 function sleeve(F, spine, r = 14) {
@@ -22,14 +25,10 @@ function sleeve(F, spine, r = 14) {
   F.part(t.d, { fill: '#E9EAF6', shade: SHIRT_S, shadeOp: .7, w: 4.5, sx: -2, sy: 15, blur: 7, detail: [[.3, .45], [.66, .82]].map(([a, b]) => dab(t.band(a, b, 12), NAVY)).join('') });
   F.part(tube([[...e.l, r], [...m, r + 2], [...e.r, r]]).d, CUFF);
 }
+// the glove of the cast (lib/hands.mjs) round the spatula, mirrored for the left side. x, y = middle of the fist, rot = turn of the hand, tool = turn of the spatula in the picture
 function fist(F, x, y, rot, s, tool, whip) {
-  const H = new Fig({ contour: 4 });
-  H.part(tube([[-34, 66, 17], [0, 74, 21], [34, 66, 17]]).d, gl({ sx: 5, sy: 6, blur: 4 }));
-  H.part(C([[-58, -20], [-40, -50], [0, -58], [46, -50], [68, -16], [62, 26], [34, 58], [-26, 58], [-54, 24]]), gl()); F.sub(H, { x, y, rot, s });
-  spatula(F, x, y, tool, s, whip);
-  const K = new Fig({ contour: 4 });
-  for (const q of [[[42, -44, 19], [50, -12, 21], [44, 20, 19]], [[4, -54, 20], [10, -16, 22], [6, 22, 20]], [[-34, -48, 19], [-30, -14, 21], [-32, 18, 19]]]) K.part(tube(q).d, gl({ sx: 6, sy: 7, blur: 4 }));
-  K.part(tube([[60, 34, 17], [24, 44, 20], [-20, 36, 19]]).d, gl({ sx: 5, sy: 7, blur: 4 })); F.sub(K, { x, y, rot, s });
+  const S = new Fig({ contour: 0 }), a = rot * Math.PI / 180; spatula(S, 0, 0, 0, .9, -whip, -1);
+  F.sub(grip(S, { tilt: rot - tool, handle: null, light: -1 }), { x: x - 72 * s * Math.sin(a), y: y + 72 * s * Math.cos(a), rot, sx: -s, sy: s });
 }
 // the grabbing hand: k 0 = spread wide, 1 = snapping shut on thin air
 function grab(F, x, y, rot, s, k) {
@@ -95,8 +94,8 @@ export function runCuven(i = 0, { trail = true, scared = false } = {}) {
   leg(F, lift(q.far), q.farB, TRF);
   const U = new Fig({ contour: 4.5 }), seat = new Fig({ contour: 4.5 });
   const tail = p => wave(p, { from: [-230, -350], dir: [-1, -.25], amp: 40, len: 520, ph: i + .5, grow: 330 });
-  U.part(C(tail([[-200, -400], [-280, -404], [-350, -440], [-410, -486, 'c'], ...lock([-410, -486], [-486, -530], [-460, -474], 1, .16), ...lock([-460, -474], [-566, -486], [-510, -434], 1, .16), ...lock([-510, -434], [-592, -404], [-500, -386], 1, .16), ...lock([-500, -386], [-540, -334], [-430, -344], 1, .16), [-350, -330], [-280, -300], [-220, -290]])),
-    fur({ over: line(tail([[-250, -356], [-340, -384], [-420, -424], [-490, -446]]), 10, { color: FUR_G, opacity: .45 }) + line(tail([[-300, -330], [-380, -358], [-440, -372]]), 5, { color: FUR_S, opacity: .7 }) }));
+  const TL = C(tail([[-200, -400], [-280, -404], [-350, -440], [-410, -486, 'c'], ...lock([-410, -486], [-486, -530], [-460, -474], 1, .16), ...lock([-460, -474], [-566, -486], [-510, -434], 1, .16), ...lock([-510, -434], [-592, -404], [-500, -386], 1, .16), ...lock([-500, -386], [-540, -334], [-430, -344], 1, .16), [-350, -330], [-280, -300], [-220, -290]]));
+  U.part(TL, fur({ over: rimLight(TL, 7.5, 8) + line(tail([[-250, -356], [-340, -384], [-420, -424], [-490, -446]]), 10, { color: FUR_G, opacity: .45 }) + line(tail([[-300, -330], [-380, -358], [-440, -372]]), 5, { color: FUR_S, opacity: .7 }) }));
   U.part(tube(q.armF).d, fur({ sx: 9, sy: 12 })); sleeve(U, q.slF, 13);
   U.part(tube(q.wristF).d, gl({ sx: 6, sy: 6, blur: 4 })); grab(U, ...q.hand.slice(0, 3), 1.1, q.hand[3]);
   F.sub(U, T);
@@ -115,10 +114,10 @@ export function runCuven(i = 0, { trail = true, scared = false } = {}) {
   V.part(C([[120, -470, 'c'], [160, -450], [196, -440, 'c'], [160, -352], [84, -284], [10, -232], [-70, -210, 'c'], [-104, -250], [-156, -322, 'c'], [-60, -312], [40, -354], [100, -416]]), { fill: APR, shade: APR_S, shadeOp: .6, glow: '#fff', glowOp: .8, sx: 14, sy: 18, blur: 11, w: 5.5, over: line([[-136, -314], [-58, -298], [44, -340], [112, -408]], 3, { color: '#C9955C', taper: [1, 1] }) + line([[-66, -236], [-38, -264], [2, -280]], 6, { color: '#C9955C' }) + line([[6, -226], [36, -254], [76, -272]], 6, { color: '#C9955C' }) });
   [[[-176, -350, 10], [-250, -356, 9], [-320, -330, 9], [-390, -340, 9], [-452, -312, 8]], [[-176, -346, 10], [-240, -322, 9], [-300, -286, 9], [-362, -286, 9], [-410, -256, 8]]].forEach((p, k) => V.part(tube(wave(p, { from: [-176, -346], dir: [-1, .12], amp: 34, len: 330, ph: i + k * .8, grow: 250 })).d, { fill: '#FFE3B0', shade: APR_S, sx: 3, sy: 5, blur: 3, w: 4.5, contour: 3 }));
   V.part(tube([[-172, -348, 11], [-138, -280, 13], [-76, -228, 14], [4, -212, 13], [78, -238, 10]], { cap0: .5, cap1: .5 }).d, { fill: '#FFE3B0', shade: APR_S, sx: 3, sy: 6, blur: 3, w: 4.5 });
-  const arm = tube(q.arm).d; V.part(arm, fur({ sx: 8, sy: 12 }));
-  growSleeve(V, q.sl, arm, fur({ sx: 8, sy: 12 }), { top: .1, low: .35, bands: [[0, .1], [.3, .4], [.58, .68], [.85, .95]] });
+  const AT = tube(q.arm), AS = [AT.d, elbow(AT, scared ? .5 : .6, 38, .75)], again = new Fig(); for (const G of [V, again]) furry(G, AS, { sx: 8, sy: 12 }, 5.5);
+  growSleeve(V, q.sl, again.body.join(''), null, { top: .1, low: .35, bands: [[0, .1], [.3, .4], [.58, .68], [.85, .95]] });
   if (scared) { const [x, y, r, k] = q.palm; V.part(tube([-1, 0, 1].map(j => [x + 34 * j * Math.cos((r + 90) * Math.PI / 180) - 14 * Math.cos(r * Math.PI / 180), y + 34 * j * Math.sin((r + 90) * Math.PI / 180) - 14 * Math.sin(r * Math.PI / 180), j ? 17 : 21])).d, gl({ sx: 6, sy: 6, blur: 4 })); grab(V, x, y, r, 1.04, k); }
-  else fist(V, q.fist[0], q.fist[1], q.fist[2], 1.02, q.fist[3], q.fist[4]);
+  else fist(V, q.fist[0], q.fist[1], q.fist[2], 1.12, q.fist[3], q.fist[4]);
   V.sub(new Fig().sub(roar(i, { scared }), { x: -PIV[0], y: -PIV[1] }), { x: 140, y: -452, rot: [-4, 0, -5, 0][i], s: .74 });
   F.sub(V, T);
   const H = new Fig({ contour: 4 }); paperBoat(H); F.sub(H, { x: q.hat[0], y: q.hat[1], rot: q.hat[2], s: q.hat[3] });

@@ -19,29 +19,30 @@ struct RoomPlan {
     let sideWidth: CGFloat
     /// How far each cook stands back while the middle is full of boards, in art units; the card of a closed room is wider.
     let apart: CGFloat, apartClosed: CGFloat
-    /// How far the cooks stand lower than in the painting, so that no hat touches the headline. Art units.
-    let sink: CGFloat
+    /// How far the cooks stand lower than in the painting, so that nothing on their heads touches the headline, in art units. `top` = the highest point of it above the middle of the painting.
+    func sink(top: CGFloat) -> CGFloat { min(60, max(0, (under + 11 - (height / 2 - top * unit)) / unit)) }
     /// Where a word may be shouted: above the eyebrows, between the two boards at the top.
     let shout: CGRect
     /// The card of a closed room and the boards below it.
     let cardWidth: CGFloat, waySize: CGSize
     private let under: CGFloat, bottom: CGFloat, height: CGFloat
 
-    init(_ w: Window) {
+    /// `isTall` = the sentence under the ticket takes two lines.
+    init(_ w: Window, isTall: Bool) {
         let f = w.free, g = w.grow, H = w.height
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: H - y) }
         unit = w.cover; grow = g; middle = w.width / 2
         let cx = middle
 
-        headlineScale = max(unit, 0.36); headline = p(cx, f.minY + 82 * headlineScale)
+        let corners = 10 + 104 * g + 6 + 10 + 141 * g                                                      // "Leave" on the left, the ticket on the right
+        headlineScale = min(max(unit, 0.36), (f.maxX - f.minX - corners) / 520); headline = p(cx, f.minY + 82 * headlineScale)
         under = f.minY + 160 * headlineScale                                                               // lower edge of the headline
-        sink = max(0, (under + 6 - (H / 2 - 370 * unit)) / unit)                                           // the tip of the paper hat is 370 above the middle
         bottom = f.maxY - 6; height = H
 
         leaveSize = CGSize(width: 104 * g, height: 46 * min(g, 1.3)); leave = p(f.minX + 10 + leaveSize.width / 2, f.minY + 10 + leaveSize.height / 2)
 
         // middle column, from the headline down to the lower edge
-        let column = 236 * g, th = 122 * g, hh = 22 * g, gap = 7 * g
+        let column = 236 * g, th = 122 * g, hh = (isTall ? 41 : 25) * g, gap = 7 * g
         shareSize = CGSize(width: 220 * g, height: 62 * g); warmSize = CGSize(width: 220 * g, height: 50 * g); readySize = CGSize(width: 220 * g, height: 68 * g)
         let all = th + hh + shareSize.height + warmSize.height + 3 * gap
         var y = under + max(0, (bottom - under - all) * 0.5)
@@ -52,7 +53,7 @@ struct RoomPlan {
         ready = p(cx, f.maxY - 8 * g - readySize.height / 2)
         cornerScale = 134 * g / 432; corner = p(f.maxX - 10 - 67 * g, f.minY + 8 + 35 * g)
 
-        let brows = H / 2 + (238 - sink) * unit, l = leave.x + leaveSize.width / 2 + 6, r = corner.x - 74 * g
+        let brows = H / 2 + 238 * unit - max(0, under + 11 - H / 2 + 370 * unit), l = leave.x + leaveSize.width / 2 + 6, r = corner.x - 74 * g
         shout = CGRect(x: l, y: brows, width: r - l, height: H - f.minY - 4 - brows)
 
         // both sides
@@ -63,8 +64,11 @@ struct RoomPlan {
         arrowSize = 46 * g; let ax = 207 * plateScale / 2 + arrowSize / 2 + 3; arrows = [p(left - ax, plateY), p(left + ax, plateY)]
         stampScale = 0.44 * g; let sx = 207 * plateScale * 0.42, sy = plateY - ph * 0.82
         stamps = [p(left + sx, sy), p(right - sx, sy)]
-        apart = max(0, (column / 2 + 14) / unit)
-        cardWidth = min(300 * g, f.width - 120); waySize = CGSize(width: 220 * g, height: 50 * g); apartClosed = max(0, (cardWidth / 2 + 14) / unit)
+        // A cook holds his tool 460 to 745 units behind his nose: either all of it is in the picture, or nothing. Without it the face has more air.
+        let half = middle / unit
+        func stand(_ near: CGFloat, _ wide: CGFloat) -> CGFloat { near + 20 + 745 + 12 <= half ? near : max(wide, half - 470) }
+        apart = stand((column / 2 + 14) / unit, (column / 2 + 46) / unit)
+        cardWidth = min(300 * g, f.width - 120); waySize = CGSize(width: 220 * g, height: 50 * g); apartClosed = stand((cardWidth / 2 + 30) / unit, (cardWidth / 2 + 30) / unit)
     }
 
     /// A closed room: the card is `card` points high, `ways` boards hang below it. Everything stands in the middle of the free height.

@@ -7,6 +7,8 @@ final class BaySea {
     /// The water goes on below the painted ripples; one sees it when the camera is high.
     private let deep = SKSpriteNode(color: Palette.hex(0x2389A6), size: CGSize(width: 2650, height: 700)), ripples = Sprite.seaBack.node(), swell = Sprite.seaFront.node(), buoy = Sprite.buoy.node(scale: 0.8, z: 1), glints = Glints(count: 9, over: CGRect(x: -900, y: -84, width: 1800, height: 140))
     private var foam: [Foam] = [], surges = (0 ..< 3).map { _ in Surge() }
+    /// The water in front of my counter runs out of the picture, 0...1: the big wave comes for me.
+    var ebb = 0.0
     /// Left end of the long strips at rest.
     private var rest: CGFloat = 0
     private var time = 0.0, drift = Spring(0, frequency: 0.35, damping: 0.9), nudge = Spring(0, frequency: 1, damping: 0.2)
@@ -35,7 +37,7 @@ final class BaySea {
         // when we are losing, the water stands at our rope
         time += dt; drift.goal = tide * 60; let d = drift.step(dt), n = nudge.step(dt), high = max(0, -tide)
         ripples.position = CGPoint(x: rest + 26 * sin(time * 0.21) + d * 0.5, y: BayFrame.at(0, 0).y + 1.5 * sin(time * 0.8))
-        swell.position = CGPoint(x: rest + 44 * sin(time * 0.31 + 1) + d, y: BayFrame.at(0, -6).y + 30 * high + (4.5 + 3 * high) * heave * sin(time * 1.25) + 4 * n)
+        swell.position = CGPoint(x: rest + 44 * sin(time * 0.31 + 1) + d, y: BayFrame.at(0, -6).y + 90 * high * high.squareRoot() + (4.5 + 3 * high) * heave * sin(time * 1.25) + 4 * n - 800 * ebb)
         buoy.position.y = BayFrame.at(0, 452).y + 3 * heave * sin(time * 1.5 + 2) + 5 * n; buoy.zRotation = 0.1 * sin(time * 1.15) + 0.05 * n
         for f in foam { f.update(dt, wind: drift.velocity * 0.4) }
         glints.update(dt); for s in surges { s.update(dt) }; spray.update(dt)

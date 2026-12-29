@@ -21,7 +21,9 @@ final class FirstNote: Button {
     }
     required init?(coder aDecoder: NSCoder) { nil }
 
-    func appear() { pop.goal = 1; clock = 0; if services.reduceMotion { pop.jump(to: 1) } else { swing.velocity = 4 } }
+    /// Is simply there, still swinging.
+    func stand() { pop.jump(to: 1); setScale(1); if !services.reduceMotion { swing.value = 0.12 } }
+    func appear() { pop.goal = 1; clock = 0; if services.reduceMotion { pop.jump(to: 1); setScale(1) } else { swing.velocity = 4 } }
     override func pressed(_ on: Bool) {
         let side = Double(max(-1, min(1, finger.x / 108)))
         if !services.reduceMotion { if on { swing.value -= 0.04 * side; swing.velocity -= 1.2 * side } else { swing.velocity += side } }

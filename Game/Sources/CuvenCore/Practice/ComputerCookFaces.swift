@@ -12,7 +12,7 @@ struct Faces {
 extension ComputerCook {
     /// Is he making a face right now? He needs a reason, empty hands, and nothing that comes flying. Meanwhile he does not cook.
     mutating func makesFace(_ g: Wire.Game, _ other: Wire.Pose) -> Bool {
-        let hits = g.landed[seat], isAhead = (seat == 0 ? g.tide : -g.tide) > 0, isTeased = other.a == Act.teases.rawValue
+        let hits = g.landed[seat], lead = seat == 0 ? g.tide : -g.tide, isAhead = abs(lead) < rules.story.lead ? faces.isAhead : lead > 0, isTeased = other.a == Act.teases.rawValue
         if hits > faces.hits { wantsFace(1) }
         if isAhead, !faces.isAhead { wantsFace(skill.teases) }
         if isTeased, !faces.isTeased, faces.answers > 0 { faces.answers -= 1; wantsFace(1) }

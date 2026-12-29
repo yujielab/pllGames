@@ -12,6 +12,8 @@ final class LessonView {
     private let table: Table, hole = Sprite.iris.node(), strips = (0 ..< 4).map { _ in SKSpriteNode(color: Palette.hex(0x0B2547), size: CGSize(width: 1, height: 1)) }
     private var x = Spring(0, frequency: 1.9, damping: 0.86), y = Spring(0, frequency: 1.9, damping: 0.86), w = Spring(0, frequency: 1.9, damping: 0.8), h = Spring(0, frequency: 1.9, damping: 0.8)
     private var dark = 0.0, isLit = false, jolt = Spring(0, frequency: 5, damping: 0.3)
+    /// Seconds since something was praised: then it is nearly as bright as day for half a second.
+    private var sincePraise = 9.0
 
     init(_ t: Table) {
         table = t; speech = Speech(t, .rival)
@@ -20,13 +22,16 @@ final class LessonView {
     }
     /// The light gives a start: here, not there.
     func nudge() { jolt.velocity = 5 }
+    /// Well done: everybody shall see how glad the teacher is.
+    func shine() { sincePraise = 0 }
     /// The next frame puts everything at its place without a movement.
     func layout() { isLit = false; speech.layout() }
 
     /// `light` = what lies in the light, nil = broad daylight. `finger` = where the glove points.
     func update(_ dt: Double, light: Spot?, finger: CGPoint?) {
         speech.update(dt)
-        dark = Ease.clamp(dark + (light == nil ? -dt : dt) / 0.45); back.isHidden = dark <= 0; back.alpha = CGFloat(Ease.inOut(dark))
+        dark = Ease.clamp(dark + (light == nil ? -dt : dt) / 0.45); back.isHidden = dark <= 0; sincePraise += dt
+        back.alpha = CGFloat(Ease.inOut(dark) * (1 - 0.7 * Ease.ramp(sincePraise, 0, 0.12) * (1 - Ease.inOut(Ease.ramp(sincePraise, 0.57, 0.9)))))
         if let s = light {
             x.goal = Double(s.at.x); y.goal = Double(s.at.y); w.goal = Double(s.width) * 0.66; h.goal = Double(s.height) * 0.66
             if !isLit || table.isCalm && dark < 1 { isLit = true; for k in [\LessonView.x, \.y] { self[keyPath: k].jump(to: self[keyPath: k].goal) }; w.jump(to: w.goal); h.jump(to: h.goal); if !table.isCalm, dark < 0.5 { w.value *= 4; h.value *= 4 } }

@@ -9,6 +9,8 @@ final class Tower {
 
     final class Floor {
         let food: Food?, height: Double, offset: Double, sprite: SKSpriteNode
+        /// Its black outline, a child of the picture. It lies below the pictures of ALL floors: so only the outline of the whole burger is black.
+        fileprivate let edge: SKSpriteNode?
         /// -1 = the picture is turned over: a line of sauce that was drawn from the left.
         let side: CGFloat
         /// How far its upper side is away from its place at rest, and how fast it moves.
@@ -23,11 +25,11 @@ final class Tower {
         fileprivate let life: LayerLife?
         /// Where it lay in the moment in which the burger flew off.
         fileprivate var start = (at: CGPoint.zero, turn: CGFloat(0))
-        fileprivate let cross = Sprite.cross.node(z: 0.95)
+        fileprivate let cross = Sprite.crossTag.node(z: 0.95)
 
-        init(_ s: Sprite, _ food: Food?, height: Double, offset: Double = 0, side: CGFloat = 1) {
-            self.food = food; self.height = height; self.offset = offset; self.side = side; sprite = s.node()
-            tilt = -0.17 * Ease.ramp(abs(offset), 9, 34) * (offset < 0 ? -1 : 1); life = LayerLife(food, sprite)
+        init(_ s: Sprite, _ food: Food?, edge e: Sprite?, height: Double, offset: Double = 0, side: CGFloat = 1, guest: Surprises.Guest? = nil) {
+            self.food = food; self.height = height; self.offset = offset; self.side = side; sprite = s.node(); edge = e?.node(); if let edge { sprite.addChild(edge) }
+            tilt = -0.17 * Ease.ramp(abs(offset), 9, 34) * (offset < 0 ? -1 : 1); life = LayerLife(food, sprite, edge, guest: guest)
         }
         /// It leaves the burger: whether it was right does not matter any more.
         func unmark() { cross.removeFromParent() }
@@ -43,7 +45,10 @@ final class Tower {
     private var lean = Spring(0, frequency: 1.6, damping: 0.55), time = 0.0
 
     /// An empty lower half of a bun.
-    init() { put(Floor(.layerBunBottom, nil, height: 36)) }
+    init() { put(Floor(.layerBunBottom, nil, edge: .layerBunBottomEdge, height: 36)) }
+
+    /// The next layer is a tenth of a second away.
+    func warn() { floors.last { !$0.isComing }?.life?.duck() }
 
     // MARK: Building
 
@@ -51,7 +56,7 @@ final class Tower {
     /// `power` 1 = a slice of something light. `push` = sideways. `x` = how far from its place in a straight stack it came down.
     func put(_ f: Floor, power: Double = 0, push: Double = 0, x: Double = 0) {
         floors.forEach { $0.isComing = false; $0.sprite.isHidden = false }
-        f.x = floors.isEmpty ? 0 : x - lean.value; f.sprite.zPosition = CGFloat(floors.count) * 0.1; floors.append(f); node.addChild(f.sprite); measure(); hit(power, push: push)
+        f.x = floors.isEmpty ? 0 : x - lean.value; f.sprite.zPosition = CGFloat(floors.count) * 0.1; f.edge?.zPosition = -f.sprite.zPosition - 0.3; floors.append(f); node.addChild(f.sprite); measure(); hit(power, push: push)
     }
     /// Counts from now on, but is seen only when `land` is called.
     func expect(_ f: Floor) { put(f); f.isComing = true; f.sprite.isHidden = true; measure() }

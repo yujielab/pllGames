@@ -25,14 +25,14 @@
     // New code waits until a room sleeps, at most 30 min, so an update does not interrupt a match.
     "code_update_strategy": { "mode": "deferred", "max_delay": 1800 }
   },
-  // Pictures and fonts of the web pages. Cloudflare serves them without waking the Worker, and for free.
-  "assets": { "directory": "public" },
+  // Pictures and fonts of the web pages are part of the Worker (src/files.ts).
+  "rules": [{ "type": "Data", "globs": ["**/*.png", "**/*.jpg", "**/*.woff2"], "fallthrough": false }],
   "exports": { "Room": { "type": "durable-object", "storage": "sqlite" } },
 
-  // Counted per address: 60 points a minute to enter (a wrong code costs 10), 20 new rooms a minute.
+  // The numbers belong to this Worker alone, others in the account must not use them. Counted per address: 60 points a minute to enter (a wrong code costs 10), 20 new rooms a minute.
   "ratelimits": [
-    { "name": "JOIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
-    { "name": "CREATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+    { "name": "JOIN_LIMIT", "namespace_id": "640301", "simple": { "limit": 60, "period": 60 } },
+    { "name": "CREATE_LIMIT", "namespace_id": "640302", "simple": { "limit": 20, "period": 60 } }
   ],
 
   // Logs are on by default and would contain addresses and room codes.

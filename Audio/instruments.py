@@ -217,6 +217,10 @@ class Wind:
             slurred = prev_end >= s - 0.004 and prev_lvl > 0
             if slurred and 'g' not in mods:
                 p += (notes[i - 1][2] - m) * (1 - smooth(u / self.glide))
+            if '*' in mods:                                  # grace note, a semitone below
+                p -= 1 - smooth((u - 0.042) / 0.012)
+            if 't' in mods:                                  # trill, a whole tone above
+                p += 1 + np.tanh(6 * np.sin(2 * np.pi * 11.5 * u - np.pi / 2))
             if '^' in mods:
                 p -= 1.7 * np.exp(-u / 0.045)
             elif not slurred:

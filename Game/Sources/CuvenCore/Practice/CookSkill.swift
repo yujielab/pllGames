@@ -31,6 +31,17 @@ struct CookSkill {
     var kindness: Chance
     /// He makes a face when he takes the lead or has served something superb. More than 0: always when one of his pranks has hit.
     var teases: Chance = 0
+    /// So much later than he means to he does everything: eye, head and hand of a person need their time.
+    var late = 0.0
+
+    /// Somebody between him and `o`: 0 = he himself, 1 = the other one. What cannot be halved changes in the middle.
+    func mixed(with o: CookSkill, _ t: Double) -> CookSkill {
+        func m(_ v: KeyPath<CookSkill, Double>) -> Double { self[keyPath: v] + (o[keyPath: v] - self[keyPath: v]) * t }
+        let near = t < 0.5 ? self : o
+        return CookSkill(read: m(\.read), think: m(\.think), reach: m(\.reach), pass: near.pass, aim: m(\.aim), flip: m(\.flip), forgets: m(\.forgets), ahead: near.ahead, slips: m(\.slips),
+                         notices: m(\.notices), isOneHanded: near.isOneHanded, plansAhead: near.plansAhead, alert: m(\.alert), surprised: m(\.surprised), watches: m(\.watches), hits: m(\.hits),
+                         wipe: m(\.wipe), ease: near.ease, patience: m(\.patience), shields: m(\.shields), kindness: m(\.kindness), teases: m(\.teases), late: m(\.late))
+    }
 
     /// The three strengths of the practice.
     static func practice(_ s: PracticeNetwork.Skill) -> CookSkill {

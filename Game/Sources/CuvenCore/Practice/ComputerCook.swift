@@ -23,10 +23,9 @@ struct ComputerCook {
     private(set) var mercy = 0
     var pace: Double { form * mood }
 
-    /// Place of the order on his board, and of the next one from the list.
-    private var place = 0, following = 0
-    private var gold = Gold.silent
-    private enum Gold { case silent, called, over }
+    /// Place of the order on his board, of the one that he has set aside for the golden one, and of the next one from the list.
+    private var place = 0, asideAt = 0, following = 0
+    private var hasHeardGold = false
 
     /// When each thumb is free again, and what the right one has in mind.
     private var task: Task?, rightAt = 0.0, leftAt = 0.0
@@ -69,7 +68,7 @@ struct ComputerCook {
         ducks = n; kitchen = Kitchen(rules: rules.with(ducks: n)); kitchen.warmUp()
         match = m; time = 0; length = Double(g.dur) / 1000; mood = 1
         form = (1 + 0.08 * noise()) * (1 + 0.07 * skill.kindness * Double(mercy))
-        act = .looks; gold = .silent; following = 0; isDone = false; hasSeenMistake = false
+        act = .looks; hasHeardGold = false; following = 0; isDone = false; hasSeenMistake = false
         leftAt = 0; defence = nil; answered = []; fullSince = [nil, nil]; faces = Faces()
         for i in plan.indices { plan[i] = touchAge() }
         takeOrder(g); rightAt = about(skill.read) * 0.3                      // he has read it during the countdown
@@ -85,7 +84,7 @@ struct ComputerCook {
         kitchen.step(dt); feel(g); defend(dt, g)
         for case .wrong in kitchen.events where chance(skill.notices) { hasSeenMistake = true }
         guard time < length else {
-            if !isDone { isDone = true; say { .done(n: $0, match: $1) } }
+            if !isDone { isDone = true; if let s = kitchen.lastBite() { serve(s, at: length) }; say { .done(n: $0, match: $1) } }
             return says
         }
         guard !kitchen.isStunned else { task = nil; act = .looks; rightAt = kitchen.stunnedUntil + about(0.3); leftAt = rightAt; return says }
@@ -106,25 +105,33 @@ struct ComputerCook {
 
     // MARK: Orders
 
+    /// The next order lies on his board: the one that he has set aside, or a new one.
     private mutating func takeOrder(_ g: Wire.Game) {
-        let isGold = gold == .called
-        if isGold { place = Referee.golden; gold = .over } else { place = following; following += 1 }
-        guard let o = Order(isGold ? g.gold.o : g.orders[place % g.orders.count]) else { return }
-        kitchen.begin(isGold ? o : Referee.ticket(o, begunAt: Int(time * 1000), rules)); task = nil; hasSeenMistake = false; rightAt = time + about(skill.read); thinksSince = rightAt
+        if kitchen.unpark() { place = asideAt } else {
+            place = following; following += 1
+            guard let o = Order(g.orders[place % g.orders.count]) else { return }
+            kitchen.begin(Referee.ticket(o, begunAt: Int(time * 1000), rules))
+        }
+        readsOrder()
     }
-    /// The golden order lies at once on an empty board, else it is his next one, unless the other one was faster.
+    /// The golden order lies on both boards at the same moment; what he has begun waits.
     private mutating func hearGold(_ g: Wire.Game) {
-        if gold == .called, g.gold.w >= 0 { gold = .over }
-        guard gold == .silent, time * 1000 >= Double(g.gold.at) else { return }
-        gold = g.gold.w < 0 ? .called : .over
-        if gold == .called, kitchen.layers.isEmpty, kitchen.load == nil { following = place; takeOrder(g) }
+        guard !hasHeardGold, time * 1000 >= Double(g.gold.at) else { return }
+        hasHeardGold = true
+        guard g.gold.w < 0, let o = Order(g.gold.o) else { return }
+        kitchen.park(); asideAt = place; place = Referee.golden; kitchen.begin(o); readsOrder()
+    }
+    private mutating func readsOrder() { task = nil; hasSeenMistake = false; rightAt = time + about(skill.read); thinksSince = rightAt }
+
+    private mutating func serve(_ s: Kitchen.Served, at t: Double) {
+        let order = place; say { .serve(n: $0, match: $1, order: order, quality: s.quality, at: Int(t * 1000)) }
     }
 
     // MARK: Left thumb: the griddle
 
     /// The age at which he touches a patty: near the star, or much later when he forgets it.
     private mutating func touchAge() -> Double {
-        Double(rules.griddle.side) / 1000 + skill.flip * noise() + (chance(skill.forgets) ? 1.5 + 3 * dice.unit() : 0)
+        Double(rules.griddle.side) / 1000 + skill.late + skill.flip * noise() + (chance(skill.forgets) ? 1.5 + 3 * dice.unit() : 0)
     }
     private mutating func useLeft() {
         for (i, p) in kitchen.spots.enumerated() {
@@ -152,9 +159,7 @@ struct ComputerCook {
         case .takeOff: if kitchen.undo() == .busy { task = .takeOff; rightAt = time + 0.1 } else { hasSeenMistake = false; rightAt = time + about(0.3) }
         case .ring:
             guard case .served(let s) = kitchen.ring() else { rightAt = time + 0.2; return }
-            let order = place, at = Int(time * 1000)
-            say { .serve(n: $0, match: $1, order: order, quality: s.quality, at: at) }
-            show(.rings, 0.6); takeOrder(g); if s.grade == .superb { wantsFace(skill.teases) }
+            serve(s, at: time); show(.rings, 0.6); takeOrder(g); if s.grade == .superb { wantsFace(skill.teases) }
         }
     }
     /// What comes next: take off a mistake, ring, or the next layer.
@@ -169,7 +174,7 @@ struct ComputerCook {
         prepare(.grab(taken), skill.think + skill.reach)
     }
     /// He has been thinking since he let go of the last thing, so part of the time is over already.
-    private mutating func prepare(_ t: Task, _ seconds: Double) { task = t; rightAt = max(time + 0.1, thinksSince + about(seconds)) }
+    private mutating func prepare(_ t: Task, _ seconds: Double) { task = t; rightAt = max(time + 0.1, thinksSince + skill.late + about(seconds)) }
 
     private mutating func grab(_ f: Food) {
         guard kitchen.hold(f) == nil else { rightAt = time + 0.3; return }
