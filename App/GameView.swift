@@ -44,7 +44,7 @@ final class GameController: UIViewController {
     private func fit() {
         let size = game.bounds.size
         guard size.width > 0, size.height > 0 else { return }
-        if let stage { stage.refreshWindow(); return }
+        if let stage { if veil == nil { stage.refreshWindow() }; return }
         if size.width < size.height, !hasWaited, traitCollection.userInterfaceIdiom == .phone {   // a phone held upright: the turn to landscape follows at once
             Task { try? await Task.sleep(for: .seconds(0.6)); if self.stage == nil { self.hasWaited = true; self.fit() } }
             return
@@ -122,12 +122,21 @@ final class GameController: UIViewController {
     /// when such a hold ends, the system does not look again how the device lies, and whoever had turned it would see the end of the match and the title on their side. Whoever wants no turning at all has the switch
     /// in the Control Center.
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { traitCollection.userInterfaceIdiom == .pad ? .all : .landscape }
-    /// The game draws the new window at once, the system begins to turn it a moment later: until then the new picture would stand in the old shape, squeezed. So the old picture stays in front and gives way on the way.
+    /// An iPad is turned: the system tells the new size first and begins to turn the window a moment later, but what SpriteKit draws is seen at once. The new picture would stand there squeezed into the old shape.
+    /// So the game keeps its old window until the turn is under way, stretched to the new size, which looks like nothing in the old shape; a photograph of it in front then gives way to the new picture.
+    private var veil: UIView?, turns = 0
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
-        guard stage != nil, coordinator.isAnimated, UIApplication.shared.applicationState == .active, let old = game.snapshotView(afterScreenUpdates: false) else { return }
-        old.frame = game.bounds; old.autoresizingMask = [.flexibleWidth, .flexibleHeight]; old.isUserInteractionEnabled = false; game.addSubview(old)
-        if !coordinator.animate(alongsideTransition: { _ in old.alpha = 0 }, completion: { _ in old.removeFromSuperview() }) { old.removeFromSuperview() }
+        let old = game.bounds.size
+        guard let stage, coordinator.isAnimated, size.width == old.height, size.height == old.width, UIApplication.shared.applicationState == .active, let v = game.snapshotView(afterScreenUpdates: false) else { return }
+        veil?.removeFromSuperview(); v.frame = game.bounds; v.autoresizingMask = [.flexibleWidth, .flexibleHeight]; v.isUserInteractionEnabled = false; game.addSubview(v)
+        veil = v; stage.scaleMode = .fill; turns += 1; let n = turns
+        Task { try? await Task.sleep(for: .seconds(0.12)); self.unveil(n) }
+    }
+    private func unveil(_ n: Int) {
+        guard n == turns, let v = veil, let stage else { return }
+        veil = nil; stage.scaleMode = .resizeFill; if stage.size != game.bounds.size { stage.size = game.bounds.size }
+        fit(); UIView.animate(withDuration: 0.25, animations: { v.alpha = 0 }, completion: { _ in v.removeFromSuperview() })
     }
     func attentionChanged() { (viewIfLoaded as? GameSKView)?.settle("attention") }
 
