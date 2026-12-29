@@ -185,10 +185,13 @@ final class WaveActing {
     /// A word on the side that is away from his shop, the other side belongs to the face of the cook: over its own back when it spits at him, above its tongue when it spits at us.
     /// `corner` = the lower corner of the room it may use, ahead of the mouth and above it.
     private func word(_ p: Phrase, from corner: (ahead: CGFloat, up: CGFloat)) {
-        guard let t = table, let from = breath.node.parent else { return }
-        let w = t.window, near = t.fx.front.convert(breath.mouth(ahead: corner.ahead, up: corner.up), from: from), top = w.height - max(w.safe.top, t.fx.ceiling) - 4
-        let left = toRival > 0 ? w.safe.left + 4 : min(near.x, w.width - w.safe.right - 134), right = toRival > 0 ? max(near.x, w.safe.left + 134) : w.width - w.safe.right - 4
-        let room = CGRect(x: left, y: min(near.y, top - 50), width: right - left, height: max(50, top - near.y))
-        t.fx.shout(t.say(p), at: CGPoint(x: toRival > 0 ? right : left, y: room.midY), .bad, hold: 0.7, room: room)
+        guard let t = table else { return }
+        t.fx.shout(t.say(p), .bad, hold: 0.7) { [weak self] in
+            guard let self, let t = table, let from = breath.node.parent else { return nil }
+            let w = t.window, near = t.fx.front.convert(breath.mouth(ahead: corner.ahead, up: corner.up), from: from), top = w.height - max(w.safe.top, t.fx.ceiling) - 4
+            let left = toRival > 0 ? w.safe.left + 4 : min(near.x, w.width - w.safe.right - 134), right = toRival > 0 ? max(near.x, w.safe.left + 134) : w.width - w.safe.right - 4
+            let room = CGRect(x: left, y: min(near.y, top - 50), width: right - left, height: max(50, top - near.y))
+            return (CGPoint(x: toRival > 0 ? right : left, y: room.midY), [room])
+        }
     }
 }

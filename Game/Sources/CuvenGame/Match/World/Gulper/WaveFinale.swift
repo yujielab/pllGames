@@ -19,8 +19,16 @@ final class WaveFinale {
     enum Limit { case none, window, all }
     private(set) var limit = Limit.none
     private let body: Gulper, acting: WaveActing, breath: WaveBreath
-    private var steps: [(at: Double, run: () -> Void)] = [], time = 0.0, look: CGPoint?, frame = 0.0, isSeen = true, isCalm = false
-    private var home = CGPoint.zero, size = 1.0, toRival = 1.0
+    private var steps: [(at: Double, run: () -> Void)] = [], time = 0.0, look: CGPoint?, frame = 0.0, isSeen = true
+    /// The window in which it plays. That may change in between: so no step keeps a place of its own.
+    private(set) var stage = Set(home: .zero, scale: 1, toRival: 1, lens: .zero, roof: 400, isCalm: false)
+    private var home: CGPoint { stage.home }
+    private var size: Double { stage.scale }
+    private var toRival: Double { stage.toRival }
+    private var isCalm: Bool { stage.isCalm }
+    /// What a place belongs to when the window changes: its home, the shop, or the glass.
+    private enum Tie { case home, shop, glass }
+    private typealias Spot = (at: CGPoint, scale: Double, tie: Tie)
     /// Seconds since it has begun to chew what lay on the two boards, and whether it still looks about without a plan because the room has not answered.
     private var chewing: Double?, isWeighing = false, isOpen = false
     /// Nothing moves, not even the water in its barrel.
@@ -30,10 +38,23 @@ final class WaveFinale {
     /// A swell that is still on its way: it follows it with its eyes while it chews.
     var watched: CGPoint?
     /// A move from one place to another, straight or in a high arc.
-    private var from = (at: CGPoint.zero, scale: 1.0), to = (at: CGPoint.zero, scale: 1.0), gone = 0.0, lasts = 0.01, arc = 0.0
-    private var rush: (from: (CGPoint, Double), to: (CGPoint, Double), age: Double)?
+    private var from: Spot = (.zero, 1, .home), to: Spot = (.zero, 1, .home), gone = 0.0, lasts = 0.01, arc = 0.0
+    /// Where the great mouth has come up, and since when it comes at the glass.
+    private var jaw: Spot = (.zero, 1, .shop), rush: Double?
 
     init(_ b: Gulper, _ a: WaveActing, _ c: WaveBreath) { body = b; acting = a; breath = c }
+    /// The window has changed in the middle of it. The shop is still where it was; its home and the glass are not, and whatever belongs to them goes along.
+    func moves(to s: Set) {
+        let old = stage, k = s.scale / old.scale; stage = s
+        func now(_ p: Spot) -> Spot {
+            switch p.tie {
+            case .home: (CGPoint(x: s.home.x + (p.at.x - old.home.x) * k, y: s.home.y + (p.at.y - old.home.y) * k), p.scale * k, p.tie)
+            case .shop: p
+            case .glass: (CGPoint(x: p.at.x + s.lens.x - old.lens.x, y: p.at.y + s.lens.y - old.lens.y), p.scale, p.tie)
+            }
+        }
+        from = now(from); to = now(to); jaw = now(jaw); maw.move(to: jaw.at, scale: jaw.scale)
+    }
 
     // MARK: Swallowed
 
@@ -41,7 +62,7 @@ final class WaveFinale {
     static let bite = (rival: 1.15, me: 1.15), belch = 2.0
     /// `p` = middle of the sill of his shop, or the place behind my rope from which it comes at me. `isRaw` = it has taken the cook for a burger, because of what he wears on his head.
     func devour(_ loser: Side, at p: CGPoint, scale k: Double, isRaw: Bool, set s: Set, closed: @escaping () -> Void, burp: @escaping () -> Void) {
-        begin(s); if loser == .rival { himself(p, k, s, closed) } else { me(p, k, s, closed) }
+        begin(s); if loser == .rival { himself(p, k, closed) } else { me(CGPoint(x: p.x - s.lens.x, y: p.y - s.lens.y), k, closed) }
         let way = s.toRival, t = Self.belch
         for i in 0 ... 3 { step(t - 0.55 + 0.115 * Double(i)) { [unowned self] in show(.pat(i % 2), i % 2 == 0 ? 1.03 : 0.93, 1); if i % 2 == 1 { acting.play("jelly", 0.35) } } }
         if isRaw {
@@ -58,34 +79,33 @@ final class WaveFinale {
         step(t + 0.95) { [unowned self] in show(.pardon, 1.05, 1) }
         step(t + 2.1) { [unowned self] in rests() }
     }
-    private func himself(_ p: CGPoint, _ k: Double, _ s: Set, _ closed: @escaping () -> Void) {
-        let foot = { (size: Double) in CGPoint(x: p.x - s.toRival * 36 * size, y: p.y - 78) }
+    private func himself(_ p: CGPoint, _ k: Double, _ closed: @escaping () -> Void) {
+        let side = toRival, foot = { (size: Double) in CGPoint(x: p.x - side * 36 * size, y: p.y - 78) }
         // it has seen something large: it licks its lip and is gone below the water
-        step(0) { [unowned self] in body.turn(to: s.toRival); feels(.eager, at: CGPoint(x: 0, y: 120)) }
+        step(0) { [unowned self] in body.turn(to: toRival); feels(.eager, at: CGPoint(x: 0, y: 120)) }
         step(0.05) { [unowned self] in body.face.licks(); acting.play("slurp", 0.6) }
         step(0.25) { [unowned self] in show(.gulp, 0.8, 0.7); glide(to: CGPoint(x: at.x, y: at.y - 420), scale: scale, in: 0.15) }
         // and there it is again, all round the shop. It has him, and it waits: nothing moves but one drop
-        step(0.4) { [unowned self] in isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.05, y: -0.95); maw.rise(at: p, scale: k, isCalm: isCalm); acting.play("ui_whoosh", 0.7, rate: 0.7) }
+        step(0.4) { [unowned self] in isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.05, y: -0.95); rises(at: p, k, .shop); acting.play("ui_whoosh", 0.7, rate: 0.7) }
         step(0.85) { [unowned self] in breath.drools(at: CGPoint(x: p.x - 60 * k, y: p.y + 250 * k)) }
-        step(Self.bite.rival) { [unowned self] in maw.hide(); breath.dries(); isSeen = true; put(foot(1.85), 1.85 * k); show(.gulp, 0.62, 0.92); isPlugged = true; closed(); acting.play("chomp") }
-        step(1.27) { [unowned self] in glide(to: foot(1.3), scale: 1.3 * k, in: 0.14); show(.full, 1.12, 1); body.sendDown() }
+        step(Self.bite.rival) { [unowned self] in maw.hide(); breath.dries(); isSeen = true; put(foot(1.85), 1.85 * k, .shop); show(.gulp, 0.62, 0.92); isPlugged = true; closed(); acting.play("chomp") }
+        step(1.27) { [unowned self] in glide(to: foot(1.3), scale: 1.3 * k, .shop, in: 0.14); show(.full, 1.12, 1); body.sendDown() }
     }
-    private func me(_ p: CGPoint, _ k: Double, _ s: Set, _ closed: @escaping () -> Void) {
-        let head = CGPoint(x: p.x, y: p.y + 78 * k)
-        step(0) { [unowned self] in body.turn(to: -s.toRival); glide(to: p, scale: 1.25 * k, in: 0.26); feels(.eager, at: nil) }
+    /// `p` = from the middle of the glass.
+    private func me(_ p: CGPoint, _ k: Double, _ closed: @escaping () -> Void) {
+        step(0) { [unowned self] in body.turn(to: -toRival); glide(to: glass(p), scale: 1.25 * k, .glass, in: 0.26); feels(.eager, at: nil) }
         step(0.05) { [unowned self] in body.face.licks(); acting.play("slurp", 0.6) }
-        step(0.3) { [unowned self] in show(.gulp, 0.8, 0.7); glide(to: CGPoint(x: at.x, y: at.y - 420), scale: scale, in: 0.1) }
+        step(0.3) { [unowned self] in show(.gulp, 0.8, 0.7); glide(to: CGPoint(x: at.x, y: at.y - 420), scale: scale, .glass, in: 0.1) }
         // the mouth opens for the one who is looking at it, until there is nothing else in the picture
-        step(0.4) { [unowned self] in isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.04, y: -0.12); maw.rise(at: head, scale: 0.8 * k, isCalm: isCalm); acting.play("ui_whoosh", 0.7, rate: 0.7) }
-        step(0.62) { [unowned self] in rushes(from: head, scale: 0.8 * k, set: s) }
-        step(Self.bite.me) { [unowned self] in rush = nil; maw.hide(); isSeen = true; limit = .window; body.face(s.toRival); put(s.home, s.scale); show(.swallow, 1, 1); closed(); acting.play("chomp") }
+        step(0.4) { [unowned self] in isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.04, y: -0.12); rises(at: glass(CGPoint(x: p.x, y: p.y + 78 * k)), 0.8 * k, .glass); acting.play("ui_whoosh", 0.7, rate: 0.7) }
+        step(0.62) { [unowned self] in rushes() }
+        step(Self.bite.me) { [unowned self] in rush = nil; maw.hide(); isSeen = true; limit = .window; body.face(toRival); put(home, size); show(.swallow, 1, 1); closed(); acting.play("chomp") }
         step(1.3) { [unowned self] in show(.full, 1.08, 1) }
     }
     /// The open mouth comes at the glass until there is nothing else in the picture.
-    private func rushes(from p: CGPoint, scale k: Double, set s: Set) {
-        maw.gape(); if isCalm { return }
-        rush = ((p, k), (CGPoint(x: s.lens.x, y: s.lens.y - 100 * Self.near), Self.near), 0)
-    }
+    private func rushes() { maw.gape(); if !isCalm { rush = 0 } }
+    private func rises(at p: CGPoint, _ k: Double, _ t: Tie, from h: Double = 0) { jaw = (p, k, t); maw.rise(at: p, scale: k, isCalm: isCalm, from: h) }
+    private func glass(_ p: CGPoint) -> CGPoint { CGPoint(x: stage.lens.x + p.x, y: stage.lens.y + p.y) }
     /// So large the great mouth is when it has reached the glass.
     private static let near = 4.32
 
@@ -130,21 +150,21 @@ final class WaveFinale {
             step(lands + 1.6) { [unowned self] in rests() }
             return lands - time
         }
-        if isMine { turnsOnMe(lands, s, falls); return lands - time }
-        step(done + Self.quiet) { [unowned self] in isStill = false; body.turn(to: drop.x > at.x ? 1 : -1); show(.open, 0.76, 1.1); body.lean.goal = -0.22; glide(to: drop, scale: k, in: Self.leap, arc: 170) }
+        if isMine { turnsOnMe(lands, falls); return lands - time }
+        step(done + Self.quiet) { [unowned self] in isStill = false; body.turn(to: drop.x > at.x ? 1 : -1); show(.open, 0.76, 1.1); body.lean.goal = -0.22; glide(to: drop, scale: k, .shop, in: Self.leap, arc: 170) }
         step(lands) { [unowned self] in limit = .none; body.lean.goal = 0; show(.gulp, 0.6, 0.92); falls() }
         step(lands + 0.3) { [unowned self] in limit = .window; show(.bliss, 1.1, 1); glide(to: home, scale: 0.85 * size, in: 0.45) }
         step(lands + 1.2) { [unowned self] in rests() }
         return lands - time
     }
     /// I have lost. It ducks, and the great mouth of the knock-out stands in its place, turned to me. It opens, it comes, and then there is water. Behind the water the wave is at home again.
-    private func turnsOnMe(_ lands: Double, _ s: Set, _ falls: @escaping () -> Void) {
+    private func turnsOnMe(_ lands: Double, _ falls: @escaping () -> Void) {
         let t = lands - Self.comes
         step(t) { [unowned self] in isStill = false; if !isCalm { show(.gulp, 0.75, 0.6) } }
         step(t + 0.06) { [unowned self] in
             // from its lower lip to its brows it is 695 units tall, and the bar still hangs there
-            let k = min(0.62 * seat.scale, (s.roof - 10 - seat.at.y) / 695), p = CGPoint(x: seat.at.x, y: seat.at.y + 135 * k); isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.04, y: -0.12); acting.play("ui_whoosh", 0.7, rate: 0.7)
-            maw.rise(at: p, scale: k, isCalm: isCalm, from: 0.6); step(t + 0.17) { [unowned self] in rushes(from: p, scale: k, set: s) }
+            let k = min(0.62 * seat.scale, (stage.roof - 10 - seat.at.y) / 695), p = CGPoint(x: seat.at.x, y: seat.at.y + 135 * k); isSeen = false; maw.mood = .eager; maw.gaze = CGPoint(x: 0.04, y: -0.12); acting.play("ui_whoosh", 0.7, rate: 0.7)
+            rises(at: p, k, .home, from: 0.6); step(t + 0.17) { [unowned self] in rushes() }
         }
         step(lands) { [unowned self] in limit = .none; if !isCalm { wash.start() }; falls() }
         step(lands + 0.2) { [unowned self] in rush = nil; maw.hide(); isSeen = true; limit = .window; body.face(toRival); put(home, 0.85 * size); show(.bliss, 1.1, 1) }
@@ -166,14 +186,14 @@ final class WaveFinale {
 
     // MARK: Tools
 
-    private func begin(_ s: Set) { acting.stops(); steps = []; time = 0; isOn = true; limit = .none; isSeen = true; seen = 1; isPlugged = false; isStill = false; isWeighing = false; chewing = nil; suspect = nil; body.tremble = 0; isCalm = s.isCalm; home = s.home; size = s.scale; toRival = s.toRival; put(home, size) }
+    private func begin(_ s: Set) { acting.stops(); steps = []; time = 0; isOn = true; limit = .none; isSeen = true; seen = 1; isPlugged = false; isStill = false; isWeighing = false; chewing = nil; suspect = nil; body.tremble = 0; stage = s; rush = nil; put(home, size) }
     private func step(_ t: Double, _ run: @escaping () -> Void) { steps.append((t, run)) }
     private func show(_ p: Gulper.Pose, _ jump: Double, _ goal: Double) { body.show(p); if isCalm { return }; body.stretch.value = jump; body.stretch.velocity = 0; body.stretch.goal = goal }
     private func feels(_ m: WaveFace.Mood, at p: CGPoint?) { body.show(.rolls); body.face.mood = m; look = p }
     /// Content, it rolls on, and now and then it looks at the player.
     private func rests() { isStill = false; body.stretch.goal = 1; feels(.joyful, at: nil); body.face.tongue = 0 }
-    private func put(_ p: CGPoint, _ s: Double) { from = (p, s); to = (p, s); at = p; scale = s; gone = 1; lasts = 0.01 }
-    private func glide(to p: CGPoint, scale s: Double, in seconds: Double, arc a: Double = 0) { if isCalm { seen = 0; put(p, s); return }; from = (at, scale); to = (p, s); gone = 0; lasts = seconds; arc = a }
+    private func put(_ p: CGPoint, _ s: Double, _ t: Tie = .home) { from = (p, s, t); to = from; at = p; scale = s; gone = 1; lasts = 0.01 }
+    private func glide(to p: CGPoint, scale s: Double, _ t: Tie = .home, in seconds: Double, arc a: Double = 0) { if isCalm { seen = 0; put(p, s, t); return }; from = (at, scale, to.tie); to = (p, s, t); gone = 0; lasts = seconds; arc = a }
 
     func update(_ dt: Double) {
         if isCalm { body.tremble = 0; body.lean.goal = 0; body.shift.goal = 0; body.shift.velocity = 0; body.hop.velocity = 0 }
@@ -181,7 +201,7 @@ final class WaveFinale {
         seen = Ease.clamp(seen + (isSeen ? 1 : -1) * dt / (isCalm ? 0.22 : 0.001))                            // after the steps: in the frame of the bite it is there at once
         gone += dt; let u = Ease.clamp(gone / lasts), e = arc > 0 ? u : Ease.inOut(u)
         at = CGPoint(x: Ease.mix(from.at.x, to.at.x, e), y: Ease.mix(from.at.y, to.at.y, e) + 4 * arc * u * (1 - u)); scale = Ease.mix(from.scale, to.scale, e); if u >= 1 { arc = 0 }
-        if var r = rush { r.age += dt; rush = r; let v = Ease.into(Ease.clamp(r.age / 0.26)); maw.move(to: CGPoint(x: Ease.mix(r.from.0.x, r.to.0.x, v), y: Ease.mix(r.from.0.y, r.to.0.y, v)), scale: Ease.mix(r.from.1, r.to.1, v)) }
+        if let r = rush { rush = r + dt; let v = Ease.into(Ease.clamp((r + dt) / 0.26)), p = glass(CGPoint(x: 0, y: -100 * Self.near)); maw.move(to: CGPoint(x: Ease.mix(jaw.at.x, p.x, v), y: Ease.mix(jaw.at.y, p.y, v)), scale: Ease.mix(jaw.scale, Self.near, v)) }
         maw.update(dt); if !isStill { frame += dt * 9 }; if body.pose == .rolls { body.roll(to: Int(frame) % 6) }
         let eyes = CGPoint(x: at.x - 18 * body.heading * scale, y: at.y + 225 * scale), p = (chewing == nil ? nil : watched) ?? look ?? CGPoint(x: eyes.x + 8, y: eyes.y - 26)
         body.face.gaze = CGPoint(x: (p.x - eyes.x) / (230 * scale), y: (p.y - eyes.y) / (230 * scale))

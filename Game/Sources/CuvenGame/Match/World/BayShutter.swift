@@ -6,9 +6,12 @@ final class BayShutter {
     /// The sign has a node of its own, because it hangs in front of the big wave. The rig moves and shows `front`; whether the sign is there, and how it rocks with the shop, is decided one node deeper.
     let node = SKNode(), front = SKNode(), hung = SKNode()
     /// How far the sign has to hang aside to be whole in this window, in units.
-    var aside: CGFloat = 0
+    var aside: CGFloat = 0 { didSet { for (n, x) in zip(ropes, [max(-112, -Self.roof - aside), min(112, Self.roof - aside)]) { n.position.x = x } } }
     /// Half of the sign with its life ring, on the side of the ring, and on the other side.
     static let reach: CGFloat = 226, back: CGFloat = 180
+    /// Its two ropes hang from the roof over the awning, and no farther out than this.
+    private static let roof: CGFloat = 184
+    private let ropes = [0, 1].map { _ in Sprite.signRope.node() }
     /// 0 = up, 1 = closed.
     var closed: Double { max(0, fall) }
     private let slats: [SKSpriteNode], hem = SKSpriteNode(texture: nil, size: .zero), sign = SKNode(), board = Slices.sign(.signCream, width: 340)
@@ -31,7 +34,7 @@ final class BayShutter {
         }
         for n in slats { node.addChild(n) }
         hem.anchorPoint = .zero; hem.zPosition = 1; node.addChild(hem); front.addChild(hung); hung.addChild(sign)
-        for x in [-112.0, 112] { sign.addChild(Sprite.signRope.node(at: CGPoint(x: x, y: -34))) }
+        for (n, x) in zip(ropes, [-112.0, 112]) { n.position = CGPoint(x: x, y: -34); sign.addChild(n) }
         board.position.y = -92; board.zPosition = 1; ring.position.y = -94; sign.addChild(board); sign.addChild(ring); ring.addChild(digits.node); digits.node.zPosition = 1; digits.node.position.y = 1
         text.zPosition = 1.5; sign.addChild(text); for w in words { text.addChild(w.node) }
         node.isHidden = true; hung.isHidden = true

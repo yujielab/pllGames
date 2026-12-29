@@ -69,8 +69,12 @@ extension World {
     }
     /// A burp makes the big wave rear up. In a narrow window it would lose an eye or half of its mouth: the camera looks that way as long as it lasts.
     private func rears(at side: Side) {
+        rears += 1; let id = rears; rearing = side; pan(); after(1.5) { [unowned self] in if id == rears { rearing = nil; rig?.aside = 0 } }
+    }
+    func pan() {
+        guard let side = rearing else { return }
         let p = WavePath(table.window, table.layout), edge = Double(frame.half.width) + p.toRival * Double(frame.sill.x), lacks = p.reach(water.value, side == .me ? .mouth : .eyes, isGrown: table.isHighTide) + 22 / Double(frame.unit) - edge
-        rears += 1; let id = rears; rig?.aside = -p.toRival * min(170, max(0, lacks)); after(1.5) { [unowned self] in if id == rears { rig?.aside = 0 } }
+        rig?.aside = -p.toRival * min(170, max(0, lacks))
     }
     /// How large a swell is. At high tide every burger pushes harder.
     private func size(_ amount: Double) -> Double { min(1.35, 0.75 + 1.3 * amount) * (table.isHighTide ? 1.25 : 1) }
@@ -90,9 +94,9 @@ extension World {
 
     /// My own burger lands in my window, beside the bar, where nothing is covered by it.
     private func comesBack() {
-        let wave = sea.wave, p = frame.pane.at, s = frame.sill, wide = frame.pane.width
-        toss(Toss.Way(from: { wave.mouth }, to: { CGPoint(x: p.x - s.x, y: p.y - s.y) }, start: 0.2, end: 0.75 * wide / 262, height: 150, duration: 0.6, turns: 2), load: served.isEmpty ? nil : SpatBurger.pile(served)) { [unowned self] in
-            edge.splat.hit(at: p, scale: wide / 389, way: 0.7 * wide, of: served); play("splat_cloth"); table.services.feel(.thud); rig?.shake(0.3)
+        let wave = sea.wave
+        toss(Toss.Way(from: { wave.mouth }, to: { [unowned self] in CGPoint(x: frame.pane.at.x - frame.sill.x, y: frame.pane.at.y - frame.sill.y) }, start: 0.2, end: 0.75 * frame.pane.width / 262, height: 150, duration: 0.6, turns: 2), load: served.isEmpty ? nil : SpatBurger.pile(served)) { [unowned self] in
+            let wide = frame.pane.width; edge.splat.hit(at: frame.pane.at, scale: wide / 389, way: 0.7 * wide, of: served); play("splat_cloth"); table.services.feel(.thud); rig?.shake(0.3)
         }
     }
     /// His own burger lands in his face.

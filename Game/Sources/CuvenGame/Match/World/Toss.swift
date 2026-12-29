@@ -43,6 +43,7 @@ final class Splat {
         node.position = p; size = scale; way = w; time = 0; burger.removeAllChildren()
         burger.addChild(layers.isEmpty ? Sprite.splatBurger.node() : SplatBurger.node(layers)); smear.show(layers.isEmpty ? Sprite.splatSmear : SplatBurger.trail(layers))
     }
+    func clear() { time = 9; node.isHidden = true }
     func update(_ dt: Double) {
         let slide = Ease.ramp(time, Self.sticks, Self.sticks + Self.slides), fall = Ease.ramp(time, Self.sticks + Self.slides, Self.sticks + Self.slides + Self.falls)
         node.isHidden = fall >= 1; guard fall < 1 else { return }

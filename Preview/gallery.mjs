@@ -3,6 +3,7 @@
 //   --as jpg: smaller files
 //   --grain: also writes grain.txt, for every picture how many pixels of the screen one of its pixels has covered at most (above 1.3 it looks soft, below 0.7 it wastes memory)
 //   --via se: everything happens on that window first, then it changes to the one of the picture, as when a phone is unfolded. Nothing may look different.
+//   --first: with --via, the very first picture of the new window, which iOS shows before the next step of the game
 // The states are in gallery/<person>.json: { "name": [["do", "title"], ["wait", "2"]], … }, steps as in shoot.mjs.
 import { browser, DEVICES } from './drive.mjs'
 import { act } from './steps.mjs'
@@ -12,7 +13,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url)), sharp = createRequire(join(here, '../Art/package.json'))('sharp'), [, , out, ...a] = process.argv, opt = (n, d) => { const i = a.indexOf('--' + n); return i < 0 ? d : a[i + 1] }
 const states = Object.assign({}, ...readdirSync(join(here, 'gallery')).sort().map((f) => JSON.parse(readFileSync(join(here, 'gallery', f))))), only = opt('only', '').split(',').filter(Boolean), names = Object.keys(states).filter((n) => !only.length || only.some((o) => n.startsWith(o))), devices = opt('devices', 'duo,duoc,iphone,se,ipad').split(','), langs = opt('langs', 'zh,en').split(','), scale = +opt('scale', 1), t0 = Date.now()
-const as = opt('as', 'png'), via = opt('via'); mkdirSync(out, { recursive: true }); const jobs = [], found = []; for (const d of devices) for (const l of langs) for (const n of names) jobs.push([d, l, n])
+const as = opt('as', 'png'), via = opt('via'), first = a.includes('--first'); mkdirSync(out, { recursive: true }); const jobs = [], found = []; for (const d of devices) for (const l of langs) for (const n of names) jobs.push([d, l, n])
 const grains = a.includes('--grain') ? new Map() : null, PIXELS = { se: 2, ipad: 2, mini: 2, pro13: 2 }
 const b = await browser()
 await Promise.all(Array.from({ length: +opt('jobs', 4) }, async () => {
@@ -20,7 +21,7 @@ await Promise.all(Array.from({ length: +opt('jobs', 4) }, async () => {
     const [device, lang, name] = j, g = await b.open({ device: via ?? device, lang, scale }), note = (problem, more = {}) => found.push({ name, device, lang, problem, ...more })
     try {
       if (grains) await g.page.evaluate(() => { game.grain = {} })
-      await g.step(); await act(g, states[name]); if (via) { await g.resize(device); await g.step(.5) } await g.page.evaluate(() => { game.texts = [] }); await g.step(1 / 60); await g.page.locator('canvas').screenshot({ path: join(out, `${name}_${device}_${lang}.${as}`), ...(as === 'jpg' ? { quality: 90 } : {}) })
+      await g.step(); await act(g, states[name]); if (via) { await g.resize(device); if (!first) await g.step(.5) } await g.page.evaluate(() => { game.texts = [] }); await (first ? g.page.evaluate(() => game.paint()) : g.step(1 / 60)); await g.page.locator('canvas').screenshot({ path: join(out, `${name}_${device}_${lang}.${as}`), ...(as === 'jpg' ? { quality: 90 } : {}) })
       for (const f of await g.page.evaluate(async ([safe, lang]) => { const { audit, auditButtons } = await import('/audit.js'), c = document.querySelector('canvas'); return [...audit(c, game.texts, safe), ...auditButtons(game.state(), parseFloat(c.style.width), parseFloat(c.style.height), safe, lang)] }, [g.safe, lang])) note(f.problem, { text: f.text, box: f.box })
       if (grains) for (const [k, v] of Object.entries(await g.page.evaluate(() => game.grain))) { const n = v * (PIXELS[device] ?? 3); if (n > (grains.get(k)?.[0] ?? 0)) grains.set(k, [n, `${name} ${device}`]) }
       const r = await g.report(); for (const m of r.missing) note('missing ' + m); for (const e of g.errors) note('ERROR ' + e)

@@ -38,8 +38,9 @@ public final class CameraRig {
     public var shot = Shot.rest
     /// Where the counter right in front of the lens has been moved to. It does not follow `shot`, because thumbs work on it.
     public var stance = Shot.rest
-    /// 0 = no camera moves or shakes at all (Reduce Motion).
+    /// 0 = no camera moves or shakes at all (Reduce Motion). Then it stands at `still`, and gets there by a cut.
     public var strength = 1.0
+    public var still = Shot.rest
     /// Seconds until the big wave drops on the loser, below zero after it. The bay counts them, the camera moves by them. nil = no verdict yet.
     public var fall: Double?
     /// Units by which the bay asks the camera to look aside, because something there would be cut by the edge of the window.
@@ -63,7 +64,7 @@ public final class CameraRig {
     public func update(_ dt: Double) {
         trauma = max(0, trauma - dt * 1.6); seed += dt; let k = kick.step(dt)
         let a = trauma * trauma, jitter = { (k: Double) in sin(self.seed * 41 + k * 17) * 0.6 + sin(self.seed * 67 + k * 5) * 0.4 }
-        let s = strength == 0 ? .rest : shot + Shot(x: Double(target.x) * k * 0.9, y: Double(target.y) * k * 0.9, zoom: 1 + max(-0.3, k), roll: jitter(3) * a * 0.03), jx = jitter(1) * a * 26, jy = jitter(2) * a * 22
+        let s = strength == 0 ? still : shot + Shot(x: Double(target.x) * k * 0.9, y: Double(target.y) * k * 0.9, zoom: 1 + max(-0.3, k), roll: jitter(3) * a * 0.03), jx = jitter(1) * a * 26, jy = jitter(2) * a * 22
         let c = cos(s.roll), q = sin(s.roll), forward = 1 - 1 / s.zoom
         for l in layers {
             let gap = 1 - forward * l.depth                                        // distance to the camera, 1 = as at rest

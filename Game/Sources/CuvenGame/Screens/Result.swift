@@ -23,6 +23,7 @@ public final class ResultScreen: Screen {
     private(set) var dancer: Dancer?, soaked: Soaked?, duel: [DuelCook] = [], rows: [ScoreRow] = [], heads: ScoreHeads?
     /// Everything that plays on the painting. In a window that is higher than wide it is smaller than the painting, so that all of it has room side by side.
     let actors = SKNode()
+    private var pier: SKSpriteNode!
     /// Size of the gull: as planned, or a little smaller below a paper that hangs low.
     private(set) var gullSize: CGFloat = 0.84
     let gull = FeastGull(), post = SKNode(), card = StoryCard(), choice = ToppingChoice(), glass = WetGlass()
@@ -70,7 +71,7 @@ public final class ResultScreen: Screen {
         let o = story.outcome, stage: SKNode; if let now = newest { state = now }
         number = tally.map { max(0, $0.me + $0.friend - 1) } ?? flow.arena?.room?.m ?? 0
         backdrop = Backdrop(.result, services: services, isCool: isLoserMe); addChild(backdrop.node); stage = actors; backdrop.stage.addChild(actors)
-        let pier = (isLoserMe ? Sprite.pierRival : .pier).node(at: Backdrop.at(336, 1022), z: 1); stage.addChild(pier)
+        pier = (isLoserMe ? Sprite.pierRival : .pier).node(z: 1); stage.addChild(pier)
         ribbon = ResultRibbon(services.say(story.title), drawn: story.drawnTitle(services.language), isGrey: o != .win); ribbon.node.zPosition = 30; stage.addChild(ribbon.node)
         post.zPosition = 20; stage.addChild(post); post.addChild(Sprite.scorePost.node())
         switch o {
@@ -133,7 +134,7 @@ public final class ResultScreen: Screen {
     public override func layout() {
         plan = ResultPlan(window, story, isLatin: services.language == .en); let p = plan!, w = window
         backdrop.layout(w); actors.setScale(p.zoom); actors.position = CGPoint(x: 0, y: 540 * (p.zoom - 1)); fx.unit = max(0.4, p.unit); fx.layout(w); rain.unit = fx.unit; rain.layout(w)
-        dancer?.node.position = p.winner; dancer?.node.setScale(p.winnerScale); soaked?.node.position = p.wreck; post.position = p.post; post.setScale(p.boards); ribbon.node.position = p.ribbon; ribbon.node.setScale(p.ribbonScale)
+        pier.position = p.pier; dancer?.node.position = p.winner; dancer?.node.setScale(p.winnerScale); soaked?.node.position = p.wreck; post.position = p.post; post.setScale(p.boards); ribbon.node.position = p.ribbon; ribbon.node.setScale(p.ribbonScale)
         prize.setScale(0.62 / p.boards)
         for (i, r) in rows.enumerated() { r.node.position.y = -p.rows[i] }; duel.forEach { $0.sink = p.sink; $0.zoom = p.bust }; for (i, s) in sparks.enumerated() { s.position = p.sparks[i]; s.setScale(0.42); s.xScale = i == 0 ? 0.42 : -0.42 }
         func set(_ k: String, _ at: CGPoint, from: CGPoint, scale: CGFloat = 1, tilt: CGFloat = 0) { guard let q = props[k] else { return }; q.home = at; q.outside = from; q.scale = scale; q.tilt = tilt }
@@ -262,6 +263,11 @@ public final class ResultScreen: Screen {
         b.node.zPosition = 230; return b
     }
     func burst(_ r: Remark) { remarks.removeAll { $0 === r }; r.bubble.hide(calm: calm); r.bubble.node.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()])) }
+    /// Where the numbers have been: below the card, between the two cooks.
+    private var lane: (at: CGPoint, room: CGRect) {
+        let x = plan.post.x * plan.unit + window.width / 2, half = 300 * plan.boards * plan.unit, low = plan.again.y + plan.againSize.height / 2, top = convert(CGPoint(x: 0, y: -card.size.height), from: card.node).y - 4
+        return (CGPoint(x: x, y: window.height * 0.46), CGRect(x: x - half, y: low, width: half * 2, height: max(80, top - low)))
+    }
     private func change(from old: RoomState, to new: RoomState) {
         state = new; if isFriendGone { writeNote() }; if let a = old.friend, let b = new.friend, b.ducks > a.ducks { hasTakenDucks = true }
         refresh()
@@ -272,10 +278,8 @@ public final class ResultScreen: Screen {
             services.play("ui_stamp", volume: 1, rate: 1, pan: 0); services.feel(.heavy); dancer?.isStill = false; dancer?.isOffering = false; dancer?.cheer(); soaked?.poke(); hush()
             clearStage()
             let last = services.say(new.battleCry)
-            // it stands where the numbers have been: below the card, between the two cooks
-            let x = plan.post.x * plan.unit + window.width / 2, half = 300 * plan.boards * plan.unit, low = plan.again.y + plan.againSize.height / 2, top = convert(CGPoint(x: 0, y: -card.size.height), from: card.node).y - 4
             // the next match against the computer begins at once: the word would be gone before anybody has read it
-            if !story.isPractice { fx.hush(.good); fx.shout(last, at: CGPoint(x: x, y: window.height * 0.46), .great, hold: 1, room: CGRect(x: x - half, y: low, width: half * 2, height: max(80, top - low))) }; services.announce(last)
+            if !story.isPractice { fx.hush(.good); fx.shout(last, .great, hold: 1) { [weak self] in self.map { ($0.lane.at, [$0.lane.room]) } } }; services.announce(last)
         } else if wants(new), !wants(old) {
             rematch.beckon(); services.play("ui_join", volume: 0.9, rate: 1, pan: story.outcome == .win ? 0.4 : -0.4); services.feel(.success)
             if story.outcome == .win { soaked?.poke() } else if let dancer { dancer.cheer() } else { duel.last?.hit(0.8) }

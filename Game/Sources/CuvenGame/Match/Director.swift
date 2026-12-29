@@ -11,7 +11,7 @@ public final class Director: MatchPart {
     private var gullet: Gullet?, isReady = false
     private var frame: BayFrame, time = 0.0
     /// Closer when the water is high, and leaning to the side to which it runs. When the clock has run out the camera holds its breath.
-    private var close = Spring(0, frequency: 0.5, damping: 0.9), lean = Spring(0, frequency: 0.4, damping: 0.7), aside = Spring(0, frequency: 1.1, damping: 1), breath = 1.0, isHeld = false
+    private var close = Spring(0, frequency: 0.5, damping: 0.9), lean = Spring(0, frequency: 0.4, damping: 0.7), aside = Spring(0, frequency: 1.1, damping: 1), breath = 1.0, isHeld = false, isNew = false
     /// Seconds since the final bell, and where the camera was at that moment.
     private var end: Finale?
     private struct Finale { var time = 0.0, isKnockOut: Bool, winner: Side? }
@@ -22,13 +22,13 @@ public final class Director: MatchPart {
         rig.node.addChild(guide.node); guide.eats = { t.services.play("crunch", volume: 0.25, rate: 1, pan: 0.3) }; victor.plays = { t.services.play($0, volume: $1, rate: 1, pan: 0) }; node.addChild(front); front.addChild(flood.node); front.addChild(victor.node)
     }
     public func layout() {
-        let w = table.window; frame = BayFrame(w, table.layout)
+        let w = table.window; frame = BayFrame(w, table.layout); isNew = true
         rig.node.position = CGPoint(x: w.width / 2, y: w.height / 2); rig.node.setScale(frame.unit)
         rig.hold(counter, middle: rig.node.position, unit: frame.unit); front.zPosition = counter.zPosition + 99 - node.zPosition; flood.layout(w, isMirrored: frame.isMirrored); gullet?.layout(w)
     }
     public func update(_ dt: Double) {
         time += dt; rig.strength = table.isCalm ? 0 : 1; end?.time += dt
-        close.goal = table.isHighTide ? 1 : 0; lean.goal = table.tide; aside.goal = rig.aside; let c = close.step(dt), l = lean.step(dt), sway = (0.6 + 0.6 * c) * breath; if isHeld { breath = max(0, breath - dt / 0.3) }
+        close.goal = table.isHighTide ? 1 : 0; lean.goal = table.tide; aside.goal = rig.aside; if isNew { isNew = false; aside.jump(to: aside.goal) }; let c = close.step(dt), l = lean.step(dt), sway = (0.6 + 0.6 * c) * breath; if isHeld { breath = max(0, breath - dt / 0.3) }
         var shot = CameraRig.Shot(x: 7 * sin(time * 0.31) * sway + aside.step(dt), y: 4 * sin(time * 0.43 + 1) * sway + 6 * c, zoom: 1.006 + 0.006 * breath * sin(time * 0.27) + 0.03 * c, roll: -0.009 * l + 0.0035 * sin(time * 0.5) * sway), stance = CameraRig.Shot.rest
         if table.clock < 0, end == nil {
             let o = Opening(bay: frame)
@@ -57,7 +57,7 @@ public final class Director: MatchPart {
         switch (e.isKnockOut, e.winner) {
         case (true, .me):
             // one move up, and my kitchen leaves the picture. This frame holds the biggest mouth of the world with its brows, the full face, the burp and what comes out of it
-            shot = .mix(shot, Shot(x: x, y: y + 190, zoom: min(h / 454, w / 661)), go(Last.still, 0.55)); stance = .mix(.rest, away, Ease.into(Ease.ramp(t, Last.still, 0.5)))
+            shot = .mix(shot, Shot(x: x, y: y + 190, zoom: frame.embrace), go(Last.still, 0.55)); stance = .mix(.rest, away, Ease.into(Ease.ramp(t, Last.still, 0.5)))
             if t > Last.comes { cheer(dt, laughs: t > Last.laughs) }
         case (true, _):
             // it rises right behind my planks, they give way, and we are in. While it is dark the camera finds its last place: there is only water where my kitchen was

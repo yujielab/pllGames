@@ -7,13 +7,15 @@ final class Jetsam {
     struct Throw {
         var from: CGPoint, to: CGPoint, scale: CGFloat, height: CGFloat = 260, turns: CGFloat = 1, after = 0.0, duration = 0.62, lean: CGFloat = 0, isGone = false, isWhole = false
     }
-    private struct Thing { let node: SKNode, way: Throw, isCalm: Bool, lands: () -> Void; var time: Double }
+    private struct Thing { let node: SKNode, isCalm: Bool, lands: () -> Void; var way: Throw, time: Double }
     private var things: [Thing] = [], time = 0.0, weight = Spring(0, frequency: 1.6, damping: 0.25)
 
     /// `lands` is called in the frame in which it hits the water. In the calm version it does not fly, it is there.
     func spit(_ n: SKNode, _ w: Throw, isCalm: Bool, lands: @escaping () -> Void = {}) {
-        n.isHidden = true; n.zPosition = CGFloat(things.count) * 8; node.addChild(n); things.append(Thing(node: n, way: w, isCalm: isCalm, lands: lands, time: -w.after))
+        n.isHidden = true; n.zPosition = CGFloat(things.count) * 8; node.addChild(n); things.append(Thing(node: n, isCalm: isCalm, lands: lands, way: w, time: -w.after))
     }
+    /// In the new window the place where all this swims is so much higher.
+    func rise(by y: CGFloat) { for i in things.indices { things[i].way.from.y += y; things[i].way.to.y += y } }
     /// Something heavy has landed on what swims here: it goes down and comes up again.
     func nudge() { weight.velocity -= 260 }
 

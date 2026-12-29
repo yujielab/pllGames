@@ -18,6 +18,8 @@ final class BayEdge {
         for (n, z) in [(planks, 0), (light.node, 0.3), (flood.node, 0.6), (light.glow, 0.8), (spray.node, 1), (splat.node, -5)] as [(SKNode, CGFloat)] { n.zPosition = z; node.addChild(n) }
     }
     func layout(_ f: BayFrame, _ w: Window, _ l: MatchLayout) {
+        // in another window the edge is somewhere else: what has slapped over the old one is gone
+        if let old = frame, old.half != f.half || old.counter != f.counter { spray.clear(); splat.clear() }
         frame = f; let k = f.near; light.layout(f, w, l); flood.layout(f, w, l)
         planks.setScale(k); planks.position = CGPoint(x: -768 * k, y: f.counter + 500 * k); awning.setScale(k); awning.position = CGPoint(x: -768 * k, y: f.half.height)
     }

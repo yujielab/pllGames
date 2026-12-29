@@ -44,6 +44,14 @@ struct BayFrame {
         strand = CGPoint(x: isRight ? max(-380, 200 - x / u) : min(380, (w.width - x) / u - 200), y: -158)
         buoy = !isRight ? 376 : room > 130 * u ? (w.width - room / 2 - x) / u : (bell - x) / u - 60
     }
+    /// How near the winner's camera comes after a knock-out: the biggest mouth of the world with its brows fits in, and everything that flies out of it.
+    var embrace: Double { min(Double(half.height) / 454, Double(half.width) / 661) }
+    /// The same without camera moves: the wave that has swallowed him, and beside it what it gives back. A window in which both find room keeps its picture. My counter stands still, and so does the line of the water behind it.
+    var cut: CameraRig.Shot {
+        let side = isMirrored ? -1.0 : 1, w = Double(half.width), x = Double(sill.x), left = -280.0, right = 415.0
+        guard w - side * x < right || w + side * x < -left else { return .rest }
+        let zoom = min(1, 2 * w / (right - left)); return .init(x: x + side * (left + right) / 2, y: Double(sill.y) * (1 - 1 / zoom), zoom: zoom)
+    }
     /// How far down my kitchen must go to be out of the picture, when it is seen at this size.
     func below(_ zoom: Double) -> Double { Double(half.height) + Double(rise) * zoom + 30 }
     /// A place of the approved picture in units from the sill.

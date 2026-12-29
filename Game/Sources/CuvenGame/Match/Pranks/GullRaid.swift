@@ -13,8 +13,8 @@ final class GullRaid: Caper {
     /// Where he hangs, softly following what he is after.
     private var x = Spring(0, frequency: 2.2, damping: 0.55), y = Spring(0, frequency: 2.6, damping: 0.45)
     private var isOut = false, isHanging = false, looksRight = false, loot: Kitchen.Loot?, place = CGPoint.zero
-    /// A finger has come too early: how far he has hopped aside (0...1), to which side, and since when he makes a face at it. `call` = where his word stands.
-    private var hop = Spring(0, frequency: 3.4, damping: 0.5), aside: CGFloat = 1, tease: Beat?, call: CGPoint?
+    /// A finger has come too early: how far he has hopped aside (0...1), to which side, and since when he makes a face at it.
+    private var hop = Spring(0, frequency: 3.4, damping: 0.5), aside: CGFloat = 1, tease: Beat?
     /// Where he was when it was decided, and where he comes to rest.
     private var last = CGPoint.zero, rest = CGPoint.zero
     private(set) var hasLeft = false
@@ -87,7 +87,7 @@ final class GullRaid: Caper {
         let u = s.unit, t = air.now, window = s.table.defence?.window ?? 1.5
         if !isHanging {
             isHanging = true; if x.value == 0 { x.jump(to: perch.x); y.jump(to: perch.y) }
-            call = s.knows(.gull) ? nil : s.call(Say.Match.gull, (place.x < s.table.window.width / 2) != s.table.layout.isMirrored ? .griddle : .crates, hold: max(0.4, window - t + 0.3), beside: CGRect(x: perch.x - 150 * u, y: perch.y - 150 * u, width: 300 * u, height: 370 * u))
+            if !s.knows(.gull) { s.call(Say.Match.gull, hold: max(0.4, window - t + 0.3)) { [self] in ((place.x < s.table.window.width / 2) != s.table.layout.isMirrored ? .griddle : .crates, CGRect(x: perch.x - 150 * s.unit, y: perch.y - 150 * s.unit, width: 300 * s.unit, height: 370 * s.unit)) } }
         }
         // the nearer the end, the lower and the greedier; he draws back, then he drops on the patty and has it exactly when the time is up
         let greed = Ease.clamp(t / window), wind = Ease.ramp(t, window - min(0.36, window * 0.4), window - 0.13), dive = Ease.into(Ease.ramp(t, window - 0.11, window)) * s.swing
@@ -106,7 +106,7 @@ final class GullRaid: Caper {
         let isSafe = s.table.defence?.isStartled ?? false, w = s.table.window, u = size, from = bird.position
         if isSafe, tease == nil {
             let left = from.x - w.safe.left, right = w.width - w.safe.right - from.x, need = 320 * u
-            aside = right < need ? -1 : left < need ? 1 : (call?.x ?? 0) > from.x ? -1 : 1
+            aside = right < need ? -1 : left < need ? 1 : (s.fx.shouts.order?.midX ?? 0) > from.x ? -1 : 1
             tease = Beat(0); s.fx.burst(.feathers, at: from, power: 0.5 * u / s.unit, inFront: true); s.fx.burst(.puff, at: from, power: 1.1 * u / s.unit)
         }
         if !isSafe { tease = nil }

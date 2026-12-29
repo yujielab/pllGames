@@ -13,9 +13,9 @@ final class FireWord {
     var isUp: Bool { word != nil }
     /// Hung up before the curtain opens; later there is no time for it. `clock` = seconds since the start.
     func layout(_ p: HudPlan, _ s: Sprite, clock: Double) {
-        word?.removeFromParent(); word = nil; guard clock < 0 else { return }
+        word?.removeFromParent(); word = nil; guard clock < Self.lands + Self.stays else { return }
         let n = SKNode(); n.addChild(s.node(scale: min(p.window.width * 0.42 / s.width, p.bay.height * 0.98 / s.height)))
-        n.position = CGPoint(x: p.window.width / 2, y: p.bay.minY + p.bay.height * 0.36); n.isHidden = true; node.addChild(n); word = n; isDown = false
+        n.position = CGPoint(x: p.window.width / 2, y: p.bay.minY + p.bay.height * 0.36); n.isHidden = true; node.addChild(n); word = n; isDown = clock >= Self.lands      // it does not slam twice
     }
     func update(_ dt: Double, clock: Double, isCalm: Bool) {
         let t = clock - Self.lands; guard let n = word, t > -Self.falls else { return }

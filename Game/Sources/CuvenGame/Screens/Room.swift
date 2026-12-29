@@ -121,6 +121,7 @@ public final class RoomScreen: Screen {
     // MARK: Places
 
     public override func layout() {
+        let stood = plan == nil ? nil : (mine: mine.distance, his: his.distance)
         plan = RoomPlan(window, isTall: hint.isTall(size: 14 * window.grow, width: 236 * window.grow)); let p = plan!, w = window
         backdrop.layout(w); fx.unit = max(0.45, p.unit); fx.layout(w)
         let low = -160 * p.grow
@@ -133,7 +134,9 @@ public final class RoomScreen: Screen {
             set("tag\(i)", p.tags[i], from: CGPoint(x: p.tags[i].x, y: low)); plates[i].stamp.position = p.stamps[i]; plates[i].setStamp(plates[i].isStamped, scale: p.stampScale, tilt: i == 0 ? 0.14 : -0.12, atOnce: true)
         }
         set("who", CGPoint(x: p.plates[1].x, y: p.plates[1].y + 40 * p.plateScale), from: CGPoint(x: p.plates[1].x, y: low), scale: 0.6 * p.plateScale)
+        if isLeaving { plates.forEach { $0.stamp.alpha = 0 } }
         placeCooks(); placeTicket(); writeNotice(); speak(atOnce: true); arrange(first: false); props.values.forEach { if $0.isIn && clock > 1 { $0.settle() } }
+        if let stood { mine.moved(from: stood.mine); his.moved(from: stood.his) }
     }
     private func set(_ k: String, _ home: CGPoint, from: CGPoint, scale: CGFloat = 1, tilt: CGFloat = 0) { guard let q = props[k] else { return }; q.home = home; q.outside = from; q.scale = scale; q.tilt = tilt }
     /// All hats stay below the headline; Minnow's paper hat stands higher than the others, and toppings on a head stand higher still. The burger goes down with the noses as far as its barrel allows, Nabs the whole way.
@@ -246,7 +249,7 @@ public final class RoomScreen: Screen {
         }
         if notice != nil, new.line != old.line || new.door != old.door { sound("ui_error", 0.8); services.feel(.error); services.announce(services.say(sentence)) }
         else if new.line != old.line, new.line != .fine { services.announce(services.say(sentence)) }
-        if old.line == .lost, new.line == .fine { mine.make(.hello, 1.2); head.rest(1.1); fx.shout(services.say(Say.Net.back), at: plan.headline, .good, hold: 1, room: plan.shout); sound("ui_join", 0.7); services.announce(services.say(Say.Net.back)) }
+        if old.line == .lost, new.line == .fine { mine.make(.hello, 1.2); cry(services.say(Say.Net.back), .good, hold: 1); sound("ui_join", 0.7); services.announce(services.say(Say.Net.back)) }
     }
     private func friend(from old: RoomState.Cook?, to new: RoomState.Cook?, isMine: Bool) {
         switch (old, new) {
@@ -290,10 +293,12 @@ public final class RoomScreen: Screen {
             if !a.isMine { fx.burst(.dust, at: CGPoint(x: window.width - 20, y: window.height * 0.4), power: 1.6) }
         } else if one.gap < 30 { arrival = nil; bump(a.isMine) }
     }
+    /// A big word in front of the headline: nothing is written on the sign behind it for so long.
+    func cry(_ words: String, _ look: Effects.Shout, hold: Double) { head.rest(hold + 0.1); fx.shout(words, look, hold: hold) { [weak self] in self.map { ($0.plan.headline, [$0.plan.shout]) } } }
     private func bump(_ isMine: Bool) {
         Self.met = state.code ?? ""; dropWait = 0.3; arrange(first: false); speak(); offerLesson(after: 2)
         let words = services.say(isMine ? RoomWords.met : isBack ? Say.Net.back : Say.Room.here), p = nose; isBack = false
-        head.rest(1.3); fx.shout(words, at: plan.headline, .golden, hold: 1.2, room: plan.shout); sound("clash", 1); services.feel(.heavy); services.announce(words)
+        cry(words, .golden, hold: 1.2); sound("clash", 1); services.feel(.heavy); services.announce(words)
         guard !calm else { return }
         (isMine ? his : mine)?.hit(1.5); (isMine ? mine : his)?.recoil(); backdrop.punch(1)
         fx.burst(.impact, at: p, inFront: true); fx.burst(.stars, at: p, power: 1.2, inFront: true)

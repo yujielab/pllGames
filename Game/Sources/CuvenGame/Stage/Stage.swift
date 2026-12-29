@@ -69,6 +69,8 @@ public final class Stage: SKScene {
         guard w != window, size.width > 0 else { return }
         window = w; cancelFingers(); curtain?.layout(w)
         screen?.layout(); sheets.forEach { $0.layout() }
+        // iOS draws the new window once before the next step of the game. Many things are only placed with that step: so they get one without time
+        if turn != .closed { screen?.update(0); sheets.forEach { $0.update(0) } }
         if tiny.layout(w, services) { screen?.active(false) }
     }
 

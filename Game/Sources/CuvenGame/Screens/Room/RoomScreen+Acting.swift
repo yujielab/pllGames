@@ -50,7 +50,7 @@ extension RoomScreen {
         }
     }
     private func headbutt() {
-        sound("clash", 1, 1.08); services.feel(.heavy); fx.shout(services.say(RoomWords.met), at: plan.headline, .golden, hold: 0.9, room: plan.shout); head.rest(1)
+        sound("clash", 1, 1.08); services.feel(.heavy); cry(services.say(RoomWords.met), .golden, hold: 0.9)
         for c in [mine!, his!] { c.recoil() }; nabs.squeeze(1.2)
         guard !calm else { return }
         punch(0.8); let p = nose; fx.burst(.impact, at: p, inFront: true); fx.burst(.stars, at: p, power: 1.3, inFront: true)

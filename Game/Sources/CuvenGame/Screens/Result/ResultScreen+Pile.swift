@@ -73,7 +73,7 @@ extension ResultScreen {
         if let f = Food(code: c) { fx.burst(.crumbs(f), at: top, power: 1.3, inFront: true) } else { fx.burst(.bun, at: top, power: 1.3, inFront: true) }
         // his answer comes a moment later, when he has understood what it is
         guard isLid else { if clock > 3 { excuseAt = clock + 0.5 }; return }
-        fx.shout(services.say(Self.burgerHead), at: belly, .golden, hold: 1.6); services.play("crown", volume: 0.8, rate: 1, pan: 0.3); services.announce(services.say(Self.burgerHead)); hush()
+        mock(services.say(Self.burgerHead), .golden, hold: 1.6, isFree: true); services.play("crown", volume: 0.8, rate: 1, pan: 0.3); services.announce(services.say(Self.burgerHead)); hush()
     }
     private static let burgerHead = Phrase("汉堡头！", "Burger head!")
 

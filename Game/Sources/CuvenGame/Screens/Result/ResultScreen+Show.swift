@@ -130,7 +130,7 @@ extension ResultScreen {
         }
         shakes += 1; shakenAt = clock; wasAsked = who != .itself; soaked.wet = shakes < 3 ? 1 - Double(shakes) / 3 : 0; if shakes == 1 { excuseAt = clock + (isLoserMe ? 1.2 : 2.4) }
         if who == .me { flow.arena?.tease(Self.shake) }
-        if calm { fx.shout(services.say(Say.Loser.shake), at: belly, .good, hold: 1, room: around) } else { hush(); soaked.shakeDry(); services.play("sniff", volume: 0.7, rate: 1, pan: Self.loser) }
+        if calm { mock(services.say(Say.Loser.shake), .good, hold: 1) } else { hush(); soaked.shakeDry(); services.play("sniff", volume: 0.7, rate: 1, pan: Self.loser) }
         if !isLoserMe { run(.sequence([.wait(forDuration: 0.42), .call { [weak self] in self?.splatter() }])) }
     }
     /// What the winner gets of it: drops on the glass of his phone. Every time a few more.
@@ -144,7 +144,9 @@ extension ResultScreen {
     }
     /// Big words about the loser stand here, clear of his face and of the burger on his head.
     private var around: CGRect { let g = plan.grow, left = max(belly.x - 88 * g, plan.fence + 5), right = min(belly.x + 88 * g, plan.right); return CGRect(x: left, y: belly.y - 36 * g, width: right - left, height: 72 * g) }
-    var belly: CGPoint { CGPoint(x: plan.mumble.x, y: plan.mumble.y - 90 * plan.unit) }
+    private var belly: CGPoint { CGPoint(x: plan.mumble.x, y: plan.mumble.y - 90 * plan.unit) }
+    /// `isFree` = the word may be larger than that place.
+    func mock(_ words: String, _ look: Effects.Shout, hold: Double, isFree: Bool = false) { fx.shout(words, look, hold: hold) { [weak self] in self.map { ($0.belly, isFree ? [] : [$0.around]) } } }
     /// One swing: the water flies to this side. The first one hits everybody who is dry.
     private func spray(_ side: CGFloat) {
         guard let soaked else { return }
@@ -152,7 +154,7 @@ extension ResultScreen {
         services.play("drop_wet", volume: 0.7, rate: .random(in: 1.1 ... 1.5), pan: Self.loser); if isLoserMe { services.feel(.soft) }
         guard side < 0, clock - soakedAt > 0.6 else { return }
         soakedAt = clock; services.play("splat_cloth", volume: 0.8, rate: 1.1, pan: Self.loser); services.feel(.thud)
-        if shakes == 1, !state.isStarting, props["tag"]?.isIn != true { fx.shout(services.say(Say.Loser.shake), at: belly, .good, hold: 0.7, room: around) }
+        if shakes == 1, !state.isStarting, props["tag"]?.isIn != true { mock(services.say(Say.Loser.shake), .good, hold: 0.7) }
         run(.sequence([.wait(forDuration: 0.16), .call { [weak self] in self?.soakAll() }]))
     }
     /// The gull with his fries and the winner: both stop in the middle of what they are doing, and drip.

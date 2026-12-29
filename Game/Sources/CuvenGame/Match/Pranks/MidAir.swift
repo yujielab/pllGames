@@ -89,6 +89,6 @@ final class MidAir {
     private func crash(_ m: CGPoint) {
         s.fx.burst(.impact, at: m, power: 1.7, inFront: true); s.fx.burst(.stars, at: m, power: 1.3, inFront: true); s.hit(at: m); s.table.services.feel(.heavy)
         for f in flyers { s.fx.burst(f.kind == .gull ? .feathers : f.kind == .ink ? .ink : f.kind == .wave ? .surf : .water, at: m, power: 1.2, inFront: true) }
-        s.fx.shout(s.table.say(Say.Match.crash), at: s.shift(m, 0, 150), .great, hold: 0.95)
+        s.fx.shout(s.table.say(Say.Match.crash), .great, hold: 0.95) { [self] in (s.shift(point, 0, 150), []) }
     }
 }

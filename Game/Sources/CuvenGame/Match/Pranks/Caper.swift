@@ -149,25 +149,21 @@ struct Scenery {
     /// How often he has done the right thing about each prank since the app was opened. After three times the glove alone says enough.
     static var answers: [Prank: Int] = [:]
     func knows(_ p: Prank) -> Bool { !table.isLesson && Self.answers[p, default: 0] >= 3 }
-    /// What to do now, right above the thing that has to be touched: `high` = distance in points from there to the middle of the word.
+    /// What to do now, right above the thing that has to be touched: `at` = the middle of the word.
     /// `always` = he has just done it wrong: then even somebody who knows it is told.
-    func order(_ text: Phrase, _ p: Prank, above q: CGPoint, high: CGFloat, hold: Double, always: Bool = false) {
+    func order(_ text: Phrase, _ p: Prank, hold: Double, always: Bool = false, at place: @escaping () -> CGPoint) {
         guard always || !knows(p) else { return }
-        fx.shout(table.say(text), at: CGPoint(x: q.x, y: q.y + high), .prank, hold: hold)
+        fx.shout(table.say(text), .prank, hold: hold) { (place(), []) }
     }
     /// A short word at the top of a free place. `beside` = a figure over there that it must not cover; then it may hide the next ticket for a moment.
-    /// Returns where it has found room.
-    @discardableResult func call(_ text: Phrase, _ p: Pocket, _ look: Effects.Shout = .prank, hold: Double, beside b: CGRect? = nil) -> CGPoint {
-        var r = rooms(p), at = CGPoint(x: r[0].midX, y: r[0].maxY)
-        if let b {
-            if p == .griddle {                                                       // from the floats to the other shop, down to the order on the board
-                let l = table.layout, x0 = l.isMirrored ? l.rival.maxX + 4 : (l.tokens.map(\.maxX).max() ?? 0) + 4, x1 = l.isMirrored ? (l.tokens.map(\.x).min() ?? 0) - 4 : l.rival.x - 4, y = Double(table.window.height) - l.ticket.y + 6
-                r.append(CGRect(x: x0, y: y, width: max(1, x1 - x0), height: max(1, Double(r[0].maxY) - y)))
-            }
-            let free = r.flatMap { Self.rest(of: $0, beside: b) }
-            at = CGPoint(x: b.midX, y: b.midY); if !free.isEmpty { r = free }
+    func call(_ text: Phrase, hold: Double, by place: @escaping () -> (Pocket, beside: CGRect)) { fx.shout(table.say(text), .prank, hold: hold) { let p = place(); return free(p.0, beside: p.beside) } }
+    private func free(_ p: Pocket, beside b: CGRect) -> (at: CGPoint, rooms: [CGRect]) {
+        var r = rooms(p)
+        if p == .griddle {                                                           // from the floats to the other shop, down to the order on the board
+            let l = table.layout, x0 = l.isMirrored ? l.rival.maxX + 4 : (l.tokens.map(\.maxX).max() ?? 0) + 4, x1 = l.isMirrored ? (l.tokens.map(\.x).min() ?? 0) - 4 : l.rival.x - 4, y = Double(table.window.height) - l.ticket.y + 6
+            r.append(CGRect(x: x0, y: y, width: max(1, x1 - x0), height: max(1, Double(r[0].maxY) - y)))
         }
-        return fx.shout(table.say(text), at: at, look, hold: hold, rooms: r)
+        let free = r.flatMap { Self.rest(of: $0, beside: b) }; return (CGPoint(x: b.midX, y: b.midY), free.isEmpty ? r : free)
     }
 
     /// Progress of a flight as it is drawn, and how visible the thing is. Calm: it does not fly, it fades out where it starts and in where it arrives.

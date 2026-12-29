@@ -70,6 +70,8 @@ final class ShoutedWord {
     /// How large the letters have come out, in points. Whoever can choose between several places takes the largest.
     let size: CGFloat
     var home = CGPoint.zero, age = 0.0, hasBurst = false
+    /// Asked for its place when the window has changed. nil = it belongs to nothing in the picture.
+    var spot: Effects.Spot?
     /// The whole plate stays in here, also while it swings and is larger than at rest.
     var frame = CGRect.zero
     /// At which age it has been said once more.

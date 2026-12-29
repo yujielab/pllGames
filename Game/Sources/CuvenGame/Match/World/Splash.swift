@@ -9,6 +9,7 @@ final class Splash {
     init(drying d: Double) { drying = d; node.isHidden = true }
 
     func play(at p: CGPoint, scale: CGFloat, after delay: Double = 0) { node.position = p; size = scale; time = -delay; isOn = true; node.isHidden = true; node.alpha = 1 }
+    func clear() { isOn = false; node.isHidden = true }
     func update(_ dt: Double) {
         guard isOn else { return }
         time += dt; guard time >= 0 else { return }
@@ -27,5 +28,6 @@ final class Splashes {
     var light = SKColor.white { didSet { for s in list { s.node.color = light; s.node.colorBlendFactor = 1 } } }
     init(drying: Double = 0.4) { list = (0 ..< 4).map { _ in Splash(drying: drying) }; for s in list { node.addChild(s.node) } }
     func play(at p: CGPoint, scale: CGFloat, after delay: Double = 0) { list[turn].play(at: p, scale: scale, after: delay); turn = (turn + 1) % list.count }
+    func clear() { for s in list { s.clear() } }
     func update(_ dt: Double) { for s in list { s.update(dt) } }
 }

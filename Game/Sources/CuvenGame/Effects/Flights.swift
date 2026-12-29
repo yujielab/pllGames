@@ -23,6 +23,8 @@ final class Flights {
         let landed = flights.filter { $0.age >= $0.time }; flights.removeAll { $0.age >= $0.time }
         for f in landed { f.way.removeFromParent(); f.shadow.removeFromParent(); f.load.removeFromParent(); f.then?() }
     }
+    /// The window has changed: whatever is in the air has landed, where it belongs now.
+    func land() { for f in flights { f.age = f.time } }
     func clear() { flights.forEach { $0.way.removeFromParent(); $0.shadow.removeFromParent(); $0.load.removeFromParent() }; flights = [] }
 
     private func place(_ f: Flight) {

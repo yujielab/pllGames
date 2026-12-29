@@ -8,6 +8,8 @@ final class BaySea {
     let deep = SKSpriteNode(color: Palette.hex(0x2389A6), size: CGSize(width: 2650, height: 700)), ripples = Sprite.seaBack.node(), swell = Sprite.seaFront.node(), buoy = Sprite.buoy.node(scale: 0.8, z: 1), glints = Glints(count: 9, over: CGRect(x: -900, y: -84, width: 1800, height: 140))
     /// The sea before my counter goes on towards us, each row of crests nearer and larger than the last. One sees it when the camera is high or my kitchen has left the picture.
     private let rows = [(top: -548, size: 1.3), (top: -690, size: 1.7), (top: -872, size: 2.2), (top: -1125, size: 2.8)].enumerated().map { i, r in (node: Sprite.seaFront.node(z: 0.1 * CGFloat(i + 1)), top: CGFloat(r.top), size: CGFloat(r.size)) }
+    /// Between the lower edge of the strip and the troughs of the first row one would see what sinks behind them.
+    private let seam = SKSpriteNode(texture: SKTexture(rect: CGRect(x: 0.3, y: 0, width: 0.4, height: 0.02), in: Sprite.seaFront.texture), size: CGSize(width: Sprite.seaFront.width, height: 40))
     private var foam: [Foam] = [], surges = (0 ..< 3).map { _ in Surge() }
     /// The water in front of my counter runs out of the picture, 0...1: the big wave comes for me. How much higher than usual the sea stands on both sides.
     var ebb = 0.0, rise = 0.0
@@ -19,7 +21,7 @@ final class BaySea {
         deep.anchorPoint = CGPoint(x: Sprite.seaBack.anchor.x, y: 1); deep.position.y = -582; deep.zPosition = -1; ripples.addChild(deep); back.addChild(ripples); back.addChild(glints.node); back.addChild(buoy); glints.node.zPosition = 0.5
         foam = (0 ..< 5).map { Foam($0) }; for f in foam { f.node.zPosition = 2; back.addChild(f.node) }
         crest.addChild(wave.node); for s in surges { s.node.zPosition = 1; crest.addChild(s.node) }
-        crest.addChild(spray.node); spray.node.zPosition = 2; front.addChild(swell); for (i, r) in rows.enumerated() { r.node.xScale = i % 2 == 0 ? -r.size : r.size; r.node.yScale = r.size; swell.addChild(r.node) }
+        crest.addChild(spray.node); spray.node.zPosition = 2; front.addChild(swell); seam.anchorPoint = CGPoint(x: Sprite.seaFront.anchor.x, y: 1); seam.position.y = -583; seam.zPosition = 0.05; swell.addChild(seam); for (i, r) in rows.enumerated() { r.node.xScale = i % 2 == 0 ? -r.size : r.size; r.node.yScale = r.size; swell.addChild(r.node) }
     }
     func layout(_ f: BayFrame) {
         // the strips are 2650 wide and slide a little
@@ -35,7 +37,7 @@ final class BaySea {
     /// A swell that is on its way.
     var rolling: CGPoint? { surges.first { $0.isOn }?.at }
     /// What gets dark with the night. The deep water is plain colour without a picture.
-    var water: [SKSpriteNode] { [ripples, swell, buoy] + rows.map(\.node) }
+    var water: [SKSpriteNode] { [ripples, swell, seam, buoy] + rows.map(\.node) }
     /// A swell runs from the mouth of the wave to one of the shops.
     func send(_ t: Surge.Trip, arrive: @escaping () -> Void) {
         (surges.first { !$0.isOn } ?? surges[0]).start(t, arrive: arrive); spray.play(at: CGPoint(x: t.from.x, y: t.from.y - 20), scale: 0.4 * t.start); nudge.velocity += 5

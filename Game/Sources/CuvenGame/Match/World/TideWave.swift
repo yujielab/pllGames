@@ -22,6 +22,8 @@ final class TideWave {
     private var duck = Spring(0, frequency: 2.4, damping: 1), bite = WaveBite()
     /// Where it wants to be and how large, and what this window allows.
     private var spot = (at: CGPoint.zero, scale: 1.0), fit = WaveFit(), sides = -9999.0 ... 9999
+    /// The tide for which `spot` has been reckoned, and for how many pictures after a change of the window it does not glide to its place but stands there: the camera needs one to look into the new window.
+    private var water = 0.0, isNew = 0
 
     init() {
         acting = WaveActing(body, breath); mind = WaveMind(body, acting, breath); finale = WaveFinale(body, acting, breath)
@@ -32,7 +34,15 @@ final class TideWave {
     // MARK: What World tells it
 
     /// With every new window: the path is reckoned from it.
-    func layout() { if let t = table { let p = WavePath(t.window, t.layout); path = p; acting.toRival = p.toRival } }
+    func layout() {
+        guard let t = table else { return }
+        let old = path, p = WavePath(t.window, t.layout); path = p; acting.toRival = p.toRival
+        guard let old, old.lens != p.lens else { return }
+        isNew = 2; breath.clear(); guard finale.isOn else { return }
+        // where it would live now if the whole match had been played in this window
+        let s = finale.stage, a = old.at(water), b = p.at(water), k = b.scale * (1 + p.grows * rush.value) / (a.scale * (1 + old.grows * rush.value))
+        finale.moves(to: stage(CGPoint(x: b.x + (Double(s.home.x) - a.x) * k, y: b.y + (Double(s.home.y) - a.y) * k), s.scale * k))
+    }
     /// Where a burger disappears, in the units of the bay: the middle of the open mouth.
     var mouth: CGPoint { CGPoint(x: place.position.x + body.mouth.x * body.heading * place.xScale, y: place.position.y + ((bite.isBusy ? 150 * duck.value : 0) + body.mouth.y) * place.yScale) }
     /// The corner of its shut mouth, as long as it has the shop in it: there his stove pipe sticks out.
@@ -69,19 +79,19 @@ final class TideWave {
     func poked(at p: CGPoint) { if !finale.isOn { mind.poked(at: p, eyes: eyes, scale: place.yScale) } }
     /// The end by a knock-out. The rival has lost: his shop stands in the great mouth, `p` = middle of his sill, scale 1 = it fits round it. I have lost: it rises at `p` behind my rope and comes at the player, after 0.88 s its mouth fills the window.
     /// `closed` = the frame in which the mouth is shut, `bite` seconds after the call; `burp` = the frame in which cook and raft fly out, after `belch` seconds. Whoever wears a burger on his head is taken for one, and spat out.
-    func devour(_ loser: Side, at p: CGPoint, scale: CGFloat, closed: @escaping () -> Void, burp: @escaping () -> Void) { finale.devour(loser, at: p, scale: scale, isRaw: table?.pile?.on == loser, set: stage, closed: closed, burp: burp) }
+    func devour(_ loser: Side, at p: CGPoint, scale: CGFloat, closed: @escaping () -> Void, burp: @escaping () -> Void) { finale.devour(loser, at: p, scale: scale, isRaw: table?.pile?.on == loser, set: stage(spot.at, spot.scale), closed: closed, burp: burp) }
     static let bite = WaveFinale.bite, belch = WaveFinale.belch
     /// The last bell: whom will it take? What lies on the two boards flies into its mouth, there in 0.45 seconds, and it looks from one to the other while it chews. It begins by itself when the clock stands at 0.
-    func weighs() { if !finale.isOn { finale.weighs(stage); acting.play("drumroll", 0.8, rate: 1.12) } }
+    func weighs() { if !finale.isOn { finale.weighs(stage(spot.at, spot.scale)); acting.play("drumroll", 0.8, rate: 1.12) } }
     /// The verdict, some time after the last bell: now the room knows who has won. `looks` = the loser, then the winner, any order when nobody has won. It looks at the one, then at the other, nothing moves for a moment, and it leaps at `drop`, where it is as large as `scale`; nil = a draw, it bursts over both.
     /// `falls` = the frame of contact, `after` seconds from this call: at least 1.65, later when a swell still has to arrive first. Returns how long it is in truth, because it swallows first.
     /// Whoever has lost sees no leap: there its open mouth comes at the glass.
     func judge(looks: [CGPoint], drop: CGPoint?, scale: CGFloat, after: Double = 1.65, falls: @escaping () -> Void) -> Double {
-        finale.judge(looks.map { hypot($0.x - WaveFinale.him.x, $0.y - WaveFinale.him.y) < 60 ? .rival : .me }, after: after, drop: drop, scale: scale, set: stage, falls: falls)
+        finale.judge(looks.map { hypot($0.x - WaveFinale.him.x, $0.y - WaveFinale.him.y) < 60 ? .rival : .me }, after: after, drop: drop, scale: scale, set: stage(spot.at, spot.scale), falls: falls)
     }
     /// At whom it looks while it weighs the two burgers after the last bell: he may be frightened. nil = at nobody.
     var suspect: Side? { finale.suspect }
-    private var stage: WaveFinale.Set { .init(home: spot.at, scale: spot.scale, toRival: path?.toRival ?? 1, lens: path?.lens ?? CGPoint(x: -100, y: -100), roof: path.map { $0.bay(CGPoint(x: 0, y: $0.signs[1].minY)).y } ?? 400, isCalm: table?.isCalm ?? false) }
+    private func stage(_ home: CGPoint, _ k: Double) -> WaveFinale.Set { .init(home: home, scale: k, toRival: path?.toRival ?? 1, lens: path?.lens ?? CGPoint(x: -100, y: -100), roof: path.map { $0.bay(CGPoint(x: 0, y: $0.signs[1].minY)).y } ?? 400, isCalm: table?.isCalm ?? false) }
     /// A push from the match: it swells for a moment.
     func kick(_ power: Double) { push.velocity += (acting.isFree ? 4.2 : 1.6) * power }
 
@@ -93,9 +103,9 @@ final class TideWave {
 
     /// True in the moment in which the lip hits the water.
     func update(_ dt: Double, tide: Double, heave: Double) -> Bool {
-        let isCalm = table?.isCalm ?? false; time += dt; push.step(dt); height.goal = 1
+        let isCalm = table?.isCalm ?? false; time += dt; push.step(dt); height.goal = 1; defer { isNew = max(0, isNew - 1) }
         if let t = table, t.left <= 0, t.clock > 0 { weighs() }
-        if finale.isOn { ends(dt, tide); return false }
+        if finale.isOn { ends(dt, tide); return false }; water = tide
         if acting.isFree, !mind.isWaiting, !bite.isBusy, tide * body.heading * (path?.toRival ?? 1) < -0.07 {
             if !isCalm { body.turn(to: -body.heading); body.hop.velocity = 420 } else { height.goal = 0; if height.value < 0.12 { body.face(-body.heading) } }
         }
@@ -124,7 +134,7 @@ final class TideWave {
     }
     /// Puts it where it wants to be, as far as `limit` allows it.
     private func fits(_ dt: Double, _ tide: Double, _ limit: WaveFinale.Limit) {
-        let pace: Double? = table?.isCalm ?? false ? nil : finale.isOn ? 60 : 16
+        let pace: Double? = table?.isCalm ?? false || isNew > 0 ? nil : finale.isOn ? 60 : 16
         if limit != .none, let t = table, let p = path {
             // the window as the camera shows it now, in units of the bay
             let o = node.convert(CGPoint.zero, from: t.fx.front), a = node.convert(CGPoint(x: 100, y: 0), from: t.fx.front), k = (a.x - o.x) / 100, high = max(0, -tide)

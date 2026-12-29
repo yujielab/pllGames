@@ -11,7 +11,7 @@ public final class MatchScreen: Screen {
     private var world: World!, hud: Hud!, director: Director!
     private let rig = CameraRig()
     /// The prank on my side has been answered; ink may still be on the glass.
-    private var isAnswered = false
+    private var isAnswered = false, isLaid = false
     /// Between the layers of the parts: over the boards but under the pranks, and over everything that belongs to the match.
     static let overBoards: CGFloat = 599, overAll: CGFloat = 899
 
@@ -34,6 +34,8 @@ public final class MatchScreen: Screen {
         table.window = window; table.layout = Self.measure(window, mirrored: flow.profile.isLeftHanded)
         table.fx.unit = CGFloat(table.layout.burger.w / 268); table.fx.layout(window)
         table.parts.forEach { $0.layout() }; hands.layout(); course.layout()
+        // whoever asks the camera where something is seen must not hear of the old window
+        if isLaid { world.update(0); director.update(0); rig.update(0) }; isLaid = true
     }
     public override func appeared() { say(.opening); course.opened() }
     /// The parts know the table and the table knows the parts: without this cut none of them would ever be freed.

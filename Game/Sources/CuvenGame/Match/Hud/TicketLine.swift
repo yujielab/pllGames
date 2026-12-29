@@ -31,7 +31,7 @@ final class TicketLine {
     private var wind = Spring(0, frequency: 0.6, damping: 0.5), gust = 3.0, thuds = 0, isGone = false
 
     init(_ t: Table, _ l: LooseThings) { table = t; loose = l; plan = HudPlan(t.layout, t.window); coin.isHidden = true; node.addChild(coin) }
-    func layout(_ p: HudPlan) { plan = p; place() }
+    func layout(_ p: HudPlan) { plan = p; place(); current?.jumps() }
 
     // MARK: Orders
 

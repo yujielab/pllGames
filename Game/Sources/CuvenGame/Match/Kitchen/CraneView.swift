@@ -10,7 +10,7 @@ final class CraneView {
     private let rope = RopeLine(), wheels = [-34, 34].map { Sprite.spokes.node(at: CGPoint(x: $0, y: 22), z: 0.1) }, crank = Sprite.crank[0].node(at: CGPoint(x: 0, y: -33), z: 0.2), trolley = Sprite.trolley.node(z: 3), hook = Sprite.hook.node(z: 2), load = Sprite.loadLettuce.node(z: 2.1), front = Sprite.hookFront.node(z: 2.2)
     /// Trolley, height of the platform, the free hook, tilt of the hook against its rope, tilt of the trolley.
     private var car = Spring(0, frequency: 5.5, damping: 0.62), low = Spring(-300, frequency: 3.4, damping: 0.62), free = Spring(0, frequency: 1.2, damping: 0.1), lag = Spring(0, frequency: 3.2, damping: 0.28), nod = Spring(0, frequency: 5, damping: 0.3)
-    private var at = CGPoint(x: 0, y: -300), speed = CGVector.zero, time = 0.0, plan: KitchenPlan?
+    private var at = CGPoint(x: 0, y: -300), speed = CGVector.zero, time = 0.0, plan: KitchenPlan?, isMoved = false
     /// Where the food was taken from, where the hook was then, and whether the food has reached it.
     private var from = CGPoint.zero, start = CGPoint.zero, isCaught = false, held: Food?
     var cue: (Cue) -> Void = { _ in }
@@ -27,7 +27,7 @@ final class CraneView {
 
     init() { ducks = DuckPerch(on: node, driver: trolley); for n in [rope.node, trolley, hook, load, front, dizzy.node] { node.addChild(n) }; for n in wheels + [crank] { trolley.addChild(n) }; rope.node.zPosition = 1; load.isHidden = true }
     func layout(_ p: KitchenPlan) {
-        plan = p; node.position = p.crane.at; node.setScale(p.crane.unit)
+        isMoved = plan != nil; plan = p; node.position = p.crane.at; node.setScale(p.crane.unit)
         rail.position = CGPoint(x: (p.rail.lowerBound + p.rail.upperBound) / 2, y: p.crane.at.y); rail.setScale(p.crane.unit)
         rail.resize(width: (p.rail.upperBound - p.rail.lowerBound) / p.crane.unit); ducks.layout(p)
     }
@@ -78,6 +78,7 @@ final class CraneView {
         let bun = Double(width / node.xScale), stack = Double(local(top).y), l = isShut ? nil : k.load.flatMap { $0.stage == .falling ? nil : $0 }
         shortest = k.isComplete ? 30 : -80; tight.goal = k.isComplete ? 0.76 : 1; tight.step(dt); let most = shortest - Self.platform * tight.value
         low.goal = min(most, max(stack + (k.isComplete ? 150 : l?.food.isSauce == true ? 104 : 92), -430)) - (k.isStunned ? 14 : 0)
+        if isMoved { isMoved = false; low.jump(to: low.goal) }                     // the rail hangs at another height above the board
         low.step(dt); if low.value > most + 12, low.velocity > 0 { low.velocity = 0 }
         if l == nil, held != nil { letGo(); if k.load != nil, !isShut { cue(.opens) } }
         let old = at

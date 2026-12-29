@@ -19,12 +19,12 @@ final class Shouts {
         return CGRect(x: left, y: low, width: max(40, w.width - w.safe.right - m - left), height: max(40, w.height - max(w.safe.top, fx.ceiling) - m - low))
     }
     /// Shows a word and returns where it has found room.
-    @discardableResult func say(_ text: String, at p: CGPoint, _ look: Effects.Shout, hold: Double, rooms: [CGRect], in fx: Effects) -> CGPoint {
-        if look == .prank, let old = words.last(where: { $0.text == text && $0.look == look && $0.age < $0.hold }) { old.sayAgain(for: hold); return old.home }
+    @discardableResult func say(_ text: String, at p: CGPoint, _ look: Effects.Shout, hold: Double, rooms: [CGRect], spot: Effects.Spot?, in fx: Effects) -> CGPoint {
+        if look == .prank, let old = words.last(where: { $0.text == text && $0.look == look && $0.age < $0.hold }) { old.sayAgain(for: hold); old.spot = spot; return old.home }
         while words.count > 2 { words.removeFirst().node.removeFromParent() }
         let choice = (rooms.isEmpty ? [sky(fx)] : rooms).map { (free: $0, word: ShoutedWord(text, look, hold: hold, hasRoom: !rooms.isEmpty, free: $0.size, fx)) }
         guard let (free, n) = choice.max(by: { $0.word.size < $1.word.size }) else { return p }
-        put(n, near: p, in: free); n.frame = sky(fx); words.append(n); layer.addChild(n.node); n.node.zPosition = 60 + CGFloat(words.count) * 3; n.show()
+        put(n, near: p, in: free); n.frame = sky(fx); n.spot = spot; words.append(n); layer.addChild(n.node); n.node.zPosition = 60 + CGFloat(words.count) * 3; n.show()
         return n.home
     }
     /// To the nearest place in the free rectangle where it covers no other word.
@@ -42,7 +42,7 @@ final class Shouts {
     /// Somebody has to do something at once: a praise would stand in the way.
     var isOrdering: Bool { words.contains { $0.look == .prank && $0.age < $0.hold } }
     /// Where that plate stands.
-    var order: CGRect? { words.first { $0.look == .prank && $0.age < $0.hold }.map { CGRect(x: $0.home.x - $0.half.width, y: $0.home.y - $0.half.height, width: 2 * $0.half.width, height: 2 * $0.half.height) } }
+    var order: CGRect? { before != nil ? nil : words.first { $0.look == .prank && $0.age < $0.hold }.map { CGRect(x: $0.home.x - $0.half.width, y: $0.home.y - $0.half.height, width: 2 * $0.half.width, height: 2 * $0.half.height) } }
     func hush(_ look: Effects.Shout) { for n in words where n.look == look { n.age = max(n.age, n.hold) } }
     func hushNotes() { for n in notes where !n.isNews { n.age = max(n.age, n.hold - 0.2) } }
     /// Something is written over the bay that everybody has to read: a big word, or a note with news.
@@ -63,17 +63,24 @@ final class Shouts {
         n.node.position = CGPoint(x: n.rect.midX, y: n.rect.midY + CGFloat(up + (n.isCalm ? 0 : 0.4 * out)) * Self.rise); n.node.alpha = CGFloat(1 - out)
         n.node.setScale(n.isCalm ? 1 : CGFloat(max(0.01, Ease.back(Ease.clamp(n.age / 0.18), 2.4))))
     }
-    /// The window has changed: the words are set again in the new size. One with a room of its own has lost its place.
-    func layout(_ fx: Effects, from old: Window) {
-        let all = words; words = []; notes.forEach { $0.age = $0.hold }
+    /// The window has changed, and this is the one in which the words have found their places.
+    private var before: Window?
+    /// First everything else finds its new place. With the next picture the words follow what they belong to.
+    func layout(from old: Window) { if before == nil { before = old }; notes.forEach { $0.age = $0.hold } }
+    /// They are set again in the new size, as old as they are. One that belongs to nothing goes along with the window; one with a room of its own goes when nobody can tell where that is now.
+    private func settle(from old: Window, _ fx: Effects) {
+        let all = words; words = []
         for n in all {
-            n.node.removeFromParent(); guard !n.hasRoom, n.age < n.hold else { continue }
-            say(n.text, at: CGPoint(x: n.home.x / max(1, old.width) * fx.window.width, y: n.home.y / max(1, old.height) * fx.window.height), n.look, hold: n.hold, rooms: [], in: fx); words.last?.age = n.age; words.last?.show()
+            n.node.removeFromParent(); guard n.age < n.hold else { continue }
+            let s = n.spot?(); if s == nil, n.spot != nil || n.hasRoom { continue }
+            let p = s?.at ?? CGPoint(x: n.home.x / max(1, old.width) * fx.window.width, y: n.home.y / max(1, old.height) * fx.window.height)
+            say(n.text, at: p, n.look, hold: n.hold, rooms: s?.rooms ?? [], spot: n.spot, in: fx); words.last?.age = n.age; words.last?.show()
         }
     }
-    func clear() { words.forEach { $0.node.removeFromParent() }; notes.forEach { $0.node.removeFromParent() }; words = []; notes = [] }
+    func clear() { words.forEach { $0.node.removeFromParent() }; notes.forEach { $0.node.removeFromParent() }; words = []; notes = []; before = nil }
 
     func update(_ dt: Double, in fx: Effects) {
+        if let old = before { before = nil; settle(from: old, fx) }
         for n in words {
             n.age += dt; n.show()
             if n.age > n.hold + 0.12, !n.hasBurst { n.hasBurst = true; if !n.isCalm, n.look != .bad { fx.burst(.impact, at: n.home, power: n.half.width / fx.unit / 150, inFront: true) } }

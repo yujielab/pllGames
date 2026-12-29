@@ -16,8 +16,8 @@ public final class World: MatchPart {
     private(set) var water = Spring(0, frequency: 0.72, damping: 0.42)
     /// My last burger, layer by layer: if the wave does not like it, exactly this one comes back.
     var served: [Kitchen.Layer] = []
-    /// Burps that were large enough to be looked at.
-    var rears = 0
+    /// Burps that were large enough to be looked at, and for whom the wave rears up right now.
+    var rears = 0, rearing: Side?
     /// Burgers in the air, on their way to the mouth of the wave or back again.
     let tosses = (0 ..< 3).map { _ in Toss() }
     /// What the burps and swells on their way will still move, by the number of the burger. The picture waits for them.
@@ -34,10 +34,10 @@ public final class World: MatchPart {
     var weighing: Double?
     /// Nothing that happens now changes the match. The big wave has dropped on the loser.
     var isOver = false, hasFallen = false
-    /// Where the big wave lies down after it has dropped on him: beside his shop, whole in the picture of the winner. How far that is from where it lived, in units.
-    var beside: CGFloat = 0
+    /// Where the big wave lies down after it has dropped on him: beside his shop, whole in the picture of the winner. How far that is from where it lived, in units, and the tide in which it has lived there.
+    var beside: CGFloat = 0, lived: Double?
     /// Seconds since the final blow, below zero before it. Where the water stands when the big wave has decided. What it gives back.
-    var end = -1.0, verdict: Double?, isLost = false
+    var end = -1.0, verdict: Double?, isLost = false, isSpat = false, isShown = false
     let jetsam = Jetsam()
     /// What shines through the belly of the big wave when it has his shop in it.
     let lamp = BellyLamp()
@@ -59,10 +59,10 @@ public final class World: MatchPart {
         rig.placed = { [sky] in sky.join() }
     }
     public func layout() {
-        frame = BayFrame(table.window, table.layout); for l in layers { l.home = frame.sill }
+        let old = frame; frame = BayFrame(table.window, table.layout); for l in layers { l.home = frame.sill }; pan(); turned(from: old)
         shop.cook.wind = frame.isMirrored ? -1 : 1; shop.shutter.aside = aside(frame); sky.layout(frame); light.layout(frame); sea.layout(frame); edge.layout(frame, table.window, table.layout)
         // what is being said is written again as soon as everything stands in its new place
-        gentleman?.fit(frame.unit * 1.32); if complaint != nil { after(0.05) { [unowned self] in complain() } }
+        gentleman?.fit(spoken); if complaint != nil { after(0.05) { [unowned self] in complain() } }
         for (i, p) in [CGPoint(x: -0.75, y: -0.62), CGPoint(x: 0.5, y: -0.95), CGPoint(x: -0.1, y: 0.9)].prefix(haze.count).enumerated() { haze[i].home = Opening(bay: frame).beneath(p, depth: haze[i].depth) }
     }
 
@@ -199,8 +199,8 @@ public final class World: MatchPart {
     /// How far the sign on the shutter hangs aside: whole in the window, and clear of the place where my burger gets its points and its word.
     private func aside(_ f: BayFrame) -> CGFloat {
         let words = HudPlan(table.layout, table.window).praise[0], gap: CGFloat = 5
-        if f.isMirrored { return max(0, bay(CGPoint(x: words.maxX + gap, y: 0)).x + BayShutter.back) }
-        let whole = f.half.width - f.sill.x - 34 / f.unit, free = bay(CGPoint(x: words.minX - gap, y: 0)).x; return min(0, min(whole, free) - BayShutter.reach)
+        let whole = f.half.width - f.sill.x - 34 / f.unit; if f.isMirrored { return min(whole - BayShutter.reach, max(0, bay(CGPoint(x: words.maxX + gap, y: 0)).x + BayShutter.back)) }
+        let free = bay(CGPoint(x: words.minX - gap, y: 0)).x; return min(0, min(whole, free) - BayShutter.reach)
     }
     /// A point of the window at rest in units from the sill.
     func bay(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - table.window.width / 2) / frame.unit - frame.sill.x, y: (p.y - table.window.height / 2) / frame.unit - frame.sill.y) }

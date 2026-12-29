@@ -122,6 +122,13 @@ final class GameController: UIViewController {
     /// when such a hold ends, the system does not look again how the device lies, and whoever had turned it would see the end of the match and the title on their side. Whoever wants no turning at all has the switch
     /// in the Control Center.
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { traitCollection.userInterfaceIdiom == .pad ? .all : .landscape }
+    /// The game draws the new window at once, the system begins to turn it a moment later: until then the new picture would stand in the old shape, squeezed. So the old picture stays in front and gives way on the way.
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        guard stage != nil, coordinator.isAnimated, UIApplication.shared.applicationState == .active, let old = game.snapshotView(afterScreenUpdates: false) else { return }
+        old.frame = game.bounds; old.autoresizingMask = [.flexibleWidth, .flexibleHeight]; old.isUserInteractionEnabled = false; game.addSubview(old)
+        if !coordinator.animate(alongsideTransition: { _ in old.alpha = 0 }, completion: { _ in old.removeFromSuperview() }) { old.removeFromSuperview() }
+    }
     func attentionChanged() { (viewIfLoaded as? GameSKView)?.settle("attention") }
 
     // MARK: Keys, shaking

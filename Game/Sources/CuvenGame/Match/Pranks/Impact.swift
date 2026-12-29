@@ -20,6 +20,8 @@ final class Impact {
         rays.setScale(hypot(max(p.x, w.width - p.x), max(p.y, w.height - p.y)) / 700); show()
     }
     func update(_ dt: Double) { if age < 9 { age += dt; show() } }
+    /// They were made for a window that is gone.
+    func clear() { age = max(age, 2 * Self.picture); node.isHidden = true }
     private func show() {
         let isFirst = age < Self.picture - 0.001; node.isHidden = age >= 2 * Self.picture - 0.001; guard !node.isHidden else { return }
         ground.isHidden = isCalm; rays.isHidden = isCalm; rays.zRotation = isFirst ? 0 : .pi

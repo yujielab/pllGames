@@ -8,7 +8,7 @@ final class OrderTicket {
     private(set) var isGold: Bool, size = CGSize.zero
     private let swing = SKNode(), paper = SKNode(), sheet = SKSpriteNode(texture: nil, size: .zero), shadow = SKSpriteNode(texture: nil, size: .zero), rows: [OrderRow], band = Sprite.ticketBand.node(z: 0.6), arrow = Sprite.arrow.node(z: 6), pegs = [Sprite.peg.node(z: 8), Sprite.peg.node(z: 8)]
     private var open: CGFloat = -1, seen: CGFloat = 0, heights: [CGFloat] = [], step: CGFloat = 1, markX: CGFloat = 0, markSize: CGFloat = 1, bandAt: CGFloat = 0
-    private var pointer = Spring(0, frequency: 3.6, damping: 0.5), point = Spring(0, frequency: 3.4, damping: 0.45), isPointing = false
+    private var pointer = Spring(0, frequency: 3.6, damping: 0.5), point = Spring(0, frequency: 3.4, damping: 0.45), isPointing = false, isMoved = false
     private var time = Double.random(in: 0 ... 9), sway = Spring(0, frequency: 1.15, damping: 0.13), hop = Spring(0, frequency: 3, damping: 0.22), pull = 0.0
     private var bite = [Spring(1, frequency: 4, damping: 0.3), Spring(0, frequency: 4, damping: 0.3)], isFree = false, cheer: Double?, turning: Double?
 
@@ -45,6 +45,8 @@ final class OrderTicket {
         for (i, p) in pegs.enumerated() { p.position = CGPoint(x: i == 0 ? aside * 0.8 - 0.25 * s.width * o : 0.25 * s.width * o, y: 4 * k * 2.4) }
         if !isPointing { pointer.jump(to: Double(heights[min(1, heights.count - 1)])) }
     }
+    /// The rows are somewhere else in a new window: the arrow is there at once, also while the match stands still.
+    func jumps() { isMoved = true }
     /// The edges of the sheet keep their size; the golden one keeps the whole strip with star and waves.
     private func stretch(_ w: CGFloat, _ h: CGFloat) {
         let s = sprite, side: CGFloat = isGold ? 48 : 40, top: CGFloat = isGold ? 104 : 40, base = CGSize(width: 236, height: 392), left = s.anchor.x * s.width - base.width / 2, low = s.anchor.y * s.height - base.height
@@ -95,7 +97,7 @@ final class OrderTicket {
         }
         if isComplete, cheer == nil { cheer = 0 } else if !isComplete { cheer = nil }
         if let c = cheer { let now = c + dt; for i in rows.indices where c < Double(i) * 0.05 + 0.1 && now >= Double(i) * 0.05 + 0.1 { rows[i].cheer() }; cheer = now }
-        point.goal = isPointing ? 1 : 0; pointer.goal = Double(heights[next]); if isCalm { point.jump(to: point.goal); pointer.jump(to: pointer.goal) } else { point.step(dt); pointer.step(dt) }
+        point.goal = isPointing ? 1 : 0; pointer.goal = Double(heights[next]); if isMoved { isMoved = false; pointer.jump(to: pointer.goal) }; if isCalm { point.jump(to: point.goal); pointer.jump(to: pointer.goal) } else { point.step(dt); pointer.step(dt) }
         let s = CGFloat(max(0, point.value)), y = CGFloat(pointer.value), nudge = isCalm ? 0 : CGFloat(max(0, sin(time * 5.2))) * 0.03
         band.isHidden = s < 0.03; band.xScale = size.width * 0.93 / 240 * min(1.04, s); band.position = CGPoint(x: bandAt - size.width * 0.465 * (1 - min(1, s)), y: y)
         arrow.isHidden = s < 0.03; arrow.setScale(markSize * 1.5 * s); arrow.position = CGPoint(x: markX - size.width * nudge, y: y)

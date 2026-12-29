@@ -26,7 +26,7 @@ final class InkRaid: Caper {
     var size: CGFloat { abs(ball.yScale) }
     func strike() {
         air.jump(to: 0); shots.forEach { $0.isHidden = true }; blots.splat(); s.struck(.me, .ink)
-        s.play("ink_hit"); s.order(Say.Match.ink, .ink, above: blots.first, high: 150 * s.unit, hold: 1.6)
+        s.play("ink_hit"); s.order(Say.Match.ink, .ink, hold: 1.6) { [self] in s.shift(blots.first, 0, 150) }
     }
     func end(_ e: Ending) { s.fx.hush(.prank); if e == .countered, wiped == nil { wiped = Beat(0); blots.clear() } }
     /// The glove wrings out the towel and throws it.

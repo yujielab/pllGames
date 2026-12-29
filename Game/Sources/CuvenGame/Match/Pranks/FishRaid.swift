@@ -59,7 +59,7 @@ final class FishRaid: Caper {
     }
     private func land() {
         let window = s.table.defence?.window ?? 1
-        s.play("fish_flop_0", x: board.x); s.table.services.feel(.thud); s.fx.burst(.water, at: board, power: 1.2); s.fx.burst(.dust, at: board, power: 0.7); if leg == 0 { s.order(Say.Match.fish, .fish, above: board, high: 250 * s.unit + 24, hold: max(0.4, window)) }
+        s.play("fish_flop_0", x: board.x); s.table.services.feel(.thud); s.fx.burst(.water, at: board, power: 1.2); s.fx.burst(.dust, at: board, power: 0.7); if leg == 0 { s.order(Say.Match.fish, .fish, hold: max(0.4, window)) { [self] in CGPoint(x: board.x, y: board.y + 250 * s.unit + 24) } }
         if Fish.isFat(leg) { s.play("puff", x: board.x, rate: 1.2) }
     }
     /// It hops about, holds its breath and lifts the tail. `t` = seconds on the board, `late` = seconds that it has come down too late.

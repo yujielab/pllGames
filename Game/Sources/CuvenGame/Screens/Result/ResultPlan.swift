@@ -18,6 +18,8 @@ struct ResultPlan {
     let card: CGPoint, cardSize: CGFloat, cardWidth: CGFloat
     /// Between the toppings on one side and as far on the other: the widest card where a wide one is better than a high one.
     let cardMost: CGFloat
+    /// Where the pier begins. Its stall stands at the left edge; a window that would show no more of it than the tip of the roof and half a bell shows nothing of it.
+    let pier: CGPoint
     let home: CGPoint, homeSize: CGSize, ticket: CGPoint, ticketScale: CGFloat
     /// "Rematch" and the second board. When the friend has gone a note takes their place, with one board to its right.
     let again: CGPoint, againSize: CGSize, second: CGPoint, secondSize: CGSize, note: CGPoint, noteWidth: CGFloat, leave: CGPoint
@@ -45,7 +47,7 @@ struct ResultPlan {
         func art(x p: CGFloat) -> CGFloat { 768 + (p - w.width / 2) / u }
         func art(_ y: CGFloat) -> CGFloat { 1080 - (y - floor) / u }                                       // points, y up -> units of the picture, y down
         func points(_ ax: CGFloat, _ ay: CGFloat) -> CGPoint { CGPoint(x: x(ax), y: floor + (1080 - ay) * u) }
-        let left = art(x: 0), end = art(x: w.width); edge = left - 768
+        let left = art(x: 0), end = art(x: w.width); edge = left - 768; pier = Backdrop.at(336 + (left > 20 ? left - 88 : 0), 1022)
 
         // the winner's burger and the loser's elbow stay inside the window
         winnerScale = champion == .granny ? 0.86 : 0.93 + 0.07 * wide

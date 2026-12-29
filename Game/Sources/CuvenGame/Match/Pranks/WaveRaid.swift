@@ -49,6 +49,8 @@ final class WaveRaid: Caper {
     private var board: CGPoint { s.shift(s.table.point(.board), 0, 40) }
     /// The middle of the ring around the board; the whole ring stays in the window.
     private var knot: CGPoint { CGPoint(x: board.x, y: max(board.y, s.table.window.safe.bottom * 0.4 + 112 * 1.4 * s.unit + 4)) }
+    /// So many points above that ring stand the words.
+    private func over(_ gap: CGFloat) -> CGPoint { CGPoint(x: knot.x, y: knot.y + 112 * 1.4 * s.unit + gap) }
     /// Held: it bounces off my counter and runs home crying, out of the water that is drawn back over the rail.
     var rebound: CGPoint? { ending == .countered && tail?.hits(fall + Self.back) == true ? foot : nil }
     /// Seconds after the hit until the water that was held is drawn back.
@@ -74,7 +76,7 @@ final class WaveRaid: Caper {
         if air.hits(-1.7) { s.play("incoming", x: s.shop.x, volume: 0.8) }
         if air.hits(-1.5) { s.play("roller", rate: max(0.5, 1.5 / (window + 1.5))) }                  // its crest sounds when the time is up
         if air.hits(-0.6) { s.table.services.feel(.coming) }
-        if air.hits(-0.5) { s.order(Say.Match.wave, .wave, above: knot, high: 112 * 1.4 * s.unit + 34, hold: window + 0.5) }
+        if air.hits(-0.5) { s.order(Say.Match.wave, .wave, hold: window + 0.5) { [self] in over(34) } }
         crest.isHidden = tail.map { $0.now >= fall } ?? false; face.node.isHidden = crest.isHidden; guard !crest.isHidden else { return }
         crest.alpha = g.veil
         // it curls over when the time is up; when a finger has just come down it hangs there until the grip is decided
@@ -95,7 +97,7 @@ final class WaveRaid: Caper {
         if holds, asks { s.table.services.hold(.coming, strength: squeeze) } else if isHumming { s.table.services.release() }                                  // the rope hums in his hands, louder and louder
         isHumming = holds && asks
         // let go: the ring springs open, the hands slide off, and he is told once more
-        if had, !isHolding, asks { slip = Beat(0); s.play("slip", x: board.x, volume: 0.5); s.table.services.feel(.flaw); s.order(Say.Match.wave, .wave, above: knot, high: 112 * 1.4 * s.unit + 34, hold: window - t + 0.3, always: true) }
+        if had, !isHolding, asks { slip = Beat(0); s.play("slip", x: board.x, volume: 0.5); s.table.services.feel(.flaw); s.order(Say.Match.wave, .wave, hold: window - t + 0.3, always: true) { [self] in over(34) } }
         if isFirm, firm == nil { firm = Beat(0); s.play("rung_4", x: board.x, volume: 0.7); s.table.services.feel(.thud); s.fx.burst(.impact, at: board, power: 1.3, inFront: true) }
         if !isFirm { firm = nil }
         grip.goal = holds ? 1 : 0; grip.step(dt)
@@ -112,13 +114,13 @@ final class WaveRaid: Caper {
         if tail == nil, squeeze > 0.4, air.every(0.13, from: -0.5) { let x: CGFloat = Bool.random() ? 1 : -1; s.fx.drip(Sprite.dripWater, at: s.shift(board, x * .random(in: 190 ... 270), .random(in: 20 ... 90)), size: 0.8, inFront: true) }
     }
     private func crash(_ k: Beat) {
-        let u = s.unit, t = k.now - fall, isHeld = ending == .countered
+        let t = k.now - fall, isHeld = ending == .countered
         if k.hits(fall) {
             if !isHeld { s.struck(.me, .wave) }
             s.play("roller_hit", volume: isHeld ? 0.8 : 1); if isHeld { s.table.services.feel(.thud) }
             s.fx.breaker(at: s.shift(foot, 0, -10), wide: s.table.window.width, power: isHeld ? 0.8 : 1.15)
         }
-        if isHeld, k.hits(fall + 0.3) { s.play("clash", x: board.x, volume: 0.7); s.table.services.feel(.gold); s.fx.shout(s.table.say(isClose ? Say.Joke.closeOne : Say.Match.steady), at: CGPoint(x: knot.x, y: knot.y + 112 * 1.4 * u + 40), .great, hold: 0.7); s.fx.burst(.spark, at: s.shift(board, 0, 40), power: 1.1, inFront: true) }
+        if isHeld, k.hits(fall + 0.3) { s.play("clash", x: board.x, volume: 0.7); s.table.services.feel(.gold); s.fx.shout(s.table.say(isClose ? Say.Joke.closeOne : Say.Match.steady), .great, hold: 0.7) { [self] in (over(40), []) }; s.fx.burst(.spark, at: s.shift(board, 0, 40), power: 1.1, inFront: true) }
         water.isHidden = t < 0; pools.isHidden = t < 0; if t >= 0 { pour(t, isHeld) }
         isOver = t > 1.6
     }

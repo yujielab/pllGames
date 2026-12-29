@@ -19,6 +19,8 @@ public final class Effects {
         case impact
     }
     public enum Shout: Sendable { case good, great, bad, prank, golden, tide }
+    /// Where a word belongs: at the thing it is about, and in which free parts of the picture (none = anywhere). It is asked again when the window has changed; nil = that thing is gone, and the word goes with it.
+    typealias Spot = () -> (at: CGPoint, rooms: [CGRect])?
 
     public let back = SKNode(), front = SKNode()
     let services: any Services
@@ -47,10 +49,11 @@ public final class Effects {
     /// A word in a comic burst: pops, trembles, goes. It moves aside when it would leave the window or cover another word.
     /// `room` = the free part of the picture, in window points, that it has to fit into.
     public func shout(_ text: String, at p: CGPoint, _ look: Shout = .good, hold: Double = 0.8, room: CGRect? = nil) { shout(text, at: p, look, hold: hold, rooms: room.map { [$0] } ?? []) }
-    /// The same with several free parts to choose from: it takes the one in which it comes out largest, and returns where it stands.
-    @discardableResult func shout(_ text: String, at p: CGPoint, _ look: Shout, hold: Double, rooms: [CGRect]) -> CGPoint {
+    /// The same for a word that belongs to something. With several free parts to choose from it takes the one in which it comes out largest. Returns where it stands.
+    @discardableResult func shout(_ text: String, _ look: Shout, hold: Double, by spot: @escaping Spot) -> CGPoint? { spot().map { shout(text, at: $0.at, look, hold: hold, rooms: $0.rooms, spot: spot) } }
+    @discardableResult private func shout(_ text: String, at p: CGPoint, _ look: Shout, hold: Double, rooms: [CGRect], spot: Spot? = nil) -> CGPoint {
         if shouts.isOrdering, look == .good || look == .great || look == .bad { return p }                    // an order goes first
-        let q = shouts.say(text, at: p, look, hold: hold, rooms: rooms, in: self)
+        let q = shouts.say(text, at: p, look, hold: hold, rooms: rooms, spot: spot, in: self)
         if !isCalm, look == .great || look == .golden { burst(.stars, at: q, power: 1.2, inFront: true) }
         return q
     }
@@ -87,7 +90,11 @@ public final class Effects {
         tint.color = c; tintAlpha = alpha; tintTime = duration; tintLeft = duration; tint.alpha = alpha; tint.isHidden = false
     }
 
-    public func layout(_ w: Window) { let old = window; window = w; tint.size = w.size; if w != old { shouts.layout(self, from: old) } }
+    public func layout(_ w: Window) {
+        let old = window; window = w; tint.size = w.size; guard w != old else { return }
+        // smoke and drops belonged to things that stand somewhere else now, and what has been thrown is there
+        air.clear(); foams.forEach { $0.node.removeFromParent() }; foams = []; flights.land(); shouts.layout(from: old)
+    }
 
     public func update(_ dt: Double) {
         air.update(dt); shouts.update(dt, in: self); flights.update(dt)

@@ -33,7 +33,7 @@ public final class PrankView: MatchPart, InkKeeper {
     public func layout() {
         let plate = HudPlan(table.layout, table.window).portholes[0]
         table.fx.ceiling = max(CGFloat(table.layout.clock.maxY), table.window.height - plate.at.y + 92 * plate.unit)              // no word covers the clock and the names
-        for a in coming + going { a.layout() }
+        for a in coming + going { a.layout() }; scene.impact.clear()
     }
 
     public func update(_ dt: Double) {
@@ -99,7 +99,7 @@ public final class PrankView: MatchPart, InkKeeper {
     }
     private func cheer(_ a: any Caper) {
         frozen = (a, 0.1); table.fx.hush(.prank); table.services.play("clash", volume: 0.8, rate: 1.15, pan: 0)                    // the order has been carried out
-        if let w = a as? WaveRaid { w.isClose = true } else { table.fx.shout(table.say(Say.Joke.closeOne), at: scene.shift(a.middle, 0, 250), .great, hold: 0.8) }
+        if let w = a as? WaveRaid { w.isClose = true } else { table.fx.shout(table.say(Say.Joke.closeOne), .great, hold: 0.8) { [scene] in (scene.shift(a.isOver ? scene.table.point(.board) : a.middle, 0, 250), []) } }
     }
     /// Something flies home. Only the fish does that itself.
     private func send(_ p: Prank, to side: Side, from q: CGPoint) {

@@ -78,6 +78,8 @@ private func taken(_ n: Int32) -> String { String(decoding: UnsafeBufferPointer(
     view.resize(CGSize(width: w, height: h), safe: UIEdgeInsets(top: top, left: left, bottom: bottom, right: right)); stage?.refreshWindow()
 }
 @_cdecl("tick") func tick(_ time: Double, _ paint: Int32) { view.frame(at: time); if paint != 0 { view.draw(canvas) } }
+/// What is there, without a step of the game: so iOS shows a window that has just been turned.
+@_cdecl("paint") func paint() { view.draw(canvas) }
 @_cdecl("pointer") func pointer(_ phase: Int32, _ id: Int32, _ x: Double, _ y: Double, _ time: Double) {
     view.touch([UITouchPhase.began, .moved, .ended, .cancelled][Int(phase)], id: Int(id), x: x, y: y, time: time)
 }

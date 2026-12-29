@@ -64,6 +64,7 @@ final class Blots {
             if b.place.x + half.width > CGFloat(l.bell.x), b.place.x - half.width < CGFloat(l.bell.maxX) { b.place.y = min(b.place.y, underBell - half.height) }
             b.place.y = min(b.place.y, roof - half.height)
         }
+        if lastRub != .zero { lastRub = first }                                         // that finger was in another window
     }
     func splat() { guard !isWet else { return }; isWet = true; for (i, b) in blots.enumerated() { b.age = -Double(i) * 0.03 } }
     /// The rest dries now, blot after blot.

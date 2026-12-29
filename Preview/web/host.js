@@ -142,6 +142,7 @@ export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', fo
   for (const c of before) S.command(c)
   ex.boot(size[0], size[1], ...safe)
   S.resize = (w, h, s, pixels = scale) => { scale = pixels; fit(w, h); ex.resize(w, h, ...s) }
+  S.paint = () => ex.paint()
   S.pointer = (phase, id, x, y) => ex.pointer(phase, id, x, y, S.time)
   /** Screen, buttons and the whole match as an object, see Game/Sources/CuvenGame/Probe.swift. */
   S.state = () => JSON.parse(text(ex.alloc(), ex.probe()))

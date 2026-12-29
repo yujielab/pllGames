@@ -81,6 +81,8 @@ final class DuelCook {
     func charge() { out.velocity = out.value > 900 ? -5200 : -1400; lean.velocity = -1.6; squash.velocity -= 4; nod.velocity -= 1.5; make(.glare, 0.6) }
     /// How far he is from the place where the noses touch, in art units.
     var gap: Double { out.value }
+    /// The window has changed, and with it the place where he stands: he is there at once and does not walk.
+    func moved(from old: CGFloat) { out.value += Double(distance - old) }
 
     // MARK: Acting
 
