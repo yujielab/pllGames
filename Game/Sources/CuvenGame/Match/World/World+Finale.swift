@@ -49,10 +49,10 @@ extension World {
         jetsam.spit(raft, .init(from: from, to: at, scale: 1, height: 230, turns: side, after: 0.06, duration: 0.52), isCalm: calm) { [unowned self] in
             sea.spray.play(at: CGPoint(x: at.x, y: at.y - 24), scale: 0.8); play("drop_wet"); play("splat_cloth", 0.5); cook.feel(.stares, for: 9)
         }
-        let pan = Sprite.gulletPan.node(scale: 0.55), head = CGPoint(x: at.x, y: at.y + 168)
+        let pan = panNode(), head = CGPoint(x: at.x, y: at.y + 168)
         if !calm { jetsam.spit(pan, .init(from: from, to: head, scale: 1, height: 250, turns: -2 * side, after: 0.3, duration: 0.6, lean: 0.3 * side, isGone: true), isCalm: calm) { [unowned self] in
             play("clash", 0.8); table.services.feel(.tap); cook.feel(.hangs, for: 0.64); after(0.62) { cook.feel(.stares, for: 9) }; table.fx.burst(.stars, at: window(x: head.x, y: head.y), power: 0.7, inFront: true)
-            let twin = Sprite.gulletPan.node(scale: 0.55); jetsam.spit(twin, .init(from: head, to: CGPoint(x: at.x + 196 * side, y: at.y + 8), scale: 1, height: 70, turns: -side, duration: 0.42, lean: -0.2 * side, isWhole: true), isCalm: calm) { [unowned self] in sea.spray.play(at: CGPoint(x: at.x + 196 * side, y: at.y - 16), scale: 0.4); play("drop_wet", 0.5) }
+            let twin = panNode(); jetsam.spit(twin, .init(from: head, to: CGPoint(x: at.x + 196 * side, y: at.y + 8), scale: 1, height: 70, turns: -side, duration: 0.42, lean: -0.2 * side, isWhole: true), isCalm: calm) { [unowned self] in sea.spray.play(at: CGPoint(x: at.x + 196 * side, y: at.y - 16), scale: 0.4); play("drop_wet", 0.5) }
         } }
         // whoever has been taken for a burger is told so by the wave: no second word then
         guard table.pile?.on != .rival else { return }
@@ -62,6 +62,8 @@ extension World {
             jetsam.nudge(); play("hat_on"); play("drop_soft", 0.8); cook.feel(.stares, for: 9); speak(3)
         }
     }
+    /// His pan. Its handle always points away from him, or it would lie across his sign.
+    private func panNode() -> SKNode { let n = SKNode(), p = Sprite.gulletPan.node(scale: 0.55); if frame.isMirrored { p.xScale = -p.xScale }; n.addChild(p); return n }
     /// The sign of his shop on its string. Origin = the collar of whoever wears it.
     private func sign() -> SKNode {
         let n = Sprite.gulletSign.node(scale: 1.1), m = Sprite.gulletSign.mark("text") ?? Mark(2, -88, 4, 150), words = table.say(Say.Curtain.open).split(separator: " ").map(String.init), isLong = words.count > 1

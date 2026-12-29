@@ -75,6 +75,19 @@ import Testing
 
     // MARK: The bell
 
+    /// The last thing is let go, a patty still has to hop over from the tray: the bell remembers the hand instead of asking for a second ring.
+    @Test func aBellRungBeforeTheLastPattyHasHoppedOverRingsWithIt() {
+        var k = kitchen("LBB"); k.tray = [Kitchen.Beef(), Kitchen.Beef()]; k.hold(.lettuce); k.step(0.45); k.release(.lettuce); k.step(0.05)
+        #expect(k.load?.stage == .falling && k.ring() == .refused(.busy) && k.isRingComing && !k.isRingDue)
+        k.step(0.5); #expect(!k.isRingDue && k.layers.count < 3); k.step(1); #expect(k.isRingDue && !k.isRingComing && k.isComplete)
+        guard case .served(let s) = k.ring() else { Issue.record("not served"); return }; #expect(s.mistakes == 0 && s.layers.count == 3 && !k.isRingDue)
+        k = kitchen("LBT"); k.tray = [Kitchen.Beef()]; lay(.lettuce, &k); #expect(k.ring() == .missing(row: 2) || k.ring() == .missing(row: 1))          // a tomato does not come by itself
+    }
+    @Test func theRememberedBellForgetsWhenThePattyIsGone() {
+        var k = kitchen("LB"); k.tray = [Kitchen.Beef()]; k.hold(.lettuce); k.step(0.45); k.release(.lettuce); k.step(0.05); #expect(k.ring() == .refused(.busy))
+        #expect(k.suffer(.gull) == .stolen(.tray)); k.step(2); #expect(!k.isRingDue && !k.isRingComing && k.layers.count == 1)
+        #expect(k.ring() == .missing(row: 1))
+    }
     @Test func theSecondRingNeedsAMomentToRead() {
         var k = kitchen("LT"); lay(.lettuce, &k); #expect(k.ring() == .missing(row: 1)); k.step(0.17); #expect(k.ring() == .refused(.busy)); k.step(0.2); #expect(k.ring() == .refused(.busy))
         k.step(0.2); guard case .served(let s) = k.ring() else { Issue.record("not served"); return }; #expect(s.mistakes == 1)                       // hammering serves as well, half a second later

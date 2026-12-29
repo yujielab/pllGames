@@ -28,6 +28,9 @@ public final class Sheet {
     private var wait = 0.0, isLoaded = false, hasAsked = false
     /// Screens whose paper is on its way up for good.
     private static var leaving: Set<ObjectIdentifier> = []
+    /// Another sheet comes instead of this one: it takes over the darkness, so that the harbour does not light up for a moment between the two.
+    private var isFollowed = false
+    private static var darkness = 0.0
 
     /// `isClosable` = there is a cross, and a tap beside the paper closes it too.
     public init(_ screen: Screen, title: String? = nil, isCard: Bool = false, isClosable: Bool = true) {
@@ -38,6 +41,7 @@ public final class Sheet {
         if let title { let t = Plate(title, .sea, width: 200, height: 50, share: 0.52); t.zPosition = 6; board.addChild(t); self.title = t }
         if isClosable { let c = IconButton(.iconClose, size: 46, label: screen.services.say(Self.close)) { [weak self] in self?.close() }; c.sound = "ui_back"; c.zPosition = 20; screen.add(c, to: board); cross = c }
         Self.leaving.remove(ObjectIdentifier(screen)); swing.velocity = 0.42; wait = isAbove ? 0.2 : 0
+        if Self.darkness > 0 { shade.jump(to: Self.darkness); Self.darkness = 0 }
         screen.services.play("ui_whoosh", volume: 0.3, rate: 1.15, pan: 0)
     }
     /// In the first frame, when everything on the paper has been built: only what is not there yet is loaded in the background.
@@ -72,11 +76,18 @@ public final class Sheet {
         clock += dt
         if isCovered != isAside, !isLeaving { isAside.toggle(); isDown = false; if !isAside { swing.velocity = 0.3; wait = 0.32 } }
         // The darkness belongs to the lowest sheet, so it does not flicker when one paper takes the place of another.
-        shade.goal = isLeaving || isAbove ? 0 : 0.58; shade.step(dt)
+        shade.goal = isLeaving && !isFollowed || isAbove ? 0 : 0.58; shade.step(dt)
         if isLeaving {
             // A short dip before it goes up.
             let t = clock / 0.42; if !isAside { drop.jump(to: screen.services.reduceMotion ? 0 : Ease.windUp(Ease.clamp(t), 1.4)) }
-            if t >= 1 { let a = after; after = nil; screen.stage?.dismiss(screen); a?() }
+            guard t < 1 else {
+                let a = after; after = nil
+                guard isFollowed else { screen.stage?.dismiss(screen); a?(); return }
+                // it stays, without its paper, until the next one is there
+                if let a { Self.darkness = shade.value; a() }
+                if screen.stage?.sheets.last !== screen || t > 6 { Self.darkness = 0; screen.stage?.dismiss(screen) }
+                return
+            }
         } else if isAside {
             drop.frequency = 2.6; drop.goal = 1.1; drop.step(dt)
         } else {
@@ -101,9 +112,10 @@ public final class Sheet {
         guard isClosable, !isLeaving, clock > 0.35, f.phase == .up, f.travel < 14, abs(f.point.x - middle.x) > size.width / 2 + 10 || abs(f.point.y - middle.y) > size.height / 2 + 10 else { return }
         screen.services.play("ui_back", volume: 1, rate: 1, pan: 0); close()
     }
-    /// Pulls the paper up, takes the screen away and then goes on.
-    public func close(then: (@MainActor () -> Void)? = nil) {
+    /// Pulls the paper up, takes the screen away and then goes on. `isFollowed` = with another sheet.
+    public func close(isFollowed: Bool = false, then: (@MainActor () -> Void)? = nil) {
         guard !isLeaving else { return }
+        self.isFollowed = isFollowed
         isLeaving = true; Self.leaving.insert(ObjectIdentifier(screen)); clock = 0; after = then; screen.buttons.forEach { $0.isListening = false }
         if !isAside { screen.services.play("ui_whoosh", volume: 0.35, rate: 1.35, pan: 0) }
     }

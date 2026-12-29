@@ -26,7 +26,7 @@ final class DuelBar {
     }
     func layout(_ p: HudPlan) {
         node.setScale(p.bar.unit); long = p.long; rows.layout(long); life.forEach { $0.long = long }
-        glass.xScale = (2 * long + 17) / Sprite.barGlass.width; collars[0].position.x = -long + 32; collars[1].position.x = long - 32
+        glass.xScale = Slices.stretch((2 * long + 17) / Sprite.barGlass.width); collars[0].position.x = -long + 32; collars[1].position.x = long - 32
     }
 
     /// The room has counted a burger. Its small wave reaches the crest in the moment in which the swell hits the shop over there, `lands` seconds from now.

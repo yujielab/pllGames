@@ -4,8 +4,8 @@ import SpriteKit
 /// Three strengths of the computer, each with a cook who knows exactly how good he is. Below them the lesson once more, and the way to the four cooks with the head of my own.
 public final class PracticeSheet: Screen {
     private static let start = Phrase("从这开始", "Start here"), next = Phrase("轮到我了！", "My turn!")
-    private var sheet: Sheet!, cards: [RivalCard] = [], lesson: SignButton!, cooks: SignButton!, mine: Porthole!
-    public override var pictures: [String] { ["hud"] + Chef.allCases.flatMap { [$0.looks.calm.name, $0.looks.happy.name] } }
+    private var sheet: Sheet!, cards: [RivalCard] = [], lesson: SignButton!, cooks: SignButton!
+    public override var pictures: [String] { ["hud"] + Chef.allCases.flatMap { [$0.looks.calm.name, $0.looks.happy.name, $0.badge.happy.name] } }
 
     private static func boast(_ c: Chef) -> [Phrase] {
         switch c {
@@ -36,7 +36,7 @@ public final class PracticeSheet: Screen {
             card.zPosition = CGFloat(1 + 4 * i); add(card, to: sheet.content); cards.append(card)
         }
         lesson = SignButton(services.say(Say.Practice.lesson), .cream, icon: .iconAgain) { [weak self] in self?.flow.lesson() }; add(lesson, to: sheet.content)
-        mine = Porthole(me); cooks = SignButton(services.say(Say.Result.chef), .cream, portrait: mine) { [weak self] in self?.flow.endPractice(); self?.flow.chooseChef() }
+        cooks = SignButton(services.say(Say.Result.chef), .cream, cook: me) { [weak self] in self?.flow.endPractice(); self?.flow.chooseChef() }
         cooks.label = "\(services.say(Say.Result.chef)). \(services.say(me.name))"; add(cooks, to: sheet.content)
     }
     public override func layout() {
@@ -50,7 +50,7 @@ public final class PracticeSheet: Screen {
         for (b, side) in [(lesson!, -1.0), (cooks!, 1.0)] { b.resize(width: board, height: foot); b.position = CGPoint(x: side * (board + gap) / 2, y: -h / 2 + 19 * g + foot / 2) }
     }
     public override func update(_ dt: Double) {
-        let calm = services.reduceMotion; sheet.update(dt); mine.update(dt, calm: calm)
+        sheet.update(dt); let calm = services.reduceMotion
         for (i, c) in cards.enumerated() where c.update(dt, calm: calm) { services.play("ui_page", volume: 0.5, rate: 0.92 + 0.07 * Double(i), pan: Double(i - 1) * 0.3) }
     }
     public override func touch(_ f: Finger) { sheet.touch(f) }

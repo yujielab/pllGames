@@ -263,7 +263,8 @@ public final class ResultScreen: Screen {
             let last = services.say(new.battleCry)
             // it stands where the numbers have been: below the card, between the two cooks
             let x = plan.post.x * plan.unit + window.width / 2, half = 300 * plan.boards * plan.unit, low = plan.again.y + plan.againSize.height / 2, top = convert(CGPoint(x: 0, y: -card.size.height), from: card.node).y - 4
-            fx.hush(.good); fx.shout(last, at: CGPoint(x: x, y: window.height * 0.46), .great, hold: 1, room: CGRect(x: x - half, y: low, width: half * 2, height: max(80, top - low))); services.announce(last)
+            // the next match against the computer begins at once: the word would be gone before anybody has read it
+            if !story.isPractice { fx.hush(.good); fx.shout(last, at: CGPoint(x: x, y: window.height * 0.46), .great, hold: 1, room: CGRect(x: x - half, y: low, width: half * 2, height: max(80, top - low))) }; services.announce(last)
         } else if wants(new), !wants(old) {
             rematch.beckon(); services.play("ui_join", volume: 0.9, rate: 1, pan: story.outcome == .win ? 0.4 : -0.4); services.feel(.success)
             if story.outcome == .win { soaked?.poke() } else if let dancer { dancer.cheer() } else { duel.last?.hit(0.8) }

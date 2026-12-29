@@ -8,8 +8,8 @@ public final class SignButton: Button {
     /// Width that this word needs without being made smaller, as a multiple of the height.
     public var need: CGFloat { plate.need }
 
-    public init(_ text: String, _ look: Look = .coral, width: CGFloat = 200, height: CGFloat = 60, icon: Sprite? = nil, portrait: Porthole? = nil, share: CGFloat = 0.42, action: @escaping @MainActor () -> Void) {
-        plate = Plate(text, look, width: width, height: height, icon: icon, portrait: portrait, share: share)
+    public init(_ text: String, _ look: Look = .coral, width: CGFloat = 200, height: CGFloat = 60, icon: Sprite? = nil, cook: Chef? = nil, share: CGFloat = 0.42, action: @escaping @MainActor () -> Void) {
+        plate = Plate(text, look, width: width, height: height, icon: icon, cook: cook, share: share)
         super.init(plate, area: CGRect(x: -width / 2, y: -height / 2, width: width, height: height), label: text, action: action)
     }
     public required init?(coder aDecoder: NSCoder) { nil }

@@ -64,7 +64,9 @@ final class Signpost {
     var extra = 0.0 {
         didSet {
             guard extra != oldValue else { return }
-            post.yScale = 1 + extra / Sprite.post.height; note?.sign.position.y = Self.lowest.y + extra
+            // Only the longer pole is stretched in its middle. At its own length it is a plain picture: at a scale of exactly 1 SpriteKit draws the ends too large, and the golden ball becomes an egg.
+            post.centerRect = extra == 0 ? CGRect(x: 0, y: 0, width: 1, height: 1) : CGRect(x: 0, y: 0.36, width: 1, height: 0.26); post.yScale = 1 + extra / Sprite.post.height
+            note?.sign.position.y = Self.lowest.y + extra
             for (s, p) in zip(signs, Self.nails) { s.position.y = p.y + extra }
         }
     }
@@ -87,7 +89,7 @@ final class Signpost {
             Phrase("练习。跟电脑打一局。", "Practice. A match against the computer."),
         ]
         for (b, t) in zip(signs, spoken) { b.label = s.say(t) }
-        let own = Sprite.post; post.anchorPoint = .zero; post.position = CGPoint(x: -own.anchor.x * own.width, y: -own.anchor.y * own.height); post.centerRect = CGRect(x: 0, y: 0.36, width: 1, height: 0.26)
+        let own = Sprite.post; post.anchorPoint = .zero; post.position = CGPoint(x: -own.anchor.x * own.width, y: -own.anchor.y * own.height)
         pole.addChild(post); node.addChild(pole)
         for (i, p) in Self.nails.enumerated() { signs[i].position = p; signs[i].zPosition = CGFloat(3 - i); screen.add(signs[i], to: pole) }
         if let note { note.sign.position = Self.lowest; note.sign.zPosition = 4; screen.add(note.sign, to: pole); note.hopped = { [weak self] in self?.signs[2].shove(1.6) } }

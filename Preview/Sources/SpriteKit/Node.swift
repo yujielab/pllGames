@@ -114,7 +114,9 @@
         let c = centerRect, full = c.minX == 0 && c.minY == 0 && c.width == 1 && c.height == 1
         // like SpriteKit, a sprite with a centerRect is stretched by its scale, so its borders keep the size they have at scale 1
         let slice = full ? nil : UIEdgeInsets(top: 1 - c.maxY, left: c.minX, bottom: c.minY, right: 1 - c.maxX)
-        canvas.image(t.name, m, rect: ownRect, part: t.part, slice: slice, own: CGSize(width: abs(xScale), height: abs(yScale)), alpha: alpha, tint: colorBlendFactor > 0 ? UIColor.white.mixed(with: color.withAlphaComponent(1), colorBlendFactor) : nil, blend: blendMode)
+        // and like SpriteKit, at a scale of exactly 1 its borders fill the whole picture (seen on the phone, 29 December)
+        let own = CGSize(width: abs(xScale) == 1 && c.width < 1 ? 1 - c.width : abs(xScale), height: abs(yScale) == 1 && c.height < 1 ? 1 - c.height : abs(yScale))
+        canvas.image(t.name, m, rect: ownRect, part: t.part, slice: slice, own: own, alpha: alpha, tint: colorBlendFactor > 0 ? UIColor.white.mixed(with: color.withAlphaComponent(1), colorBlendFactor) : nil, blend: blendMode)
     }
 }
 

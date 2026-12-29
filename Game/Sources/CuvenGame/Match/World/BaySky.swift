@@ -16,8 +16,8 @@ final class BaySky {
     var heaven: [SKSpriteNode] { [plate, roof] + clouds.map(\.node) }
     var water: [SKSpriteNode] { open.pictures }
 
-    /// zPosition of what belongs between the clouds and the hills.
-    static let behindLand: CGFloat = 2.5
+    /// zPosition of what belongs between the clouds and the hills, and how deep the land lies.
+    static let behindLand: CGFloat = 2.5, landDepth = 0.02
     /// Share of the plate, from its top, that is mirrored above it so that the camera can look up.
     private static let mirrored: CGFloat = 0.24
 
@@ -25,7 +25,7 @@ final class BaySky {
         roof = SKSpriteNode(texture: SKTexture(rect: CGRect(x: 0, y: 1 - Self.mirrored, width: 1, height: Self.mirrored), in: Sprite.bayFar.texture), size: CGSize(width: 2350, height: 1080 * Self.mirrored))
         roof.anchorPoint = CGPoint(x: Sprite.bayFar.anchor.x, y: 1); roof.yScale = -1
         far.addChild(plate); far.addChild(roof); land.addChild(shore)
-        var all: [(SKNode, Double)] = [(far, 0.02), (high, 0.04), (low, 0.06), (land, 0.02)] + open.layers
+        var all: [(SKNode, Double)] = [(far, Self.landDepth), (high, 0.04), (low, 0.06), (land, Self.landDepth)] + open.layers
         all += [(strait, 0.3), (air, 0.5)]; layers = all
         for (i, l) in all.enumerated() { l.0.zPosition = CGFloat(i) }
         strait.addChild(boat.node)

@@ -1,15 +1,19 @@
 import SpriteKit
 
 /// 还没齐！ on a small red board above the pegs, for a second, when I ring too early. The row that is missing jumps at the same time.
+/// Half of it would say the opposite: it stays away where my cook's words hang already, the row and the note at the bell say it as well.
 final class MissingSign {
     let node = SKNode()
     private var picture: SKNode?, age = 0.0
     private static let hold = 1.15
+    var isUp: Bool { picture != nil }
 
     func layout() { picture?.removeFromParent(); picture = nil }
-    /// `width` = of the ticket below it, `p` = the middle of its upper edge.
-    func show(_ s: Sprite, over p: CGPoint, width w: CGFloat) {
-        picture?.removeFromParent(); let k = min(1.1 * w / s.width, 0.36), n = SKNode(); n.addChild(s.node(scale: k)); n.position = CGPoint(x: p.x, y: p.y + 16 + s.height * k / 2); n.isHidden = true; node.addChild(n); picture = n; age = 0
+    /// `width` = of the ticket below it, `p` = the middle of its upper edge, `words` = what my cook is saying.
+    func show(_ s: Sprite, over p: CGPoint, width w: CGFloat, words: CGRect?) {
+        layout(); let k = min(1.1 * w / s.width, 0.36), n = SKNode()
+        if let r = words, r.insetBy(dx: -6, dy: -6).intersects(CGRect(x: p.x - s.width * k / 2, y: p.y + 16, width: s.width * k, height: s.height * k)) { return }
+        n.addChild(s.node(scale: k)); n.position = CGPoint(x: p.x, y: p.y + 16 + s.height * k / 2); n.isHidden = true; node.addChild(n); picture = n; age = 0
     }
     func update(_ dt: Double, isCalm: Bool) {
         guard let n = picture else { return }

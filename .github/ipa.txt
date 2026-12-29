@@ -1,2 +1,2 @@
 # A changed line here makes a new .ipa (see workflows/ipa.yml).
-29 December 09:35: second try, prints the options of altool
+29 December 12:10: the final version

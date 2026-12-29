@@ -184,6 +184,7 @@ final class LessonCourse: Course {
     func allows(_ p: Place) -> Bool {
         if case .crate = p, table.kitchen.load?.stage == .falling { return false }                    // it is on its way already
         if step == .smash, !hasChosen, case .spot(let i) = p { spot = i; hasChosen = true; return true }
+        if case .spot(let i) = p, table.kitchen.spots[i] != nil { return true }                      // meat obeys as in a match, also the one that lies there for the thief: he has just learnt to turn it
         if p == control { return true }
         view.nudge(); if coming.isEmpty { slips += 1 }                                          // what he is about to say comes first
         if slips == 3, let words { slips = -3; idle = patience; view.speech.say(Say.Lesson.bright); coming = [(1.7, words)] }
@@ -196,7 +197,7 @@ final class LessonCourse: Course {
         switch e {
         case .pressed where step == .smash: praise(at: table.point(.spot(spot))); go(.flip); coming = [(0.45, Self.stack), (2.8, Say.Lesson.flip)]; isReading = true
         case .flipped where step == .flip: praise(at: table.point(.spot(spot))); go(.lift, after: 0.45)
-        case .landed(_, .patty, _, _): praise(at: table.point(.burgerTop)); go(.hold, after: 0.5)
+        case .landed(_, .patty, _, _) where step == .lift: praise(at: table.point(.burgerTop)); go(.hold, after: 0.5)
         case .undone(.cheddar) where step == .drop: go(.hold); if isCrooked, let words { isCrooked = false; coming = [(0, Self.again), (1.7, words)] }
         case .landed(_, .cheddar, .crooked, _) where retries > 0: retries -= 1; isCrooked = true; goesBack = 0.6; view.speech.hush()
         case .landed(_, .cheddar, _, _): if isFlawed { go(.sauce, after: 1.7); view.speech.say(Self.slanted) } else { praise(at: table.point(.burgerTop)); go(.sauce, after: 0.5) }

@@ -20,7 +20,7 @@ public final class SettingsSheet: Screen {
             row(Say.Settings.tap, .iconTap2, \.tapsTwice),
             row(Say.Settings.calm, .iconCalm, \.isCalm),
         ]
-        help = SignButton(services.say(Self.help), .coral) { [weak self] in guard let self else { return }; sheet.close(then: flow.help) }; add(help, to: sheet.content)
+        help = SignButton(services.say(Self.help), .coral) { [weak self] in guard let self else { return }; sheet.close(isFollowed: true, then: flow.help) }; add(help, to: sheet.content)
         links = [
             LinkWord(services.say(Say.Settings.privacy)) { [weak self] in self?.services.openLink(Flow.home + "/privacy") },
             LinkWord(services.say(Say.Settings.contact)) { [weak self] in self?.services.openLink(Flow.home + "/support") },

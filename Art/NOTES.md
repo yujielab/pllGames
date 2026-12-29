@@ -352,6 +352,8 @@ TIMING (seconds), all of it in WaveActing.swift:
 - high tide: draws its breath for the last 0.4 s before the horn, then grows to 1.15 (phones 1.08) and stays so.
 - full water (somebody can be eaten): no burp any more, wide eyes, it stares at the one it will eat.
 - a roller (the wave prank) on its way to my counter: it ducks behind it from 0.75 before the contact until that has broken, or its brows lie on the crest like a moustache.
+- a burger on its way (WaveBite.swift) wins over all of these: gape from 0.45 before it lands, open mouth from 0.16, then gulp 0.1 and swallow 0.15. Burp, grimace or smile go on unseen behind it with all their sounds; meanwhile it neither turns round nor ducks behind a roller.
+- something new hangs in its way (my cook's balloon, the red plate): it ducks within 0.1 (`ducks` in WaveFit.swift), never from one picture to the next.
 
 THE GREAT MOUTH: 0, 0 = middle of the shop's window sill, scale 1 fits round the shop (opening 660 wide, 300 above and 110 below the sill). gulper_maw lies BEHIND the shop, gulper_maw_lip in FRONT of it.
 

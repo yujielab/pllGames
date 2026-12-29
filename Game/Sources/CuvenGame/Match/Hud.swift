@@ -36,7 +36,7 @@ public final class Hud: MatchPart {
     }
 
     /// A big word hangs over the bay, or lands there in a moment.
-    var hasNews: Bool { sign.isUp || fire.isUp }
+    var hasNews: Bool { sign.isUp || fire.isUp || missing.isUp }
 
     // MARK: Every frame
 
@@ -73,7 +73,7 @@ public final class Hud: MatchPart {
         switch m {
         case .count(let n): play(n > 0 ? "count_\(3 - n)" : "count_go"); if n > 0 { table.services.feel(.thud); cooks.forEach { $0.hop() } }
         case .order(let o, let gold): tickets.begin(o, gold: gold); if table.clock > 0.1 { play("ticket", 0.8) }; if gold { table.services.feel(.golden) }
-        case .missing(let row): tickets.miss(row); missing.show(word(.wordMissingZh, .wordMissingEn), over: CGPoint(x: plan.ticket.midX, y: plan.ticket.maxY), width: plan.ticket.width)
+        case .missing(let row): tickets.miss(row); missing.show(word(.wordMissingZh, .wordMissingEn), over: CGPoint(x: plan.ticket.midX, y: plan.ticket.maxY), width: plan.ticket.width, words: table.words)
         case .posted: rang = now
         case .served(let s): rang = now; missing.layout(); tickets.serve(); card.show(s, plan: plan, beside: cooks.map(\.sign), in: table); if lostUntil > now + 0.4 { sign.clear(); lostUntil = -9; after(ServedCard.slip) { $0.tellLost() } }
         case .pushed(let s, let q, let a, _): push(s, q, a)

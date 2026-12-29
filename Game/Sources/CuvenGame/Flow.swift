@@ -72,9 +72,9 @@ public final class Flow {
         endPractice(); if profile.waving == skill.rawValue { profile.waving = nil }
         practice = PracticeRoom(skill, step: profile.steps[skill.rawValue], me: cook, rival: rival ?? Self.face(of: skill, me: cook))
     }
-    /// Every strength has a face: the youngest for beginners, the surfer for everybody, the captain for the brave. Whoever I am myself is replaced by Cuven; only the captain plays against his own mirror.
+    /// Every strength has a face: the youngest for beginners, the surfer for everybody, the captain for the brave. Whoever I am myself is replaced by Cuven: nobody plays against his own twin.
     public static func face(of s: PracticeNetwork.Skill, me: Chef) -> Chef {
-        switch s { case .easy: me == .cook ? .cuven : .cook; case .normal: me == .granny ? .cuven : .granny; case .hard: .keel }
+        switch s { case .easy: me == .cook ? .cuven : .cook; case .normal: me == .granny ? .cuven : .granny; case .hard: me == .keel ? .cuven : .keel }
     }
     /// A match against the computer is over: it has learnt something about me, and whoever has outgrown it is awaited by the next one.
     func grow(_ p: PracticeRoom) { profile.steps[p.skill.rawValue] = p.step; if p.isOutgrown { profile.waving = p.skill.next?.rawValue } }

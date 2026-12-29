@@ -68,13 +68,15 @@ extension Kitchen {
         guard !isStunned, let i = tray.firstIndex(where: isRuined) else { return false }
         events.append(.binned(tray.remove(at: i))); return true
     }
-    /// The bell. An unfinished burger needs a second ring, but nobody can read what the first one has told in less than half a second. What is just falling still counts.
+    /// The bell. An unfinished burger needs a second ring, but nobody can read what the first one has told in less than half a second. What is just falling still counts,
+    /// and when only patties are missing that hop over from the tray by themselves, the bell remembers the hand and rings with the last one.
     public mutating func ring() -> Ring {
         isRingDue = false
         if isStunned { guard isWaking else { return .refused(.stunned) }; late = .bell; return .refused(.busy) }
         guard let o = order else { return .refused(.busy) }
         let comes = load.map { ($0.stage == .falling || $0.stage == .squeezing) && $0.food == wanted } ?? false
         if done + (comes ? 1 : 0) < o.size {
+            if isFinishing { late = .early; return .refused(.busy) }
             let since = time - lastRing
             if since < sec(rules.quality.ringGap) - Self.hair { return .refused(.busy) }
             if since > sec(rules.quality.ringAgain) {

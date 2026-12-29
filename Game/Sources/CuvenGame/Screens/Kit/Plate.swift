@@ -12,8 +12,8 @@ public final class Plate: SKNode {
         var rim: SKColor? { self == .coral ? Palette.coralDeep : self == .sea ? Palette.seaDeep : nil }
     }
     private let board: Slices, words = SKNode()
-    /// The picture before the word: how large it is in its own units, and which part of the height it takes.
-    private let picture: SKNode?, extent: CGFloat, part: CGFloat
+    /// The picture before the word: how large it is in its own units, which part of the height it takes, and -1 if it is mirrored.
+    private let picture: SKSpriteNode?, extent: CGFloat, part: CGFloat, turn: CGFloat
     private var word: Lettering?, look: Look
     public private(set) var text: String, size: CGSize
     /// Size of the letters as a part of the height.
@@ -21,10 +21,12 @@ public final class Plate: SKNode {
     /// Flat against the wall under a finger; the word goes with it.
     public var isDown = false { didSet { if isDown != oldValue { board.show(isDown ? look.down : look.up); place() } } }
 
-    /// `portrait` = the head of a cook in its porthole instead of an icon.
-    public init(_ text: String, _ look: Look, width: CGFloat, height: CGFloat, icon: Sprite? = nil, portrait: Porthole? = nil, share: CGFloat = 0.42) {
+    /// `cook` = his small head instead of an icon, a little larger than one, and it looks at the word.
+    public init(_ text: String, _ look: Look, width: CGFloat, height: CGFloat, icon: Sprite? = nil, cook: Chef? = nil, share: CGFloat = 0.42) {
+        let s = cook?.badge.happy ?? icon
         self.text = text; self.look = look; self.share = share; size = CGSize(width: width, height: height)
-        board = Slices.sign(look.up, width: 420); picture = portrait?.node ?? icon?.node(); extent = portrait == nil ? icon.map { max($0.width, $0.height) } ?? 1 : Porthole.width; part = portrait == nil ? 0.6 : 0.78
+        board = Slices.sign(look.up, width: 420); picture = s?.node(); extent = s.map { max($0.width, $0.height) } ?? 1; part = cook == nil ? 0.6 : 0.76; turn = cook?.looks.looksRight == false ? -1 : 1
+        if cook != nil { picture?.anchorPoint = CGPoint(x: 0.5, y: 0.5) }
         super.init()
         addChild(board); addChild(words); words.zPosition = 1; if let picture { words.addChild(picture) }
         resize(width: width, height: height)
@@ -50,7 +52,7 @@ public final class Plate: SKNode {
         words.addChild(l.node); word = l
         if let picture {
             let side = h * part, gap = h * 0.12, all = side + gap + l.width
-            picture.setScale(side / extent); picture.position.x = -all / 2 + side / 2; l.node.position.x = all / 2 - l.width / 2
+            picture.setScale(side / extent); picture.xScale *= turn; picture.position.x = -all / 2 + side / 2; l.node.position.x = all / 2 - l.width / 2
         }
         place()
     }

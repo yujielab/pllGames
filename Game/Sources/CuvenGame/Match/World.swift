@@ -51,7 +51,7 @@ public final class World: MatchPart {
     public func mount(on rig: CameraRig) {
         self.rig = rig; acting.says = { [weak self] in self?.speak($0, volume: $1, rate: $2) }; shop.cracks = { [weak self] in self?.play("crunch", 0.7, rate: 0.6) }
         for (i, l) in sky.layers.enumerated() { layers.append(rig.add(l.node, depth: l.depth)); l.node.zPosition = CGFloat(i) }
-        rig.node.addChild(light.node); light.node.zPosition = BaySky.behindLand; sea.back.addChild(light.sparks.node); light.sparks.node.zPosition = 0.6; shop.node.addChild(light.rays); light.rays.zPosition = -2; light.rays.position = CGPoint(x: 40, y: 90)
+        layers.append(rig.add(light.node, depth: BaySky.landDepth)); light.node.zPosition = BaySky.behindLand; sea.back.addChild(light.sparks.node); light.sparks.node.zPosition = 0.6; shop.node.addChild(light.rays); light.rays.zPosition = -2; light.rays.position = CGPoint(x: 40, y: 90)
         let air = SKNode(), jaw = SKNode(); for t in tosses { air.addChild(t.node) }; air.addChild(jetsam.node); air.addChild(pipe.node); jaw.addChild(sea.wave.behind); sea.wave.belly.addChild(lamp.node)
         for (n, d, z) in [(shop.node, 1, 20), (sea.back, 1.08, 40), (jaw, 1, 42), (sea.crest, 1.1, 50), (shop.shutter.front, 1, 68), (air, 1.1, 55), (sea.front, 1.5, 60)] as [(SKNode, Double, CGFloat)] { layers.append(rig.add(n, depth: d)); n.zPosition = z }
         wave = layers.first { $0.node === sea.crest }; rig.node.addChild(edge.node); edge.node.zPosition = 70; rig.hold(edge.node, middle: .zero, unit: 1); rig.node.addChild(edge.awning); edge.awning.zPosition = 90

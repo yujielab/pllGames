@@ -49,7 +49,7 @@ final class OrderTicket {
     private func stretch(_ w: CGFloat, _ h: CGFloat) {
         let s = sprite, side: CGFloat = isGold ? 48 : 40, top: CGFloat = isGold ? 104 : 40, base = CGSize(width: 236, height: 392), left = s.anchor.x * s.width - base.width / 2, low = s.anchor.y * s.height - base.height
         sheet.centerRect = CGRect(x: (left + side) / s.width, y: (low + side) / s.height, width: (base.width - 2 * side) / s.width, height: (base.height - side - top) / s.height)
-        sheet.xScale = (s.width + w - base.width) / s.width; sheet.yScale = (s.height + h - base.height) / s.height; sheet.position = CGPoint(x: -w / 2 - left, y: -h - low)
+        sheet.xScale = Slices.stretch((s.width + w - base.width) / s.width); sheet.yScale = Slices.stretch((s.height + h - base.height) / s.height); sheet.position = CGPoint(x: -w / 2 - left, y: -h - low)
         shadow.centerRect = sheet.centerRect; shadow.xScale = sheet.xScale; shadow.yScale = sheet.yScale; let k = max(0.1, paper.xScale); shadow.position = CGPoint(x: sheet.position.x + 0.7 * Shade.shift.x / k, y: sheet.position.y + 0.7 * Shade.shift.y / k)
     }
 

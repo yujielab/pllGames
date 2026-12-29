@@ -26,16 +26,19 @@ final class ServedCard {
         clear()
         let (praise, look): (Phrase, Effects.Shout) = switch s.grade { case .superb: (Self.praise(t.streak.me), .great); case .good: (s.quality < 85 ? Self.passable : Say.Match.good, .good); case .fair: (Say.Match.fair, .good); case .oops: (Say.Match.oops, .bad) }
         let (n, wide) = paper(s, t.kitchen.rules.quality), text = t.say(praise), high: CGFloat = 92, most: CGFloat = p.isRegular ? 0.64 : 0.4, signs = t.isLesson ? signs + [Self.skip(p)] : signs
-        // beside his shop or beside the bar, and the slip may also hang beside the bar when the word stands beside the shop: the largest word wins
-        var best: (word: Praise, place: CGRect, shelf: CGRect)?
+        // beside his shop or beside the bar, and the slip may also hang beside the bar when the word stands beside the shop, or below the signs: where word and slip are largest
+        var best: (word: Praise, at: CGPoint, lane: CGRect, worth: CGFloat)?
         for (room, shelf) in [(p.praise[0], p.praise[0]), (p.praise[0], p.praise[1]), (p.praise[1], p.praise[1])] {
-            let left = min(room.maxY, shelf.maxY - high * most - 3) - room.minY; guard left > 0 else { continue }
-            let place = Self.rest(of: CGRect(x: room.minX, y: room.minY, width: room.width, height: left), signs)
-            if let w = Praise(text, look, in: place.size, unit: t.fx.unit), w.scale > (best?.word.scale ?? 0) * 1.02 { best = (w, place, shelf) }
+            for end in [shelf.maxY] + signs.filter({ $0.minX < shelf.maxX && $0.maxX > shelf.minX }).map({ min(shelf.maxY, $0.minY - 2) }) {
+                let left = min(room.maxY, end - high * most - 3) - room.minY; guard left > 0 else { continue }
+                let place = Self.rest(of: CGRect(x: room.minX, y: room.minY, width: room.width, height: left), signs); guard let w = Praise(text, look, in: place.size, unit: t.fx.unit) else { continue }
+                let at = CGPoint(x: min(max(p.bell.x, place.minX + w.width / 2), place.maxX - w.width / 2), y: place.minY + w.down), lane = Self.rest(of: CGRect(x: shelf.minX, y: at.y + w.up + 2, width: shelf.width, height: high * most), signs, isRow: true)
+                let fit = min(1, max(0, lane.width - 6) / (wide * most)), worth = w.scale * fit * fit; if worth > (best?.worth ?? 0) * 1.02 { best = (w, at, lane, worth) }
+            }
         }
-        let place = best?.place ?? p.praise[1], shelf = best?.shelf ?? p.praise[1], half = (best?.word.width ?? 0) / 2, at = CGPoint(x: min(max(p.bell.x, place.minX + half), place.maxX - half), y: place.minY + (best?.word.down ?? 0)), top = at.y + (best?.word.up ?? 0) + 2
-        let lane = Self.rest(of: CGRect(x: shelf.minX, y: top, width: shelf.width, height: high * most), signs, isRow: true); unit = min(most, max(40, lane.width - 6) / wide); age = 0; card = n
-        n.position = CGPoint(x: min(max(at.x, lane.minX + wide * unit / 2 + 3), lane.maxX - wide * unit / 2 - 3), y: top + high * unit / 2); n.zPosition = 5; n.isHidden = true; node.addChild(n)
+        let at = best?.at ?? CGPoint(x: p.bell.x, y: p.praise[1].minY), lane = best?.lane ?? Self.rest(of: CGRect(x: p.praise[1].minX, y: at.y, width: p.praise[1].width, height: high * most), signs, isRow: true)
+        unit = min(most, max(40, lane.width - 6) / wide); age = 0; card = n
+        n.position = CGPoint(x: min(max(at.x, lane.minX + wide * unit / 2 + 3), lane.maxX - wide * unit / 2 - 3), y: lane.minY + high * unit / 2); n.zPosition = 5; n.isHidden = true; node.addChild(n)
         guard let w = best?.word, !t.fx.shouts.isOrdering else { return }                                 // somebody has to do something at once: that word goes first
         word = w; w.node.position = at; node.addChild(w.node); if look == .great, !t.isCalm { t.fx.burst(.stars, at: at, power: 1.2, inFront: true) }
     }

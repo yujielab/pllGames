@@ -23,7 +23,9 @@ struct Coach {
     func advice(after told: [Phrase], isHard: Bool, hasLost: Bool) -> Phrase? {
         guard burgers > 0 else { return nil }
         var all = lost; if waited > 15 { all[.meat] = waited / 4 }
-        let list = Fault.allCases.filter { all[$0, default: 0] >= 3 }.sorted { all[$0]! > all[$1]! }.map(words)
+        // whoever has won hears of a fault only if it came back in every other burger: three crooked slices at the beginning are forgotten
+        let least = hasLost ? 3 : max(3, 1.5 * Double(burgers))
+        let list = Fault.allCases.filter { all[$0, default: 0] >= least }.sorted { all[$0]! > all[$1]! }.map(words)
         return list.first { told.suffix(2) != [$0, $0] } ?? list.first ?? (hasLost ? Self.slow : isHard ? Self.perfect : Self.harder)
     }
     private func words(_ f: Fault) -> Phrase {

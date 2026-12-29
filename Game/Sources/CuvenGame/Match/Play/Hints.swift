@@ -12,7 +12,7 @@ enum Hint: String, CaseIterable {
     private static let stay = Phrase("别松手！按住，晃到正中间再放", "Keep holding! Let go in the middle")
     private static let back = Phrase("飞鱼来了，点一下甩回去！", "A flying fish! Tap it to throw it back!"), anyTap = Phrase("巨浪来了，一直点别停！", "Big wave! Keep tapping!")
     /// What the blue fire under the griddle means.
-    private static let blue = Phrase("蓝火！连着三个“神了”！", "Blue flame! Three Superbs in a row!")
+    private static let blue = Phrase("蓝火！连出三个神汉堡！", "Blue flame! Three superb burgers!")
 
     /// A ruined patty lies on the tray or on the burger.
     private static let ruined = Phrase("煎坏了？点一下它，扔掉！", "Ruined patty? Tap it to toss it!")

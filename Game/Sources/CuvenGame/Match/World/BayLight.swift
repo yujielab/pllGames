@@ -13,7 +13,7 @@ extension SKNode {
 /// The light over the bay. A match is one day: noon, gold while a golden order waits for its cook, a rosy evening after it, night with the high tide. In the end the lights go out, and the sun comes back with the burp.
 /// It lies behind the hills and the shop, so that land, cook and boards stay clear in front of it.
 final class BayLight {
-    /// Lies between the clouds and the hills and does not follow the camera.
+    /// Lies between the clouds and the hills, at the depth of the land: both keep the same horizon wherever the camera looks, or the edge of the light would shine out below the shore.
     let node = SKNode()
     /// Sunbeams right behind the shop.
     let rays = Sprite.rayBurst.node()
@@ -44,10 +44,10 @@ final class BayLight {
         for n in sky { n.color = Palette.hex(0xA8A2C0) }; for n in sea { n.color = Palette.hex(0x8C9CC6) }; washed = sky + sea; plain = deep
     }
     func layout(_ f: BayFrame) {
-        let y = f.sill.y + BayFrame.horizon - 8, up = f.half.height - y, w = 2 * f.half.width * 1.15
+        let y = BayFrame.horizon - 8, top = f.half.height - f.sill.y, up = top - y, w = 2 * f.half.width * 1.15
         /// Hangs down from `at`, or stands on it.
-        func place(_ n: SKSpriteNode, at y: CGFloat, _ h: CGFloat, stands: Bool = false) { n.setScale(1); n.size = CGSize(width: w, height: h); n.yScale = stands ? -1 : 1; n.position.y = y }
-        place(night, at: f.half.height + 40, up + 150); place(deep, at: y, 260); place(ember, at: y, 70, stands: true); place(rose, at: y, up * 1.5, stands: true); place(gold, at: y, up * 0.8, stands: true); place(path, at: y, 150)
+        func place(_ n: SKSpriteNode, at y: CGFloat, _ h: CGFloat, stands: Bool = false) { n.setScale(1); n.size = CGSize(width: w, height: h); n.yScale = stands ? -1 : 1; n.position = CGPoint(x: -f.sill.x, y: y) }
+        place(night, at: top + 40, up + 150); place(deep, at: y, 260); place(ember, at: y, 70, stands: true); place(rose, at: y, up * 1.5, stands: true); place(gold, at: y, up * 0.8, stands: true); place(path, at: y, 150)
         sparks.reach = f.half.width; sparks.middle = -f.sill.x
     }
     /// The golden order has been called: the sun breaks through.

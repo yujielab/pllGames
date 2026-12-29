@@ -29,9 +29,12 @@ public final class Slices: SKNode {
     public func resize(width w: CGFloat, height h: CGFloat? = nil) {
         size = CGSize(width: max(2 * caps + 1, w), height: tall ? max(2 * caps + 1, h ?? size.height) : base.height)
         let dx = size.width - base.width, dy = size.height - base.height
-        picture.xScale = (sprite.width + dx) / sprite.width; picture.yScale = (sprite.height + dy) / sprite.height
+        picture.xScale = Self.stretch((sprite.width + dx) / sprite.width); picture.yScale = tall ? Self.stretch((sprite.height + dy) / sprite.height) : 1
         picture.position = CGPoint(x: -sprite.anchor.x * sprite.width - dx / 2, y: -sprite.anchor.y * sprite.height - dy / 2)
     }
+
+    /// At a scale of exactly 1 the real SpriteKit lets the edges fill the whole picture (round screws became oval), at any other scale it is right. So never exactly 1.
+    static func stretch(_ s: CGFloat) -> CGFloat { abs(s - 1) < 0.004 ? 1.004 : s }
 
     /// The boards and sheets of the game.
     public static func sign(_ s: Sprite, width: CGFloat) -> Slices { made(Slices(s, base: CGSize(width: 420, height: 130)), width, nil) }

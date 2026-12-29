@@ -28,13 +28,13 @@ if [ "$short" = duo ]; then                                             # it sta
 fi
 heavy=""
 # A picture that is missing or black proves nothing. On a slow Mac the hinge or the camera needs more than its minute: three tries, and if there is still nothing to see the job is red.
+lit=""
 snap() {                                                                 # display, file
-  local angle
-  for _ in 1 2 3; do
-    [ -n "$folds" ] && { case $1 in *3) angle=180;; *) angle=0;; esac; "$(dirname "$0")/hinge.sh" "$id" $angle </dev/null | tail -1; sleep 2; }
+  for _ in 1 2 3; do                                                     # folding takes half a minute: only when the other display is lit, or when there was nothing to see
+    [ -n "$folds" ] && [ "$lit" != "$1" ] && { case $1 in *3) angle=180;; *) angle=0;; esac; "$(dirname "$0")/hinge.sh" "$id" $angle </dev/null | tail -1; lit=$1; sleep 2; }
     limit 90 xcrun simctl io "$id" screenshot $1 "$2" </dev/null 2>&1 | tail -1
     [ -s "$2" ] && [ "$(wc -c < "$2")" -gt 250000 ] && return
-    echo "  $2 is missing or black, once more"
+    echo "  $2 is missing or black, once more"; lit=""
   done
   heavy+="$2: nothing to see in three tries"$'\n'
 }
@@ -48,6 +48,7 @@ while IFS='|' read -r shot args wait most; do
   pid=${started##* }; follow "$pid" > "shots/$short$shot.mem" & follower=$!
   sleep "${wait:-5}"
   for d in "${displays[@]}"; do snap "$d" "shots/$short${d#--display=}_$shot.png"; done
+  [ -n "$folds" ] && displays=("${displays[1]}" "${displays[0]}")        # the next one begins where this one ended: every other start is on the folded phone, which is then opened
   kill $follower 2>/dev/null; wait $follower 2>/dev/null
   read -r now top <<< "$(memory "$pid")"; busy=$(ps -o %cpu= -p "$pid"); line="$shot: memory $now MB"
   [ "${top:-0}" -gt 0 ] || top=$(awk '$2 > m { m = $2 } END { print m + 0 }' "shots/$short$shot.mem")

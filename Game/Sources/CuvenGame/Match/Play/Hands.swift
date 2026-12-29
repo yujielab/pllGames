@@ -98,7 +98,7 @@ final class Hands {
         let place = control(at: f.point)
         if place == .menu { hold(.menu, .menu, f.id); return }
         if dead.left > 0, distance(f.point, dead.at) <= match.pranks.reach { again(f.point); return }
-        if isIntruder(at: f.point), hasLanded || isHisBody(f.point) || !isOnControl(f.point) { hit(f); return }
+        if isIntruder(at: f.point), hasLanded || isHisBody(f.point) || hides(place, at: f.point) || !isOnControl(f.point) { hit(f); return }
         if isDeaf(place) { again(f.point); return }
         if isInked, place != .bell {
             if case .crate? = place, !match.flow.profile.tapsTwice { touches[f.id]?.isInky = true } else { touches[f.id]?.grip = .unsure; return }
@@ -253,6 +253,11 @@ final class Hands {
     private var isNear: Bool { (table.defence?.age ?? -1) > -0.6 }
     /// Nobody can miss what he aims at when he taps the thief himself, whatever lies under him.
     private func isHisBody(_ p: CGPoint) -> Bool { (table.defence?.age ?? -1) > -0.45 && toHim(p).map { $0 <= match.pranks.reach * 0.6 } ?? false }
+    /// He flies in front of the medal that waits for a tap: what one sees there is him, and nobody throws a prank at a medal he cannot see.
+    private func hides(_ place: Place?, at p: CGPoint) -> Bool {
+        guard case .float? = place, (table.defence?.age ?? -9) > -0.9 else { return false }
+        return toHim(p).map { $0 <= match.pranks.reach * 0.85 } ?? false
+    }
     /// While he is still on his way the control beside him comes first, else a flip of a patty would be lost.
     private var hasLanded: Bool { table.defence.map { $0.age > -Double(table.kitchen.rules.pranks.early) / 1000 } ?? false }
     private var isInked: Bool { table.defence.map { $0.kind == .ink && $0.age >= 0 } ?? false }

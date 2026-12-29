@@ -84,7 +84,7 @@ struct RoomPlan {
 
     /// A closed room: the card is `card` points high, `ways` boards hang below it. Everything stands in the middle of the free height.
     func closed(card: CGFloat, ways: Int) -> (card: CGPoint, ways: [CGPoint]) {
-        let gap = 7 * grow, step = waySize.height + gap, top = below ?? under + max(0, (bottom - under - card - CGFloat(ways) * step) * 0.42)
+        let gap = max(9, 7 * grow), step = waySize.height + gap, top = below ?? under + max(0, (bottom - under - card - CGFloat(ways) * step) * 0.42)
         return (CGPoint(x: middle, y: height - top - card / 2), (0 ..< ways).map { CGPoint(x: middle, y: height - top - card - gap - waySize.height / 2 - CGFloat($0) * step) })
     }
 }

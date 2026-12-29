@@ -87,7 +87,7 @@ public final class MatchScreen: Screen {
         case .served(let s): table.count(s.quality, of: .me); say(.served(s)); course.served(s)
         case .missing(let row): say(.missing(row: row))
         case .empty: say(.refused(.nothing, .bell))
-        case .refused(.busy) where table.kitchen.isStunned: break                                 // it rings by itself when the stars are gone
+        case .refused(.busy) where table.kitchen.isStunned || table.kitchen.isRingComing: break     // it rings by itself when the stars are gone or the last patty has come
         case .refused(let why): say(.refused(why, .bell))
         }
     }

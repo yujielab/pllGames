@@ -126,8 +126,8 @@ public struct Kitchen: Sendable {
     public internal(set) var stunnedUntil = 0.0
     /// For somebody who has never flipped a patty. Until he does, all of them wait at their first star and call again and again.
     public internal(set) var isPatient = false
-    /// What was tapped while the last stars were circling.
-    enum Late { case spot(Int), bell }
+    /// What was tapped while the last stars were circling. `early` = the bell, rung while the last patty was still about to hop over from the tray.
+    enum Late { case spot(Int), bell, early }
     var late: Late?
     /// The bell was tapped in that moment, and now it can hear: call `ring`.
     public internal(set) var isRingDue = false
@@ -152,6 +152,15 @@ public struct Kitchen: Sendable {
     /// Every row of the order lies on the bun.
     public var isComplete: Bool { order.map { done == $0.size } ?? false }
     public var isStunned: Bool { time < stunnedUntil }
+    /// The bell has been rung, and the burger goes as soon as its last patty has hopped onto it.
+    public var isRingComing: Bool { if case .early? = late { true } else { false } }
+    /// What is still missing comes by itself: the layer that is just falling and patties that lie on the tray.
+    var isFinishing: Bool {
+        guard let o = order, done < o.size else { return false }
+        var rest = o.layers[done...]
+        if let l = load { guard l.stage == .falling || l.stage == .squeezing, l.food == rest.first else { return false }; rest = rest.dropFirst() }
+        return rest.count <= tray.count && rest.allSatisfy { $0 == .patty }
+    }
     public var isRocking: Bool { time < rocksUntil }
     /// The food that belongs on top next, nil when nothing is missing.
     public var wanted: Food? { order.flatMap { done < $0.size ? $0.layers[done] : nil } }
@@ -180,11 +189,12 @@ public struct Kitchen: Sendable {
             crane(); serveFromTray(); nextInQueue(); catchUp()
         }
     }
-    /// The stars are gone: what was tapped a moment too early happens now.
+    /// The stars are gone, or the last patty has come: what was tapped a moment too early happens now.
     private mutating func catchUp() {
         guard let l = late, !isStunned else { return }
+        if case .early = l, isFinishing { return }
         late = nil
-        switch l { case .spot(let i): tap(spot: i); case .bell: isRingDue = true }
+        switch l { case .spot(let i): tap(spot: i); case .bell: isRingDue = true; case .early: isRingDue = isComplete }
     }
     /// Seconds until something changes by itself.
     private func untilChange() -> Double {

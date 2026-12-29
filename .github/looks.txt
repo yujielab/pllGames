@@ -5,8 +5,8 @@
 # phones <names of Preview/cases.mjs>: two or three phones against the real server code
 # safari <simulator> <language>: the packed browser version in Safari on a simulator (iPhone 17e, iPhone Duo, iPad Air 11-inch (M4)), with pictures and all errors of the page
 # trailer --scale 1.5: the film of a whole match between two friends, one phone above the other (Preview/trailer.mjs)
-# round 9: 29 December 11:45, the last small things of the third round; the candidate
-safari iPhone Duo zh
+# round 10: 29 December 12:10, the last small things of the fourth round; the final version
+safari iPhone 17e zh
 trailer --scale 1.5
 pictures duo zh
 pictures duo en
