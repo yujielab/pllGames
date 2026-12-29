@@ -37,6 +37,8 @@ canvas { position: fixed; left: 0; top: 0; display: block; transform-origin: 0 0
 .sign:active { scale: .94 }
 .sign:focus-visible, #tongue:focus-visible { outline: 4px solid #FFC93C; outline-offset: 4px; border-radius: 14px }
 #tongue { position: absolute; top: 14px; right: 14px; min-width: 64px; height: 44px; padding: 0 16px; border: 3px solid #211A2C; border-radius: 99px; background: #17355E; color: #FFFDF6; font: 17px/1 Word, sans-serif; cursor: pointer }
+/* The viewer's own button for passing the page on. Outside the viewer it is nothing at all. */
+#give { position: absolute; top: 14px; left: 14px; --claude-height: 44px; --claude-radius: 99px; --claude-background: #17355E; --claude-color: #FFFDF6; --claude-font-family: Word, sans-serif }
 @media (max-aspect-ratio: 1/1) { #door { --u: min(.64vh, 1.35vw); gap: calc(3 * var(--u)) } #foot { height: calc(34 * var(--u)) } #signs { flex-direction: column; align-items: center } }
 @keyframes hop { 0%, 100% { transform: none } 25% { transform: scale(1.08, .88) } 55% { transform: translateY(-14%) scale(.96, 1.06) } 80% { transform: scale(1.05, .94) } }
 @media (prefers-reduced-motion: reduce) { #stack img { transform: none } #stack img.on { transition: opacity .2s } #stack.whole { animation: none } .sign { transition: none } }
@@ -46,6 +48,7 @@ canvas { position: fixed; left: 0; top: 0; display: block; transform-origin: 0 0
 <canvas id="game" tabindex="-1" aria-label="Cuven Hamburger"></canvas>
 <main id="door">
   <button id="tongue" type="button"></button>
+  <claude-share id="give"></claude-share>
   <img id="logo" src="page/logo.webp" alt="Cuven Hamburger">
   <div id="stack" aria-hidden="true"></div>
   <div id="foot">
