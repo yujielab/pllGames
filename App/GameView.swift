@@ -133,22 +133,42 @@ final class GameController: UIViewController {
         super.viewWillTransition(to: size, with: coordinator)
         if size != view.bounds.size { takenAnew() }
     }
-    /// How the device was held the last time that it did not lie flat.
+    /// How the device was held the last time that it did not lie flat; unknown = nobody was allowed to have the picture with him.
     private var way = UIDeviceOrientation.unknown
     /// The system looks at the lock when the device is turned, and not again when the lock ends: a moment later is too late, then the picture stays as it is until the next turn.
     private func turned() {
         let now = UIDevice.current.orientation; guard now.isValidInterfaceOrientation, now != way else { return }
         way = now
-        guard services.screen.attention == .playing, (viewIfLoaded as? GameSKView)?.isInUse == false else { return }
+        guard services.screen.attention == .playing else { return }
+        guard (viewIfLoaded as? GameSKView)?.isInUse == false else { way = .unknown; return }
         #if DEBUG
-        print("TURN the device is \(now.rawValue), nobody touches the glass: the picture may follow\(Self.late > 0 ? " in \(Self.late) s" : "")")
-        if Self.late > 0 { Task { try? await Task.sleep(for: .seconds(Self.late)); takenAnew() }; return }
+        print("TURN the device is \(now.rawValue), nobody touches the glass: the picture may follow, \(Self.push)")
+        push()
         #endif
         takenAnew()
     }
     #if DEBUG
-    /// An experiment (`.github/lab.sh turnspad`): how late may the lock end after the turn? `-late 0.4`
-    private static let late = ProcessInfo.processInfo.arguments.firstIndex(of: "-late").flatMap { Double(ProcessInfo.processInfo.arguments[$0 + 1]) } ?? 0
+    /// An experiment (`.github/lab.sh turnspad`): the lock has ended at the moment of the turn. What makes the simulator carry the turn out? `-push 1`
+    private static let push = ProcessInfo.processInfo.arguments.firstIndex(of: "-push").flatMap { Int(ProcessInfo.processInfo.arguments[$0 + 1]) } ?? 0
+    private func push() {
+        guard #available(iOS 26, *) else { return }
+        Task {
+            func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+            func askLock() { setNeedsUpdateOfPrefersInterfaceOrientationLocked(); parent?.setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
+            func askWays() { setNeedsUpdateOfSupportedInterfaceOrientations(); parent?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            switch Self.push {
+            case 1: for _ in 0 ..< 4 { await pause(0.4); askLock() }                       // asks again when the lock has really ended
+            case 2: for _ in 0 ..< 4 { await pause(0.4); askLock(); askWays() }
+            case 3: await pause(0.6); isTakenAnew = false; askLock(); await pause(0.6); isTakenAnew = true; askLock()
+            case 4: await pause(0.6); view.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 641, height: 431)
+            case 5:
+                await pause(0.6); let c = UIViewController(); c.view.backgroundColor = .clear; c.modalPresentationStyle = .fullScreen; present(c, animated: false)
+                await pause(0.6); c.dismiss(animated: false)
+            default: break
+            }
+            print("TURN pushed \(Self.push)"); fflush(nil)
+        }
+    }
     #endif
     func attentionChanged() {
         (viewIfLoaded as? GameSKView)?.settle("attention")
@@ -183,7 +203,7 @@ final class GameSKView: SKView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { fingers.formUnion(touches); super.touchesBegan(touches, with: event) }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { lifted(touches); super.touchesEnded(touches, with: event) }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lifted(touches); super.touchesCancelled(touches, with: event) }
-    private func lifted(_ touches: Set<UITouch>) { if touches.contains(where: { $0.majorRadius <= 64 }) { isBusy(for: 0.5) }; fingers.subtract(touches) }
+    private func lifted(_ touches: Set<UITouch>) { if touches.contains(where: { $0.majorRadius <= 64 }) { isBusy(for: 0.8) }; fingers.subtract(touches) }
     override func layoutSubviews() {
         super.layoutSubviews(); let isNew = measured != bounds.size; measure(); changed?()
         if isNew { settle("size") }

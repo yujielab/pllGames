@@ -39,7 +39,7 @@ crashes() { find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer
 flow() { fingers flow duo zh 1; }
 flow17e() { fingers flow17e iphone en 0; }
 flowpad() { fingers flowpad pad zh 0; }                                  # the real app on an iPad that lies flat, and that is turned in the middle of a match
-turnspad() { fingers turnspad pad zh 0 TurnTests; }                     # an experiment: how late may the picture be let go after a turn
+turnspad() { fingers turnspad pad zh 0 TurnTests; }                     # an experiment: what makes the simulator carry out a turn that it only remembers
 turnsphone() { fingers turnsphone iphone zh 0 TurnTests; }
 turnphone() { fingers turnphone iphone zh 0 FlowTests/test6Turn; }       # a phone that is turned in the middle of a match
 turnpad() { fingers turnpad pad zh 0 FlowTests/test6Turn; }
@@ -51,7 +51,7 @@ fingers() {                                                              # quest
     -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 > lab/xcodebuild.txt 2>&1
   echo "xcodebuild says $?, after $SECONDS s"; kill $eyes 2>/dev/null; stood
   echo "memory of every start, MB: $(awk '$2 != p { if (p) printf "(highest %d)  ", top; p = $2 } { printf "%s ", $3; top = $4 } END { printf "(highest %d)", top }' "lab/$2-memory.txt" | cut -c1-1800)"
-  grep -hE "STEP|FAILED|started|closes|displays|on top|back in the game|LOST|ASTRAY|DELAY|   (try|away|the (home button|settings|order|Mac|device)|a fresh match)" "lab/$2-steps.txt" | cut -c1-240; echo "fingers that came down: $(grep -ac "^TOUCH" "lab/$2-game.txt")"; grep -aE "^TOUCH" "lab/$2-game.txt" | head -4; grep -aE "^(PHASE|STILL)" "lab/$2-game.txt" | cut -c1-160 | tail -40
+  grep -hE "STEP|FAILED|started|closes|displays|on top|back in the game|LOST|ASTRAY|PUSH|   (try|away|the (home button|settings|order|Mac|device)|a fresh match)" "lab/$2-steps.txt" | cut -c1-240; echo "fingers that came down: $(grep -ac "^TOUCH" "lab/$2-game.txt")"; grep -aE "^TOUCH" "lab/$2-game.txt" | head -4; grep -aE "^(PHASE|STILL)" "lab/$2-game.txt" | cut -c1-160 | tail -40
   grep -aE "^(ROW|HOLD|FACING|TURN)" "lab/$2-game.txt" | uniq | cut -c1-170 | head -150     # where the upper row begins on an iPad; whether the picture is held while somebody plays
   grep -hE "^Test Case.*(passed|failed)|error: -|crashed" lab/xcodebuild.txt | cut -c1-260 | sort -u | tail -40
   crashes; [ -s "lab/$2-steps.txt" ] || tail -60 lab/xcodebuild.txt

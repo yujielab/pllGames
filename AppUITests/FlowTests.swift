@@ -174,16 +174,21 @@ nonisolated final class FlowTests: XCTestCase {
     }
 }
 
-/// An experiment: how soon after the turn must a match let the picture go, so that the system still turns it? `-late 0.3` = that many seconds after it, see `GameController.turned`.
+/// An experiment: the lock ends at the moment of the turn, and the simulator remembers the turn, but does not carry it out. What makes it do so? `-push 1`, see `GameController.push`.
 nonisolated final class TurnTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
-    @MainActor func testHowLate() {
-        for late in [0, 0.1, 0.3, 0.6, 1.2, 3] {
-            let p = Player("late\(late)"); p.start(["-fresh", "-late", "\(late)"], debug: "played")
+    @MainActor func testPush() {
+        for push in 0 ... 5 {
+            let p = Player("push\(push)"); p.start(["-fresh", "-push", "\(push)"], debug: "played")
             guard p.arrives("TitleScreen", 60) else { p.end(); continue }
             p.pause(2); p.order("practise easy"); p.wait("the match", 25) { p.match?.running == true }; p.pause(3.5)
-            p.turn(false); let follows = p.faces(false, 4 + late); p.picture("turned"); p.turn(true); let back = p.faces(true, 4 + late); p.turn(false); let again = p.faces(false, 4 + late); p.turn(true)
-            p.note("DELAY \(late) s: follows \(follows), lies as before \(back), follows the second time \(again), at the end the picture is \(p.glass?.facing ?? 0)"); p.end()
+            p.turn(false); let atOnce = p.faces(false, 5)
+            XCUIDevice.shared.orientation = .faceUp; let flat = p.faces(false, 3); XCUIDevice.shared.orientation = Player.isPad ? .portrait : .landscapeRight; let again = p.faces(false, 3); p.picture("turned")
+            p.turn(true); p.pause(7)                                                           // the lock is on again
+            // turned while somebody plays: does the picture follow when the match is over?
+            p.order("hands 60"); p.pause(0.5); p.turn(false); let held = !p.faces(false, 3); p.order("title"); let after = p.faces(false, 5)
+            XCUIDevice.shared.orientation = .faceUp; let afterFlat = p.faces(false, 3); p.turn(true)
+            p.note("PUSH \(push): follows at once \(atOnce), when it lies flat \(flat), when it is told once more \(again); held \(held), follows after the match \(after), then flat \(afterFlat); at the end the picture is \(p.glass?.facing ?? 0)"); p.end()
         }
     }
 }
