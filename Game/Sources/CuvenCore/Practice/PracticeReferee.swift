@@ -5,6 +5,8 @@ struct PracticeReferee {
     static let code = "100000"
     /// So many milliseconds the winner has to choose what the loser gets on his head, as in the room on the server.
     private static let choice = 18_000
+    /// A poke is number 3 of the faces. Two within so many milliseconds, and they have bumped their heads.
+    private static let poke = 3, atOnce = 350
     let rules: Rules
     private(set) var now = 0
     private(set) var phase = Wire.Phase.lobby, match = 0
@@ -13,8 +15,8 @@ struct PracticeReferee {
     /// What he has to say, `to` nil = to both. Emptied by whoever carries the messages.
     var mail: [(to: Int?, message: Wire.Down)] = []
     private var dice: Dice
-    /// The last action of each seat that was counted, and when it has made a face last.
-    private var counted = [0, 0], teasedAt = [-1000, -1000]
+    /// The last action of each seat that was counted, when it has made a face last, and when it has poked the other one last.
+    private var counted = [0, 0], teasedAt = [-1000, -1000], pokedAt = [-1000, -1000]
     /// What goes on from match to match, and what this match will be remembered for.
     private var evening = Evening(), story = Story()
 
@@ -63,9 +65,9 @@ struct PracticeReferee {
     }
     private mutating func finish(winner: Int, _ why: Wire.Why, gone: Int? = nil) {
         guard var g = game, phase == .play else { return }
-        g.air = []; g.res = Wire.Result(w: winner, why: why, tide: Self.cut(g.tide), serves: g.serves, best: g.best, landed: g.landed, gone: gone,
-                                        head: story.head(winner: winner, why, tide: Self.cut(g.tide), serves: g.serves, length: g.dur, rules))
-        if winner >= 0 { _ = evening.won(winner, why, story, length: g.dur, until: now + Self.choice, &dice, rules) }        // the ducks it offers stay away, see `pick`
+        let tide = Self.cut(g.tide), head = evening.head(story, winner: winner, why, tide: tide, serves: g.serves, length: g.dur, rules)
+        g.air = []; g.res = Wire.Result(w: winner, why: why, tide: tide, serves: g.serves, best: g.best, landed: g.landed, gone: gone, head: head)
+        if winner >= 0 { _ = evening.won(winner, why, story, until: now + Self.choice, &dice, rules) } else { evening.undecided() }        // the ducks it offers stay away, see `pick`
         game = g; phase = .result; tellRoom()
     }
 
@@ -82,7 +84,8 @@ struct PracticeReferee {
         case .ready(_, let on):
             guard phase != .play else { return }
             seats[seat]?.rdy = on; if seats.allSatisfy({ $0?.rdy == true }) { start() }; tellRoom()
-        case .bye: finish(winner: 1 - seat, .left, gone: seat); seats[seat] = nil; tellRoom()
+        case .bye: giveUp(seat); seats[seat] = nil; tellRoom()
+        case .quit(let n, let m): count(seat, n, m) { r in r.isDecided ? "late" : r.giveUp(seat) }
         case .serve(let n, let m, let order, let quality, let at): count(seat, n, m) { $0.serve(seat, order, quality, at) }
         case .prank(let n, let m, let float): count(seat, n, m) { $0.throwPrank(seat, float) }
         case .parry(let n, let m, let prank, let countered): count(seat, n, m) { $0.answer(seat, prank, countered) }
@@ -92,8 +95,20 @@ struct PracticeReferee {
             evening.choose(i, &dice); tellRoom()
         case .tease(let k):
             guard phase != .play, now - teasedAt[seat] >= 500 else { return }
-            teasedAt[seat] = now; mail.append((1 - seat, .tease(k)))
+            teasedAt[seat] = now
+            if k == Self.poke, now - pokedAt[1 - seat] <= Self.atOnce {
+                pokedAt = [-1000, -1000]; mail.append((nil, .tease(Wire.bump)))
+            } else {
+                if k == Self.poke { pokedAt[seat] = now }
+                mail.append((1 - seat, .tease(k)))
+            }
         }
+    }
+    /// Only the last bells are still being counted.
+    private var isDecided: Bool { fullDue != nil || (matchTime ?? 0) >= rules.match.length }
+    /// The other one has won. Before the opening bell nobody has.
+    @discardableResult private mutating func giveUp(_ seat: Int) -> String? {
+        let hasBegun = (matchTime ?? -1) >= 0; finish(winner: hasBegun ? 1 - seat : -1, hasBegun ? .left : .away, gone: seat); return nil
     }
     /// Each action counts exactly once. `action` returns why it does not count, or nil; what it has to tell goes out after the confirmation.
     private mutating func count(_ seat: Int, _ n: Int, _ m: Int, _ action: (inout Self) -> String?) {

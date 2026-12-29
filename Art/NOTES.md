@@ -342,7 +342,7 @@ HEIGHTS of the brows above the foot (what must fit below the bar): rolling 322, 
 
 TIMING (seconds), all of it in WaveActing.swift:
 - a burger comes: licks its lip, opens 0.16 before it is there. Gulp 0.10 (flat), swallow 0.15 (tall, the lump runs down the back 0.55), then it chews 0.13 a drawing until the room has answered.
-- great burp: swells 0.31 and holds its breath (that is the joke), ring leaves the mouth, ten drawings of 0.085, bliss 0.2, "pardon me" 0.95. Only for the burgers that WaveRation.swift lets through.
+- great burp: swells 0.31 and the whole game holds its breath (that is the joke), then the ring leaves the mouth with letters of foam in it (`Effects.foam`), ten drawings of 0.085, bliss 0.2, "pardon me" 0.95. Only for the burgers that WaveRation.swift lets through.
 - small burp: 0.13 (superb: 0.29), burps 0.35, joy 0.34. Hiccup: the whole wave jumps 0.4, one bubble. Bad burger: tongue out 0.1 a flap, spits after 0.5, sulks.
 - turn round on the spot 0.16: flat, narrow, tall.
 - knock-out, from the call 0.1 after `.knockOut`: licks 0.05, dives 0.25, shoots up round the shop 0.4 (at the loser's it comes at the glass and fills it at 0.88), then it HOLDS: nothing moves but one drop at 0.85. Shut at 1.15 on both phones (`chomp`), full cheeks, two pats 1.45 to 1.8, burp 2.0, "pardon me" 2.95.

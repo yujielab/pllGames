@@ -3,68 +3,77 @@ import SpriteKit
 
 /// Where everything of the result stands, for any window. Figures, post and banner belong to the painting and use the art units of its stage;
 /// boards to press are measured in points. On wide phones the two figures step aside and the boards between them grow, so that they can be read.
+/// Banner, post and the big board have one common middle: the board is the plinth of the tower.
 struct ResultPlan {
-    /// Points per art unit, and the size factor of boards and words.
-    let unit: CGFloat, grow: CGFloat
-    /// In the stage of the backdrop: feet of the winner, seat of the loser and his wreck, top of the post.
-    let winner: CGPoint, winnerScale: CGFloat, wreck: CGPoint, post: CGPoint
+    /// Points per art unit, and the size factor of boards and words. `zoom` = how much smaller than the painting the scene is, 1 in every window that is wider than high.
+    let unit: CGFloat, grow: CGFloat, zoom: CGFloat
+    /// In the stage of the backdrop: feet of the winner, seat of the loser and his wreck, top of the post. `edge` = the left edge of the window.
+    let winner: CGPoint, winnerScale: CGFloat, wreck: CGPoint, post: CGPoint, edge: CGFloat
     /// After a draw: how far the two busts stand back from their place in the room, and their size.
     let apart: CGFloat, bust: CGFloat
     /// Size of the score boards and of the gull; middles of the three boards below the top of the post.
     let boards: CGFloat, gull: CGFloat, rows: [CGFloat]
-    let ribbon: CGPoint
-    /// Points from here on, y up.
-    let strip: CGPoint, stripSize: CGFloat, stripWidth: CGFloat
+    let ribbon: CGPoint, ribbonScale: CGFloat
+    /// The card with the headline hangs from the banner: middle of its upper edge seen from there. Points from here on, y up: height of its letters, widest card.
+    let card: CGPoint, cardSize: CGFloat, cardWidth: CGFloat
     let home: CGPoint, homeSize: CGSize, ticket: CGPoint, ticketScale: CGFloat
     /// "Rematch" and the second board. When the friend has gone a note takes their place, with one board to its right.
     let again: CGPoint, againSize: CGSize, second: CGPoint, secondSize: CGSize, note: CGPoint, noteWidth: CGFloat, leave: CGPoint
-    /// Chin of the friend: his balloon hangs there, and a strip of paper just below. `mumble` = the chin of the loser, whoever he is. Words end at `right`, short of the camera.
-    let chin: CGPoint, mumble: CGPoint, right: CGFloat
+    /// Chins of the winner, of the loser and of the friend: their balloons hang there. Words end at `right`, short of the camera.
+    let boast: CGPoint, mumble: CGPoint, chin: CGPoint, right: CGFloat
     /// How much lower the two busts of a draw stand, and where their sparks fly.
     let sink: CGFloat, sparks: [CGPoint]
-    /// In the stage: the burger in the winner's hand, and the place where the toppings hang from which he chooses.
-    let trophy: CGPoint, choice: CGPoint
+    /// In the stage: where the three toppings hang from which the winner chooses, above the burger in his hand, and how wide each of them is.
+    let toppings: [CGPoint], topping: CGFloat
+    /// On the loser's sign, in the coordinates of its middle: the lucky duck, and how wide it is.
+    let duck: CGPoint, duckWidth: CGFloat
 
     /// `isLatin` = the words are longer.
     init(_ w: Window, _ story: ResultStory, isLatin: Bool) {
-        /// The winner, whose arms and board have to stay inside the window.
-        let isDraw = story.outcome == .draw, dancer: Chef? = isDraw ? nil : story.outcome == .win ? story.me : story.rival
-        let u = w.cover, g = w.grow, f = w.free
-        unit = u; grow = g
+        let isDraw = story.outcome == .draw, champion = story.winner, loser = story.loser
+        let small = min(1, w.width / w.cover / 1430), u = w.cover * small, g = w.grow, f = w.free, floor = w.height / 2 - 540 * w.cover
+        unit = u; grow = g; zoom = small
         /// 0 = the picture as it was approved, 1 = the widest phone.
-        let wide = max(0, min(1, (w.width / u - 1560) / 790))
+        let wide = small < 1 ? 0 : max(0, min(1, (w.width / u - 1560) / 790))
         func x(_ art: CGFloat) -> CGFloat { w.width / 2 + (art - 768) * u }
-        func art(_ y: CGFloat) -> CGFloat { 540 + (w.height / 2 - y) / u }                                  // points, y up -> units of the picture, y down
-        let edge = 768 - w.width / u / 2, reach = dancer.map { $0.looks.win.map { $0.anchor.x * $0.width }.max() ?? 400 } ?? 400
-        winnerScale = (dancer == .granny ? 0.86 : 0.93) + 0.07 * wide
-        let feet = max(edge + 10 + reach * winnerScale, 336 - 130 * wide), seat = 1312 + 130 * wide, middle = 812 + 4 * wide
+        func art(x p: CGFloat) -> CGFloat { 768 + (p - w.width / 2) / u }
+        func art(_ y: CGFloat) -> CGFloat { 1080 - (y - floor) / u }                                       // points, y up -> units of the picture, y down
+        func points(_ ax: CGFloat, _ ay: CGFloat) -> CGPoint { CGPoint(x: x(ax), y: floor + (1080 - ay) * u) }
+        let left = art(x: 0), end = art(x: w.width); edge = left - 768
+
+        // the winner's burger and the loser's elbow stay inside the window
+        winnerScale = (champion == .granny ? 0.86 : 0.93) + 0.07 * wide
+        let feet = max(left + 10 + Dancer.reach(champion) * winnerScale, 336 - 130 * wide), seat = min(1312 + 130 * wide, end - 12 - Soaked.reach(loser).right), middle = 812 + 4 * wide
         let back = 176 + 60 * wide, down: CGFloat = 60
         winner = Backdrop.at(feet, 1022); wreck = Backdrop.at(seat, 779); apart = back; bust = 0.8; sink = down; right = f.maxX - 8
 
-        // from the bottom upwards: boards to press, score boards, gull, ribbon
-        let high = 58 * min(g, 1.3), low = f.maxY - 8 * min(g, 1.3)
-        againSize = CGSize(width: 176 * g, height: high); secondSize = CGSize(width: (isLatin ? 170 : 138) * g, height: high)
-        let y = w.height - low + high / 2, gap = 10 * g, all = againSize.width + gap + secondSize.width
-        let left = max(x(feet + 160), min(x(middle + 18) - all / 2, f.maxX - 10 - all))
-        again = CGPoint(x: left + againSize.width / 2, y: y); second = CGPoint(x: left + againSize.width + gap + secondSize.width / 2, y: y)
-        noteWidth = min(f.maxX - 10 - left - gap - againSize.width, 330 * g); note = CGPoint(x: left + noteWidth / 2, y: y); leave = CGPoint(x: left + noteWidth + gap + againSize.width / 2, y: y)
+        // from the bottom upwards: boards to press, score boards, gull, card, ribbon
+        let high = 58 * min(g, 1.3), low = f.maxY - 8 * min(g, 1.3), y = w.height - low + high / 2, gap = 10 * g
+        againSize = CGSize(width: 176 * g, height: high); again = CGPoint(x: x(middle), y: y)
+        let next = again.x + againSize.width / 2 + gap, start = again.x - againSize.width / 2 + 12 * g
+        secondSize = CGSize(width: min((isLatin ? 170 : 138) * g, f.maxX - 10 - next), height: high); second = CGPoint(x: next + secondSize.width / 2, y: y)
+        noteWidth = min(f.maxX - 10 - start - gap - againSize.width, 318 * g); note = CGPoint(x: start + noteWidth / 2, y: y); leave = CGPoint(x: start + noteWidth + gap + againSize.width / 2, y: y)
         // the heads of the two cooks look over the first board; after a draw the boards are smaller, so that the burger stands between the hands of both
-        let size = isDraw ? 0.8 + 0.12 * wide : 1 + 0.08 * wide, first = (isDraw ? 4 : ScoreHeads.high) + 40; boards = size; gull = 0.84 - 0.06 * wide; rows = [0, 1, 2].map { first + $0 * 75 }
+        let size = isDraw ? 0.8 + 0.12 * wide : 1 + 0.08 * wide, first = (isDraw ? 4 : ScoreHeads.high) + 40; boards = size; gull = 0.84 - 0.2 * wide; rows = [0, 1, 2].map { first + $0 * 75 }
         post = Backdrop.at(middle, min(isDraw ? 700 : 646, art(y + high / 2) - 12 - (first + 192) * size))
-        let hand = dancer.map(Dancer.burger) ?? .zero; trophy = CGPoint(x: winner.x + hand.x * winnerScale, y: winner.y + hand.y * winnerScale); choice = Backdrop.at(middle, 352)
-        func points(_ ax: CGFloat, _ ay: CGFloat) -> CGPoint { CGPoint(x: x(ax), y: w.height / 2 + (540 - ay) * u) }
         sparks = [-1, 1].map { Backdrop.at(middle + $0 * 104, 470) }
-        mumble = points(seat, 779 - Soaked.chin(story.outcome == .win ? story.rival : story.me))
-        chin = switch story.outcome {
-        case .win: mumble
-        case .lose, .close: points(feet, 1022 - Dancer.chin(story.rival) * winnerScale)
-        case .draw: points(768 + back + 210, 610 + down)
-        }
+        mumble = points(seat, 779 - Soaked.chin(loser)); boast = points(feet, 1022 - Dancer.chin(champion) * winnerScale)
+        chin = isDraw ? points(768 + back + 210, 610 + down) : story.outcome == .win ? mumble : boast
 
         homeSize = CGSize(width: (isLatin ? 158 : 116) * g, height: 46 * min(g, 1.3)); home = CGPoint(x: f.minX + 10 + homeSize.width / 2, y: w.height - f.minY - 10 - homeSize.height / 2)
         ticketScale = 134 * g / 432; ticket = CGPoint(x: f.maxX - 10 - 67 * g, y: w.height - f.minY - 8 - 35 * g)
-        // the banner hangs in the middle, unless the ticket needs the room
-        let banner = min(768, 768 + (ticket.x - 67 * g - 12 - w.width / 2) / u - 296)
-        ribbon = Backdrop.at(banner, 152); stripSize = max(12.5, min(24, 26 * u)); stripWidth = (476 + 150 * min(1, 2 * wide)) * u; strip = CGPoint(x: x(banner), y: w.height - (152 + 98) * u)
+        // the banner hangs in the middle, unless the ticket needs the room; its two poles are 283 units away from there
+        let isUpright = small < 1, large = isUpright ? min(2, 1 / small) : 1, banner = isUpright ? 768 : min(middle, art(x: ticket.x - 67 * g - 12) - 296), top = isUpright ? 170 - 236 * large : 152 - 24 * wide, pole = isUpright ? x(730) : x(banner - 283)
+        ribbon = Backdrop.at(banner, top); ribbonScale = large; card = CGPoint(x: 0, y: -84); cardSize = max(16.5, min(30, 36 * u * large))
+
+        // a row above his hand, clear of the board in the corner, of his hat and of the banner
+        let bun = Dancer.bun(champion), hand = points(feet + bun.x * winnerScale, 1022 - bun.y * winnerScale), crest = 1022 - Dancer.crest(champion) * winnerScale, roof = home.y - homeSize.height / 2 - 3
+        let from = f.minX + 4, free = pole - 6 - from, wish = (0.62 + 0.05 * wide) * 250 * u, piece = min(wish, (free - 8) / 3), half = piece * 0.33, a = max(hand.x, from + piece / 2), step = min(piece * 1.08, (pole - 6 - piece / 2 - a) / 2)
+        let level = points(0, crest).y + half + 8 * g, over = max(level - 8, hand.y + half + 2)
+        toppings = [over, level, level + 5].enumerated().map { i, h in CGPoint(x: (a + CGFloat(i) * step - w.width / 2) / u, y: 540 - art(min(h, roof - half))) }; topping = piece / u
+        cardWidth = isUpright ? min(w.width - 40, 520 * u * large) : min(2 * (x(banner) - (a + 2 * step + piece / 2) - 6), 300 * g, (500 + 190 * wide) * u)
+
+        // the duck sits at the left end of his sign, right beside the boards
+        duckWidth = 52 * min(g, 1.4) / u; duck = CGPoint(x: max(middle + 256 * size + duckWidth / 2, seat - 262) - seat, y: -34)
     }
 }

@@ -72,7 +72,7 @@ public final class Stage: SKScene {
 
     /// Changes the screen behind a wave that rolls across the picture. A second call during the wave replaces the first. `then` runs when the new screen can be used.
     public func go(_ make: () -> Screen, then: (() -> Void)? = nil) {
-        let s = make(); foresee(s); coming = s; after = then
+        let s = Textures.shared.naming(make); foresee(s); coming = s; after = then
         switch turn {
         case .rest:
             cancelFingers(); turn = .closing; screen?.swept(); services.play("ui_whoosh", volume: 0.8, rate: 1, pan: 0)
@@ -91,7 +91,7 @@ public final class Stage: SKScene {
         guard let s = coming else { return }
         coming = nil; sheets.forEach { $0.disappeared(); $0.removeFromParent() }; sheets = []
         loads += 1; isLoaded = false; closed = 0; loading = s; let n = loads
-        load(s) { [weak self] in if let self, n == loads { build() } }
+        load(s) { [weak self] in self?.load(s) { if let self, n == self.loads { self.build() } } }               // twice: a friend who has come in the meantime brings pictures of his own
     }
     private func build() {
         guard let s = loading else { return }
@@ -118,7 +118,8 @@ public final class Stage: SKScene {
         if let m = s.music { services.music(m, fade: 0.6, then: nil) }
     }
     /// Without the wave, for tests.
-    public func put(_ s: Screen) {
+    public func put(_ make: @autoclosure () -> Screen) {
+        let s = Textures.shared.naming(make); loads += 1; loading = nil                             // the first screen of all may still be on its way
         coming = nil; after = nil; turn = .rest; curtain?.removeFromParent(); s.stage = self
         load(s) { [weak self] in self?.install(s) }
     }

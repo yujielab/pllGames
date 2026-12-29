@@ -197,11 +197,11 @@ final class SoundBox: NSObject, AVAudioPlayerDelegate {
         if isSame, !isAstray { return }
         change(fade: isSame ? 0.4 : fade)
     }
-    /// The piece that is playing is so far from the clock it should follow that an ear beside another phone would notice.
+    /// The piece that is playing is so far from the clock it should follow that an ear beside another phone would notice. Clock is compared with clock: what the player itself says about its place may be late by the way to the headphones.
     private var isAstray: Bool {
-        guard let m = piece, let zero = plan.zero, m.zero != zero else { return false }
-        let goal = CACurrentMediaTime() - zero, off = abs((m.isLoop ? goal.truncatingRemainder(dividingBy: m.length) : goal) - m.player.currentTime)
-        return min(off, m.isLoop ? abs(m.length - off) : off) > 0.08
+        guard let m = piece, let zero = plan.zero else { return false }
+        let off = abs(zero - (m.zero ?? CACurrentMediaTime() - m.player.currentTime)), round = m.isLoop ? off.truncatingRemainder(dividingBy: m.length) : off
+        return min(round, m.isLoop ? m.length - round : round) > 0.08
     }
     private func silence(_ fade: Double) {
         unset(); follower = nil

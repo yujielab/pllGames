@@ -117,7 +117,7 @@ final class TicketLine {
             for (i, t) in [coming, current].enumerated() where thuds == i && HudPlan.dropped(2 + i, clock: table.clock) > HudPlan.touch { thuds = i + 1; if table.clock < 0.3 { t?.snap(); t?.flutter(i == 0 ? -20 : 16); t?.jump(1.1); lands() } }
         } else if !arrival.hasLanded, let c = coming, arrival.t >= 0.3 {
             let isGold = c.isGold; guard !isGold || arrival.t >= 1 else { return }
-            arrival.hasLanded = true; c.snap(); c.flutter(isGold ? 34 : 14); if isGold { c.jump(1.4); current?.flutter(-16); current?.jump(0.6) }; lands()
+            arrival.hasLanded = true; c.snap(); c.flutter(isGold ? 34 : 14); if isGold { c.jump(1.4); current?.flutter(-16); current?.jump(0.6); lands() }
         }
     }
     private func place() {

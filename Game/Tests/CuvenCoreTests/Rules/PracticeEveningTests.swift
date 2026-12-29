@@ -46,6 +46,20 @@ import Testing
         for k in 0 ... 3 { f.hear(.tease(k), from: 0); wait(300, &f) }; #expect(heard() == [0, 2])                              // at most twice a second
         for s in 0 ... 1 { f.hear(.ready(match: 1, on: true), from: s) }; f.mail = []; f.hear(.tease(1), from: 0); #expect(heard().isEmpty)
     }
+    @Test func twoWhoPokeEachOtherAtTheSameMomentBumpTheirHeads() {
+        var f = start(); func heard() -> [[Int]] { defer { f.mail = [] }; return f.mail.compactMap { if case .tease(let k) = $0.message { [$0.to ?? -1, k] } else { nil } } }
+        play(&f, winner: 0); f.mail = []
+        f.hear(.tease(3), from: 0); wait(350, &f); f.hear(.tease(3), from: 1); #expect(heard() == [[1, 3], [-1, 4]])             // both are told
+        wait(600, &f); f.hear(.tease(3), from: 1); wait(351, &f); f.hear(.tease(3), from: 0); #expect(heard() == [[0, 3], [1, 3]])
+        wait(200, &f); f.hear(.tease(2), from: 1); #expect(heard() == [[0, 2]])                                                 // only two pokes do that
+    }
+    @Test func whoeverGivesUpStaysInTheRoom() {
+        var f = start(); func begin() { for s in 0 ... 1 { f.hear(.ready(match: f.match, on: true), from: s) } }
+        begin(); f.hear(.quit(n: 1, match: 1), from: 1); #expect(f.game?.res?.w == -1 && f.game?.res?.why == .away && f.game?.res?.gone == 1 && f.room(for: 0).wins == [0, 0])        // the bell has not rung yet
+        begin(); f.go(to: 40_000); f.hear(.quit(n: 1, match: 2), from: 0); let r = f.room(for: 0)
+        #expect(r.ph == .result && r.g?.res?.w == 1 && r.g?.res?.why == .left && r.g?.res?.gone == 0 && r.wins == [0, 1] && r.offer == nil && r.seats.allSatisfy { $0 != nil })
+        begin(); f.go(to: f.rules.match.length); f.hear(.quit(n: 2, match: 3), from: 0); #expect(f.phase == .play)                              // too late: the last burgers are being counted
+    }
     @Test func everyMatchHasAHeadlineUnlessSomebodyLeft() {
         var f = start(); play(&f, winner: 0); #expect(f.game?.res?.head != nil); play(&f, winner: nil); #expect(f.game?.res?.head == Wire.Head(k: "total", n: 0))
         for s in 0 ... 1 { f.hear(.ready(match: 2, on: true), from: s) }; f.go(to: 9000); f.hear(.bye, from: 1); #expect(f.game?.res?.why == .left && f.game?.res?.head == nil && f.room(for: 0).wins == [2, 0])
@@ -64,12 +78,12 @@ import Testing
 
     @Test func itChoosesInTimeAndThenLaughs() {
         let p = afterMatch(isIdle: true); #expect(p.client.room?.offer?.by == 1 && !p.client.isMyChoice); p.run(7.9); #expect(p.client.room?.pile == nil && faces(p).isEmpty)
-        p.run(2.2); #expect(p.client.room?.pile?.seat == 0 && p.client.room?.pile?.of.count == 1); p.run(1.4); #expect(faces(p) == [1]); p.run(8); #expect(faces(p) == [1, 2])
+        p.run(2.2); #expect(p.client.room?.pile?.seat == 0 && p.client.room?.pile?.of.count == 1); p.run(1.4); #expect(faces(p) == [1]); p.run(8); #expect(faces(p) == [1, 2] || faces(p) == [1, 6])
         p.run(60); #expect(faces(p).count == 2)                                // then it waits in peace
     }
     @Test func itSticksOutItsTongueWhenItGetsSomethingOnItsHead() {
         let p = afterMatch(isIdle: false); #expect(p.client.isMyChoice); p.run(5); p.client.choose(layer: 0); p.run(1.5)
-        #expect(p.client.room?.pile?.seat == 1 && faces(p) == [0]); p.run(13); #expect(faces(p) == [0, 3])                      // it wants its revenge
+        #expect(p.client.room?.pile?.seat == 1 && faces(p) == [0]); p.run(13); #expect(faces(p) == [0, 3] || faces(p) == [0, 5])                      // it wants its revenge
     }
     @Test func itWearsAWholeBurgerAfterThreeDefeats() {
         let p = afterMatch(isIdle: false)

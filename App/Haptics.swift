@@ -88,15 +88,16 @@ final class Haptics {
             let isFine = problem == nil
             Task { @MainActor in
                 guard isFine else { return }
-                guard self.isActive else { self.engine?.stop(); return }                        // the app went to the back while the engine was starting
+                guard self.isActive else { return self.halt() }                                 // the app went to the back while the engine was starting
                 self.isRunning = true; self.rehearse()
             }
         }
     }
     func active(_ on: Bool) {
         isActive = on; end()
-        if on { tried = -1 } else if isRunning { isRunning = false; engine?.stop() }
+        if on { tried = -1 } else if isRunning { halt() }
     }
+    private func halt() { isRunning = false; engine?.stop() }
     /// Makes the players one after another, so that no picture has to wait for them.
     private func rehearse() {
         Task {

@@ -4,13 +4,17 @@ import SpriteKit
 final class BaySky {
     /// Layers for the rig with their depths, back to front.
     let layers: [(node: SKNode, depth: Double)]
-    private let far = SKNode(), land = SKNode(), high = SKNode(), low = SKNode(), water = SKNode(), air = SKNode()
+    private let far = SKNode(), land = SKNode(), high = SKNode(), low = SKNode(), strait = SKNode(), air = SKNode()
     /// Hills and houses: they take their colour from the light on the pier.
     let shore = Sprite.bayShore.node()
     private let plate = Sprite.bayFar.node(), roof: SKSpriteNode, open = HighSea()
     private var clouds: [Drifter] = [], birds: [FarGull] = []
     private let boat = Drifter(.boat, at: CGPoint(x: -300, y: 0), scale: 0.62, speed: -3.2)
     private var time = 0.0, reach: CGFloat = 1400, floor: CGFloat = -600
+
+    /// What gets dark with the night: the sky with its clouds, and the far water.
+    var heaven: [SKSpriteNode] { [plate, roof] + clouds.map(\.node) }
+    var water: [SKSpriteNode] { open.pictures }
 
     /// zPosition of what belongs between the clouds and the hills.
     static let behindLand: CGFloat = 2.5
@@ -22,9 +26,9 @@ final class BaySky {
         roof.anchorPoint = CGPoint(x: Sprite.bayFar.anchor.x, y: 1); roof.yScale = -1
         far.addChild(plate); far.addChild(roof); land.addChild(shore)
         var all: [(SKNode, Double)] = [(far, 0.02), (high, 0.04), (low, 0.06), (land, 0.02)] + open.layers
-        all += [(water, 0.3), (air, 0.5)]; layers = all
+        all += [(strait, 0.3), (air, 0.5)]; layers = all
         for (i, l) in all.enumerated() { l.0.zPosition = CGFloat(i) }
-        water.addChild(boat.node)
+        strait.addChild(boat.node)
         // picture, place in the approved picture, size, units per second
         for (i, x, y, k, v) in [(1, 1420, 150, 1, 4.5), (2, 600, 92, 0.9, 6), (2, 1840, 70, 0.7, 5), (0, -120, 170, 0.85, 4), (0, 330, 176, 1, 8), (1, 2100, 120, 1.15, 7)] as [(Int, CGFloat, CGFloat, CGFloat, Double)] {
             let c = Drifter(Sprite.cloud[i], at: BayFrame.at(x, y), scale: k, speed: v); clouds.append(c); (v > 6 ? low : high).addChild(c.node)

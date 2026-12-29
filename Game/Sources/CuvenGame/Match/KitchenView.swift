@@ -286,7 +286,7 @@ public final class KitchenView: MatchPart {
         case .busy, .nothing: voice.play("pick_2", 0.3, rate: 0.75, at: p)
         }
     }
-    private func knock(_ p: Place) { voice.play("ui_error", 0.7, at: p); voice.feel(.wrong) }
+    private func knock(_ p: Place) { voice.play("ui_error", at: p); voice.feel(.wrong) }
 
     // MARK: For the others
 

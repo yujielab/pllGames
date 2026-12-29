@@ -65,7 +65,7 @@ public enum LineEvent: Sendable, Equatable {
         case ended(Wire.Result)
         /// What the loser has on his head is another pile now, or sits on the other head. nil = the gull has carried it off.
         case pile(Wire.Pile?)
-        /// My friend makes a face, 0 ... 2, or 3 = he pokes me.
+        /// My friend makes a face, 0 ... 2. 3 = he pokes me, 4 = we have bumped our heads (both hear it, also whoever has poked first), 5 = he shakes off the water, 6 = he makes the burger hop.
         case teased(Int)
         case lost, back
         /// The room did not accept an action: "late", "order", "fast", "none", "away", "old".
@@ -95,7 +95,7 @@ public enum LineEvent: Sendable, Equatable {
     public func takeEvents() -> [Event] { defer { events = [] }; return events }
 
     // Who I am in this room: my cook, my ducks (nil = only the room knows), and whether the room has not confirmed that choice yet
-    var chef = 0, ducks: Int?, isChoosing = false
+    var chef = 0, ducks: Int?, isChoosing = false, isAnyChef = false
     /// The six digits, known before the room has answered. `place` = the seat I had before, -1 = none. `mayMake`: open the room again under these digits when it is gone.
     private var address: String?, place = -1, mayMake = false
     /// In the middle of a match: only my own place will do.
@@ -130,14 +130,17 @@ public enum LineEvent: Sendable, Equatable {
     public func open(chef: Int) { begin(.opening, chef, code: nil, ticket: nil); mayMake = true }
     /// `reopen`: open the room again under the same digits if it is gone. For links and "last room"; digits typed by hand need an existing room.
     /// `ticket`: whatever was kept from an earlier visit. It is used if it belongs to this room, so that nobody takes two places in it.
-    public func join(_ code: String, chef: Int, reopen: Bool = false, ticket: String? = nil) { begin(.joining, chef, code: code, ticket: ticket); mayMake = reopen }
+    /// `isAnyChef`: this player has never chosen a cook. If his friend has the same one, the room gives him another; `room` tells which.
+    public func join(_ code: String, chef: Int, isAnyChef: Bool = false, reopen: Bool = false, ticket: String? = nil) {
+        begin(.joining, chef, code: code, ticket: ticket); mayMake = reopen; self.isAnyChef = isAnyChef; isChoosing = !isAnyChef
+    }
     /// Comes back after the app was closed. Tells `.entered` and then, if a match was running, `.starting` or `.ended`; `.closed(.noRoom)` if the room is gone.
     public func resume(_ ticket: String, chef: Int) { begin(.joining, chef, code: String(ticket.prefix { $0 != "." }), ticket: ticket) }
 
     private func begin(_ s: State, _ chef: Int, code: String?, ticket: String?) {
         hangUp()
         let t = ticket?.split(separator: ".").map(String.init) ?? [], isMine = t.count == 3 && t[0] == code
-        self.chef = chef; ducks = nil; isChoosing = true; address = code; mayMake = false; isReturning = false; token = isMine ? t[2] : Self.newToken(); place = isMine ? Int(t[1]) ?? -1 : -1
+        self.chef = chef; ducks = nil; isChoosing = true; isAnyChef = false; address = code; mayMake = false; isReturning = false; token = isMine ? t[2] : Self.newToken(); place = isMine ? Int(t[1]) ?? -1 : -1
         room = nil; events = []; queue = []; lastNumber = 0; uncounted = [:]; lastPrank = 0; planned = [:]; lastDone = nil; wantsReady = nil; layer = nil; clock = RoomClock(); friendPose = Wire.Pose()
         state = s; tries = 0; began = now; nextTry = now
     }
@@ -145,6 +148,9 @@ public enum LineEvent: Sendable, Equatable {
         let s = Data((0 ..< 16).map { _ in UInt8.random(in: 0 ... 255) }).base64EncodedString()
         return String(s.compactMap { $0 == "+" ? "-" : $0 == "/" ? "_" : $0 == "=" ? nil : $0 })
     }
+    /// I give this match up, but I stay in the room, and we can play again at once. `.ended` tells what it came to: `why` = left, before the opening bell away; `gone` = my seat.
+    /// Said in a tunnel, it counts as soon as the line is back.
+    public func giveUp() { act { .quit(n: $0, match: $1) } }
     /// Gives my place up. A running match is lost by that.
     public func leave() {
         if isSynced { line?.send(Wire.Up.bye.text); line = nil }                     // the room hangs up, so that the word still arrives
@@ -178,6 +184,8 @@ public enum LineEvent: Sendable, Equatable {
         if let t = nextTry, now >= t, !isAsleep { knock() }
         giveUpIfTooLong()
     }
+    /// Seconds on the room's own clock, the same on both phones; nil before its first word. For everything that both play together, such as the music while they wait.
+    public var roomTime: Double? { clock.room(at: now * 1000).map { $0 / 1000 } }
     /// Milliseconds since the opening bell on the room's clock. Negative during the countdown, nil outside a match.
     public var matchTime: Double? {
         guard let r = room, r.isPlaying, let g = r.g, let t = clock.room(at: now * 1000) else { return nil }
@@ -200,7 +208,7 @@ public enum LineEvent: Sendable, Equatable {
             return
         }
         let ws = server.hasPrefix("http") ? "ws" + server.dropFirst(4) : server
-        let url = "\(ws)/v1/rooms/\(address)/ws?rules=\(rulesVersion)&ch=\(chef)&aid=\(ducks ?? 0)&seat=\(place)&seen=\(lastPrank)&re=\(isReturning ? 1 : 0)&make=\(mayMake ? 1 : 0)"
+        let url = "\(ws)/v1/rooms/\(address)/ws?rules=\(rulesVersion)&ch=\(chef)&any=\(isAnyChef ? 1 : 0)&aid=\(ducks ?? 0)&seat=\(place)&seen=\(lastPrank)&re=\(isReturning ? 1 : 0)&make=\(mayMake ? 1 : 0)"
         line = network.connect(url, token: token) { [weak self] e in self?.arrive(id, .line(e)) }
     }
     /// While nobody calls `tick` the mail must not pile up for ever: then the line is given up, and the next one brings the full state.
@@ -315,7 +323,7 @@ public enum LineEvent: Sendable, Equatable {
     }
 
     func remember(_ air: [Wire.Flight]) { for f in air where f.from == me.rawValue { planned[f.p] = f.hit } }
-    /// It met another one in the air: the room does not count its impact either.
+    /// I have thrown it into one of my friend's, so no impact was ever planned for it. The other way round the room still counts mine: he gets the usual break after it.
     func forget(_ prank: Int) { planned[prank] = nil }
 
     // MARK: Actions
@@ -329,10 +337,11 @@ public enum LineEvent: Sendable, Equatable {
         lastNumber += 1; let up = make(lastNumber, r.m)
         queue.append(Action(n: lastNumber, match: r.m, up: up)); if isSynced { sendQueue() }
     }
-    /// The bell. `order` = place in the list of orders, `Referee.golden` for the golden one.
+    /// The bell. `order` = place in the list of orders, `Referee.golden` for the golden one. What the wave eats at the final bell counts as rung at that very moment,
+    /// although the first frame of it always comes a little later.
     public func serve(order: Int, quality: Int) {
-        guard let t = matchTime else { return }
-        uncounted[order] = quality; act { .serve(n: $0, match: $1, order: order, quality: quality, at: max(0, Int(t))) }
+        guard let g = room?.g, let t = matchTime else { return }
+        uncounted[order] = quality; act { .serve(n: $0, match: $1, order: order, quality: quality, at: min(max(0, Int(t)), g.dur)) }
     }
     /// A prank that I throw now would not arrive in time any more. Once true, it stays true for this match.
     public var arePranksOver: Bool {

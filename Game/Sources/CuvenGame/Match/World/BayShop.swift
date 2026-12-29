@@ -15,7 +15,7 @@ final class BayShop {
     private(set) var stage = 0
     private let hull = SKNode(), houses = [Sprite.shop[0].node(), Sprite.shop[0].node(z: 0.1)], ledges = [Sprite.shopLedge[0].node(z: 3), Sprite.shopLedge[0].node(z: 3.1)]
     private let smoke = Chimney()
-    /// Seconds since the water fell below the picture that is shown. The sea remembers: it comes at once and goes late.
+    /// Seconds since the water fell below the picture that is shown. The sea remembers: it comes at once and goes late. But when it is on my side of the bay he is soon dry.
     private var ebb = 0.0
     private var change = 1.0, time = 0.0, afloat = Spring(0, frequency: 0.6, damping: 0.8), bob = Spring(0, frequency: 1.25, damping: 0.2), lean = Spring(0, frequency: 0.95, damping: 0.18), depth = Spring(0, frequency: 0.7, damping: 0.6)
     /// It lies in the mouth of the big wave.
@@ -66,7 +66,7 @@ final class BayShop {
         let up = Self.steps.count { tide > $0 + 0.025 }, down = Self.steps.count { tide > $0 - 0.025 }
         if change >= 1 {
             let next = max(up, min(down, stage)); ebb = next < stage ? ebb + dt : 0
-            if next > stage { turn(to: stage + 1, isCalm) } else if ebb > 8 { ebb = 0; turn(to: stage - 1, isCalm) }
+            if next > stage { turn(to: stage + 1, isCalm) } else if ebb > (tide < -0.12 ? 0.9 : 8) { ebb = 0; turn(to: stage - 1, isCalm) }
         }
         guard change < 1 else { return }
         // quickly, under the splashes: the new picture comes over the old one, then the old one goes, so that the sky never shines through
@@ -81,7 +81,7 @@ final class BayShop {
 }
 
 /// Small clouds from the stove pipe. They grow and drift away with the wind.
-private final class Chimney {
+final class Chimney {
     let node = SKNode()
     private var puffs: [(node: SKSpriteNode, time: Double, from: CGPoint)] = [], wait = 0.0
     private static let life = 3.4

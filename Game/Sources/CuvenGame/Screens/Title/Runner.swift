@@ -55,7 +55,7 @@ final class Runner {
         if fright > 0 { fright -= dt; if fright <= 0 { isUpset = false } }
         if i != shown { shown = i; body.show((isUpset ? upset : usual)[i]); trail.show(wake[i]) }
         if var w = way { w.clock += dt; let t = min(1, w.clock / w.time); node.position.x = Ease.mix(w.from, w.to, w.curve(t)); way = t < 1 ? w : nil }
-        if pull > 0 { rise -= pull * dt; height += rise * dt; if height <= 0 { height = 0; rise = 0; pull = 0; stretch.velocity += 4 } }
+        if pull > 0 { rise -= pull * dt; height += rise * dt; if height <= 0, rise < 0 { height = 0; rise = 0; pull = 0; stretch.velocity += 4 } }
         var crouch = 0.0
         if var t = turning { t += dt / 0.2; if t >= 0.5 { side = facing }; crouch = sin(.pi * min(1, t)); if t < 1 { turning = t } else { turning = nil; stretch.velocity -= 1.5 } }
         stretch.step(dt); lean.step(dt)

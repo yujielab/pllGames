@@ -60,6 +60,14 @@ import Testing
 
     // MARK: Water
 
+    @Test func oneBiteToGo() {
+        var g = Wire.Game(at: 0, dur: r.match.length, high: r.match.highTide, orders: ["LTBO", "BL"], gold: Wire.Gold(at: 90_000, o: "LBTB", w: -1), tide: 700,
+                          serves: [0, 0], best: [0, 0], landed: [0, 0], next: [0, 0], hand: [[1, 2], [3, 4]], fill: [[0, 0], [0, 0]], air: [], res: nil)
+        func goes(_ seat: Int, _ t: Int) -> Bool { Referee.isOneBiteToGo(for: seat, g, at: t, r) }
+        #expect(!goes(0, 80_000) && goes(0, 95_000) && goes(0, 160_000) && !goes(1, 160_000))                                                             // the golden one and the high tide push further
+        g.gold.w = 1; #expect(!goes(0, 95_000)); g.tide = -760; #expect(goes(1, 95_000) && !goes(0, 95_000) && !goes(1, r.match.knockoutFrom - 1) && !goes(1, g.dur))
+        g.next[1] = 1; #expect(!goes(1, 95_000))                                                                                                      // his next one is small
+    }
     @Test func gradesAreWhatTheyLookLike() {
         #expect([100, 95, 94, 75, 74, 50, 49, 0].map { Referee.grade($0, r) } == [.superb, .superb, .good, .good, .fair, .fair, .oops, .oops])
     }

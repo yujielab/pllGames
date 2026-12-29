@@ -9,14 +9,15 @@ final class Visitor {
     private let isRight: Bool
     init(_ sc: Scenery, _ frames: [Sprite]) { s = sc; wings = frames; stand = Perch(sc); isRight = stand.side > 0; node = frames[0].node(z: 3) }
 
-    /// In one bow from over there to `b`; he grows on the way, for he comes nearer.
+    /// In one bow from over there to `b`; he grows on the way, for he comes nearer. Over my own edge he comes straight in.
     func come(_ p: Double, from a: CGPoint, size z: CGFloat, to b: CGPoint, now: Double) {
-        let u = stand.size, way = Arc(a: a, b: s.shift(a, -130 * stand.side, 170), c: CGPoint(x: b.x + 220 * u * stand.side, y: b.y + 150 * u), d: b).below(s.roof)
-        node.position = way.at(p * 0.6 + Ease.out(p) * 0.4); node.play(wings, now, fps: 16); node.zRotation = -0.2 * stand.side * CGFloat(sin(p * .pi))
-        node.squash(CGFloat(Ease.mix(Double(z), Double(u), p)), -0.1 * sin(p * .pi), flipped: !isRight)
+        let u = stand.size, isOver = (a.x - b.x) * stand.side < 0, turn: CGFloat = isOver ? -1 : 1
+        let way = Arc(a: a, b: s.shift(a, -130 * stand.side * turn, isOver ? 60 : 170), c: CGPoint(x: b.x + 220 * u * stand.side * turn, y: b.y + 150 * u), d: b).below(s.roof)
+        node.position = way.at(p * 0.6 + Ease.out(p) * 0.4); node.play(wings, now, fps: 16); node.zRotation = -0.2 * stand.side * turn * CGFloat(sin(p * .pi))
+        node.squash(CGFloat(Ease.mix(Double(z), Double(u), p)), -0.1 * sin(p * .pi), flipped: isRight == isOver)
     }
     /// The feet are down: a bump, a little dust, and he swings out. `t` = seconds since then.
-    func lands(_ b: Beat, _ at: Double) { if b.hits(at) { s.play("press_0", x: stand.at.x, volume: 0.5, rate: 1.2); s.fx.burst(.dust, at: stand.point(0, -150), power: 0.5) } }
+    func lands(_ b: Beat, _ at: Double) { if b.hits(at) { s.play("drop_soft", x: stand.at.x, volume: 0.7, rate: 0.8); s.fx.burst(.dust, at: stand.point(0, -150), power: 0.5) } }
     /// Stands (or hovers) and looks to the middle. `k` = squash, `tilt` above 0 = leans back.
     func stay(_ p: Sprite, at b: CGPoint, _ k: Double = 0, tilt: Double = 0) { node.show(p); node.position = b; node.zRotation = CGFloat(tilt) * stand.side; node.squash(stand.size, k, flipped: isRight) }
     /// A crouch, and he is gone.

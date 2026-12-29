@@ -37,12 +37,14 @@ public final class LastLaughs: MatchPart {
         case .countered(let p, by: let side): ends[Key(isMine: side == .me, kind: p)] = .countered
         case .gone(let side, let p): if p != .ink { wait(side, p) }
         case .knockOut(let w):
-            forget(); cut(); if w == .me, table.matchNumber % 3 == 2 { next = ({ [weak self] in self.map { GullDrinks($0.scene) } }, -Self.burp, nil) }
-        case .timeUp: forget(); cut()
+            forget(); cut(); if w == .me, hasStraw { next = ({ [weak self] in self.map { GullDrinks($0.scene) } }, -Self.burp, nil) }
+        case .zero, .timeUp: forget(); cut()
         case .opening: forget(); clear(); ends = [:]; cards = [:]; lease = Lease()
         default: break
         }
     }
+    /// Every third time nothing comes out of the wave but a burp, and the end belongs to the gull. Who wears the head of a burger is always spat out himself.
+    private var hasStraw: Bool { table.matchNumber % 3 == 2 && table.pile?.on != .rival }
     private func wait(_ side: Side, _ p: Prank) {
         let key = Key(isMine: side == .me, kind: p); guard let e = ends.removeValue(forKey: key) else { return }
         let card = cards[key] ?? 0; next = ({ [weak self] in self?.gag(p, side, e, card) }, -Self.pause, nil)
@@ -52,6 +54,7 @@ public final class LastLaughs: MatchPart {
         switch (p, side, e, card) {
         case (.gull, .me, .suffered, 1): GullDines(scene)
         case (.gull, .me, .suffered, _): GullPays(scene)
+        case (.gull, .rival, .countered, _): GullSalutes(scene)
         case (.ink, _, .suffered, 1): OctoSigns(scene, side)
         case (.ink, _, .suffered, _): table.stain(side).map { InkEyes(scene, side, $0) }
         case (.wave, _, .suffered, 1): GullBaths(scene, side)
@@ -62,22 +65,23 @@ public final class LastLaughs: MatchPart {
         default: nil
         }
     }
-    /// The gull is still in the picture: he goes on from where he is, without a jump.
+    /// The gull is still in the picture: he goes on from where he is, without a jump. While the stage is taken he may ask again in every frame.
     func takeOver(_ e: Exit) -> Bool {
-        let key = Key(isMine: e.side == .me, kind: e.kind), card = cards[key] ?? 0
+        guard table.spot.isFree else { return false }
+        let key = Key(isMine: e.side == .me, kind: e.kind), card = cards[key] ?? 0; guard ends[key] != nil else { return false }
         let gag: (any Gag)? = switch (e.kind, e.side, e.ending) {
         case (.gull, .me, .countered): GullHot(scene, from: e)
         case (.gull, .rival, .countered): GullSalutes(scene, from: e)
         case (.gull, .rival, .suffered): card == 1 ? GullDines(scene, from: e) : GullShares(scene, from: e)
         default: nil
         }
-        guard let gag, start(gag) else { return false }
-        ends[key] = nil; return true
+        ends[key] = nil; return gag.map(start) ?? false
     }
 
     private func start(_ g: any Gag) -> Bool {
-        let isEnd = g is GullDrinks                                                    // nobody else is there any more
-        guard isEnd || (table.defence.map { $0.kind == .ink || $0.outcome != nil } ?? true) && table.spot.take(.topper, for: CGFloat(g.length), cut: { [weak self] in self?.cut() }) else { return false }
+        // Nobody jokes while somebody is learning. At the end of a match nobody else is there any more.
+        let isEnd = g is GullDrinks
+        guard !table.isLesson, isEnd || (table.defence.map { $0.kind == .ink || $0.outcome != nil } ?? true) && table.spot.take(.topper, for: CGFloat(g.length), cut: { [weak self] in self?.cut() }) else { return false }
         clear(); node.addChild(g.node); behind.addChild(g.behind); if let w = g.words { g.node.addChild(w.node) }
         turn = (g, Beat(0), nil)
         if table.isCalm { g.still(); g.words?.pop(calm: true); show(0) } else { g.play(Beat(0)) }
@@ -106,13 +110,15 @@ public final class LastLaughs: MatchPart {
         knock = 0.5; if start(TenantCalls(scene, step)) { lease.sign(step) }
     }
 
-    /// Development only: gag gull suffered me · gag fish suffered rival second · gag gull countered me · gag straw · gag tenant moves
+    /// Development only: gag gull suffered me · gag fish suffered rival second · gag gull countered me · gag straw · gag tenant moves · gag match 2 (the number of the match, for its end)
     func debug(_ w: [String]) {
+        table.spot.clear(); clear()
+        if w.first == "match" { table.matchNumber = w.lazy.compactMap(Int.init).first ?? 1; return }
         if w.first == "straw" { _ = start(GullDrinks(scene)); return }
-        if w.first == "tenant" { table.spot.clear(); clear(); _ = start(TenantCalls(scene, w.contains("moves") ? .moves : w.contains("leaves") ? .leaves : .looks)); return }
+        if w.first == "tenant" { _ = start(TenantCalls(scene, w.contains("moves") ? .moves : w.contains("leaves") ? .leaves : .looks)); return }
         let kind = Prank.allCases.first { w.contains("\($0)") } ?? .gull, side: Side = w.contains("rival") ? .rival : .me, end: Ending = w.contains("countered") ? .countered : .suffered, card = w.contains("third") ? 2 : w.contains("second") ? 1 : 0
-        table.spot.clear(); clear(); cards[Key(isMine: side == .me, kind: kind)] = card
-        if let g = gag(kind, side, end, card) { _ = start(g); return }
+        cards[Key(isMine: side == .me, kind: kind)] = card
+        ends[Key(isMine: side == .me, kind: kind)] = end; if (kind != .gull || side == .me && end == .suffered), let g = gag(kind, side, end, card) { _ = start(g); return }
         let at = side == .me ? scene.shift(table.point(.spot(0)), 0, 104) : scene.shift(scene.cook, -110, -30)
         _ = takeOver(Exit(side: side, kind: kind, ending: end, place: at, size: scene.unit * (side == .me ? 1 : CGFloat(Scenery.far)), looksRight: false))
     }

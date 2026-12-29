@@ -27,7 +27,7 @@ final class TenantCalls: Gag {
         s = sc; step = st; let p = Perch(sc); side = p.side; size = p.size; leaves = Self.speaks + sc.hold(st.line); length = leaves + (st == .looks ? 0.4 : 0.55)
         place = CGPoint(x: p.at.x + (st == .looks ? 26 : 6) * p.size * p.side, y: sc.edge + (st == .looks ? 0 : 5) * p.size)
         fish = (st == .looks ? Sprite.tenantLook[0] : st == .moves ? Sprite.tenantCase[0] : .tenantHuff).node(z: 3); (st == .moves ? behind : node).addChild(fish)
-        let mouth: (x: CGFloat, y: CGFloat) = st == .looks ? (104, 150) : st == .moves ? (118, 190) : (70, 262)
+        let mouth: (x: CGFloat, y: CGFloat) = st == .looks ? (128, 118) : st == .moves ? (168, 140) : (124, 150)
         words = sc.balloon(st.line, from: CGPoint(x: place.x + mouth.x * p.size * side, y: place.y + mouth.y * p.size), side: side)
     }
     func still() { show(step == .looks ? Sprite.tenantLook[1] : step == .moves ? Sprite.tenantCase[1] : .tenantHuff, at: place, turned: step != .leaves) }
@@ -57,7 +57,7 @@ final class TenantCalls: Gag {
     /// The water has gone, and he is offended: up out of my kitchen, a wave of the fin, and away over the outer edge.
     private func moveOut(_ t: Beat) {
         let now = t.now, up = 0.34, out = side > 0 ? -180 * size : s.table.window.width + 180 * size, p = Ease.ramp(now, 0, up), q = Ease.ramp(now, leaves, length)
-        if t.hits(0) { s.play("drop_wet", x: place.x, volume: 0.6, rate: 1.1) }; if t.hits(up) { s.play("press_0", x: place.x, volume: 0.4, rate: 1.3); fish.removeFromParent(); behind.addChild(fish) }
+        if t.hits(0) { s.play("drop_wet", x: place.x, volume: 0.6, rate: 1.1) }; if t.hits(up) { s.play("drop_soft", x: place.x, volume: 0.6, rate: 0.8); fish.removeFromParent(); behind.addChild(fish) }
         if q > 0, t.every(0.14, from: leaves) { s.play("fish_flop_\(Int.random(in: 0 ... 1))", x: fish.position.x, volume: 0.3, rate: 1.5) }
         let at = CGPoint(x: place.x + 50 * CGFloat(1 - p) * size * side + (out - place.x) * CGFloat(q), y: place.y + size * CGFloat(170 * sin(p * .pi) - 100 * (1 - p) + (q > 0 ? 14 * abs(sin(now * 22)) : 0)))
         show(.tenantHuff, at: at, p < 1 ? -0.1 : Visitor.swing(0.24, now - up) + Visitor.swing(-0.1, now - Self.speaks), tilt: q > 0 ? 0.06 * sin(now * 22) : 0.03 * sin(now * 6), turned: false); fish.alpha = CGFloat(Ease.ramp(p, 0, 0.2))

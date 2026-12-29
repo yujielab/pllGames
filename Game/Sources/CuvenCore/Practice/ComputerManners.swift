@@ -15,20 +15,22 @@ struct ComputerManners {
     mutating func sees(_ r: Wire.Room) {
         let last = pile; pile = r.pile
         guard r.ph == .result, let end = r.g?.res else { return plans = [] }
-        let hasWon = end.w == r.you, laughs = Wire.Up.tease(hasWon ? 1 : 0)      // whoever has something new on his head sticks out his tongue, the other one laughs
+        let hasWon = end.w == r.you, laughs = Wire.Up.tease(r.pile?.seat == r.you ? 0 : 1)       // whoever has something new on his head sticks out his tongue, the others laugh
         if r.m != match {
             match = r.m
             plan(.ready(match: r.m, on: true), r.now + Self.ready, 1500)
             if let o = r.offer, o.by == r.you { plan(.hat(match: r.m, dice.pick(3)), min(r.now + Self.chosen, o.until - 1500), 1500) }
             if end.w >= 0, r.pile?.of.last == Evening.lid { plan(laughs, r.now + Self.lid, 1000) }
-            plan(.tease(hasWon ? 2 : 3), r.now + Self.bored, 1500)               // the winner shows off, the loser pokes: he wants his revenge
+            let faces = hasWon ? [2, 2, 6] : [3, 3, 5]                           // the winner shows off, the loser pokes: he wants his revenge
+            plan(.tease(faces[dice.pick(3)]), r.now + Self.bored, 1500)
         } else if r.pile != last { plan(laughs, r.now + 700, 600) }
         // Nobody waits for a computer.
         if r.seats[1 - r.you]?.rdy == true, let i = plans.firstIndex(where: { if case .ready = $0.what { true } else { false } }) { plans[i].at = min(plans[i].at, r.now + 300) }
     }
-    /// Somebody has made a face at it, or poked it. It does not take that lying down, but it does not answer every time.
+    /// Somebody has made a face at it, or poked it. It does not take that lying down, but it does not answer every time. Now and then it pokes at the same moment.
     mutating func isTeased(_ k: Int, now: Int) {
-        guard !plans.contains(where: { if case .tease = $0.what { $0.at < now + 1500 } else { false } }), dice.pick(100) < 75 else { return }
+        guard k != Wire.bump, !plans.contains(where: { if case .tease = $0.what { $0.at < now + 1500 } else { false } }), dice.pick(100) < 75 else { return }
+        if k == 3, dice.pick(100) < 25 { return plan(.tease(3), now + 100, 200) }
         plan(.tease(k == 3 && dice.pick(100) < 65 ? 3 : dice.pick(3)), now + 500, 500)
     }
     private mutating func plan(_ u: Wire.Up, _ at: Int, _ spread: Int) { plans.append((at + dice.pick(spread), u)) }

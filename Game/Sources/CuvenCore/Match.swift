@@ -13,6 +13,13 @@ public enum Prank: Int, CaseIterable, Codable, Sendable { case gull, ink, wave, 
 /// Pure functions, whole numbers only: times in ms since the opening bell, the tide in thousandths of the way to a shop.
 public enum Referee {
     public static let full = 1000
+    /// One bite to go: one more burger from `seat`, if it is perfect, and the other shop is under water. `since` = when he has rung last, `ducks` = of both seats.
+    public static func isOneBiteToGo(for seat: Int, _ g: Wire.Game, at t: Int, since: Int = 0, ducks: [Int] = [0, 0], _ r: Rules = .standard) -> Bool {
+        guard r.match.knockoutFrom ..< g.dur ~= t, g.res == nil, !g.orders.isEmpty, let o = Order(g.orders[g.next[seat] % g.orders.count]) else { return false }
+        let isGolden = t >= g.gold.at && g.gold.w < 0, lead = seat == 0 ? g.tide : -g.tide
+        let size = isGolden ? g.gold.o.count : ticket(o, begunAt: since, r).size
+        return lead + push(size: size, quality: 100, lead: lead, highTide: t >= g.high, golden: isGolden, ducks: [ducks[seat], ducks[1 - seat]], r) >= full
+    }
     /// The floats of both at the bell. Seat `first` begins: one of his is half full, the other player has a little in both.
     public static func floats(first: Int, _ r: Rules = .standard) -> [[Int]] {
         (0 ... 1).map { $0 == first ? [r.pranks.start[0], 0] : [r.pranks.start[1], r.pranks.start[1]] }

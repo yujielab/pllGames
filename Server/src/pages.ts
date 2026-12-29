@@ -12,8 +12,9 @@ interface Visit { lang: Lang; place: Place; origin: string; path: string; env: E
 const TEXT = {
   zh: {
     title: "码头对决：房间 ", inviting: "朋友在码头等你。抄起锅铲，三分钟，看谁被淹！",
-    call: "朋友喊你来对决！", code: "房间号", copy: "复制", copied: "复制好了", open: "打开游戏", get: "下载游戏",
-    silent: "没反应？打开游戏，点「进房间」，输入房间号。", later: "刚装好？再点一次这个链接就行。", ask: "还没有游戏？问问发链接的朋友。",
+    call: "朋友喊你来对决！", code: "房间号", copy: "复制", copied: "复制好了", open: "打开游戏", get: "下载游戏", join: "进朋友的房间",
+    what: "三分钟汉堡大战：谁的店先被淹，谁就输。免费，不用注册。",
+    silent: "没反应？打开游戏，点「进房间」，输入房间号。", later: "刚装好？再点一次这个链接就行。", got: "装好以后回到这一页，点「进朋友的房间」。", ask: "还没有游戏？问问发链接的朋友。",
     wechat: "微信里打不开游戏。点右上角「…」，选「在浏览器打开」。", chat: "这里打不开游戏。点右上角，选「在浏览器打开」。",
     byHand: "也可以自己打开游戏，点「进房间」，输入房间号。", other: "目前只有 iPhone 和 iPad 版。在 iPhone 或 iPad 上打开这个链接，就能进房间。",
     home: "Cuven Hamburger 码头对决", homeCall: "码头对决", homeText: "两个朋友，两家汉堡店，中间一道潮水。汉堡做得越好，水就越往对面涌。三分钟，看谁被淹！", system: "适用于 iPhone 和 iPad。",
@@ -24,8 +25,9 @@ const TEXT = {
   },
   en: {
     title: "Pier Showdown: room ", inviting: "Your friend is waiting on the pier. Grab a spatula: three minutes, and one of you gets washed out!",
-    call: "Your friend wants a duel!", code: "Room code", copy: "Copy", copied: "Copied", open: "Open the game", get: "Get the game",
-    silent: "Nothing happened? Open the game, tap “Join a room” and type the code.", later: "Just installed it? Tap this link again.", ask: "No game yet? Ask the friend who sent you this link.",
+    call: "Your friend wants a duel!", code: "Room code", copy: "Copy", copied: "Copied", open: "Open the game", get: "Get the game", join: "Join your friend",
+    what: "A three-minute burger fight: the first shop under water loses. Free, no sign-up.",
+    silent: "Nothing happened? Open the game, tap “Join a room” and type the code.", later: "Just installed it? Tap this link again.", got: "When it is installed, come back to this page and tap “Join your friend”.", ask: "No game yet? Ask the friend who sent you this link.",
     wechat: "WeChat cannot open the game. Tap “…” at the top right, then “Open in Browser”.", chat: "The game cannot be opened from here. Tap the top right corner, then “Open in Browser”.",
     byHand: "Or open the game yourself, tap “Join a room” and type the code.", other: "For iPhone and iPad only, for now. Open this link on an iPhone or iPad to enter the room.",
     home: "Cuven Hamburger: Pier Showdown", homeCall: "Pier Showdown", homeText: "Two friends, two burger shops, one tide in between. The better your burgers, the higher the water at the other shop. Three minutes, and one of you gets washed out!", system: "For iPhone and iPad.",
@@ -63,20 +65,22 @@ function place(agent: string): Place {
 
 // ---------------------------------------------------------------- pages
 
-/** The page behind the link of a room. The digits come first: they always work. */
+/** The page behind the link of a room. Most who see it do not have the game yet: what it is, first get it, then join. The digits always work,
+ *  and the help comes when a tap on "join" has opened nothing (see SCRIPT). */
 function room(v: Visit, code: string): Response {
   const t = TEXT[v.lang], shown = `${code.slice(0, 3)} ${code.slice(3)}`, isHere = v.place === "apple", isInChat = v.place === "wechat" || v.place === "chat";
-  const signs = [isHere ? sign("open", `cuvenhamburger://r/${code}`, t.open) : "", v.place !== "other" && v.env.STORE_URL ? sign("get", v.env.STORE_URL, t.get, "blue") : ""].join("");
-  const hint = isHere ? [t.silent, v.env.STORE_URL ? t.later : t.ask] : [isInChat ? t.byHand : t.other];
+  const store = v.env.STORE_URL, link = `cuvenhamburger://r/${code}`, get = store && isInChat ? sign("get", store, t.get, "blue") : "";
+  const signs = !isHere ? get : store ? sign("get", store, `1 ${t.get}`) + sign("open", link, `2 ${t.join}`, "blue") : sign("open", link, t.join);
+  const hint = isHere ? [t.silent, store ? t.later : t.ask] : [isInChat ? t.byHand : t.other];
   const guide = isInChat ? `<p class="guide"><b>${phrases(v.place === "wechat" ? t.wechat : t.chat)}</b><svg viewBox="0 0 52 52" aria-hidden="true"><path d="M8 46C10 26 20 17 36 15" fill="none" stroke="#211A2C" stroke-width="12" stroke-linecap="round"/><path d="M28 4L48 11L36 29Z" fill="#FF6B57" stroke="#211A2C" stroke-width="4" stroke-linejoin="round"/><path d="M8 46C10 26 20 17 36 15" fill="none" stroke="#FF6B57" stroke-width="5" stroke-linecap="round"/></svg></p>` : "";
   const id = /\/id(\d+)/.exec(v.env.STORE_URL)?.[1];
   return html(v, {
     title: t.title + shown, about: t.inviting, isPrivate: true,
     head: isHere && id ? `<meta name="apple-itunes-app" content="app-id=${id}, app-argument=${v.origin}/r/${code}">` : "", // the system's own banner: it knows whether the game is installed
-    body: `<body class="room">${guide}${scene(v)}<main class="sea"><h1>${t.call}</h1>
+    body: `<body class="room${isHere ? " here" : ""}">${guide}${scene(v)}<main class="sea"><h1>${t.call}</h1>${isHere ? `<p class="what">${phrases(t.what)}</p>` : ""}
 <div class="ticket"><p class="label">${t.code}</p><p class="code"><span class="off">${[...code].join(" ")}</span><span id="code" aria-hidden="true">${shown}</span></p>
 <button class="copy" id="copy" type="button" value="${code}" data-done="${t.copied}" hidden><span role="status">${t.copy}</span></button></div>
-${signs ? `<div class="signs">${signs}</div>` : ""}${strip(hint, `id="hint" data-mac="${t.other}"`)}${foot(v)}</main></body>`,
+${signs ? `<div class="signs">${signs}</div>` : ""}${strip(hint, `id="hint" data-mac="${t.other}"${isHere && store ? ` data-got="${t.got}" hidden` : ""}`)}${foot(v)}</main></body>`,
   });
 }
 /** A picture, a headline and a few sentences. */
@@ -125,18 +129,19 @@ ${s.body}<script nonce="${nonce}">${SCRIPT}</script></html>`;
 
 // ---------------------------------------------------------------- things to read
 
-const mail = (v: Visit) => (v.env.CONTACT ? `<a href="mailto:${safe(v.env.CONTACT)}">${safe(v.env.CONTACT)}</a>` : "[CONTACT]");
+/** What only the owner knows may still be missing (see wrangler.jsonc): then the sentence around it is left out. */
+const mail = (v: Visit) => v.env.CONTACT && `<a href="mailto:${safe(v.env.CONTACT)}">${safe(v.env.CONTACT)}</a>`;
 const paragraphs = (list: string[][]) => list.map(([head, text]) => `<h2>${head}</h2><p>${text}</p>`).join("");
 
 function support(v: Visit): string {
   return v.lang === "zh"
-    ? `<p>需要帮忙？写信到 ${mail(v)}。</p>` + paragraphs([
+    ? `<p>需要帮忙？${mail(v) ? `写信到 ${mail(v)}。` : "先看看下面这几条。"}</p>` + paragraphs([
         ["朋友进不来", "核对 6 位房间号，两台设备都连上网，两边都更新到最新版。"],
         ["链接打不开游戏", "打开游戏，点「进房间」，输入房间号。在微信里先点右上角「…」，选「在浏览器打开」。"],
         ["别的 App 能上网，游戏不行", "去「设置」，找到本游戏，打开「无线数据」。"],
         ["比赛中断线", "不用管，游戏会自己连回来。25 秒内回来，比赛接着打；再久，这局不算，谁也不输。"],
       ])
-    : `<p>Need help? Write to ${mail(v)}.</p>` + paragraphs([
+    : `<p>Need help? ${mail(v) ? `Write to ${mail(v)}.` : "Have a look at these first."}</p>` + paragraphs([
         ["Your friend cannot join", "Check the six digits, connect both devices to the internet, update the game on both."],
         ["The link does not open the game", "Open the game, tap “Join a room” and type the code. In WeChat, first tap “…” at the top right, then “Open in Browser”."],
         ["Other apps are online, the game is not", "Open Settings, find the game and allow wireless data."],
@@ -145,28 +150,29 @@ function support(v: Visit): string {
 }
 /** Every sentence has to be true. What a phone sends is in protocol.ts, what is stored in room.ts, what Cloudflare logs in README.md. */
 function privacy(v: Visit): string {
-  const seller = safe(v.env.SELLER || "[SELLER]"), date = safe(v.env.PRIVACY_DATE || "[PRIVACY_DATE]"), them = `<a href="https://www.cloudflare.com/privacypolicy/" rel="noreferrer">cloudflare.com/privacypolicy</a>`;
-  return v.lang === "zh"
-    ? `<p>生效日期：${date}。负责人：${seller}，${mail(v)}。</p><p>一句话：不用账号，不用名字，没有广告，不跟踪你。</p>` + paragraphs([
-        ["哪些内容会离开你的设备", "你开房间或进房间时，游戏会把房间号、游戏规则的版本、你选的人物、带了几只幸运鸭，以及你在比赛里和两场之间的操作（比如做鬼脸）发到我们的服务器，这样朋友的设备才能显示出来。只要房间还在，服务器就记着你们俩的比分。游戏还会为每个房间随机生成一串密码，断线以后服务器靠它认出你的位置。第一次打开时，游戏会和服务器打一声招呼，不带任何关于你的内容。和所有服务器一样，我们的服务器也会看到你设备的网络地址（IP 地址）。"],
+  const isZh = v.lang === "zh", date = safe(v.env.PRIVACY_DATE), who = [safe(v.env.SELLER), mail(v)].filter(Boolean).join(isZh ? "，" : ", "), them = `<a href="https://www.cloudflare.com/privacypolicy/" rel="noreferrer">cloudflare.com/privacypolicy</a>`;
+  const first = [date && (isZh ? `生效日期：${date}。` : `Valid from ${date}.`), who && (isZh ? `负责人：${who}。` : `Responsible: ${who}.`)].filter(Boolean).join(isZh ? "" : " "), top = first && `<p>${first}</p>`;
+  return isZh
+    ? `${top}<p>一句话：不用账号，不用名字，没有广告，不跟踪你。</p>` + paragraphs([
+        ["哪些内容会离开你的设备", "你开房间或进房间时，游戏会把房间号、游戏规则的版本、你选的厨师、带了几只幸运鸭，以及你在比赛里和两场之间的操作（比如做鬼脸）发到我们的服务器，这样朋友的设备才能显示出来。只要房间还在，服务器就记着你们这一晚打成什么样，比如比分。游戏还会为每个房间随机生成一串密码，断线以后服务器靠它认出你的位置。第一次打开时，游戏会和服务器打一声招呼，不带任何关于你的内容。和所有服务器一样，我们的服务器也会看到你设备的网络地址（IP 地址）。"],
         ["用来做什么", "只用来把你们两个连在一起、让比赛保持同步、查找故障，以及防止有人攻击服务器或乱猜房间号。我们不会用它联系你，不会用它在以后认出你，不会用它分析你，也不会交给别人。"],
-        ["保存多久", "两个人都离开以后，最多 15 分钟，房间和里面的所有内容就会删除。我们使用的平台 Cloudflare 会把访问服务器的记录保留最多 31 天。里面可能有 IP 地址、时间和访问的网址，没有你的操作。平台自己的备份最多保留 30 天，里面只有房间号、比分和时间，没有关于你的内容。"],
+        ["保存多久", "两个人都离开以后，最多 15 分钟，房间和里面的所有内容就会删除。我们使用的平台 Cloudflare 会把访问服务器的记录保留最多 31 天。里面可能有 IP 地址、时间和访问的网址，没有你的操作。平台自己的备份最多保留 30 天，里面只有房间号、你们这一晚打成什么样，还有时间，没有关于你是谁的内容。"],
         ["谁在帮我们", `我们的服务器运行在美国 Cloudflare 公司的平台上。Cloudflare 按合同代我们处理这些数据，并且必须加以保护。它自己的隐私政策：${them}`],
-        ["留在你设备上的内容", "你的设置、学完了哪些教学，还有上一个房间，只存在你自己的设备上。删除游戏，它们也就没了。"],
+        ["留在你设备上的内容", "你的设置、学完了哪些教学，还有上一个房间和里面的比分，只存在你自己的设备上。删除游戏，它们也就没了。"],
         ["崩溃报告", "如果你在系统设置里允许，苹果会把崩溃报告发给我们。报告只说明哪里出错、是什么型号的设备，不包含你的比赛内容。"],
         ["这些网页", "我们的网页不用 Cookie，也不加载别家的内容。"],
         ["关于孩子", "不用提供任何个人信息就能玩，玩家之间也不能互相发文字。"],
-        ["你的权利", `你可以问我们有哪些关于你的资料，也可以要求删除。因为没有账号，通常只有上面说的访问记录，它到期会自动删除。如果你给我们写信，我们只用来回复你。联系：${mail(v)}。`],
+        ["你的权利", `你可以问我们有哪些关于你的资料，也可以要求删除。因为没有账号，通常只有上面说的访问记录，它到期会自动删除。${mail(v) ? `如果你给我们写信，我们只用来回复你。联系：${mail(v)}。` : ""}`],
       ])
-    : `<p>Valid from ${date}. Responsible: ${seller}, ${mail(v)}.</p><p>In short: no account, no name, no advertising, no tracking.</p>` + paragraphs([
-        ["What leaves your device", "When you open or join a room, the game sends the room code, the version of its rules, the character you picked, how many lucky ducks you take along, and what you do in a match and between two matches (making a face, for example) to our server, so that your friend’s device can show it. As long as the room exists, the server remembers the score between the two of you. For every room the game also makes up a random secret, by which the server finds your place again when the connection breaks. When it is opened for the first time, the game says hello to our server without telling anything about you. Like every server, ours also sees the internet address (IP address) of your device."],
+    : `${top}<p>In short: no account, no name, no advertising, no tracking.</p>` + paragraphs([
+        ["What leaves your device", "When you open or join a room, the game sends the room code, the version of its rules, the cook you picked, how many lucky ducks you take along, and what you do in a match and between two matches (making a face, for example) to our server, so that your friend’s device can show it. As long as the room exists, the server remembers how the evening between the two of you stands, such as the score. For every room the game also makes up a random secret, by which the server finds your place again when the connection breaks. When it is opened for the first time, the game says hello to our server without telling anything about you. Like every server, ours also sees the internet address (IP address) of your device."],
         ["What it is used for", "Only to connect the two of you, to keep the match in step, to find faults and to protect the server against attacks and code guessing. We do not use it to contact you, to recognise you later or to build a profile of you, and we do not pass it on to anyone else."],
-        ["How long", "The room and everything in it are deleted at the latest 15 minutes after both players have left. Our hosting provider Cloudflare keeps a log of the requests to our server for up to 31 days. It can contain the IP address, the time and the web address that was called. It does not contain your moves. The provider’s own backups are kept for up to 30 days. They hold the room code, the score and times, and nothing about you."],
+        ["How long", "The room and everything in it are deleted at the latest 15 minutes after both players have left. Our hosting provider Cloudflare keeps a log of the requests to our server for up to 31 days. It can contain the IP address, the time and the web address that was called. It does not contain your moves. The provider’s own backups are kept for up to 30 days. They hold the room code, how the evening between the two of you stands, and times, and nothing about who you are."],
         ["Who helps us", `Our server runs at Cloudflare, Inc., USA. Cloudflare handles this data on our behalf, under its contract with us, and has to protect it. Its own policy: ${them}`],
-        ["On your device", "Your settings, the lessons you have finished and your last room are stored on your device only. Deleting the game deletes them."],
+        ["On your device", "Your settings, the lessons you have finished, and your last room with its score are stored on your device only. Deleting the game deletes them."],
         ["Crash reports", "If you allow it in the system settings, Apple sends us crash reports. They describe the fault and the device model, not your matches."],
         ["These web pages", "Our web pages use no cookies and load nothing from other companies."],
         ["Children", "The game can be played without giving any personal details, and players cannot send each other text."],
-        ["Your rights", `You can ask what we have about you and ask us to delete it. Without an account that is usually only the request log described above, which deletes itself. If you write to us, we use your message only to answer it. Contact: ${mail(v)}.`],
+        ["Your rights", `You can ask what we have about you and ask us to delete it. Without an account that is usually only the request log described above, which deletes itself.${mail(v) ? ` If you write to us, we use your message only to answer it. Contact: ${mail(v)}.` : ""}`],
       ]);
 }

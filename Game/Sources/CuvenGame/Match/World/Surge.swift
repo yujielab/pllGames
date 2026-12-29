@@ -6,6 +6,9 @@ final class Surge {
     struct Trip { var from: CGPoint, to: CGPoint, start: CGFloat, end: CGFloat, duration: Double }
     let node = SKNode()
     private(set) var isOn = false
+    var at: CGPoint { swell.position }
+    /// The colour of the hour lies on it as on the big wave.
+    var light = SKColor.white { didSet { swell.color = light; swell.colorBlendFactor = 1 } }
     private let swell = Sprite.surge[0].node()
     private var trip = Trip(from: .zero, to: .zero, start: 1, end: 1, duration: 1), time = 0.0, arrive: (() -> Void)?
 

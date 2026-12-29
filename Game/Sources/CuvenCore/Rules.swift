@@ -27,8 +27,10 @@ public struct Rules: Codable, Sendable, Equatable {
     public struct Golden: Codable, Sendable, Equatable { public var from, to, notice, size, patties, minimum, hold: Int }
     public struct Pranks: Codable, Sendable, Equatable {
         public struct Gull: Codable, Sendable, Equatable { public var window: Int }
-        public struct Ink: Codable, Sendable, Equatable { public var window, stays, wipe: Int }
-        public struct Wave: Codable, Sendable, Equatable { public var window, hold, rocks: Int }
+        /// `blots` lie on the glass, and each of them goes as a whole.
+        public struct Ink: Codable, Sendable, Equatable { public var window, stays, wipe, blots: Int }
+        /// A finger holds on for `hold`, and whoever lets go less than `grace` before the wave breaks has held on.
+        public struct Wave: Codable, Sendable, Equatable { public var window, hold, grace, rocks: Int }
         /// Every leg gives `faster` less time to touch it, down to `shortest`. The first flight back takes `back`, every further one `sooner` less, down to `least`.
         public struct Fish: Codable, Sendable, Equatable { public var window, faster, shortest, legs, stun, back, sooner, least: Int }
         /// Percent. Every player has his own share of the usual time to counter a prank, see `Referee.ease`.
@@ -45,7 +47,7 @@ public struct Rules: Codable, Sendable, Equatable {
     /// The room offers one, two or three of them to whoever has lost when all burgers of the winner together were worth `offer` percent of his own,
     /// and the third one only when he has lost `third` times in a row with two of them.
     public struct Ducks: Codable, Sendable, Equatable {
-        public var push, against, floats, star, swing: [Int], hints: Int, offer: [Int], third, early: Int
+        public var push, against, floats, star, swing: [Int], hints: Int, offer: [Int], third: Int
         /// The number of ducks comes from outside, so it may be anything.
         static func pick(_ list: [Int], _ n: Int) -> Int { list[max(0, min(list.count - 1, n))] }
     }
@@ -63,5 +65,4 @@ public struct Rules: Codable, Sendable, Equatable {
         r.griddle.perfect += Ducks.pick(ducks.star, n); r.crane.reach = crane.reach * Ducks.pick(ducks.swing, n) / 100
         return r
     }
-    public var withLifeRing: Rules { with(ducks: 3) }
 }

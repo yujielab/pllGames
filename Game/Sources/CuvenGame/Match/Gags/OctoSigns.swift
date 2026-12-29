@@ -1,27 +1,27 @@
 import CuvenCore
 import SpriteKit
 
-/// The artist is proud of his work: he comes up once more in beret and bow and signs the picture on the glass.
+/// The artist is proud of his work: he comes up once more in beret and bow, swims along and signs the picture on the glass behind him.
 final class OctoSigns: Gag {
     let node = SKNode(), behind = SKNode(), length: Double, end = 5.4
     private(set) var words: Bubble?
     private let s: Scenery, side: Side, artist = Sprite.octoBeret.node(z: 3), line = Sprite.signature.node(z: 2), home: CGPoint, size: CGFloat
-    /// 1 = he writes from left to right in his own mirror picture; always readable for us.
+    /// 1 = he swims to the right: on my window; on that of the friend he comes towards me. The brush is on his other side, so that his body never covers the line.
     private let way: CGFloat, dives: Double
     private static let writes = 0.42, done = 1.06
     /// The line in relation to the artist, and how high above the water it stands.
-    private static let small: CGFloat = 0.92, high: CGFloat = 70
+    private static let small: CGFloat = 0.92, high: CGFloat = 104
 
     init(_ sc: Scenery, _ sd: Side) {
-        s = sc; side = sd; let p = Perch(sc), isMine = sd == .me; way = p.side; dives = Self.done + sc.hold(Say.Joke.masterpiece); length = dives + 0.4
+        s = sc; side = sd; let p = Perch(sc), isMine = sd == .me; way = isMine ? p.side : -p.side; dives = Self.done + sc.hold(Say.Joke.masterpiece); length = dives + 0.4
         size = isMine ? p.size * 1.05 : sc.unit * CGFloat(Scenery.far) * 1.2
-        home = isMine ? CGPoint(x: p.at.x + (24 * p.size) * way, y: sc.edge + 6 * p.size) : sc.shift(sc.shop, -330 * way, -66)
+        home = isMine ? CGPoint(x: p.at.x + (197 * 1.05 - 128) * p.size * way, y: sc.edge + 6 * p.size) : sc.shift(sc.shop, 60 * way, -66)
         behind.addChild(artist); node.addChild(line); line.isHidden = true
-        words = sc.balloon(Say.Joke.masterpiece, from: CGPoint(x: home.x + (299 * Self.small + 70) * size * way, y: home.y + 236 * size), side: way)
+        words = sc.balloon(Say.Joke.masterpiece, from: CGPoint(x: home.x + (299 * Self.small + 130) * size * way, y: home.y + 170 * size), side: way)
     }
     /// The middle of the signature. The brush starts at its outer end.
-    private var middle: CGPoint { CGPoint(x: home.x + (197 + 149 * Self.small) * size * way, y: home.y + Self.high * size) }
-    func still() { pose(1, 0); write(1) }
+    private var middle: CGPoint { CGPoint(x: home.x + (149 * Self.small - 197) * size * way, y: home.y + Self.high * size) }
+    func still() { pose(1, 1); write(1) }
 
     func play(_ t: Beat) {
         let now = t.now, loud = side == .me ? 1.0 : 0.6, p = Ease.ramp(now, Self.writes, Self.done), stroke = Ease.inOut(p) * 0.5 + p * 0.5
@@ -35,7 +35,7 @@ final class OctoSigns: Gag {
     }
     /// `up` = how far he is out of the water, `p` = how much is written: he swims along with his brush.
     private func pose(_ up: Double, _ p: Double) {
-        artist.position = CGPoint(x: home.x + 299 * Self.small * size * CGFloat(p) * way, y: home.y); artist.dip(.octoBeret, 1 - min(1, max(0.02, up))); artist.squash(size, -0.6 * max(0, up - 1) + (p >= 1 ? 0.03 * sin(up * 40) : 0), flipped: way > 0)
+        artist.position = CGPoint(x: home.x + 299 * Self.small * size * CGFloat(p) * way, y: home.y); artist.dip(.octoBeret, 1 - min(1, max(0.02, up))); artist.squash(size, -0.6 * max(0, up - 1) + (p >= 1 ? 0.03 * sin(up * 40) : 0), flipped: way < 0)
     }
     /// The signature as far as the brush has come.
     private func write(_ p: Double) {

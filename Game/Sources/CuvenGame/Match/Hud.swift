@@ -26,7 +26,7 @@ public final class Hud: MatchPart {
         table.fx.front.addChild(card.node); card.node.zPosition = 76
         bar.starts = { [weak self] in self?.starts($0, $1) }; bar.hits = { [weak self] in self?.hits($0, $1) }; star.lands = { [weak self] in self?.takesLead($0) }
         for c in cooks { c.drips = { [weak self] p in guard let self else { return }; table.fx.drip(Sprite.dripWater, at: p, size: 0.7, inFront: true) } }
-        tickets.lands = { [weak self] in self?.play("ticket", 0.7) }; fire.slams = { [weak self] in self?.slam(at: $0) }; bell.slams = { [weak self] in self?.boom(at: $0) }
+        tickets.lands = { [weak self] in self?.play("ticket", 0.45, rate: 1.12) }; fire.slams = { [weak self] in self?.slam(at: $0) }; bell.slams = { [weak self] in self?.boom(at: $0) }
     }
     public func layout() {
         plan = HudPlan(table.layout, table.window); bar.node.position = plan.bar.at; bar.layout(plan); clock.layout(plan); tickets.layout(plan); rack.layout(plan); sign.layout(plan); missing.layout(); card.clear(); wheel.layout(plan); bell.layout(plan)
@@ -95,7 +95,7 @@ public final class Hud: MatchPart {
         default: break
         }
     }
-    private static let goldSoon = Phrase("快来了，先煎两块肉", "Soon! Cook two patties"), mine = Phrase("归我了！", "It’s mine!"), his = Phrase("没抢到！", "Too late!"), huge = Phrase("推得更远", "A huge push")
+    private static let goldSoon = Phrase("快来了，先煎两块肉", "Soon! Cook 2 patties"), mine = Phrase("归我了！", "It’s mine!"), his = Phrase("没抢到！", "Too late!"), huge = Phrase("推得更远", "A huge push")
     /// The name stands in the sentence: friend or cook of the computer.
     private var faster: Phrase { let n = table.isPractice ? table.rival.name : Phrase("朋友", "Your friend"); return Phrase(n.zh + "抢先了", n.en + " was faster") }
     /// A painted word in the language of the player, and what a sentence says after its painted beginning.

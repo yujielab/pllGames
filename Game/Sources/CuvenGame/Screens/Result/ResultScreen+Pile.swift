@@ -1,17 +1,11 @@
 import CuvenCore
 import SpriteKit
 
-/// The burger on the head of whoever has lost. It jumps over to the new loser, the winner chooses its next layer, the third one is the lid:
-/// then he is a burger for one whole match, and after that the gull eats it off his head.
+/// What the loser takes with him into the next match. The burger on his head jumps over to every new loser, the winner chooses its next layer, the third one is the lid:
+/// then he is a burger for one whole match, and after that the gull takes it off his head. And his lucky ducks, if he wants them.
 extension ResultScreen {
-    enum Crowning {
-        /// The numbers come first.
-        case waiting
-        case open
-    }
     /// What was on whose head when these two were last seen between two matches: this is what they have worn through the match.
     static var lastWorn: RoomState.Pile?
-    private var isLoserMe: Bool { story.outcome != .win }
 
     /// Both come in with what they have worn through the match.
     func dress() {
@@ -22,73 +16,113 @@ extension ResultScreen {
         if !duel.isEmpty { return duel[isMine ? 0 : 1].pile }
         return isMine == isLoserMe ? soaked?.pile : dancer?.pile
     }
-    /// A point of a figure in the stage of the backdrop, and in the window.
-    private func inStage(_ p: CGPoint, of n: SKNode) -> CGPoint { backdrop.stage.convert(p, from: n) }
+    /// A point of a figure in the layer in which all of them play.
+    private func inStage(_ p: CGPoint, of n: SKNode) -> CGPoint { actors.convert(p, from: n) }
 
     /// Compares the heads with what the room says, one thing after the other.
     func stepPile(_ dt: Double) {
         busy -= dt; Self.lastWorn = state.pile
-        guard crowning == .open, busy <= 0, !state.isStarting, state.friend != nil, soaked != nil, dancer != nil else { return }
+        guard let soaked, let dancer else { return }
+        dancer.isOffering = choice.isOpen
+        guard isCrowning, busy <= 0, !state.isStarting, state.friend != nil else { return }
         let now = state.pile
         if let w = worn, w.of.last == "^", w != now { return eat(w) }
-        if let w = worn, w.isMine != isLoserMe { return pass(w) }
-        if let now, now.isMine == isLoserMe, now != worn, now.of.count >= worn?.of.count ?? 0 { return put(now) }
-        if let o = state.offer, o.isOpen, o.isMine != isLoserMe { if !choice.isOpen { offer(o) } } else if choice.isOpen { choice.clear(); writeStrip() }
+        if let w = worn, w.isMine != isLoserMe { return pass(w, from: dancer, to: soaked) }
+        if let now, now.isMine == isLoserMe, now != worn, now.of.count >= worn?.of.count ?? 0 { if clock >= 0.95 || choice.isOpen { put(now) }; return }
+        if let o = state.offer, o.isOpen, o.isMine != isLoserMe { if !choice.isOpen { offer(o, from: dancer) } } else if choice.isOpen { choice.clear() }
         // in pictures nobody is there to choose
-        if preview != nil, choice.isOpen, !choice.isMine, choice.age > 2.6, let c = choice.letter(1) { preview?.offer = nil; preview?.pile = .init(isMine: isLoserMe, of: (worn?.of ?? "") + String(c)) }
+        if preview != nil, choice.isOpen, !choice.isMine, choice.age > 3.4, let c = choice.letter(1) { preview?.offer = nil; preview?.pile = .init(isMine: isLoserMe, of: (worn?.of ?? "") + String(c)) }
     }
-    private func offer(_ o: RoomState.Offer) {
-        var chosen: (@MainActor (Int) -> Void)?
-        if o.isMine { chosen = { [weak self] i in self?.choose(i) } }
-        choice.open(o.of, on: self, from: plan.trophy, around: plan.choice, calm: calm, chosen: chosen)
-        writeStrip(); strip.hop(); services.play("pop", volume: 0.8, rate: 1, pan: -0.3); services.announce(strip.text)
+    /// Three toppings pop out of the burger in the winner's hand.
+    private func offer(_ o: RoomState.Offer, from dancer: Dancer) {
+        let isMine = o.isMine; var chosen: (@MainActor (Int) -> Void)?
+        if isMine { chosen = { [weak self] i in self?.choose(i) } }
+        choice.popped = { [weak self] i in self?.sound("pick_\(min(2, i))", isMine ? 0.8 : 0.5, 1, pan: Self.winner); if isMine { self?.services.feel(.tick) } }
+        choice.open(o.of, on: self, from: inStage(dancer.bun, of: dancer.node), to: plan.toppings, width: plan.topping, calm: calm, chosen: chosen)
+        sound("pop", 0.7, 1.1, pan: Self.winner); if isMine { services.announce(services.say(Self.pick)) }
     }
-    /// My choice; -1 = the gull shall do it. The topping flies at once, the room hears of it on the way.
+    /// My choice. The topping flies at once, the room hears of it on the way.
     func choose(_ i: Int) {
-        guard let o = state.offer, o.isMine, o.isOpen else { return }
-        let c = i < 0 ? o.of.randomElement() : choice.letter(i), next = c.map { RoomState.Pile(isMine: false, of: (worn?.of ?? "") + String($0)) }
-        if preview != nil { preview?.offer = nil; if i < 0 || !choice.isOpen { preview?.pile = next } } else { flow.arena?.choose(layer: i) }
-        if i >= 0, let next { put(next); if preview != nil { preview?.pile = next } }
+        guard let o = state.offer, o.isMine, o.isOpen, let c = choice.letter(i) else { return }
+        let next = RoomState.Pile(isMine: false, of: (worn?.of ?? "") + String(c))
+        if preview == nil { flow.arena?.choose(layer: i) }
+        put(next); if preview != nil { preview?.offer = nil; preview?.pile = next }
     }
 
     /// One layer more on the loser's head: it flies over from the choice, or it falls from the sky.
     private func put(_ p: RoomState.Pile) {
-        guard let soaked, let h = head(isMine: p.isMine), let c = p.of.last else { return }
-        worn = p; busy = 1.3
-        let size = h.xScale * soaked.size, beak = inStage(CGPoint(x: 0, y: 120), of: gull.node)
-        let isFlying = choice.take(c, to: inStage(soaked.crown, of: soaked.node), size: size, beak: beak, calm: calm, landed: { [weak self] in h.wear(p.of); self?.squelch(p) }, eaten: { [weak self] in
+        guard let soaked, let dancer, let h = head(isMine: p.isMine), let c = p.of.last else { return }
+        worn = p; busy = 1.3; closeBoast(); hush()
+        let size = h.xScale * soaked.size, isFed = gull.isAtRest, rest = isFed ? inStage(CGPoint(x: 0, y: 120), of: gull.node) : inStage(dancer.bun, of: dancer.node)
+        let isFlying = choice.take(c, to: inStage(soaked.crown, of: soaked.node), size: size, rest: rest, calm: calm, landed: { [weak self] in h.wear(p.of); self?.squelch(p) }, eaten: { [weak self] in
+            guard isFed else { self?.services.play("pop", volume: 0.4, rate: 0.8, pan: Self.winner); return }
             self?.gull.poke(); self?.services.play("crunch", volume: 0.7, rate: .random(in: 0.95 ... 1.1), pan: 0)
         })
-        if isFlying { services.play("throw", volume: 0.8, rate: 1.1, pan: 0); writeStrip(); strip.hop() }
-        else if calm { h.wear(p.of); squelch(p) } else { h.landed = { [weak self] in h.landed = {}; self?.squelch(p) }; h.wear(p.of, falling: true); services.play("ui_whoosh", volume: 0.6, rate: 0.8, pan: 0.4) }
+        if isFlying { dancer.isOffering = false; dancer.toss(); services.play("throw", volume: 0.8, rate: 1.1, pan: 0) }
+        else if calm { h.wear(p.of); squelch(p) } else { h.landed = { [weak self] in h.landed = {}; self?.squelch(p) }; h.wear(p.of, falling: true); services.play("ui_whoosh", volume: 0.6, rate: 0.8, pan: Self.loser) }
     }
     private func squelch(_ p: RoomState.Pile) {
         guard let soaked, let c = p.of.last else { return }
         let top = convert(soaked.crown, from: soaked.node), isLid = c == "^"; soaked.poke()
-        services.play("splat_cloth", volume: 1, rate: 1, pan: 0.4); services.play("hat_on", volume: 0.8, rate: 1, pan: 0.4); services.feel(.heavy)
+        services.play("splat_cloth", volume: 1, rate: 1, pan: Self.loser); services.play("hat_on", volume: 0.8, rate: 1, pan: Self.loser); services.feel(.heavy)
         if let f = Food(code: c) { fx.burst(.crumbs(f), at: top, power: 1.3, inFront: true) } else { fx.burst(.bun, at: top, power: 1.3, inFront: true) }
-        guard isLid else { return mumble() }
-        fx.shout(services.say(Self.burgerHead), at: CGPoint(x: top.x, y: top.y + 70 * plan.unit), .golden, hold: 1.6); services.play("crown", volume: 0.8, rate: 1, pan: 0.3); services.announce(services.say(Self.burgerHead)); hush()
+        // his answer comes a moment later, when he has understood what it is
+        guard isLid else { if clock > 3 { excuseAt = clock + 0.5 }; return }
+        fx.shout(services.say(Self.burgerHead), at: belly, .golden, hold: 1.6); services.play("crown", volume: 0.8, rate: 1, pan: 0.3); services.announce(services.say(Self.burgerHead)); hush()
     }
     private static let burgerHead = Phrase("汉堡头！", "Burger head!")
 
     /// The winner has worn it through the match and has won all the same: it jumps over to the other one.
-    private func pass(_ w: RoomState.Pile) {
-        guard let soaked, let dancer, let from = head(isMine: w.isMine), let to = head(isMine: !w.isMine) else { return }
-        let next = RoomState.Pile(isMine: !w.isMine, of: w.of); worn = next; busy = 0.9
-        let n = BurgerHead(); n.wear(w.of); n.setScale(from.xScale * plan.winnerScale * plan.unit); from.wear(""); dancer.cheer(); services.play("pop", volume: 0.9, rate: 0.9, pan: -0.4)
-        fx.fly(n, from: convert(dancer.crown, from: dancer.node), to: convert(soaked.crown, from: soaked.node), height: 150 * plan.unit, duration: 0.55, turns: 1) { [weak self] in to.wear(w.of); self?.squelch(next) }
+    private func pass(_ w: RoomState.Pile, from dancer: Dancer, to soaked: Soaked) {
+        guard let from = head(isMine: w.isMine), let to = head(isMine: !w.isMine) else { return }
+        let next = RoomState.Pile(isMine: !w.isMine, of: w.of); worn = next; busy = 0.6
+        let n = BurgerHead(); n.wear(w.of); n.setScale(from.xScale * plan.winnerScale * plan.unit); from.wear(""); services.play("pop", volume: 0.9, rate: 0.9, pan: Self.winner)
+        fx.fly(n, from: convert(dancer.crown, from: dancer.node), to: convert(soaked.crown, from: soaked.node), height: 150 * plan.unit, duration: 0.5, turns: 1) { [weak self] in to.wear(w.of); self?.squelch(next) }
     }
     /// Worn for one whole match with its lid on: Nabs has been waiting for it.
     private func eat(_ w: RoomState.Pile) {
-        worn = nil; busy = 1.5
-        guard let from = head(isMine: w.isMine), let figure = w.isMine == isLoserMe ? soaked?.node : dancer?.node else { return }
-        let k = w.isMine == isLoserMe ? soaked?.size ?? 1 : plan.winnerScale, top = w.isMine == isLoserMe ? soaked?.crown : dancer?.crown
-        let n = BurgerHead(); n.wear(w.of); n.setScale(from.xScale * k * plan.unit); from.wear(""); gull.poke(); services.play("gull_steal", volume: 0.9, rate: 1, pan: 0)
-        fx.fly(n, from: convert(top ?? .zero, from: figure), to: convert(CGPoint(x: 0, y: 120), from: gull.node), height: 170 * plan.unit, duration: 0.6, turns: -1, shrink: 0.6) { [weak self] in
+        worn = nil; busy = 0.4
+        let isLoser = w.isMine == isLoserMe
+        guard let soaked, let dancer, let from = head(isMine: w.isMine) else { return }
+        let figure = isLoser ? soaked.node : dancer.node, crown = isLoser ? soaked.crown : dancer.crown, k = isLoser ? soaked.size : plan.winnerScale
+        if gull.isThere { from.wear(""); gull.poke(); services.play("gulp_1", volume: 0.8, rate: 1, pan: 0); return }
+        let n = BurgerHead(); n.isCalm = calm; n.wear(w.of); n.setScale(from.xScale * k / plan.gull)
+        gull.grabbed = { [weak self] in
+            from.wear(""); guard let self else { return }
+            services.play("gull_steal", volume: 0.9, rate: 1, pan: isLoser ? Self.loser : Self.winner); services.feel(.soft); if isLoser { soaked.poke() }
+            fx.burst(.feathers, at: convert(crown, from: figure), power: 0.8, inFront: true)
+        }
+        gull.rob(n, at: gull.node.convert(crown, from: figure), calm: calm); sound("gull_flap", 0.8, 1.1)
+    }
+
+    // MARK: Lucky ducks
+
+    private var luckless: RoomState.Cook? { isLoserMe ? state.me : state.friend }
+    func buildDucks() {
+        guard let soaked, let n = luckless?.pond, n > 0 else { return }
+        let d = RaftDucks(n, on: self, board: rematch.node, label: services.say(Self.duckWords)) { [weak self] in self?.tapDucks() }
+        soaked.carry(d.nest, z: 15); ducks = d
+        d.hit = { [weak self] i in
             guard let self else { return }
-            gull.poke(); services.play("crunch", volume: 1, rate: 0.95, pan: 0); fx.burst(.bun, at: convert(CGPoint(x: 0, y: 130), from: gull.node), power: 1.2, inFront: true); fx.burst(.feathers, at: convert(CGPoint(x: 20, y: 100), from: gull.node), power: 0.6)
-            run(.sequence([.wait(forDuration: 0.35), .call { [weak self] in self?.gull.poke(); self?.services.play("gulp_1", volume: 0.8, rate: 1.1, pan: 0) }]))
+            // the board gives way under them and stays a little askew
+            props["again"]?.kick(0, -340); sag.velocity += i == 1 ? -0.9 : 1.6; sag.goal = i == 1 ? 0 : 0.028
+            services.play("land_\(i)", volume: 0.7, rate: 1.15, pan: 0); services.feel(i == 1 ? .soft : .thud)
         }
     }
+    /// They are on the board as long as somebody has said yes and takes them along. On the other phone they only make a noise about it.
+    func showDucks() {
+        guard let l = luckless, let d = ducks else { return }
+        let on = l.isReady && l.ducks > 0 || clock < leapsUntil
+        if isLoserMe { if !on, d.isAboard { sag.goal = 0 }; d.leap(aboard: on, calm: calm) } else if on, !isDuckProud { isDuckProud = true; d.quack(); sound("duck_0", 0.6, 1, pan: Self.loser) } else if !on { isDuckProud = false }
+    }
+    /// Mine: all of them come along, and I play again. His: they quack.
+    func tapDucks() {
+        guard let d = ducks else { return }
+        services.play("duck_0", volume: 0.9, rate: .random(in: 0.97 ... 1.04), pan: Self.loser); d.quack()
+        guard isLoserMe, state.line == .fine, !state.isStarting, !isFriendGone else { return }
+        leapsUntil = clock + 0.62; if preview != nil { preview?.me.ducks = state.me.pond } else { flow.arena?.wear(ducks: state.me.pond) }
+        showDucks(); services.announce(services.say(Self.duckWords))
+        run(.sequence([.wait(forDuration: 0.55), .call { [weak self] in guard let self, !state.me.isReady else { return }; if preview != nil { preview?.me.isReady = true } else { flow.ready(true) } }]))
+    }
+    private static let duckWords = Phrase("幸运小鸭：带上它，出餐更有劲", "Lucky duck: bring it along for a stronger push")
 }

@@ -20,7 +20,7 @@ extension Chef {
         }
     }
     /// A set-up and a punch line each, with a bar where one takes breath. The balloon lies on the lower part of the poster and must not be wider than it:
-    /// at most seven Chinese characters in a piece; English at most two lines in one of the pieces, for Cuven one, because his mouth is so far down.
+    /// at most seven Chinese characters or sixteen English letters in a piece, so that every piece is one line.
     var remarks: [Phrase] {
         switch self {
         case .cuven: [
@@ -39,11 +39,11 @@ extension Chef {
             Phrase("都七十四了，|哪有空慢慢来！", "Slow down?|At 74? No time!"),
             Phrase("浪来要站直，|油来要躲开。", "Big wave: stand.|Hot oil: duck!"),
             Phrase("这颗金牙，|跟鲨鱼赌赢的。", "My gold tooth?|I beat a shark."),
-            Phrase("冲浪加翻肉，|这就叫养生。", "One wave, one patty.|That’s my yoga."),
+            Phrase("冲浪加翻肉，|这就叫养生。", "Surf and flip.|That’s my yoga."),
         ]
         case .cook: [
             Phrase("第一天上班，|老板叫我老板！", "My first day,|and I’m boss!"),
-            Phrase("菜谱我会背，|倒着也会背。", "I know every recipe.|Backwards!"),
+            Phrase("菜谱我会背，|倒着也会背。", "Recipes? Easy.|Even backwards!"),
             Phrase("什么焦了？|那是我的热情！", "Burnt?|That’s passion!"),
             Phrase("笔记呢？糟了，|夹汉堡里了。", "My notes? Oh…|In the burger."),
         ]
@@ -53,8 +53,8 @@ extension Chef {
     var plea: Phrase {
         switch self {
         case .cuven: Phrase("看我看我！|看这边！", "Me! Me!|Over here!")
-        case .keel: Phrase("选谁都行，|我不在乎。哼。", "Pick anyone.|I don’t care. Much.")
-        case .granny: Phrase("选个年轻的嘛，|就是我呀。", "Pick the young one.|That’s me, dear.")
+        case .keel: Phrase("选谁都行，|我不在乎。哼。", "Pick anyone.|See if I care.")
+        case .granny: Phrase("选个年轻的嘛，|就是我呀。", "Go for youth!|That’s me, dear.")
         case .cook: Phrase("我可以的！|真的！大概！", "I can do it!|Really! Maybe!")
         }
     }

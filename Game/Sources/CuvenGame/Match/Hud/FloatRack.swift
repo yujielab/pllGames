@@ -50,7 +50,7 @@ final class FloatRack {
     func ring(_ i: Int) { let t = table.isCalm ? 0.19 : 0.62; after(t - 0.19) { $0.table.services.feel(.floatFull) }; after(t) { rack in guard rack.floats.indices.contains(i) else { return }; rack.floats[i].cheer(); rack.play("float_full") } }
     /// It has been sent across the bay.
     func empty(_ i: Int) { guard floats.indices.contains(i) else { return }; floats[i].press(false); floats[i].turnRound(); table.fx.burst(.splash, at: floats[i].middle, power: 0.8, inFront: true) }
-    func close() { play("press_0", 0.6, rate: 0.8); floats.forEach { $0.rattle() } }
+    func close() { play("drop_soft", 0.9, rate: 0.7); floats.forEach { $0.rattle() } }
     /// The counter has been shaken.
     func shake(_ v: Double) { floats.forEach { $0.push(v) } }
     /// The first wave after the final bell tears them off.

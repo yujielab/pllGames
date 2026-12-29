@@ -1,13 +1,20 @@
 {
   "gag_gull_pays": [["do", "match"], ["wait", "6"], ["do", "gag gull suffered me"], ["wait", "1.2"]],
   "gag_gull_shares": [["do", "match"], ["wait", "6"], ["do", "gag gull suffered rival"], ["wait", "1.4"]],
-  "gag_gull_hot": [["do", "match"], ["wait", "6"], ["do", "gag gull countered me"], ["wait", "0.55"]],
-  "gag_gull_cools": [["do", "match"], ["wait", "6"], ["do", "gag gull countered me"], ["wait", "1.9"]],
+  "gag_gull_hot": [["do", "match"], ["wait", "6"], ["do", "gag gull countered me"], ["wait", "0.2"]],
+  "gag_gull_cools": [["do", "match"], ["wait", "6"], ["do", "gag gull countered me"], ["wait", "1.4"]],
   "gag_gull_reports": [["do", "match"], ["wait", "6"], ["do", "gag gull countered rival"], ["wait", "1.1"]],
   "gag_gull_dines": [["do", "match"], ["wait", "6"], ["do", "gag gull suffered me second"], ["wait", "1.2"]],
-  "gag_ink_eyes": [["do", "match"], ["wait", "6"], ["do", "moment crash gull ink"], ["wait", "0.1"], ["do", "moment suffered ink me"], ["wait", "1.8"]],
+  "gag_ink_eyes": [["do", "match"], ["wait", "6"], ["do", "gag match 1"], ["do", "moment incoming ink"], ["wait", "7"]],
+  "gag_ink_signed": [["do", "match"], ["wait", "6"], ["do", "gag ink suffered me second"], ["wait", "1.4"]],
   "gag_roller_hug": [["do", "match"], ["wait", "6"], ["do", "gag wave suffered me"], ["wait", "1.1"]],
+  "gag_roller_hug_there": [["do", "match"], ["wait", "6"], ["do", "gag wave suffered rival"], ["wait", "1.1"]],
   "gag_roller_bath": [["do", "match"], ["wait", "6"], ["do", "gag wave suffered me second"], ["wait", "1.2"]],
-  "gag_fish_more": [["do", "match"], ["wait", "6"], ["do", "gag fish suffered me"], ["wait", "1.1"]],
-  "gag_fish_kiss": [["do", "match"], ["wait", "6"], ["do", "gag fish suffered me second"], ["wait", "1"]]
+  "gag_roller_crab": [["do", "match"], ["wait", "6"], ["do", "gag wave suffered me third"], ["wait", "1.2"]],
+  "gag_fish_more": [["do", "match"], ["wait", "6"], ["do", "gag fish suffered me"], ["wait", "1.2"]],
+  "gag_fish_kiss": [["do", "match"], ["wait", "6"], ["do", "gag fish suffered me second"], ["wait", "1"]],
+  "gag_tenant_looks": [["do", "match"], ["wait", "6"], ["do", "tide -0.55"], ["do", "gag tenant looks"], ["wait", "1.2"]],
+  "gag_tenant_moves": [["do", "match"], ["wait", "6"], ["do", "tide -0.8"], ["do", "gag tenant moves"], ["wait", "1.3"]],
+  "gag_tenant_leaves": [["do", "match"], ["wait", "6"], ["do", "tide -0.4"], ["do", "gag tenant leaves"], ["wait", "1.2"]],
+  "gag_end_straw": [["do", "match"], ["wait", "6"], ["do", "gag match 2"], ["do", "moment ko me"], ["wait", "3.4"]]
 }

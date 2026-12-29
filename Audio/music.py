@@ -45,9 +45,9 @@ def slide(track, part, beat, beats, m0, m1, vel=.8, curve=1.0):
 # ----------------------------------------------------------------------- title
 
 def title():
-    """F major.  intro 4, A 8 clarinet, A' 8 xylophone, B 4 trumpet, A'' 8 all."""
-    T = Track('music_title', 112, 32, swing=.64, key='F major', loose=.006, dip=0, wet=1.4)
-    T.arc = [(1, .86), (4, .84), (5, .85), (12, .9), (12.9, .94), (13, .97), (20.9, 1.03), (21, .88), (24, 1.05), (25, 1.1), (30, 1.12), (31, .98), (33, .76)]
+    """F major.  intro 2 (who taps on after five seconds has heard the tune), A 8 clarinet, A' 8 xylophone, B 4 trumpet, A'' 8 all."""
+    T = Track('music_title', 112, 30, swing=.64, key='F major', loose=.006, dip=0, wet=1.4)
+    T.arc = [(1, .9), (2.9, .86), (3, .86), (10, .91), (10.9, .95), (11, .97), (18.9, 1.03), (19, .88), (22, 1.05), (23, 1.1), (28, 1.12), (29, .98), (31, .8)]
     whistle = T.part('whistle', I.WHISTLE, -21.5, .10, .40, legato=True, lag=.010)
     clar = T.part('clarinet', I.CLARINET, -20.5, -.25, .30, legato=True, lag=.012)
     xylo = T.part('xylophone', XYLO, -20, .35, .22)
@@ -65,81 +65,81 @@ def title():
     swish = T.part('swish', SWISH, -32, .15, .12)
     sw = T.part('slide', lambda *a: None, -27, .50, .35)
 
-    intro = 'F6 | F6 D7 | Gm7 | C7'
+    intro = 'F6 | Gm7 C7'
     a = 'F6 | F#dim7 | Gm7 | C7 | F6 | D7 | Gm7 C7 | F6 C7'
     a2 = 'F6 | F#dim7 | Gm7 | C7 | F6 | D7 | Gm7 C7 | F6 F7'
     b = 'Bb6 | Bdim7 | F6/C D7 | G7 C7'
 
     # intro: ship's bell, a tuba that thinks it is a fog horn, two yawning winds
-    bell.at(1, "E5:.5 E5:1.5 r:2 | r:4 | E5:.5 E5:1.5 r:2 | r:4", .7)
-    tuba.at(1, "F2:3^ r:1 | r:4 | r:4 | r:2 C2:1' r:1", .75)
-    clar.at(1, "r:4 | r:1 C5:.5 D5:.5 F5:1.5 D5:.5 | C5:1 Bb4:1 r:2 | r:4", .65)
-    trp.at(1, "r:4 | r:4 | r:2 D5:1w Bb4:1w | r:.5 G4:.5 Bb4:1w r:2", .65)
-    xylo.at(4, "r:2 Bb5:1/3 A5:1/3 G5:1/3 E5:1/3 D5:1/3 C5:1/3", .65)
+    bell.at(1, "E5:.5 E5:1.5 r:2 | r:4", .7)
+    tuba.at(1, "F2:3^ r:1 | r:2 C2:1' r:1", .75)
+    clar.at(1, "r:1 C5:.5 D5:.5 F5:1.5 D5:.5 | C5:1 r:3", .68)
+    trp.at(1, "r:4 | r:.5 G4:.5 Bb4:1w r:2", .7)
+    xylo.at(2, "r:2 Bb5:1/3 A5:1/3 G5:1/3 E5:1/3 D5:1/3 C5:1/3", .65)
     reeds.comp(1, intro, 'x.......', dur=1.9, centre=58, vel=.7)
     pizz.comp(1, intro, '..x...x.', centre=64, vel=.6)
-    bass.bass(2, 'F6 D7 | Gm7 | C7', 'two')
+    bass.bass(2, 'Gm7 C7', 'two')
 
     # A: the clarinet strolls, the xylophone answers in the gaps
     tune = ("A4:1.5 C5:.5 D5:1 r:.5 C5:.5 | Eb5:1.5 D5:.5 C5:1 r:1 | Bb4:1.5 D5:.5 F5:1 r:.5 D5:.5 | "
             "E5:.5 F5:.5 E5:.5 D5:.5 Bb4:1 r:1 | A4:1.5 C5:.5 D5:1 r:.5 F5:.5 | A5:1.5 F#5:.5 D5:1 r:.5 C5:.5 | ")
     end1 = "Bb4:.5 D5:.5 G5:.5 F5:.5 E5:1 C5:.5 D5:.5 | F5:2~ r:2"
     end2 = "Bb4:.5 C5:.5 D5:.5 E5:.5 G5:1 E5:.5 C5:.5 | F5:1 r:.5 C5:.5 F5:1' r:1"
-    clar.at(5, tune + end1, .75)
-    xylo.at(5, "r:4 | r:3 F#5:.5' A5:.5' | r:4 | r:3 C6:1/3 Bb5:1/3 G5:1/3 | r:4 | r:4 | r:4 | r:2 F5:.5 A5:.5 C6:.5' D6:.5'", .62)
-    bass.bass(5, a, 'two')
-    gtr.comp(5, a, '..x...x.', dur=.13, centre=56, vel=.7)
-    block.at(5, "r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:3 C5:.5 G4:.5", .7)
+    clar.at(3, tune + end1, .75)
+    xylo.at(3, "r:4 | r:3 F#5:.5' A5:.5' | r:4 | r:3 C6:1/3 Bb5:1/3 G5:1/3 | r:4 | r:4 | r:4 | r:2 F5:.5 A5:.5 C6:.5' D6:.5'", .62)
+    bass.bass(3, a, 'two')
+    gtr.comp(3, a, '..x...x.', dur=.13, centre=56, vel=.7)
+    block.at(3, "r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:3 C5:.5 G4:.5", .7)
 
     # A': xylophone up the octave, clarinet below with a counter-melody, trumpet comments
-    xylo.at(13, "A5:1.5 C6:.5 D6:1 r:.5 C6:.5 | Eb6:1.5 D6:.5 C6:.5 A5:.5 F#5:.5 A5:.5 | Bb5:1.5 D6:.5 F6:1 r:.5 D6:.5 | "
+    xylo.at(11, "A5:1.5 C6:.5 D6:1 r:.5 C6:.5 | Eb6:1.5 D6:.5 C6:.5 A5:.5 F#5:.5 A5:.5 | Bb5:1.5 D6:.5 F6:1 r:.5 D6:.5 | "
                 "E6:.5 F6:.5 E6:.5 D6:.5 Bb5:.5 G5:.5 E5:.5 G5:.5 | A5:.5' A5:.5 A5:.5 C6:.5 D6:1 r:.5 F5:.5 | "
                 "A5:1/3 A5:1/3 A5:1/3 A5:.5 F#5:.5 D5:1 r:.5 C5:.5 | Bb4:.5 C5:.5 D5:.5 E5:.5 G5:1 E5:.5 C5:.5 | "
                 "F5:.5 A5:.5 C6:.5 A5:.5 F6:1' r:1", .75)
-    clar.at(13, "C4:2 D4:2 | Eb4:3 r:1 | D4:2 F4:2 | E4:2 Bb3:1 r:1 | C4:2 A3:2 | C4:2 F#4:2 | G4:2 E4:2 | F4:2 r:2", .55)
-    trp.at(13, "r:4 | r:2 r:.5 C5:.5 Eb5:1w | r:4 | r:4 | r:2.5 C5:.5 A4:1w | r:4 | r:4 | r:2 A4:.5 C5:.5 Eb5:1wu", .62)
-    bass.bass(13, a2, 'walk')
-    gtr.comp(13, a2, '..x...x.', dur=.13, centre=56, vel=.7)
-    pizz.comp(13, a2, '...x...x', centre=66, vel=.55)
-    clap.hits(20, '......x.', .8)
+    clar.at(11, "C4:2 D4:2 | Eb4:3 r:1 | D4:2 F4:2 | E4:2 Bb3:1 r:1 | C4:2 A3:2 | C4:2 F#4:2 | G4:2 E4:2 | F4:2 r:2", .55)
+    trp.at(11, "r:4 | r:2 r:.5 C5:.5 Eb5:1w | r:4 | r:4 | r:2.5 C5:.5 A4:1w | r:4 | r:4 | r:2 A4:.5 C5:.5 Eb5:1wu", .62)
+    bass.bass(11, a2, 'walk')
+    gtr.comp(11, a2, '..x...x.', dur=.13, centre=56, vel=.7)
+    pizz.comp(11, a2, '...x...x', centre=66, vel=.55)
+    clap.hits(18, '......x.', .8)
 
     # B: trumpet with the plunger, claps, pizzicato chatter
-    trp.at(21, "D5:1' F5:1' G5:1.5w F5:.5 | D5:1' F5:1' Ab5:1.5w F5:.5 | C5:.5 D5:.5 F5:.5 A5:.5 F#5:1w D5:1' | "
+    trp.at(19, "D5:1' F5:1' G5:1.5w F5:.5 | D5:1' F5:1' Ab5:1.5w F5:.5 | C5:.5 D5:.5 F5:.5 A5:.5 F#5:1w D5:1' | "
                "B4:.5 D5:.5 F5:1w> r:2", .88)
-    clar.at(24, "r:3 Bb4:.5'- C5:.5'-", .7)                        # everybody stops, the tuba burps, the clarinet begs your pardon
-    xylo.at(21, "r:3 Bb5:.5' D6:.5' | r:3 B5:.5' D6:.5' | r:4 | r:4", .6)
-    tuba.at(21, "Bb1:1' r:1 F2:1' r:1 | B1:1' r:1 F2:1' r:1 | C2:1' r:1 D2:1' A1:1' | G1:1' B1:1' C2:1.1%v> r:.9", .8)
-    bass.bass(21, b.rsplit('|', 1)[0], 'two')
-    bass.at(24, "G1:1 B1:1' r:2", .8)
-    pizz.comp(21, b.rsplit('|', 1)[0], '.xxx.xxx', centre=62, vel=.55)
-    pizz.comp(24, 'G7', '.xxx....', centre=62, vel=.55)
-    gtr.comp(21, b.rsplit('|', 1)[0], '..x...x.', dur=.13, centre=56, vel=.6)
-    clap.hits(21, '..x...x. ..x...x. ..x...x. ..X.....', .7)
+    clar.at(22, "r:3 Bb4:.5'- C5:.5'-", .7)                        # everybody stops, the tuba burps, the clarinet begs your pardon
+    xylo.at(19, "r:3 Bb5:.5' D6:.5' | r:3 B5:.5' D6:.5' | r:4 | r:4", .6)
+    tuba.at(19, "Bb1:1' r:1 F2:1' r:1 | B1:1' r:1 F2:1' r:1 | C2:1' r:1 D2:1' A1:1' | G1:1' B1:1' C2:1.1%v> r:.9", .8)
+    bass.bass(19, b.rsplit('|', 1)[0], 'two')
+    bass.at(22, "G1:1 B1:1' r:2", .8)
+    pizz.comp(19, b.rsplit('|', 1)[0], '.xxx.xxx', centre=62, vel=.55)
+    pizz.comp(22, 'G7', '.xxx....', centre=62, vel=.55)
+    gtr.comp(19, b.rsplit('|', 1)[0], '..x...x.', dur=.13, centre=56, vel=.6)
+    clap.hits(19, '..x...x. ..x...x. ..x...x. ..X.....', .7)
 
     # A'': somebody whistles along with the clarinet, everyone else decorates
-    whistle.at(25, tune + end2, .75, tr=12)
-    clar.at(25, tune + end2, .62)
-    trp.at(25, "r:4 | r:2.5 A4:.5 C5:1w | r:4 | r:2.5 G4:.5 Bb4:1w | r:4 | r:2.5 F#4:.5 A4:1w | r:4 | r:3 C5:1w", .6)
-    xylo.at(25, "r:2 F5:.5 A5:.5 r:1 | r:4 | r:2 D5:.5 G5:.5 r:1 | r:3 C6:1/3 Bb5:1/3 G5:1/3 | r:2 F5:.5 A5:.5 r:1 | r:4 | "
+    whistle.at(23, tune + end2, .75, tr=12)
+    clar.at(23, tune + end2, .62)
+    trp.at(23, "r:4 | r:2.5 A4:.5 C5:1w | r:4 | r:2.5 G4:.5 Bb4:1w | r:4 | r:2.5 F#4:.5 A4:1w | r:4 | r:3 C5:1w", .6)
+    xylo.at(23, "r:2 F5:.5 A5:.5 r:1 | r:4 | r:2 D5:.5 G5:.5 r:1 | r:3 C6:1/3 Bb5:1/3 G5:1/3 | r:2 F5:.5 A5:.5 r:1 | r:4 | "
                 "r:4 | r:1 A5:.5 C6:.5 r:.5 F6:.5' r:1", .55)
-    tuba.at(25, "F2:1' r:1 C2:1' r:1 | F#2:1' r:1 C2:1' r:1 | G2:1' r:1 D2:1' r:1 | C2:1' r:1 G2:1' r:1 | F2:1' r:1 C2:1' r:1 | "
+    tuba.at(23, "F2:1' r:1 C2:1' r:1 | F#2:1' r:1 C2:1' r:1 | G2:1' r:1 D2:1' r:1 | C2:1' r:1 G2:1' r:1 | F2:1' r:1 C2:1' r:1 | "
                 "D2:1' r:1 A1:1' r:1 | G1:1' r:1 C2:1' r:1 | F2:1' r:.5 C2:.5' F2:1' r:1", .7)
-    bass.bass(25, a, 'two')
-    gtr.comp(25, a, '..x...x.', dur=.13, centre=56, vel=.7)
-    reeds.comp(25, a, 'x.......', dur=1.5, centre=58, vel=.6)
-    slide(T, sw, 127, .9, 72, 84, .6)
+    bass.bass(23, a, 'two')
+    gtr.comp(23, a, '..x...x.', dur=.13, centre=56, vel=.7)
+    reeds.comp(23, a, 'x.......', dur=1.5, centre=58, vel=.6)
+    slide(T, sw, 119, .9, 72, 84, .6)
 
-    fills = {4: '..x..oxx', 8: '..x..ox.', 12: '..xo.xxx', 16: '..x.x...', 20: '..x.oxxx', 23: '..x...xx', 28: '..x..ox.', 31: '..x...x.', 32: '..x.....'}
-    for bar in range(1, 33):
-        if bar == 24:                                            # the whole pier holds its breath
+    fills = {2: '..x..oxx', 6: '..x..ox.', 10: '..xo.xxx', 14: '..x.x...', 18: '..x.oxxx', 21: '..x...xx', 26: '..x..ox.', 29: '..x...x.', 30: '..x.....'}
+    for bar in range(1, 31):
+        if bar == 22:                                            # the whole pier holds its breath
             tap.hits(bar, '..x.....', .7)
             kick.hits(bar, 'x...X...', .8)
             continue
         swish.hits(bar, 'x...x...', .6)
-        if bar > 2:                                              # the drummer comes last
+        if bar > 1:                                              # the drummer comes last
             tap.hits(bar, fills.get(bar, '..x...xo' if bar % 2 else '..x...x.'), .7)
-        if bar > 3:
-            kick.hits(bar, 'x...o...' if bar < 13 or bar > 30 else 'x..ox...' if bar % 4 == 3 else 'x...x...', .7)
+        if bar > 2:
+            kick.hits(bar, 'x...o...' if bar < 11 or bar > 28 else 'x..ox...' if bar % 4 == 1 else 'x...x...', .7)
     return T
 
 
@@ -254,15 +254,20 @@ def match():
     clap.hits(37, '..x...x.', .6, times=8)
 
     # tag 45-48: they argue in two-beat bites, then tiptoe again
-    tag = 'Bb6 Bdim7 | Cm7 F7 | Bb6 Bdim7 | Cm7 F7'
-    xylo.at(45, "D5:.5 F5:.5 G5:.5' r:2.5 | Eb5:.5 G5:.5 Bb5:.5' r:2.5 | D5:.5' r:3.5 | r:2 Eb5:.5 C5:.5 A4:.5 F4:.5", .75)
+    tag = 'Bb6 Bdim7 | Cm7 F7 | Bb6 Bdim7 | Gm7 C7'
+    xylo.at(45, "D5:.5 F5:.5 G5:.5' r:2.5 | Eb5:.5 G5:.5 Bb5:.5' r:2.5 | D5:.5' r:3.5 | r:2 E5:.5 C5:.5 Bb4:.5 G4:.5", .75)
     trp.at(45, "r:2 D5:.5 F5:.5 Ab5:.5'w r:.5 | r:2 C5:.5 Eb5:.5 F5:.5'w r:.5 | r:2 Ab4:1w r:1 | r:4", .68)
     clar.at(45, "r:4 | r:4 | r:1 F5:.5' D5:.5' r:2 | G4:.5' r:3.5", .6)
     bass.bass(45, tag, 'two', low=31)
     gtr.comp(45, tag, '..x...x.', dur=.09, centre=57, vel=.6)
     block.at(47, "r:3 C5:.5 G4:.5 | r:4", .65)
 
-    # D 49-56, E flat: the low brass marches in with its chest out, the small ones chatter off the beat
+    # 49-88 are written a whole tone lower than they sound: F, D minor, F, B flat. The game's own tings (F G A C D) belong to all of them
+    band = (xylo, clar, trp, tbn, tuba, bass, gtr, pizz, solo, thief)
+    for p in band:
+        p.tr = 2
+
+    # D 49-56, F: the low brass marches in with its chest out, the small ones chatter off the beat
     march = 'Eb6 | Eb6 | Bb7/D | Bb7 | Fm7 | Bb7 | Eb6 C7 | F7 Bb7'
     solo.at(49, "Bb2:1'> Eb3:1 G3:1.5g Bb3:.5 | C4:1'> Bb3:.5 G3:.5 Eb3:1' r:1 | D3:1'> F3:1 Ab3:1.5g C4:.5 | Bb3:2~v r:2 | "
                 "C4:1'> C4:.5 Ab3:.5 F3:1' Ab3:1' | F3:1'> F3:.5 D3:.5 Bb2:1' D3:1' | Eb3:1' G3:1' E3:1 G3:1g | A3:1' C4:1' Bb3:1'> r:1", .9)
@@ -276,7 +281,7 @@ def match():
                 "Eb2:1' r:1 C2:1' r:1 | F2:1' r:1 Bb1:1' r:1", .85)
     gtr.comp(49, march, '..x...x.', dur=.09, centre=57, vel=.7)
 
-    # E 57-64, C minor: thieves on tiptoe, then nothing at all but a clock
+    # E 57-64, D minor: thieves on tiptoe, then nothing at all but a clock
     dark = 'Cm6 | Cm6 | Fm6 | Fm6 | G7 | G7 | Cm6'
     thief.at(57, "r:.5 G4:.5 C5:.5 Eb5:.5 D5:.5 r:.5 C5:.5 r:.5 | r:.5 G4:.5 C5:.5 Eb5:.5 D5:.5 r:1.5 | r:.5 C4:.5 F4:.5 Ab4:.5 G4:.5 r:.5 F4:.5 r:.5 | "
                  "r:.5 C4:.5 F4:.5 Ab4:.5 C5:.5 r:.5 D5:.5 r:.5 | B4:.5 r:.5 D5:.5 r:.5 F5:.5 r:.5 D5:.5 r:.5 | Eb5:.5 D5:.5 B4:.5 G4:.5 Ab4:.5 G4:.5 F4:.5 D4:.5 | "
@@ -287,7 +292,7 @@ def match():
     gtr.comp(57, dark, '......x.', dur=.07, centre=55, vel=.6)
     block.at(57, "r:3.5 G4:.5 | r:4 | r:3.5 G4:.5 | r:4 | r:4 | r:4 | r:4 | r:1 C5:.5 r:.5 G4:.5 r:.5 C5:.5 r:.5", .8)
 
-    # F 65-72, E flat: a canon, one more voice every two bars, everybody always in the right by accident
+    # F 65-72, F: a canon, one more voice every two bars, everybody always in the right by accident
     ring = 'Eb6 C7 | Fm7 Bb7'
     m1 = "G5:.5 Bb5:.5 C6:1' r:.5 Bb5:.5 G5:.5 E5:.5 | F5:1' Ab5:1' D5:1' r:1"
     m2 = "r:.5 Eb5:.5 G5:.5 Bb5:.5 C6:.5' r:.5 E5:.5' r:.5 | r:.5 F5:.5 Ab5:.5 C6:.5 Bb5:.5' r:.5 D5:.5' r:.5"
@@ -301,7 +306,7 @@ def match():
     gtr.comp(65, f'{ring} | {ring} | {ring} | Eb6 C7 | Fm7 Eb7', '..x...x.', dur=.09, centre=57, vel=.7)
     roll.at(71, "r:2 C4:2 | C4:3.8 r:.2", .8)
 
-    # G 73-80, A flat: everybody stands up; brass shouts, woodwind answers
+    # G 73-80, B flat: everybody stands up; brass shouts, woodwind answers
     shout = 'Ab6 | Ab6 | Db6 | Db6 Ddim7 | Ab6/Eb F7 | Bb7 | Eb7 | Ab6 Eb7'
     call = ("r:.5 Eb5:.5'> r:.5 Eb5:.5' F5:.5 Ab5:1.5w> | r:4 | r:.5 F5:.5'> r:.5 F5:.5' Ab5:.5 Bb5:1.5w> | r:4 | "
             "C5:1'> C5:.5' Eb5:.5' Eb5:1w> C5:1' | D5:1'> D5:.5' F5:.5' Ab5:1w> F5:1' | G5:.5'> r:.5 G5:.5'> r:.5 G5:1%< Db5:1' | C5:1'> r:3")
@@ -317,7 +322,7 @@ def match():
                 "Bb1:1' r:1 F2:1' r:1 | Eb2:1' r:1 Bb1:1' r:1 | Ab1:1' r:1 G2:.5' Eb2:.5' Db2:.5' Bb1:.5'", .88)
     gtr.comp(73, shout, '..x...x.', dur=.09, centre=57, vel=.8)
 
-    # H 81-88, A flat: the tune once more, open trumpet; then it goes round, one bar each
+    # H 81-88, B flat: home again, the tune once more, open trumpet; then it goes round, one bar each
     tune = [q.strip() for q in (RUN + RUN_END1).split('|')]
     trp.at(81, ' | '.join(tune[:4]), 1.0, tr=-2)
     clar.at(81, "Bb4:2 D5:2 | F5:3^ r:1 | E5:2 C5:2 | Eb5:1 C5:1 A4:1 r:1", .46, tr=-2)
@@ -326,6 +331,9 @@ def match():
     bass.bass(81, 'Ab6 | F7 | Bb7 | Eb7 | Ab6 | Db6 Ddim7 | Ab6/Eb F7 | Bb7 Eb7', 'two', low=31)
     tuba.at(81, "Ab1:1' r:1 Eb2:1' r:1 | F2:1' r:1 C2:1' r:1 | Bb1:1' r:1 F2:1' r:1 | Eb2:1' r:1 Bb1:1' r:1", .72)
     gtr.comp(81, 'Ab6 | F7 | Bb7 | Eb7 | Ab6 | Db6 Ddim7 | Ab6/Eb F7 | Bb7 Eb7', '..x...x.', dur=.09, centre=57, vel=.72)
+
+    for p in band:
+        p.tr = 0
 
     # I 89-96: the water rises over a low G, step by step, and breaks into C major with the rush
     xylo.at(89, "D5:.5 F5:.5 Ab5:.5 F5:.5 C5:.5 F5:.5 Ab5:.5 F5:.5 | F5:.5 Ab5:.5 B5:.5 Ab5:.5 F5:.5 Ab5:.5 B5:.5 Ab5:.5 | "

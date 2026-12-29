@@ -5,20 +5,26 @@ final class Toss {
     /// Both ends are asked for again and again, because hand and mouth move. `from` and `to` in the units of the node's parent.
     struct Way {
         var from: () -> CGPoint, to: () -> CGPoint, start: CGFloat, end: CGFloat, height: CGFloat, duration: Double, turns: Double
+        /// How much larger it is at the top of its arc: it comes closer to us.
+        var swells: CGFloat = 0
     }
     let node = Sprite.burgerSpin[0].node()
     private(set) var isOn = false
-    private var way = Way(from: { .zero }, to: { .zero }, start: 1, end: 1, height: 0, duration: 1, turns: 0), time = 0.0, landed: (() -> Void)?
+    private var way = Way(from: { .zero }, to: { .zero }, start: 1, end: 1, height: 0, duration: 1, turns: 0), time = 0.0, landed: (() -> Void)?, load: SKNode?
 
     init() { node.isHidden = true }
-    func fly(_ w: Way, after d: Double = 0, landed l: @escaping () -> Void) { way = w; time = -d; landed = l; isOn = true; node.isHidden = true }
-    func stop() { isOn = false; landed = nil; node.isHidden = true }
+    /// `load` = what flies in the place of the round burger.
+    func fly(_ w: Way, load n: SKNode? = nil, after d: Double = 0, landed l: @escaping () -> Void) {
+        drop(); way = w; time = -d; landed = l; isOn = true; node.isHidden = true; load = n; if let n { node.texture = nil; node.size = .zero; node.addChild(n) }
+    }
+    func stop() { isOn = false; landed = nil; node.isHidden = true; drop() }
+    private func drop() { load?.removeFromParent(); load = nil }
     func update(_ dt: Double) {
         guard isOn else { return }
         time += dt; let t = time / way.duration; guard t >= 0 else { return }
-        if t >= 1 { isOn = false; node.isHidden = true; let l = landed; landed = nil; l?(); return }
+        if t >= 1 { isOn = false; node.isHidden = true; drop(); let l = landed; landed = nil; l?(); return }
         let a = way.from(), b = way.to(), f = Sprite.burgerSpin
-        node.isHidden = false; node.show(f[Int(time * 16) % f.count]); node.setScale(Ease.mix(way.start, way.end, t)); node.zRotation = -way.turns * 2 * .pi * t
+        node.isHidden = false; if load == nil { node.show(f[Int(time * 16) % f.count]) }; node.setScale(Ease.mix(way.start, way.end, t) + 4 * way.swells * t * (1 - t)); node.zRotation = -way.turns * 2 * .pi * t
         node.position = CGPoint(x: Ease.mix(a.x, b.x, t), y: Ease.mix(a.y, b.y, t) + 4 * way.height * t * (1 - t))
     }
 }

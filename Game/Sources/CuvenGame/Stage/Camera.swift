@@ -15,6 +15,11 @@ public final class CameraRig {
         public static let rest = Shot()
 
         public static func mix(_ a: Shot, _ b: Shot, _ t: Double) -> Shot { Shot(x: Ease.mix(a.x, b.x, t), y: Ease.mix(a.y, b.y, t), zoom: Ease.mix(a.zoom, b.zoom, t), roll: Ease.mix(a.roll, b.roll, t)) }
+        /// Where one sees a point of a sheet at this depth.
+        public func seen(_ p: CGPoint, depth: Double) -> CGPoint {
+            let z = 1 / max(0.08, 1 - (1 - 1 / zoom) * depth), a = (Double(p.x) - x * depth) * z, b = (Double(p.y) - y * depth) * z
+            return CGPoint(x: a * cos(roll) - b * sin(roll), y: a * sin(roll) + b * cos(roll))
+        }
         /// One movement on top of another.
         public static func + (a: Shot, b: Shot) -> Shot { Shot(x: a.x + b.x, y: a.y + b.y, zoom: a.zoom * b.zoom, roll: a.roll + b.roll) }
     }
@@ -35,8 +40,8 @@ public final class CameraRig {
     public var stance = Shot.rest
     /// 0 = no camera moves or shakes at all (Reduce Motion).
     public var strength = 1.0
-    /// The big wave has dropped on the loser: the camera has waited for that.
-    public var isDecided = false
+    /// Seconds until the big wave drops on the loser, below zero after it. The bay counts them, the camera moves by them. nil = no verdict yet.
+    public var fall: Double?
     /// Called when all sheets have been placed, for those that have to close up with their neighbours.
     public var placed: () -> Void = {}
     private var layers: [Layer] = [], near: [(node: SKNode, middle: CGPoint, unit: CGFloat)] = [], trauma = 0.0, seed = 0.0

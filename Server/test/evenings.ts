@@ -7,23 +7,24 @@ import { bot, check, knock, pair, peek, same, serve, sleep, sound, together, tun
 const QUICK = tune({ match: { length: 2_500, countdown: 300, curtain: 100, highTide: 2_400, knockoutFrom: 1_000, firstServe: 100, serveGap: 50 }, golden: { from: 2_400, to: 2_400 } }, { times: { hat: 1_200, slow: 300, idle: 30_000 } });
 const TOPPINGS = /^[LTOPCE]{3}$/;
 
-/** Both want a match, one of them (or nobody) serves a burger, and everybody waits for the result. */
-async function play(a: Bot, b: Bot, winner?: Bot): Promise<void> {
+/** Both want a match, one of them (or nobody) wins it with the better of two burgers, and everybody waits for the result. */
+async function play(a: Bot, b: Bot, winner?: Bot, weak = 75): Promise<void> {
   const n = a.matches.length + 1;
   a.ready(); b.ready();
   await a.until(() => a.matches.length === n && b.isPlaying, 3_000);
   await waitFor(a, 400);
-  if (winner) serve(winner, 0);
+  if (winner) { serve(winner === a ? b : a, 0, weak); await sleep(120); serve(winner, 0); }
   await a.until(() => a.over && b.over, 5_000);
 }
 export async function evening(): Promise<void> {
   const a = bot(), b = bot({ ch: 1, aid: 3 }), pile = () => a.room!.pile, offer = () => a.room!.offer, wins = () => a.room!.wins, both = () => same({ ...a.room, you: 0, n: 0 }, { ...b.room, you: 0, n: 0 });
+  const ducks = (x: Bot) => { const p = x.room!.seats[x.you]!; return [p.pond, p.aid]; }, begins = () => a.d.g.fill.findIndex((f) => same(f, [50, 0]));
   await a.open(QUICK); await a.join(); await b.join(a.code, QUICK);
   const heads: (string | undefined)[] = [], head = () => heads.push(a.d.res?.head?.k);
 
   await play(a, b, a); head();
   check("evening", "a win counts, and only the winner is asked what the loser gets on his head", same(wins(), [1, 0]) && !pile() && offer()?.by === a.you && TOPPINGS.test(offer()!.of) && new Set(offer()!.of).size === 3 && both(), offer());
-  check("evening", "one defeat brings no duck", same([a, b].map((x) => x.room!.seats[x.you]!.pond), [0, 0]));
+  check("evening", "a defeat among equals brings no duck", same([a, b].map(ducks), [[0, 0], [0, 0]]));
   const three = offer()!.of;
   b.push({ t: "hat", m: b.room!.m, i: 0 });
   a.push({ t: "hat", m: a.room!.m - 1, i: 0 });
@@ -34,13 +35,13 @@ export async function evening(): Promise<void> {
   await b.until(() => b.room!.pile, 1_000);
   check("evening", "what the winner has chosen lands on the head of the loser, on both phones", same(pile(), { seat: b.you, of: three[2] }) && !offer() && both(), pile());
 
-  await play(a, b, a); head();
+  await play(a, b, a, 65); head();
   const next = offer()!.of, t = performance.now();
   check("evening", "the second layer is another one", TOPPINGS.test(next) && !next.includes(three[2]!) && same(pile(), { seat: b.you, of: three[2] }), { pile: pile(), next });
   await a.until(() => !offer(), 7_000);
   const late = performance.now() - t;
   check("evening", "when the time is up the gull chooses", pile()?.of.length === 2 && pile()!.of[0] === three[2] && next.includes(pile()!.of[1]!) && late > 1_300, `after ${(late / 1000).toFixed(1)} s`);
-  check("evening", "who was run over a second time may take ducks, but wears none by himself", b.room!.seats[b.you]!.pond === 3 && b.room!.seats[b.you]!.aid === 0 && a.room!.seats[a.you]!.pond === 0);
+  check("evening", "whose friend cooks much better may take two ducks, but wears none by himself", same([a, b].map(ducks), [[0, 0], [2, 0]]), [a, b].map(ducks));
   a.ready();
   await b.until(() => b.friend?.rdy, 1_000);
   b.push({ t: "pick", ch: 1, aid: 2 });
@@ -51,21 +52,32 @@ export async function evening(): Promise<void> {
 
   await play(a, b, a); head();
   check("evening", "the third layer is the lid, without a question", same(pile()?.seat, b.you) && /^[LTOPCE]{2}\^$/.test(pile()!.of) && !offer() && same(wins(), [3, 0]), pile());
+  check("evening", "one defeat with two ducks brings no third one", same(ducks(b), [2, 2]), ducks(b));
 
-  const push = b.d.tides.length;
+  await play(a, b, a); head();
+  check("evening", "after a match as a burger the pile is gone and a new one begins", !pile() && offer()?.by === a.you && same(wins(), [4, 0]), { pile: pile(), offer: offer() });
+  check("evening", "a second defeat with two ducks does", same(ducks(b), [3, 2]), ducks(b));
+  a.ready();
+  await b.until(() => b.friend?.rdy, 1_000);
+  check("evening", "wanting to go on does not give the choice away", offer()?.by === a.you && !pile());
+  await play(a, b, a); head();
+  await play(a, b, a); head();
+  check("evening", "the lid does not fall twice in a row on the same head: it lands on the gull", same(pile(), { seat: 2, of: "^" }) && !offer() && both(), pile());
+
   await play(a, b, b); head();
-  check("evening", "ducks make a burger stronger", b.d.tides.at(-1)!.push === Math.round(a.matches[0]!.tides[0]!.push * 1.22) || b.d.g.orders[0]!.length !== a.matches[0]!.g.orders[0]!.length, { with: b.d.tides.at(-1)!.push, without: a.matches[0]!.tides[0]!.push, push });
-  check("evening", "after a match as a burger the pile is gone and a new one begins, for the other head", !pile() && offer()?.by === b.you && same(wins(), [3, 1]), { pile: pile(), offer: offer() });
-  check("evening", "a win takes a duck away", b.room!.seats[b.you]!.pond === 2 && b.room!.seats[b.you]!.aid === 2);
+  check("evening", "ducks make a burger stronger", b.d.tides.at(-1)!.push > a.matches[0]!.tides.at(-1)!.push || b.d.g.orders[0]!.length !== a.matches[0]!.g.orders[0]!.length, { with: b.d.tides.at(-1)!.push, without: a.matches[0]!.tides.at(-1)!.push });
+  check("evening", "then a new pile begins, for the other head", !pile() && offer()?.by === b.you && same(wins(), [6, 1]), { pile: pile(), offer: offer() });
+  check("evening", "a win takes a duck away", same(ducks(b), [2, 2]), ducks(b));
 
   const m = a.d.m, asked = offer()!.of;
   a.ready(); b.ready();
   await a.until(() => a.d.m !== m && b.d.m !== m, 3_000);
   const crown = pile();
+  check("evening", "whoever has lost begins the next match with a float that is half full", begins() === a.you && same(a.d.g.fill[b.you], [25, 25]), a.d.g.fill);
   check("evening", "both go on before the winner has chosen: the gull has chosen when the match begins", crown?.seat === a.you && asked.includes(crown.of) && crown.of.length === 1 && !offer() && a.isPlaying, crown);
   await a.until(() => a.over && b.over, 5_000); head();
-  check("evening", "a draw changes nothing", a.d.res!.w === -1 && same(wins(), [3, 1]) && same(pile(), crown) && !offer() && b.room!.seats[b.you]!.pond === 2);
-  check("evening", "every match that was played to its end has a headline", heads.every(Boolean), heads);
+  check("evening", "a draw changes nothing", a.d.res!.w === -1 && same(wins(), [6, 1]) && same(pile(), crown) && !offer() && b.room!.seats[b.you]!.pond === 2);
+  check("evening", "every match that was played to its end has a headline, and none but the total is told twice in three", heads.every((k, i) => k && (k === "total" || !heads.slice(Math.max(0, i - 2), i).includes(k))), heads);
 
   // he leaves and comes back, then somebody else comes
   b.leave();
@@ -73,7 +85,7 @@ export async function evening(): Promise<void> {
   const c = b.reborn();
   await c.join();
   await a.until(() => a.friend, 1_000);
-  check("evening", "who comes back with his ticket goes on with his evening", same(c.room!.wins, [3, 1]) && same(c.room!.pile, crown) && c.room!.seats[c.you]!.pond === 2 && c.you === b.you, c.room!.wins);
+  check("evening", "who comes back with his ticket goes on with his evening", same(c.room!.wins, [6, 1]) && same(c.room!.pile, crown) && c.room!.seats[c.you]!.pond === 2 && c.you === b.you, c.room!.wins);
   c.leave();
   await a.until(() => !a.friend, 1_000);
   const d = bot({ ch: 3 });
@@ -85,6 +97,7 @@ export async function evening(): Promise<void> {
   const last = a.d.m;
   a.ready(); d.ready();
   await a.until(() => a.d.m !== last && a.isPlaying, 3_000);
+  check("evening", "the newcomer begins", begins() === d.you, a.d.g.fill);
   await waitFor(a, 300);
   d.leave();
   await a.until(() => a.over, 2_000);
@@ -137,6 +150,18 @@ export async function teasing(): Promise<void> {
   a.push({ t: "tease", k: 2 });
   await b.until(() => b.faces.length === 5, 2_000);
   check("teasing", "but again as soon as the result is there", b.faces.length === 5 && a.ws && b.ws);
+  await sleep(500);
+  a.faces.length = b.faces.length = 0;
+  b.push({ t: "tease", k: 3 });
+  await sleep(150);
+  a.push({ t: "tease", k: 3 });
+  await a.until(() => a.faces.length === 2 && b.faces.length, 2_000);
+  await sleep(500);
+  a.push({ t: "tease", k: 5 });
+  b.push({ t: "tease", k: 3 });
+  await a.until(() => a.faces.length === 3 && b.faces.length === 2, 2_000);
+  check("teasing", "two pokes at the same moment are a headbutt, and the room tells it to both", same(a.faces, [3, 4, 3]) && same(b.faces, [4, 5]), [a.faces, b.faces]);
+  await sound("teasing", a.code);
   a.stop(); b.stop();
 }
 /** Whoever throws while something is flying at him hits it in the air. */

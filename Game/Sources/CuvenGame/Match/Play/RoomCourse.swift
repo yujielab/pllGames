@@ -21,7 +21,7 @@ final class RoomCourse: Course {
     private var gold: (order: Order, state: Gold)?
     /// Place of the order that has made room for the golden one. The burger I had begun waits in `Kitchen.parked` with everything on it.
     private var aside: Int?
-    private var count = 4, second = 11, hasTurned = false, hasMusic = false, leader: Side?
+    private var count = 4, second = 11, hasTurned = false, hasMusic = false, isTuned = false, leader: Side?
     /// What the room has reported and nobody has been told yet; after a break the parcels leave one after the other.
     private var news: [RoomClient.Event] = [], rest = 0.0
     /// Pranks on their way to me that I cannot see yet.
@@ -102,7 +102,8 @@ final class RoomCourse: Course {
         let c = Int((-table.clock).rounded(.up))
         if c < count { if table.clock < 0.6 { match.say(.count(max(0, c))) }; count = c }
         if place < 0, table.clock > -3.05 { next() }
-        if table.clock > -0.4, !hasMusic { hasMusic = true; if table.clock < tide { play("music_match", then: "music_rush", at: table.clock) } else { play("music_rush", at: table.clock - tide) } }
+        if table.clock > -0.4, !hasMusic { hasMusic = true; playMusic() }
+        if !isTuned, hasMusic, table.clock > tide - 3, table.clock < tide - 1 { isTuned = true; playMusic() }          // a frame that took too long is missing on the clock of practice: put right in the last bars, where the water rises and nobody hears it, so that the rush begins with the tide and only once
         if !hasTurned, now >= rules.match.highTide { hasTurned = true; table.next = coming; if table.left > 5 { match.say(.highTide); play("music_rush", at: table.clock - tide) } }
         if !table.arePranksOver, now > 0, client.arePranksOver { table.arePranksOver = true; match.say(.pranksOver) }
         let s = Int(table.left.rounded(.up)); if s < second, s > 0 { second = s; match.say(.seconds(s)) }
@@ -111,6 +112,9 @@ final class RoomCourse: Course {
     private var tide: Double { Double(rules.match.highTide) / 1000 }
     /// The music is as long as the match and changes together with the tide; both phones play the same bar (`at`). nil = silence: the countdown and the end of the match belong to the bells.
     private func play(_ track: String?, then next: String? = nil, at time: Double? = nil) { table.services.music(track, fade: track == nil ? 0.5 : table.clock < 1 ? 0.02 : 0.15, then: next, at: time) }
+
+    /// The piece that belongs to this moment of the match, at its right bar.
+    private func playMusic() { if table.clock < tide { play("music_match", then: "music_rush", at: table.clock) } else { play("music_rush", at: table.clock - tide) } }
 
     /// Values that are simply there. Tide and burgers wait while reports about them wait.
     private func readRoom(_ g: Wire.Game, isFirst: Bool = false) {
@@ -302,7 +306,13 @@ final class RoomCourse: Course {
         guard result == nil, match.stage.sheets.isEmpty else { return }
         pause(true); match.stage.present(MatchMenu(isPractice: practice != nil) { [weak self] in self?.pause(false) })
     }
-    /// Nobody can stop a match with a friend.
-    private func pause(_ on: Bool) { if let practice { practice.isPaused = on; table.isPaused = on; match.speed = on ? 0 : 1 } }
+    /// Nobody can stop a match with a friend. While practice stands still the band plays its waiting tune; then it comes back in at the right bar.
+    private func pause(_ on: Bool) {
+        guard let practice else { return }
+        practice.isPaused = on; table.isPaused = on; match.speed = on ? 0 : 1
+        if on { return table.services.music("music_room", fade: 0.5, then: nil) }
+        guard match.stage.isAtRest else { return }                                              // practice is over: the curtain falls, and the next screen brings its own music
+        if hasMusic, !isDone, result == nil, table.clock < length { playMusic() } else { play(nil) }
+    }
     func active(_ on: Bool) { if !on, practice != nil { openMenu() } }
 }

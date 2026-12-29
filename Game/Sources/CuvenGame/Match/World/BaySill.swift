@@ -22,6 +22,12 @@ final class BaySill {
     /// He has rung and lifts it off the sill. The next one begins when the bell is over.
     func take() { if !pieces.isEmpty, taken == nil { taken = 0 } }
 
+    /// The clock has run out: what he has built so far jumps off the sill as it is. nil = nothing lies there. Origin = its middle.
+    func jump() -> SKNode? {
+        let all = pieces, middle = height / 2; order = nil; coming = nil; taken = nil; pieces = []; height = 0; guard all.count > 1 else { for p in all { p.node.removeFromParent() }; return nil }
+        let n = SKNode(); for p in all { p.node.removeFromParent(); p.node.alpha = 1; p.node.position.y = p.rest - middle; n.addChild(p.node) }; return n
+    }
+
     /// `water` = height of the sea above the sill, nil when it is dry.
     func update(_ dt: Double, water: CGFloat?, isCalm: Bool) {
         time += dt; afloat += ((water == nil ? 0 : 1) - afloat) * min(1, dt * 4); if let w = water { level = w }

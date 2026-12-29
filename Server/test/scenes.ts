@@ -138,7 +138,7 @@ export async function lastThrow(): Promise<void> {
 }
 /** Two pranks into a tunnel shortly before the end: there is time for one, the other gives up. Nobody is hit by something unseen. */
 export async function noTime(): Promise<void> {
-  const [a, b] = await pair(tune({ match: { length: 16_000, highTide: 15_000, serveGap: 200, knockoutFrom: 16_000 }, golden: { from: 14_000, to: 14_000 }, pranks: { last: 4_500 } }, { only: 1 }));
+  const [a, b] = await pair(tune({ match: { length: 16_000, highTide: 15_000, serveGap: 200, knockoutFrom: 16_000 }, golden: { from: 14_000, to: 14_000 }, pranks: { gap: 5_000, last: 4_500 } }, { only: 1 }));
   await waitFor(a, 600);
   for (const o of [0, 1, 2, 3]) { serve(a, o); await sleep(260); }
   b.o.line.dead = true;
@@ -273,4 +273,36 @@ export async function leaving(): Promise<void> {
   await b.until(() => b.matches.length === 2 && b.over, 2_000);
   check("leave", "leaving before the opening bell is no defeat", b.d.res?.w === -1 && b.d.res.why === "away" && b.d.res.gone === c.you, b.d.res);
   a.stop(); b.stop(); c.stop();
+}
+/** Giving up a match does not separate the two: everything else stays as it is, and both may want another one. */
+export async function quitting(): Promise<void> {
+  const [a, b] = await pair(), again = async (n: number) => { a.ready(); b.ready(); await a.until(() => a.matches.length === n && b.matches.length === n && a.isPlaying && b.isPlaying, 3_000); };
+  await waitFor(a, 700);
+  serve(a, 0);
+  await b.until(() => b.d.tides.length, 1_000);
+  a.act({ t: "quit" }); a.act({ t: "quit" }); // two taps
+  await a.until(() => a.over && b.over, 1_000);
+  const r = b.d.res;
+  check("leave", "who gives up loses at once, and stays", same(r, a.d.res) && r?.why === "left" && r.w === b.you && r.gone === a.you && same(r.serves, [1, 0]) && !r.head && together(a, b) && same(b.room!.wins, [0, 1]) && !b.room!.offer && !b.room!.pile, r);
+  await again(2);
+  await sleep(100);
+  b.act({ t: "quit" });
+  await a.until(() => a.over && b.over, 1_000);
+  check("leave", "both can play again at once; who gives up before the bell has not lost", a.d.res?.w === -1 && a.d.res.why === "away" && a.d.res.gone === b.you && together(a, b) && same(a.room!.wins, [0, 1]), a.d.res);
+  await again(3);
+  await waitFor(a, 600);
+  a.o.line.dead = true; // he taps in a tunnel
+  a.act({ t: "quit" });
+  await sleep(400);
+  const early = b.over;
+  a.o.line.dead = false;
+  await a.until(() => a.over && b.over, 6_000);
+  check("leave", "said in a tunnel, it arrives afterwards", !early && a.d.res?.why === "left" && a.d.res.w === b.you && same(a.room!.wins, [0, 2]), a.d.res);
+  await again(4);
+  await waitFor(a, a.d.g.dur + 50);
+  b.act({ t: "quit" });
+  await a.until(() => a.over && b.over && b.d.refusals.length, 7_000);
+  check("leave", "after the final bell it is too late for it", b.d.refusals.some((x) => x.no === "late") && a.d.res?.why === "time", a.d.res);
+  await sound("leave", a.code);
+  a.stop(); b.stop();
 }

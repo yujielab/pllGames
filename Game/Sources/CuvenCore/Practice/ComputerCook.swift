@@ -4,7 +4,8 @@ struct ComputerCook {
     /// What the right thumb is about to do. The left one flips, lifts and lays patties and throws pranks.
     enum Task { case grab(Food), letGo(Food), takeOff, ring }
 
-    let skill: CookSkill, seat: Int, rules: Rules
+    var skill: CookSkill
+    let seat: Int, rules: Rules
     private(set) var kitchen: Kitchen
     /// How many ducks he wears in this match.
     private(set) var ducks = 0
@@ -19,8 +20,6 @@ struct ComputerCook {
     private var says: [Wire.Up] = [], match = 0, number = 0
     /// More than 1 = slower than usual: his form today, and what the water does to him.
     private var form = 1.0, mood = 1.0
-    /// Matches he has won more than lost, 0...3: he takes it easier against somebody who keeps losing.
-    private(set) var mercy = 0
     var pace: Double { form * mood }
 
     /// Place of the order on his board, of the one that he has set aside for the golden one, and of the next one from the list.
@@ -67,15 +66,12 @@ struct ComputerCook {
     mutating func prepare(match m: Int, _ g: Wire.Game, ducks n: Int = 0) {
         ducks = n; kitchen = Kitchen(rules: rules.with(ducks: n)); kitchen.warmUp()
         match = m; time = 0; length = Double(g.dur) / 1000; mood = 1
-        form = (1 + 0.08 * noise()) * (1 + 0.07 * skill.kindness * Double(mercy))
+        form = 1 + 0.08 * noise()
         act = .looks; hasHeardGold = false; following = 0; isDone = false; hasSeenMistake = false
         leftAt = 0; defence = nil; answered = []; fullSince = [nil, nil]; faces = Faces()
         for i in plan.indices { plan[i] = touchAge() }
         takeOrder(g); rightAt = about(skill.read) * 0.3                      // he has read it during the countdown
     }
-
-    /// The match is over, `winner` = seat, -1 = a draw.
-    mutating func remember(winner: Int) { if winner >= 0 { mercy = max(0, min(3, mercy + (winner == seat ? 1 : -1))) } }
 
     /// Lives on until `t` seconds after the bell. `g` and `other` = what everybody can see. Returns what he tells the referee.
     mutating func live(until t: Double, _ g: Wire.Game, other: Wire.Pose) -> [Wire.Up] {

@@ -13,16 +13,19 @@ final class RollerHug: Gag {
     private static let breath = 0.34, hug = 0.78, sinks = 1.5
     /// Height of its crest above its foot in the drawing.
     private static let line: CGFloat = 282
+    /// How far its open arms reach to each side.
+    private static let reach: CGFloat = 540
 
     init(_ sc: Scenery, _ sd: Side) {
         s = sc; side = sd; let l = sc.table.layout, w = sc.table.window, plan = HudPlan(l, w), out: CGFloat = l.isMirrored ? -1 : 1
         if sd == .me {
-            // its face looks out between my name and the clock
-            let plate = plan.portholes[l.isMirrored ? 1 : 0], a = plate.at.x + 78 * plate.unit * out, b = CGFloat(l.isMirrored ? l.clock.maxX : l.clock.x)
-            size = min(0.9 * sc.unit, CGFloat(l.counterTop - l.clock.maxY) / 383); wide = w.width / 1640 * 0.86; foot = CGPoint(x: (a + b) / 2, y: sc.edge)
+            // its face looks out below my name, where the big wave does not look into the picture
+            let plate = plan.portholes[l.isMirrored ? 1 : 0], edge = l.isMirrored ? w.free.maxX : w.free.minX, room = abs(sc.shop.x - edge) - 128 * sc.unit
+            size = min(0.9 * sc.unit, (plate.at.y - 96 * plate.unit - sc.edge) / 390, room / (2 * Self.reach)); wide = w.width / 1640 * 0.86
+            foot = CGPoint(x: edge + out * max(abs(plate.at.x - edge) + 14 * plate.unit, Self.reach * size + 6), y: sc.edge)
         } else { size = sc.unit * CGFloat(Scenery.far) * 0.95; wide = sc.unit * 0.3; foot = sc.shift(sc.shop, 0, -58) }
         let layer = sd == .me ? behind : node; for n in [crest, face] + arms { layer.addChild(n) }
-        words = sc.balloon(Say.Joke.hug, from: CGPoint(x: foot.x - 158 * size * out, y: foot.y + 205 * size), side: -out)
+        words = sc.balloon(Say.Joke.hug, from: CGPoint(x: foot.x - (sd == .me ? 190 : 280) * size * out, y: foot.y + (sd == .me ? 285 : 205) * size), side: -out)
     }
     func still() { pose(1, 1, 0) }
 

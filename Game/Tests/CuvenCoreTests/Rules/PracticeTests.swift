@@ -7,8 +7,8 @@ import Testing
     @MainActor final class Phone {
         let network: PracticeNetwork, client: RoomClient
         var time = 0.0, events: [RoomClient.Event] = [], person: ComputerCook?, cooksFor = 0
-        init(_ skill: PracticeNetwork.Skill = .normal, seed: UInt32 = 7, person: CookSkill? = nil) {
-            network = PracticeNetwork(skill: skill, chef: 2, seed: seed); client = RoomClient(server: "", network: network)
+        init(_ skill: PracticeNetwork.Skill = .normal, step: Int = 0, seed: UInt32 = 7, person: CookSkill? = nil) {
+            network = PracticeNetwork(skill: skill, step: step, chef: 2, seed: seed); client = RoomClient(server: "", network: network)
             self.person = person.map { ComputerCook($0, seat: 0, seed: seed &+ 99) }
         }
         func run(_ seconds: Double, step: Double = 1.0 / 60) {
@@ -69,11 +69,15 @@ import Testing
         #expect(1 ... 20 ~= begun.count && zip(begun, begun.dropFirst()).allSatisfy { $1 - $0 > 8 }, "\(begun)")
         #expect(zip(begun, ended).allSatisfy { $1 - $0 < 1.5 })                // shorter only when something comes flying
     }
-    @Test func whoeverKeepsLosingGetsAnEasierRival() {
-        let p = Phone(.easy); p.start(); #expect(p.network.cook.mercy == 0); p.run(190); #expect(p.network.cook.mercy == 1)
-        p.client.ready(true); p.run(190); #expect(p.network.cook.mercy == 2)
-        var c = ComputerCook(.practice(.easy), seat: 1, seed: 3)
-        for (winner, mercy) in [(1, 1), (-1, 1), (1, 2), (1, 3), (1, 3), (0, 2), (0, 1), (0, 0), (0, 0)] { c.remember(winner: winner); #expect(c.mercy == mercy) }
+    @Test func theComputerGrowsWithThePlayer() {
+        let p = Phone(.easy, step: 3); p.start(); p.run(190); #expect(p.network.step == 1 && !p.network.isOutgrown); p.client.ready(true); p.run(190); #expect(p.network.step == 0)       // nobody cooks here
+        let good = Phone(.easy, step: 2, person: .expert); good.start(); while good.results.isEmpty, good.time < 200 { good.run(1) }; #expect(good.network.step == 3 && !good.network.isOutgrown)
+        good.client.ready(true); good.run(2); while good.results.count < 2, good.time < 400 { good.run(1) }; #expect(good.network.step == 3 && good.network.isOutgrown)                     // the next face waves
+        for s in PracticeNetwork.Skill.allCases { #expect((0 ... 3).map { s.step(from: $0, hasWon: true) } == (s == .hard ? [0, 0, 0, 0] : [1, 2, 3, 3]) && (0 ... 3).map { s.step(from: $0, hasWon: false) } == (s == .hard ? [0, 0, 0, 0] : [0, 0, 0, 1])) }
+    }
+    @Test func everyStepIsALittleStronger() {
+        let all = PracticeNetwork.Skill.allCases.flatMap { s in (0 ... (s == .hard ? 0 : 3)).map { CookSkill.practice(s, step: $0) } }
+        for (a, b) in zip(all, all.dropFirst()) { #expect(a.think > b.think && a.aim > b.aim && a.flip > b.flip && a.slips > b.slips && a.hits < b.hits && a.ahead <= b.ahead && a.pass >= b.pass) }
     }
 
     // MARK: Pause, going away, coming back

@@ -67,7 +67,7 @@ final class Poster: Button {
         guard let text else { hang.childNode(withName: name)?.run(.sequence([.group([.fadeOut(withDuration: 0.16), .scale(to: 1.25, duration: 0.16)]), .removeFromParent()])); hang.childNode(withName: name)?.name = nil; return }
         guard hang.childNode(withName: name) == nil else { return }
         let n = SKNode(), side = mine ? -1.0 : 1; n.name = name; n.zPosition = mine ? 5.6 : 5.4; n.position = CGPoint(x: 80 * side, y: -424); n.zRotation = mine ? 0.075 : -0.06
-        let word = Lettering(text, size: 37, color: Palette.hex(mine ? 0xB01824 : 0x1B559A), face: .hand, maxWidth: 131); word.node.zPosition = 0.1
+        let word = Lettering(text, size: 37, color: Palette.hex(mine ? 0xB01824 : 0x1B559A), face: .hand, maxWidth: 124); word.node.zPosition = 0.1
         n.addChild((mine ? Sprite.posterMine : .posterHis).node(scale: 0.9)); n.addChild(word.node); hang.addChild(n)
         if calm { n.alpha = 0; n.run(.fadeIn(withDuration: 0.25)); return }
         n.setScale(2.1); n.alpha = 0; n.run(.group([.fadeIn(withDuration: 0.07), .sequence([SKAction.scale(to: 0.9, duration: 0.12).eased(Ease.into), .on { [weak self] _ in self?.swing.velocity += 0.2 * side; self?.stretch.velocity += 0.5 }, SKAction.scale(to: 1, duration: 0.22) { Ease.back($0, 3) }])]))

@@ -16,7 +16,7 @@ final class FishMore: Gag {
             let p = Perch(sc); size = sc.unit * 0.8; board = CGPoint(x: p.at.x + (164 * size - 132 * p.size) * out, y: sc.edge + 6 * sc.unit); sea = CGPoint(x: board.x + 60 * sc.unit * out, y: sc.edge + 10 * sc.unit)
         } else { size = sc.unit * CGFloat(Scenery.far) * 1.1; board = sc.shift(sc.shop, -100 * out, 2); sea = sc.shift(board, -120 * out, -70) }
         (sd == .me ? behind : node).addChild(body); let isMine = sd == .me
-        words = sc.balloon(Say.Joke.more, from: CGPoint(x: board.x + (isMine ? 126 : -20) * size * out, y: board.y + 128 * size), side: isMine ? out : -out)
+        words = sc.balloon(Say.Joke.more, from: CGPoint(x: board.x + (isMine ? 156 : -20) * size * out, y: board.y + (isMine ? 104 : 128) * size), side: isMine ? out : -out)
     }
     func still() { body.show(Sprite.fishMore[1]); body.position = board; body.squash(size, 0, flipped: turn < 0) }
 

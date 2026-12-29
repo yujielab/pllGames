@@ -7,9 +7,11 @@
   },
   "scripts": {
     "check": "tsc -p src && tsc -p test",
-    "dev": "wrangler dev --local --port 8787 --define __TEST__:true",
+    "dev": "wrangler dev --local --port 8787 --infer-origin-from-routes=false --define __TEST__:true",
     "test": "node test/run.ts",
-    "measure": "node test/measure.ts"
+    "ready": "node test/ready.ts",
+    "deploy": "node test/ready.ts && npm run check && npm test && wrangler deploy",
+    "live": "NODE_USE_ENV_PROXY=1 node test/live.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261223.1",

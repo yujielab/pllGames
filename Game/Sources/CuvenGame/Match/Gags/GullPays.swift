@@ -12,7 +12,7 @@ final class GullPays: Gag {
     init(_ sc: Scenery) {
         s = sc; bird = Visitor(sc, Sprite.gullFly); let p = bird.stand; leaves = Self.pays + sc.hold(Say.Joke.change); length = leaves + 0.4
         bone = Bone(at: p.point(-183, -136), size: p.size, side: p.side, stays: 2.4); behind.addChild(bird.node); behind.addChild(bone.node)
-        words = sc.balloon(Say.Joke.change, from: p.point(-92, 92), side: p.side)
+        words = sc.balloon(Say.Joke.change, from: p.point(-146, 40), side: p.side)
     }
     func still() { bird.stay(Sprite.gullBone[1], at: bird.stand.at); bone.lie(1, 1, s) }
 
@@ -26,7 +26,7 @@ final class GullPays: Gag {
             let up = Ease.ramp(now, Self.pays - 0.18, Self.pays - 0.05) - Ease.ramp(now, Self.pays - 0.05, Self.pays)
             bird.stay(Sprite.gullBone[0], at: CGPoint(x: at.x, y: at.y + 16 * CGFloat(up) * bird.stand.size), Visitor.swing(0.3, now - Self.lands) - 0.08 * up, tilt: 0.16 * up); return
         }
-        if t.hits(Self.pays) { s.play("bone", x: at.x); s.fx.burst(.impact, at: bird.stand.point(-183, -128), power: 0.35); words?.pop() }
+        if t.hits(Self.pays) { s.play("bone", x: at.x); s.table.services.feel(.thud, strength: 0.5); s.fx.burst(.impact, at: bird.stand.point(-183, -128), power: 0.35); words?.pop() }
         if now < leaves { let k = now - Self.pays; bird.stay(Sprite.gullBone[1], at: at, Visitor.swing(0.2, k) + 0.012 * sin(k * 9)); return }
         if t.hits(leaves + Scenery.linger) { words?.hide() }; if t.hits(leaves) { s.play("gull_flap", x: at.x, volume: 0.8) }
         bird.go(Ease.ramp(now, leaves, length), from: at, now: now)
@@ -44,13 +44,13 @@ final class GullShares: Gag {
     init(_ sc: Scenery, from e: Exit) {
         s = sc; from = e; bird = Visitor(sc, Sprite.gullGrab); let p = bird.stand; leaves = Self.throwsIt + sc.hold(Say.Joke.cut); length = leaves + 0.4
         bone = Bone(at: p.point(-183, -136), size: p.size, side: p.side, stays: 2.4); behind.addChild(bird.node); behind.addChild(bone.node)
-        words = sc.balloon(Say.Joke.cut, from: p.point(-96, 104), side: p.side)
+        words = sc.balloon(Say.Joke.cut, from: p.point(-140, 56), side: p.side)
     }
     func still() { bird.stay(.gullThrow, at: bird.stand.at); bone.lie(1, 1, s) }
 
     func play(_ t: Beat) {
         let now = t.now, u = bird.stand.size, at = CGPoint(x: bird.stand.at.x, y: bird.stand.at.y + 26 * u)
-        if t.hits(0.3) { s.play("gull_call_1", x: bird.node.position.x, volume: 0.7) }; if t.hits(Self.brakes) { s.play("gull_flap", x: at.x, volume: 0.7) }
+        if t.hits(0.3) { s.play("gull_call_1", x: bird.node.position.x, volume: 0.35) }; if t.hits(Self.brakes) { s.play("gull_flap", x: at.x, volume: 0.7) }
         if t.hits(Self.down) { s.play("bone", x: at.x); s.fx.burst(.impact, at: bird.stand.point(-183, -128), power: 0.35) }
         if now >= Self.down { bone.lie(now - Self.down, now - t.last, s) }
         if now < Self.brakes { bird.come(Ease.ramp(now, 0, Self.brakes), from: from.place, size: from.size, to: at, now: now); return }
@@ -75,12 +75,14 @@ final class GullShares: Gag {
 final class GullSalutes: Gag {
     let node = SKNode(), behind = SKNode(), length: Double
     private(set) var words: Bubble?
-    private let s: Scenery, from: Exit, bird: Visitor, leaves: Double
+    private let s: Scenery, from: (place: CGPoint, size: CGFloat), bird: Visitor, leaves: Double
     private static let lands = 0.52, speaks = 0.68
 
-    init(_ sc: Scenery, from e: Exit) {
-        s = sc; from = e; bird = Visitor(sc, Sprite.gullFly); leaves = Self.speaks + sc.hold(Say.Joke.returned); length = leaves + 0.4; behind.addChild(bird.node)
-        words = sc.balloon(Say.Joke.returned, from: bird.stand.point(-92, 92), side: bird.stand.side)
+    /// `e` = he is on his way home; nil = he was through already and comes back in.
+    init(_ sc: Scenery, from e: Exit? = nil) {
+        s = sc; bird = Visitor(sc, Sprite.gullFly); let p = bird.stand; from = e.map { ($0.place, $0.size) } ?? (CGPoint(x: p.side > 0 ? -150 * p.size : sc.table.window.width + 150 * p.size, y: p.at.y + 120 * p.size), 0.9 * p.size)
+        leaves = Self.speaks + sc.hold(Say.Joke.returned); length = leaves + 0.4; behind.addChild(bird.node)
+        words = sc.balloon(Say.Joke.returned, from: bird.stand.point(-140, 40), side: bird.stand.side)
     }
     func still() { bird.stay(.gullSalute, at: bird.stand.at) }
 

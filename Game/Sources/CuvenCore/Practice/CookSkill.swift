@@ -27,7 +27,7 @@ struct CookSkill {
     var patience: Double
     /// How often he thinks of throwing a prank of his own at the one that is coming.
     var shields: Chance = 0
-    /// How much he slows down when the other one is far behind, and in the next match when he has won the last one: 0 = not at all.
+    /// How much he slows down when the other one is far behind: 0 = not at all.
     var kindness: Chance
     /// He makes a face when he takes the lead or has served something superb. More than 0: always when one of his pranks has hit.
     var teases: Chance = 0
@@ -43,8 +43,11 @@ struct CookSkill {
                          wipe: m(\.wipe), ease: near.ease, patience: m(\.patience), shields: m(\.shields), kindness: m(\.kindness), teases: m(\.teases), late: m(\.late))
     }
 
-    /// The three strengths of the practice.
-    static func practice(_ s: PracticeNetwork.Skill) -> CookSkill {
+    /// The computer behind a face of the practice. `step` = how many quarters it has come on the way to the next one.
+    static func practice(_ s: PracticeNetwork.Skill, step: Int = 0) -> CookSkill {
+        s.next.map { face(s).mixed(with: face($0), Double(step) / Double(PracticeNetwork.Skill.steps)) } ?? face(s)
+    }
+    private static func face(_ s: PracticeNetwork.Skill) -> CookSkill {
         switch s {
         case .easy:
             CookSkill(read: 2.3, think: 1.55, reach: 0.8, pass: 3, aim: 0.13, flip: 0.9, forgets: 0.1, ahead: 2, slips: 0.07, notices: 0.5, isOneHanded: true, plansAhead: false,

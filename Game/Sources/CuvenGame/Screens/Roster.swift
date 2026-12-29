@@ -82,7 +82,7 @@ public final class RosterScreen: Screen {
     /// The balloon lies on the lower part of his own picture, above the labels with our stamps, and its tail goes up to his mouth.
     private func open(_ t: Phrase, _ p: Poster, voice n: Int) {
         let mouth = p.chef.posterMouth, c = p.chef, beats = services.beats(t), isJoke = beats.count > 1
-        let b = Bubble(beats: beats, size: services.language == .zh ? 33 : 30, width: 246, up: false, shift: -mouth.x, reach: mouth.y + 391)
+        let b = Bubble(beats: beats, size: 33, width: 270, up: false, shift: -mouth.x, reach: mouth.y + 391)
         b.node.position = mouth; p.pin(b.node, z: 8); bubble = b; speaker = p; hush = isJoke ? 4.2 : 3.4; p.speak(isJoke ? 0.5 : 1.1); services.announce(services.say(t))
         // The set-up is only mumbled; his real voice comes with the punch line.
         if isJoke { b.node.run(.sequence([1.1, 0.94, 1.2, 1].flatMap { r in [SKAction.call { [weak self] in self?.services.play("ui_key", volume: 0.25, rate: r, pan: 0) }, .wait(forDuration: 0.12)] })) }

@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        question: [loads]
+        question: [sound]
     steps:
       - uses: actions/checkout@v5
       - run: .github/lab.sh ${{ matrix.question }}

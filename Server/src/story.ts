@@ -11,14 +11,21 @@ export interface Story {
   behind: Pair; // how far each of them was behind at his worst moment
   run: Pair; // superb burgers in a row, right now
   runs: Pair; // and at most
+  at: number; // when the last burger was rung
+  stood: number; // the tide before it, and when the lead had changed last until then
+  since: number;
   turned: number; // when somebody took the lead last
+  ahead: Seat | -1; // who had a clear lead last, and how often that went over to the other one
+  turns: number;
   fell: number | null; // when the water reached a shop, null = it has not, or it was driven back once more
-  gold: Pair; // what the golden order gave to whoever won it
+  gold: Pair; // what the golden order gave to whoever turned the match with it
   legs: number; // how often the most stubborn fish was thrown back
   crashes: number; // pranks that met in the air
   robbed: Pair; // how often the gull got somebody
 }
-export const story = (): Story => ({ sum: [0, 0], golds: [0, 0], behind: [0, 0], run: [0, 0], runs: [0, 0], turned: 0, fell: null, gold: [0, 0], legs: 0, crashes: 0, robbed: [0, 0] });
+export const story = (): Story => ({
+  sum: [0, 0], golds: [0, 0], behind: [0, 0], run: [0, 0], runs: [0, 0], at: -1, stood: 0, since: 0, turned: 0, ahead: -1, turns: 0, fell: null, gold: [0, 0], legs: 0, crashes: 0, robbed: [0, 0],
+});
 
 /** A burger was counted. `before`, `after` = the tide, `gold` = its push if it won the golden order, else 0. */
 export function burger(y: Story, seat: Seat, q: number, at: number, before: number, after: number, gold: number, r: Rules = RULES): void {
@@ -26,9 +33,14 @@ export function burger(y: Story, seat: Seat, q: number, at: number, before: numb
   if (q >= r.story.gold) y.golds[seat]++;
   y.run[seat] = q >= r.push.grades[0]![0]! ? y.run[seat] + 1 : 0;
   y.runs[seat] = Math.max(y.runs[seat], y.run[seat]);
-  y.gold[seat] += gold;
+  if (seat === 0 ? before < 0 && after > 0 : before > 0 && after < 0) y.gold[seat] += gold;
   y.behind = [Math.max(y.behind[0], -after), Math.max(y.behind[1], after)];
-  if (after !== 0 && Math.sign(after) !== Math.sign(before)) y.turned = at;
+  // Burgers that were rung at the same moment, like the last bites of both, count together: which of them is heard of first says nothing.
+  if (at !== y.at) { y.at = at; y.stood = before; y.since = y.turned; }
+  y.turned = after === 0 || Math.sign(after) === Math.sign(y.stood) ? y.since : at;
+  const ahead = Math.abs(after) < r.story.lead ? y.ahead : after > 0 ? 0 : 1;
+  if (y.ahead !== -1 && ahead !== y.ahead) y.turns++;
+  y.ahead = ahead;
   y.fell = Math.abs(after) < FULL ? null : (y.fell ?? at);
 }
 /** A prank of this kind is over: r = 1 countered, 0 it got its victim, 2 it met another one in the air. A crash is told once, not for each of the two. */
@@ -37,30 +49,35 @@ export function over(y: Story, kind: number, victim: Seat, r: 0 | 1 | 2): void {
   if (r === 0 && kind === GULL) y.robbed[victim]++;
 }
 
-/** The headline: the first line that is true, the rarest ones first. Nothing for a match that does not count or that somebody has given up.
- *  n = the number in the text, s = the seat it is about. */
-export function head(y: Story, w: Seat | -1, why: Why, tide: number, serves: Pair, length: number, r: Rules = RULES): Head | undefined {
-  if (why === "away" || why === "left") return undefined;
-  const { story: x } = r, far = Math.abs(tide), left = length - y.turned, isWon = w !== -1;
+/** All headlines that are true, the best first. n = the number in the text, s = the seat it is about.
+ *  `wins`, `row` = matches won, and defeats in a row, both before this match. The last line may always be told again. */
+export function lines(y: Story, w: Seat | -1, why: Why, tide: number, serves: Pair, length: number, wins: Pair, row: Pair, r: Rules = RULES): Head[] {
+  const { story: x } = r, far = Math.abs(tide), left = length - y.turned;
+  if (w !== -1 && left === 0) return [{ k: "last", n: 1, s: w }]; // the last bite has turned it, and nobody talks about anything else
   /** Whoever has more of it; if both have the same, the winner. */
   const most = (p: Pair): Seat => (p[0] > p[1] || (p[0] === p[1] && w !== 1) ? 0 : 1), chef = most(y.runs), victim = most(y.robbed);
-  if (isWon && why === "tide" && y.fell !== null && y.fell < x.blitz) return { k: "blitz", n: Math.floor(y.fell / 1000), s: w };
-  if (y.legs >= x.rally) return { k: "rally", n: y.legs + 1 };
-  if (y.crashes >= x.crash) return { k: "crash" };
-  if (y.robbed[victim] >= x.nabs) return { k: "nabs", n: y.robbed[victim], s: victim };
-  if (isWon && far < y.gold[w]) return { k: "golden", s: w };
-  if (isWon && y.behind[w] >= x.comeback) return { k: "comeback", s: w };
-  if (isWon && left <= x.last) return { k: "last", n: Math.max(1, Math.ceil(left / 1000)), s: w };
-  if (y.runs[chef] >= x.streak) return { k: "streak", n: y.runs[chef], s: chef };
   // Burgers without a flaw: those of the winner, or those of somebody who is still learning and has little else to be proud of.
-  const proud = isWon && y.golds[w] === 0 && y.sum[other(w)] < x.learner * serves[other(w)] ? other(w) : isWon ? w : most(y.golds);
-  if (y.golds[proud] > 0) return { k: "gold", n: y.golds[proud], s: proud };
-  if (isWon && far <= x.close) return { k: "close" };
-  return { k: "total", n: serves[0] + serves[1] };
+  const proud = w !== -1 && y.golds[w] === 0 && y.sum[other(w)] < x.learner * serves[other(w)] ? other(w) : w !== -1 ? w : most(y.golds);
+  const rally: Head = { k: "rally", n: y.legs + 1 };
+  const all: (Head | false)[] = [
+    w !== -1 && why === "tide" && y.fell !== null && y.fell < x.blitz && { k: "blitz", n: Math.floor(y.fell / 1000), s: w },
+    w !== -1 && y.behind[w] >= x.comeback && { k: "comeback", s: w },
+    y.robbed[victim] >= x.nabs && { k: "nabs", n: y.robbed[victim], s: victim },
+    y.crashes >= x.crash && { k: "crash", n: y.crashes },
+    w !== -1 && left <= x.last && { k: "last", n: Math.ceil(left / 1000), s: w },
+    y.legs >= x.rally && rally,
+    y.runs[chef] >= x.streak && { k: "streak", n: y.runs[chef], s: chef },
+    w !== -1 && far <= x.close && { k: "close" },
+    w !== -1 && far < y.gold[w] && { k: "golden", s: w },
+    y.golds[proud] > 0 && { k: "gold", n: y.golds[proud], s: proud },
+    w !== -1 && row[w] >= x.atlast && { k: "atlast", n: row[w], s: w },
+    w !== -1 && wins[w] + 1 === wins[other(w)] && wins[other(w)] >= x.level && { k: "level", n: wins[other(w)] },
+    y.turns >= x.turns && { k: "turns", n: y.turns },
+    y.legs >= x.rallyAgain && rally,
+    { k: "total", n: serves[0] + serves[1] },
+  ];
+  return all.filter((l) => l !== false);
 }
 
-/** How many ducks the room offers to the loser: the more the winner's burgers were better, the more. Only if he was run over, or if it was not his first defeat in a row. */
-export function ducksFor(y: Story, loser: Seat, why: Why, row: number, length: number, r: Rules = RULES): number {
-  const isEarly = why === "tide" && y.fell !== null && y.fell <= length - r.ducks.early;
-  return isEarly || row >= 2 ? r.ducks.offer.filter((x) => 100 * y.sum[other(loser)] >= x * Math.max(1, y.sum[loser])).length : 0;
-}
+/** How many ducks the room offers to the loser: the more the winner's burgers were better, the more. */
+export const ducksFor = (y: Story, loser: Seat, r: Rules = RULES): number => r.ducks.offer.filter((x) => 100 * y.sum[other(loser)] >= x * Math.max(1, y.sum[loser])).length;

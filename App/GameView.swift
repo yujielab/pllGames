@@ -15,7 +15,11 @@ final class GameController: UIViewController {
     private var link: URL?
     private var hasWaited = false, isLively = true
 
-    init(services: DeviceServices) { self.services = services; super.init(nibName: nil, bundle: nil); services.host = self }
+    init(services: DeviceServices) {
+        self.services = services; super.init(nibName: nil, bundle: nil); services.host = self
+        // One address for the server and for the room links: the build setting LINK_HOST.
+        if let host = Bundle.main.object(forInfoDictionaryKey: "CuvenHost") as? String, host.contains(".") { Flow.home = "https://\(host)" }
+    }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
 
     private var game: SKView { view as! SKView }

@@ -19,6 +19,8 @@ public struct Defence: Sendable {
     private let rules: Rules.Pranks
     /// A touch a hair before the impact counts from the impact on.
     private var startledUntil = -Double.infinity, isCaught = false
+    /// The blots that are gone.
+    private var torn = Set<Int>()
     /// How long a finger has been down, and how many of the fingers were there before the wave set off: those do not count.
     private var held = 0.0, resting: Int?
 
@@ -37,6 +39,8 @@ public struct Defence: Sendable {
         guard kind == .ink, age >= 0 else { return 0 }
         return max(0, 1 - progress) * max(0, min(1, Double(rules.ink.stays) / 1000 - age))
     }
+    /// 0...1: how far the finger that holds on has got on its way from its touch to the moment in which the wave breaks. The ring closes with it.
+    public var grip: Double { kind == .wave ? min(1, held / max(Double(rules.wave.hold) / 1000, held + window - age)) : 0 }
     /// The answer is known and nothing is left to look at or to rub: the prank can be put away.
     public var isOver: Bool { outcome != nil && (kind != .ink || ink <= 0) }
 
@@ -47,12 +51,13 @@ public struct Defence: Sendable {
         if isCaught, age >= 0, outcome == nil { counter() }
         if outcome == nil, age >= window, held == 0 { outcome = .hit }
     }
-    /// The wave: a finger must be down when it breaks, and for a moment at least. Whoever lets go before that has to hold on again.
+    /// The wave: a finger must be down when it breaks, or nearly so, and for a moment at least. Whoever lets go before that has to hold on again.
     /// Fingers that have been resting since before the wave set off do not count.
     private mutating func hold(_ dt: Double, _ fingers: Int) {
-        let old = min(resting ?? fingers, fingers), need = Double(rules.wave.hold) / 1000
+        let old = min(resting ?? fingers, fingers), need = Double(rules.wave.hold) / 1000, start = age - dt
         resting = old
-        held = fingers <= old ? 0 : held > 0 || age - dt < window ? held + dt : 0
+        let holdsOn = fingers > old || held >= need && start > window - Double(rules.wave.grace) / 1000 - 1e-9
+        held = holdsOn && (held > 0 || start < window) ? held + dt : 0
         progress = min(1, held / need)
         if held >= need, age >= window { outcome = .countered }
     }
@@ -64,6 +69,12 @@ public struct Defence: Sendable {
     public mutating func rub(_ distance: Double) {
         guard kind == .ink, age >= 0, distance > 0 else { return }
         progress = min(1, progress + distance * 1000 / Double(rules.ink.wipe))
+        if progress >= 1, outcome == nil { outcome = .countered }
+    }
+    /// A stroke has torn blot number `i` off the glass.
+    public mutating func tear(_ i: Int) {
+        guard kind == .ink, age >= 0, torn.insert(i).inserted else { return }
+        progress = min(1, Double(torn.count) / Double(rules.ink.blots))
         if progress >= 1, outcome == nil { outcome = .countered }
     }
     private mutating func touch(_ k: Prank) {

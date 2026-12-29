@@ -2,16 +2,18 @@
 // so the tests can play a match in a millisecond. All times are ms since the opening bell.
 import type { Action, Down, Flight, Game, No, Result, Why } from "./protocol.ts";
 import { other } from "./protocol.ts";
-import { burger, head, over, story, type Story } from "./story.ts";
-import { Dice, FISH, FULL, GOLDEN, deck, earn, fill, flight, goldenOrder, impact, meets, orders, push, ticket, tide, type Pair, type Rules, type Seat } from "./rules.ts";
+import { burger, over, story, type Story } from "./story.ts";
+import { Dice, FISH, FULL, GOLDEN, dealt, deck, earn, fill, flight, floats, goldenOrder, impact, meets, orders, push, ticket, tide, type Pair, type Rules, type Seat } from "./rules.ts";
 
 const BACK = 400; // a golden burger is dated back at most so far before it arrives
 const WARN = 1_000; // a prank with less time left starts its flight again when its victim comes back
 const BURST = 150; // what has piled up in a tunnel arrives together, within this time
 /** Places of orders are smaller than the number of the golden one. Nobody gets that far; after the end of the list it begins anew. */
 const LAST = GOLDEN - 1;
+const SKEW = 500; // clocks are never that wrong
 
-interface Air extends Flight { due: number } // when "no answer" becomes "it got him"
+interface Air extends Flight { due: number; root: number } // when "no answer" becomes "it got him"; number of the first flight, if it is a fish that was thrown back
+interface Plan { root: number; hit: number }
 interface Claim { seat: Seat; at: number; q: number }
 /** Everything about one match. Plain data, so that a copy can be attached to a connection. */
 export interface MatchState extends Omit<Game, "air" | "res"> {
@@ -21,7 +23,7 @@ export interface MatchState extends Omit<Game, "air" | "res"> {
   dealt: Pair; // how many pranks each seat has taken from the deck
   air: Air[];
   ids: number; // the newest prank
-  last: [number | null, number | null]; // the latest impact that is planned for each seat
+  plans: [Plan[], Plan[]]; // the impacts that are planned for each seat, and those of the last seconds
   rang: [number | null, number | null]; // when each seat has served last
   tried: [boolean, boolean]; // has served the golden order
   claims: Claim[]; // golden burgers between which the room has not decided yet
@@ -34,13 +36,13 @@ export interface MatchState extends Omit<Game, "air" | "res"> {
 /** Something that happens at a certain time. hard = worth an alarm; soft = the next message is early enough. */
 export interface Due { at: number; hard: boolean; run: () => void }
 
-/** A new match: one seed deals orders, golden order and pranks, the same for both. */
-export function deal(m: number, bell: number, seed: number, r: Rules, ducks: Pair = [0, 0]): MatchState {
+/** A new match: one seed deals orders, golden order and pranks. `first` = who begins with a float that is half full. */
+export function deal(m: number, bell: number, seed: number, r: Rules, ducks: Pair = [0, 0], first: Seat = 1): MatchState {
   const dice = new Dice(seed), list = orders(dice, r), gold = goldenOrder(dice, r), at = r.golden.from + dice.pick(r.golden.to - r.golden.from + 1), kinds = deck(dice);
   return {
     m, ducks, at: bell, dur: r.match.length, high: r.match.highTide, orders: list, gold: { at, o: gold, w: -1 }, deck: kinds, dealt: [2, 2],
-    tide: 0, serves: [0, 0], best: [0, 0], landed: [0, 0], next: [0, 0], hand: [[kinds[0]!, kinds[1]!], [kinds[0]!, kinds[1]!]], fill: [[r.pranks.start, 0], [r.pranks.start, 0]],
-    air: [], ids: 0, last: [null, null], rang: [null, null], tried: [false, false], claims: [], goldDue: null, full: null, done: [false, false], story: story(), res: null,
+    tide: 0, serves: [0, 0], best: [0, 0], landed: [0, 0], next: [0, 0], hand: [[dealt(kinds, 0, 0), dealt(kinds, 1, 0)], [dealt(kinds, 0, 1), dealt(kinds, 1, 1)]], fill: floats(first, r),
+    air: [], ids: 0, plans: [[], []], rang: [null, null], tried: [false, false], claims: [], goldDue: null, full: null, done: [false, false], story: story(), res: null,
   };
 }
 
@@ -59,6 +61,10 @@ export class Match {
       case "prank": return this.throwPrank(seat, u.i, now, friendIsHere);
       case "parry": return this.parry(seat, u.p, u.r, now);
       case "done": return this.finished(seat, now);
+      case "quit":
+        if (now >= this.s.dur || (seat === 0 ? this.s.tide : -this.s.tide) >= FULL) return "late"; // he has as good as won
+        this.giveUp(seat, now);
+        return;
     }
   }
 
@@ -66,12 +72,14 @@ export class Match {
 
   /** The room trusts the phones with the quality of a burger: whoever plays here knows his friend. It only knows how long cooking takes. */
   private serve(seat: Seat, o: number, quality: number, rung: number, now: number): No | undefined {
-    const s = this.s, r = this.r, golden = o === GOLDEN, at = Math.min(rung, now); // never from the future
+    // At the final bell the wave eats what lies on both boards: once for each, and however short ago the last burger was.
+    const s = this.s, r = this.r, golden = o === GOLDEN, isBite = rung === s.dur && s.rang[seat] !== s.dur && now >= s.dur - SKEW;
+    const at = isBite ? rung : Math.min(rung, now), gap = isBite ? 0 : r.match.serveGap; // never from the future
     if (at < 0) return "fast";
     if (rung > s.dur) return "late";
     if (golden ? s.tried[seat] || at < s.gold.at : o !== s.next[seat]) return "order";
     // Quicker than anybody can cook: it counts as served, but there is nothing between the two halves of the bun.
-    const q = at < r.match.firstServe || at < (s.rang[seat] ?? -r.match.serveGap) + r.match.serveGap ? 0 : quality, begun = s.rang[seat] ?? 0;
+    const q = at < r.match.firstServe || at < (s.rang[seat] ?? -gap) + gap ? 0 : quality, begun = s.rang[seat] ?? 0;
     s.rang[seat] = at;
     if (!golden) {
       s.next[seat] = Math.min(LAST, o + 1);
@@ -81,7 +89,7 @@ export class Match {
     s.tried[seat] = true;
     if (q < r.golden.minimum || s.gold.w !== -1) { this.count(seat, o, s.gold.o.length, q, at, false, now); return; }
     // Not whoever is heard first gets it, but whoever rang first: wait a moment for the one with the longer way.
-    s.claims.push({ seat, at: Math.max(at, now - BACK), q });
+    s.claims.push({ seat, at: Math.min(s.dur, Math.max(at, now - BACK)), q });
     s.goldDue ??= now + r.golden.hold;
     if (s.claims.length === 2) this.decideGold(now);
     return;
@@ -114,22 +122,29 @@ export class Match {
     if (!friendIsHere) return "away";
     // Whoever throws while something is flying at him hits it in mid-air: both fall into the sea. The one who has saved himself gets the usual break,
     // because the impact that was planned for him still counts.
-    const met = s.air.find((a) => a.from !== seat && meets(now, a.hit, a.leg, this.r)), a = met ? this.put(seat, k, 0, now + flight(0, this.r)) : this.launch(seat, k, 0, now);
+    const met = s.air.find((a) => a.from !== seat && meets(now, a.hit, a.leg, this.r)), a = met ? this.put(seat, k, now + flight(0, this.r)) : this.launch(seat, k, now);
     if (!a) return "late";
-    s.hand[seat][i] = s.deck[s.dealt[seat]++ % s.deck.length]!;
+    s.hand[seat][i] = dealt(s.deck, s.dealt[seat]++, seat);
     s.fill[seat][i] = 0;
     this.tell(a);
     if (met) { over(s.story, k, seat, 2); for (const x of [met, a]) this.land(x, 2); }
     return;
   }
-  private launch(from: Seat, k: number, leg: number, now: number): Air | null {
-    const s = this.s, victim = other(from), hit = impact(now, s.last[victim], leg, this.r);
+  /** `back` = the fish that was sent back just now. */
+  private launch(from: Seat, k: number, now: number, back?: Air): Air | null {
+    const plans = this.s.plans[other(from)], leg = back ? back.leg + 1 : 0, others = plans.filter((x) => x.root !== back?.root).map((x) => x.hit);
+    const hit = impact(now, others.length ? Math.max(...others) : null, leg, this.r);
     if (hit === null) return null;
-    s.last[victim] = Math.max(s.last[victim] ?? hit, hit);
-    return this.put(from, k, leg, hit);
+    const a = this.put(from, k, hit, leg, back?.root);
+    this.plan(a, now);
+    return a;
   }
-  private put(from: Seat, k: number, leg: number, hit: number): Air {
-    const a: Air = { p: ++this.s.ids, k, from, hit, leg, due: hit + this.r.pranks.answer };
+  private plan(a: Air, now: number): void {
+    const s = this.s, victim = other(a.from), { gap, apart } = this.r.pranks;
+    s.plans[victim] = [...s.plans[victim].filter((x) => x.hit > now - Math.max(gap, apart)), { root: a.root, hit: a.hit }]; // what is longer ago keeps nothing at a distance
+  }
+  private put(from: Seat, k: number, hit: number, leg = 0, root?: number): Air {
+    const p = ++this.s.ids, a: Air = { p, k, from, hit, leg, root: root ?? p, due: hit + this.r.pranks.answer };
     this.s.air.push(a);
     this.s.story.legs = Math.max(this.s.story.legs, leg);
     return a;
@@ -139,7 +154,7 @@ export class Match {
     const a = this.s.air.find((x) => x.p === p && x.from !== seat);
     if (!a) return "none";
     this.land(a, r);
-    if (a.k === FISH && r === 1 && a.leg + 1 < this.r.pranks.fish.legs) { const b = this.launch(seat, FISH, a.leg + 1, now); if (b) this.tell(b); }
+    if (a.k === FISH && r === 1 && a.leg + 1 < this.r.pranks.fish.legs) { const b = this.launch(seat, FISH, now, a); if (b) this.tell(b); }
     return;
   }
   private land(a: Air, r: 0 | 1 | 2): void {
@@ -162,7 +177,7 @@ export class Match {
         const hit = Math.max(a.hit < now + WARN ? now + flight(0, this.r) : a.hit, before + gap);
         if (hit > a.hit && hit > s.dur - last) { this.land(a, 1); continue; }
         a.hit = hit;
-        s.last[seat] = Math.max(s.last[seat] ?? hit, hit);
+        this.plan(a, now);
       }
       before = a.hit;
       a.due = Math.max(a.hit, now) + answer;
@@ -173,21 +188,23 @@ export class Match {
 
   /** Messages of one phone keep their order, so when both have said "done" nothing can be missing any more. */
   private finished(seat: Seat, now: number): No | undefined {
-    if (now < this.s.dur - 500) return "fast"; // clocks are never that wrong
+    if (now < this.s.dur - SKEW) return "fast";
     this.s.done[seat] = true;
     if (this.s.done[0] && this.s.done[1]) this.settle(now);
     return;
   }
+  /** Both have heard the final bell, so nobody goes under any more, not even if the last bite has driven the water to a shop. */
   private settle(now: number): void {
     const s = this.s;
     if (s.goldDue !== null) this.decideGold(now);
-    this.end(s.tide > 0 ? 0 : s.tide < 0 ? 1 : -1, Math.abs(s.tide) >= FULL ? "tide" : "time");
+    this.end(s.tide > 0 ? 0 : s.tide < 0 ? 1 : -1, "time");
   }
+  /** My friend wins, before the opening bell nobody. */
+  giveUp(seat: Seat, now: number): void { this.end(now < 0 ? -1 : other(seat), now < 0 ? "away" : "left", seat); }
   end(w: Seat | -1, why: Why, gone?: Seat): void {
     const s = this.s;
     if (s.res) return;
-    const line = head(s.story, w, why, cut(s.tide), s.serves, s.dur);
-    s.res = { w, why, tide: cut(s.tide), serves: [...s.serves], best: [...s.best], landed: [...s.landed], ...(gone === undefined ? {} : { gone }), ...(line ? { head: line } : {}) };
+    s.res = { w, why, tide: cut(s.tide), serves: [...s.serves], best: [...s.best], landed: [...s.landed], ...(gone === undefined ? {} : { gone }) };
     s.air = [];
   }
   /** What becomes due. `isHere`: nobody is hit by a prank while his phone is away. `heard`: when each phone has said something last. */
@@ -198,9 +215,9 @@ export class Match {
     if (s.full !== null) {
       // Messages of one phone keep their order: the first word of the loser after this moment says that nothing from before is missing.
       // In a tunnel he gets as much time as at the final bell, because burgers from before may still save his shop.
-      const [winner, loser] = s.tide > 0 ? ([0, 1] as const) : ([1, 0] as const), { hold } = this.r.golden, last = s.full + this.r.match.settle;
-      const at = heard[loser] > s.full ? Math.min(last, Math.max(s.full + hold, heard[loser] + BURST)) : last;
-      d.push({ at, hard: true, run: () => {
+      const [winner, loser] = s.tide > 0 ? ([0, 1] as const) : ([1, 0] as const), { brink, settle } = this.r.match, last = s.full + settle;
+      const at = heard[loser] > s.full ? Math.min(last, Math.max(s.full + brink, heard[loser] + BURST)) : last;
+      if (at <= s.dur) d.push({ at, hard: true, run: () => {
         if (s.goldDue !== null) this.decideGold(at); // may still turn the tide
         if (s.full !== null) this.end(winner, "tide");
       } });

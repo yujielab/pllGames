@@ -36,7 +36,7 @@ final class LessonBurger {
         guard isThere else { return nil }
         let all = SKNode(); all.setScale(Self.size); if let last = layers.last, fall != nil { last.position.y = height }
         for l in layers { l.removeFromParent(); all.addChild(l) }
-        clear(); isGone = true; return all
+        layers = []; clear(); isGone = true; return all
     }
     /// The big burger stands here from now on, or he has gone.
     func clear() { layers.forEach { $0.removeFromParent() }; layers = []; height = 0; fall = nil; isClosed = false; node.isHidden = true }

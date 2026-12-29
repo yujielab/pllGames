@@ -10,7 +10,7 @@ extension RoomClient {
         change(chef, n)
     }
     private func change(_ c: Int, _ n: Int) {
-        chef = c; ducks = n; isChoosing = true; showChoice()
+        chef = c; ducks = n; isChoosing = true; isAnyChef = false; showChoice()
         if isSynced { send(.pick(chef: c, ducks: n)) }
     }
     /// My own choice is seen at once and does not jump back when a message arrives that is older than it.
@@ -45,15 +45,15 @@ extension RoomClient {
 
     // MARK: Teasing
 
-    /// My cook makes a face: 0 tongue out, 1 laughs, 2 shows off, or 3 = I poke my friend. False = it was not sent: only between two matches, at most twice a second,
-    /// and only when somebody is there to see it.
+    /// My cook makes a face: 0 tongue out, 1 laughs, 2 shows off. 3 = I poke my friend, 5 = I shake off the water, 6 = I make the burger between us hop.
+    /// False = it was not sent: only between two matches, at most twice a second, and only when somebody is there to see it.
     @discardableResult public func tease(_ k: Int) -> Bool {
-        guard isSynced, let r = room, !r.isPlaying, r.seats[r.other]?.on == true, 0 ... 3 ~= k, now - teasedAt >= 0.5 else { return false }
+        guard isSynced, let r = room, !r.isPlaying, r.seats[r.other]?.on == true, 0 ... 6 ~= k, k != Wire.bump, now - teasedAt >= 0.5 else { return false }
         teasedAt = now; send(.tease(k)); return true
     }
     /// What has piled up in a tunnel is not shown all at once.
     func teased(_ k: Int) {
-        guard room?.isPlaying == false, now - wasTeasedAt > 0.2 else { return }
+        guard room?.isPlaying == false, now - wasTeasedAt > 0.2 || k == Wire.bump else { return }
         wasTeasedAt = now; events.append(.teased(k))
     }
 }

@@ -13,7 +13,7 @@
   "room_friend": [["do", "room alone"], ["wait", "1"], ["do", "room both"], ["wait", "3"], ["do", "room friend"], ["wait", "1"]],
   "room_start": [["do", "room alone"], ["wait", "1"], ["do", "room both"], ["wait", "3"], ["do", "room start"], ["wait", "0.6"]],
   "room_theft": [["do", "room both"], ["wait", "4"], ["do", "room start"], ["wait", "0.3"]],
-  "room_lesson": [["do", "room alone"], ["wait", "1"], ["do", "room lesson"], ["wait", "4"]],
+  "room_lesson": [["do", "room lesson2"], ["wait", "6"]],
   "room_stepped_out": [["do", "room alone"], ["wait", "1"], ["do", "room both"], ["wait", "3"], ["do", "room away"], ["wait", "1"]],
   "room_away": [["do", "room alone"], ["wait", "1"], ["do", "room both"], ["wait", "3"], ["do", "room away"], ["wait", "5"]],
   "room_offlinefriend": [["do", "room alone"], ["wait", "1"], ["do", "room both"], ["wait", "3"], ["do", "room offlinefriend"], ["wait", "5"]],
@@ -47,5 +47,6 @@
   "join_offline": [["do", "title"], ["do", "join offline"], ["wait", "3"]],
   "join_server": [["do", "title"], ["do", "join server"], ["wait", "3"]],
   "join_old": [["do", "title"], ["do", "join old"], ["wait", "3"]],
-  "join_update": [["do", "title"], ["do", "join update"], ["wait", "3"]]
+  "join_update": [["do", "title"], ["do", "join update"], ["wait", "3"]],
+  "room_ducks": [["do", "room ducks"], ["wait", "4"]]
 }

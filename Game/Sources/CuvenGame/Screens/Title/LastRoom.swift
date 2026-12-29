@@ -25,7 +25,7 @@ final class LastRoom: Button {
         cord.zPosition = -1; hang.addChild(cord); hang.addChild(paper)
         // The numbers are shown while they are close, a clear defeat is nobody's reason to come back: then the label only counts the matches.
         let w = wins ?? [], n = w.reduce(0, +), isOn = w.count == 2 && n > 1, isClose = isOn && min(w[0], w[1]) > 0 && abs(w[0] - w[1]) <= 3
-        let spoken = !isOn ? "" : s.say(isClose ? Phrase("你赢了\(w[0])局，朋友赢了\(w[1])局。", "You won \(w[0]), your friend won \(w[1]). ") : Phrase("上次打了\(n)局。", "\(n) matches last time. "))
+        let spoken = !isOn ? "" : s.say(isClose ? Phrase("你赢了\(w[0])局，朋友赢了\(w[1])局。", "You won \(w[0]), your friend won \(w[1]).") : Phrase("上次打了\(n)局。", "\(n) matches last time.")) + (s.language == .zh ? "" : " ")
         if isOn, !isClose {
             let count = Lettering(s.say(Phrase("共\(n)局", "\(n) matches")), size: 42, color: Palette.navy, face: .hand, maxWidth: 124); count.node.position = CGPoint(x: 0, y: -67); count.node.zPosition = 0.1
             score.addChild(Sprite.titleScore.node()); score.addChild(count.node); score.zPosition = -0.5; paper.addChild(score)

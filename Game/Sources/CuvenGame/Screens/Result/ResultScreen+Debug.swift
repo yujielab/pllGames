@@ -4,12 +4,15 @@ import CuvenCore
 extension ResultScreen {
     /// result <name> [practice] [pile]: shows a result of `ResultStory.sample`. `pile` = none (a match that changes nothing), first (nobody wears anything yet, the default), second (the loser has one layer),
     /// lid (he has two, the lid follows), pass (the winner has two, they jump over), eat (the loser has worn the whole burger). head:<kind> = another headline.
-    /// A second command `result state <name>` changes the friend on the same screen: here, wants, asked, start, away, gone, lost.
+    /// `ducks` = three lucky ducks swim beside the loser.
+    /// A second command `result state <name>` changes the friend on the same screen: here, wants, asked, start, away, gone, lost; `result shake` = the phone is shaken, `result shake friend` = his.
     public static func debug(_ words: [String], _ stage: Stage) {
+        if words.first == "shake", let r = stage.screen as? ResultScreen { return words.last == "friend" ? r.shakeDry(by: .friend) : stage.shaken() }
         if words.first == "state", let r = stage.screen as? ResultScreen {
             var s = r.state; s.line = .fine; s.me.isReady = false; s.friend = .init(chef: r.story.rival)
             switch words.last {
             case "wants": s.friend?.isReady = true
+            case "ducks": r.tapDucks(); return
             case "asked": s.me.isReady = true
             case "start": s.me.isReady = true; s.friend?.isReady = true
             case "away": s.friend?.isHere = false; s.friend?.isElsewhere = true
@@ -31,6 +34,7 @@ extension ResultScreen {
         else if words.contains("pass") { before = pile("TC", onLoser: false); room.pile = pile("TC^") }
         else if words.contains("eat") { before = pile("LE^"); room.offer = .init(isMine: hasWon, of: "TOC") }
         else { room.offer = .init(isMine: hasWon, of: "LTE") }
+        if words.contains("ducks") { room.me.pond = hasWon ? 0 : 3; room.friend?.pond = hasWon ? 3 : 0 }
         lastWorn = before
         stage.put(ResultScreen(s, tally: isPractice ? nil : (room.wins[0], room.wins[1]), preview: room)); stage.screen?.appeared()
     }

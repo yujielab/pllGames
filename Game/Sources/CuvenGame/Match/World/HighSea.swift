@@ -6,6 +6,7 @@ import SpriteKit
 final class HighSea {
     /// Bands for the rig with their depths, far to near.
     let layers: [(node: SKNode, depth: Double)]
+    var pictures: [SKSpriteNode] { bands.flatMap { [$0.picture, $0.twin] } }
     /// Upper edges of the bands as depths: 0 = horizon, 1 = the line of the shop. The first one begins right below the shore and stays with it.
     private static let cuts = [0.09, 0.2, 0.38, 0.6, 0.86], shore = 0.02
     /// Height of the picture between horizon and shop, and between the two in the bay at rest, in units.

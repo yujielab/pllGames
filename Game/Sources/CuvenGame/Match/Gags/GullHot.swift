@@ -11,13 +11,15 @@ final class GullHot: Gag {
 
     init(_ sc: Scenery, from e: Exit) {
         s = sc; from = e; let p = Perch(sc); stand = p; sinks = Self.wet + 0.06 + sc.hold(Say.Joke.hot); length = sinks + 0.4; node.addChild(bird)
-        words = sc.balloon(Say.Joke.hot, from: CGPoint(x: p.at.x + 60 * p.size * p.side, y: sc.edge + 172 * p.size), side: p.side)
+        words = sc.balloon(Say.Joke.hot, from: CGPoint(x: p.at.x + 158 * p.size * p.side, y: sc.edge + 128 * p.size), side: p.side)
     }
     /// His belly in the sea behind the edge of my pier.
     private var sea: CGPoint { CGPoint(x: stand.at.x + 40 * stand.size * stand.side, y: s.edge + 22 * stand.size) }
+    /// From here on he is on the other side of the rope.
+    private func dive() { bird.removeFromParent(); behind.addChild(bird) }
     /// As high as he flies: just below the bar.
     private var peak: CGPoint { CGPoint(x: from.place.x + (sea.x - from.place.x) * 0.45, y: min(s.roof, s.edge + 400 * stand.size)) }
-    func still() { bird.show(.gullCool); bird.position = sea; bird.squash(stand.size, 0, flipped: stand.side > 0) }
+    func still() { dive(); bird.show(.gullCool); bird.position = sea; bird.squash(stand.size, 0, flipped: stand.side > 0) }
 
     func play(_ t: Beat) {
         let now = t.now, u = from.size, feet = CGPoint(x: from.place.x, y: from.place.y - 146 * u); bird.zRotation = 0
@@ -27,13 +29,12 @@ final class GullHot: Gag {
             let k = now - Self.knows, crouch = Ease.ramp(now, Self.starts - 0.07, Self.starts)
             bird.show(Sprite.gullHot[k < 0 ? 0 : 1]); bird.position = CGPoint(x: from.place.x + (k < 0 ? 0 : CGFloat(sin(k * 100)) * 3 * u), y: from.place.y); bird.squash(u, k < 0 ? Visitor.swing(-0.2, now) : Visitor.swing(-0.2, k) + 0.26 * crouch, flipped: from.looksRight); return
         }
-        if t.hits(Self.starts) { s.play("gull_call_1", x: feet.x, rate: 1.35); s.play("incoming", x: feet.x, volume: 0.45, rate: 2.4); s.fx.burst(.puff, at: feet, power: 1.5); s.fx.burst(.puff, at: s.shift(feet, 0, 70), power: 0.9) }
+        if t.hits(Self.starts) { s.play("gull_swat", x: feet.x, volume: 0.5, rate: 1.3); s.play("fish_throw", x: feet.x, volume: 0.6, rate: 1.4); s.fx.burst(.puff, at: feet, power: 1.5); s.fx.burst(.puff, at: s.shift(feet, 0, 70), power: 0.9) }
         if now < Self.top {
             let p = Ease.ramp(now, Self.starts, Self.top), q = CGFloat(Ease.out(p) * 0.75 + p * 0.25)
-            if t.hits(Self.over) { s.fx.burst(.smoke, at: CGPoint(x: bird.position.x, y: s.edge), power: 0.8) }
+            if t.hits(Self.over) { dive(); s.fx.burst(.smoke, at: CGPoint(x: bird.position.x, y: s.edge), power: 0.8) }
             bird.show(Sprite.gullHot[2]); bird.position = CGPoint(x: from.place.x + (peak.x - from.place.x) * CGFloat(p), y: from.place.y + (peak.y - from.place.y) * q); bird.squash(CGFloat(Ease.mix(Double(u), Double(stand.size), p)), -0.2 * (1 - p) - 0.04, flipped: from.looksRight); return
         }
-        if bird.parent === node { bird.removeFromParent(); behind.addChild(bird) }                  // from here on he is on the other side of the rope
         if now < Self.wet {
             let p = Ease.ramp(now, Self.top, Self.wet), q = CGFloat(p * p); bird.show(Sprite.gullHot[2])
             bird.position = CGPoint(x: peak.x + (sea.x - peak.x) * CGFloat(p), y: peak.y + (sea.y + 120 * stand.size - peak.y) * q); bird.zRotation = -CGFloat(p * .pi * 0.16) * stand.side; bird.squash(stand.size, -0.12 * p, flipped: stand.side > 0); return

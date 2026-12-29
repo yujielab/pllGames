@@ -67,6 +67,7 @@ export const sprites = {
 };
 import { inMenus as cuvenMenus } from '../toon/cuven/cast.mjs'; Object.assign(sprites, cuvenMenus);   // shadow_eyes_0/1, poster_cuven
 import * as BITS from '../toon/rooms/bits.mjs'; Object.assign(sprites, { duel_question: { draw: BITS.question, box: [-90, -230, 180, 240] }, headline_dot: { draw: BITS.dot, box: [-20, -20, 44, 44] } });   // the room: question mark, bubbles of the headline
+import * as GLASS from '../toon/rooms/glass.mjs'; Object.assign(sprites, { glass_drop_0: { draw: GLASS.splat, box: [-62, -62, 124, 124] }, glass_drop_1: { draw: GLASS.drop, box: [-54, -52, 108, 108] }, glass_drop_2: { draw: GLASS.run, box: [-46, -204, 92, 256] } });   // water on the front glass: room and result
 import { inMenus as grannyMenus } from '../toon/granny/cast.mjs'; Object.assign(sprites, grannyMenus);   // poster_granny and its patches
 import { inMenus as keelMenus } from '../toon/keel/cast.mjs'; Object.assign(sprites, keelMenus);   // poster_keel and its patches
 import { inMenus as cookMenus } from '../toon/chef/poster.mjs'; Object.assign(sprites, cookMenus);   // poster_cook and its patches

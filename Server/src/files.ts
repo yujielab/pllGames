@@ -10,7 +10,7 @@ import seaDown from "../public/p/sign_sea_down.png";
 import latin from "../public/p/latin.woff2";
 import signs from "../public/p/signs.woff2";
 import latinLicence from "../public/p/LilitaOne-OFL.txt";
-import signsLicence from "../public/p/ZCOOLQingKeHuangYou-OFL.txt";
+import signsLicence from "../public/p/ZCOOLKuaiLe-OFL.txt";
 
 const FILES: Record<string, [body: ArrayBuffer | string, type: string]> = {
   "/icon.png": [icon, "image/png"],
@@ -24,7 +24,7 @@ const FILES: Record<string, [body: ArrayBuffer | string, type: string]> = {
   "/p/latin.woff2": [latin, "font/woff2"],
   "/p/signs.woff2": [signs, "font/woff2"],
   "/p/LilitaOne-OFL.txt": [latinLicence, "text/plain; charset=utf-8"],
-  "/p/ZCOOLQingKeHuangYou-OFL.txt": [signsLicence, "text/plain; charset=utf-8"],
+  "/p/ZCOOLKuaiLe-OFL.txt": [signsLicence, "text/plain; charset=utf-8"],
 };
 
 /** A picture or a font, or nothing when the path is something else. */

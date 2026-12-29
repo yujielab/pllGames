@@ -61,7 +61,7 @@
         if tokens[seat] != token { numbers[seat] = 0; poses[seat] = Wire.Pose() }
         tokens[seat] = token; line.seat = seat; lines[seat] = line; lastWord[seat] = now
         line.phone.down(line, .open)
-        referee.enter(seat, chef: Int(q["ch"] ?? "") ?? 0); deliver()
+        let chef = Int(q["ch"] ?? "") ?? 0; referee.enter(seat, chef: q["any"] == "1" && referee.seats[1 - seat]?.ch == chef ? (chef + 1) % 4 : chef); deliver()
         if tokens[1 - seat] != nil { say(Wire.Down.pose(poses[1 - seat]).text, to: seat) }
     }
     fileprivate func receive(_ line: TestLine, _ text: String) {
@@ -71,10 +71,13 @@
         if case .pose(_, let a, let b, let g) = u { poses[s] = Wire.Pose(a: a, b: b, g: g) }
         if case .tease(let k) = u, referee.phase != .play { say(Wire.Down.tease(k).text, to: 1 - s) }
         referee.hear(u, from: s); deliver()
+        if case .quit(let n, _) = u, referee.phase == .play, calledOff == nil, let g = referee.game {   // unless the referee knows it himself
+            calledOff = Wire.Result(w: 1 - s, why: .left, tide: g.tide, serves: g.serves, best: g.best, landed: g.landed, gone: s); say(Wire.Down.ack(n: n, no: nil).text, to: s); tellState()
+        } else if case .quit(let n, _) = u { say(Wire.Down.ack(n: n, no: "late").text, to: s) }
         if u == .bye { lines[s] = nil; tokens[s] = nil; line.phone.down(line, .closed(status: 0, code: 1000)); tellState() }
     }
     private static func number(_ u: Wire.Up) -> Int? {
-        switch u { case .serve(let n, _, _, _, _), .prank(let n, _, _), .parry(let n, _, _, _), .done(let n, _): n; default: nil }
+        switch u { case .serve(let n, _, _, _, _), .prank(let n, _, _), .parry(let n, _, _, _), .done(let n, _), .quit(let n, _): n; default: nil }
     }
     /// The room notices that a line is dead.
     fileprivate func miss(_ line: TestLine) { if let s = lines.firstIndex(where: { $0 === line }) { lines[s] = nil; tellState() } }

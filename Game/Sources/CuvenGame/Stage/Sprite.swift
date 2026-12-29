@@ -99,6 +99,9 @@ public extension SKSpriteNode {
     /// background is just loading, so nobody ever gets one of the first kind: whoever cannot wait gets a copy of his own.
     private var coming: Set<String> = [], ready: Set<String> = [], queue: [String] = [], isBusy = false, copies: [String: SKTexture] = [:]
     private var waiting: [(groups: Set<String>, done: @MainActor () -> Void)] = []
+    private var isNaming = false
+    /// While a screen is being made it only says which pictures it will show. `prepare` brings them, and none is drawn before: so nobody comes too late here.
+    public func naming<T>(_ make: () -> T) -> T { isNaming = true; defer { isNaming = false }; return make() }
     #if DEBUG
     private let start = ProcessInfo.processInfo.systemUptime
     /// Groups that somebody has asked for although no list names them: their pictures are read from the disk in the middle of the game, and it stops for that long.
@@ -118,9 +121,9 @@ public extension SKSpriteNode {
             let c = SKTexture(imageNamed: name); c.usesMipmaps = true; copies[name] = c
             return c
         }
-        if ready.insert(g).inserted {                                                                 // whoever asks uses it at once, and SpriteKit loads it then
+        if !isNaming, ready.insert(g).inserted {                                                      // whoever asks uses it at once, and SpriteKit loads it then
             #if DEBUG
-            late[g] = name; note("LATE \(g) (\(name))")
+            if !always.contains(g) { late[g] = name; note("LATE \(g) (\(name))") }
             #endif
         }
         return known(name)

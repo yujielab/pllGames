@@ -18,7 +18,7 @@ final class InkEyes: Gag {
         let isMine = sd == .me; words = sc.balloon(Say.Joke.finishing, from: CGPoint(x: home.x + 92 * size * (isMine ? toShop : -toShop), y: home.y + (isMine ? 96 : 130) * size), side: isMine ? toShop : -toShop)
     }
     /// It lives as long as the blot does.
-    var end: Double { stain.node.parent == nil || stain.node.isHidden ? 0 : 9 }
+    var end: Double { stain.node.parent == nil || stain.node.isHidden ? length : 9 }
     func leave() { eyes.node.removeFromParent() }
     func still() { octopus.show(Sprite.octopus[0]); octopus.position = home; octopus.squash(size, 0, flipped: turn < 0); eyes.open(0, 1); eyes.open(1, 1); eyes.look(.zero, 0.02) }
 

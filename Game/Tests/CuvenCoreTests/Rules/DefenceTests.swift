@@ -80,7 +80,12 @@ import Testing
         #expect(d.outcome == .hit && d.ink == 0 && d.isOver)
     }
     @Test func rubbingBeforeItIsThereDoesNotCount() {
-        var d = prank(.ink); d.step(1, fingersDown: 1); d.rub(2); #expect(d.progress == 0)
+        var d = prank(.ink); d.step(1, fingersDown: 1); d.rub(2); d.tear(0); #expect(d.progress == 0)
+    }
+    @Test func everyBlotGoesAsAWhole() {
+        var d = prank(.ink), n = Rules.standard.pranks.ink.blots; d.step(1.8, fingersDown: 1)
+        d.tear(2); d.tear(2); #expect(abs(d.progress - 1 / Double(n)) < 1e-9 && abs(d.ink - 1 + 1 / Double(n)) < 1e-9)                 // each of them once
+        while n > 0 { n -= 1; #expect(d.outcome == nil); d.tear(n) }; #expect(d.outcome == .countered && d.isOver)
     }
 
     // MARK: Wave
@@ -102,6 +107,15 @@ import Testing
         #expect(wave([(1.6, 0), (0.7, 1), (0.1, 0)]).outcome == nil)
         #expect(wave([(1.6, 0), (0.7, 1), (0.1, 0), (0.35, 1)]).outcome == .countered)
         #expect(wave([(1.6, 0), (0.7, 1), (0.5, 0)]).outcome == .hit)          // whoever just goes on stacking gets wet
+    }
+    @Test func whoeverLetsGoInTheLastMomentHasHeldOn() {
+        #expect(wave([(1.6, 0), (0.92, 1), (0.3, 0)]).outcome == .countered && wave([(1.6, 0), (0.86, 1), (0.3, 0)]).outcome == .hit)
+        #expect(wave([(2.45, 0), (0.2, 1), (0.3, 0)]).outcome == .hit)          // but he must have held on at all
+    }
+    @Test func theRingIsTightWhenTheWaveBreaks() {
+        #expect(wave([(1.8, 0)]).grip == 0 && abs(wave([(1.8, 0), (0.45, 1)]).grip - 0.5) < 0.02 && abs(wave([(1.8, 0), (0.89, 1)]).grip - 0.99) < 0.02)
+        #expect(abs(wave([(2.65, 0), (0.15, 1)]).grip - 0.5) < 0.02)            // whoever comes late needs as long as everybody
+        #expect(wave([(1.8, 0), (0.45, 1), (0.05, 0)]).grip == 0 && prank(.gull).grip == 0)
     }
     @Test func aThumbThatHasBeenRestingAllAlongHoldsNothing() {
         #expect(wave([(3, 1)]).outcome == .hit)                                 // the finger on the lettuce

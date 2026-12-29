@@ -12,7 +12,7 @@ final class Splash {
     func update(_ dt: Double) {
         guard isOn else { return }
         time += dt; guard time >= 0 else { return }
-        let i = min(5, Int(time * 12)), dry = Ease.ramp(time, 0.62, 0.62 + drying)
+        let i = min(5, Int(time * 12)), dry = Ease.ramp(time, 0.45, 0.45 + drying)
         node.isHidden = false; node.show(Sprite.splash[i]); node.setScale(size * (0.92 + 0.08 * min(1, time * 9))); node.alpha = 1 - dry
         if dry >= 1 { isOn = false; node.isHidden = true }
     }

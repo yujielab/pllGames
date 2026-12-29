@@ -5,32 +5,36 @@ import SpriteKit
 /// Lies in the coordinates of the window, in points.
 final class Victor {
     let node = SKNode()
+    /// If I have lost the match before this one I still wear it.
+    let hat = BurgerHead()
     private let picture = SKSpriteNode(texture: nil, size: .zero)
     private var time = 0.0, frame = 0, height = Spring(-1, frequency: 1.9, damping: 0.42), stretch = Spring(0, frequency: 3.4, damping: 0.3), bubble: Bubble?
-    init() { node.isHidden = true; node.addChild(picture) }
+    init() { node.isHidden = true; node.addChild(picture); hat.zPosition = 0.1; picture.addChild(hat) }
 
-    /// He stands in a lower corner, behind the edge of the window, so that nobody sees that he ends at the hip. `size` = his height as a part of the window.
-    func cheer(_ dt: Double, chef: Chef, window w: Window, isLeft: Bool, size: CGFloat, isCalm: Bool) {
-        let i = Int(time * 3.6) % 2; if i != frame { frame = i; stretch.velocity += 2.6 }
-        stand(dt, chef.endCheer[i], chef, w, isLeft: isLeft, size: size, isCalm: isCalm, sinks: 0, turn: 0.035 * sin(time * 5))
+    /// He comes up in the lower corner in which the result will show him, stands there with his mouth open and looks at what floats on the water. Then he laughs. The edge of the window hides that he ends at the hip.
+    func cheer(_ dt: Double, chef: Chef, window w: Window, isLeft: Bool, laughs: Bool, isCalm: Bool) {
+        let i = laughs ? 1 + Int(time * 3.6) % 2 : 0; if i != frame { frame = i; stretch.velocity += i == 0 ? 0 : 2.8; if i == 1 { hat.hop(0.5) } }
+        let unit = min(w.height * 0.5, w.width * 0.32) / 320, x = 8 + 184 * unit + (isLeft ? w.safe.left : w.safe.right)
+        stand(dt, i == 0 ? chef.gape : chef.endCheer[i - 1], chef, unit, at: CGPoint(x: isLeft ? x : w.width - x, y: -34 * unit), isLeft: isLeft, isCalm: isCalm, turn: laughs ? 0.035 * sin(time * 5) : 0)
     }
-    /// He comes up out of the water that stands before the lens, spits it out, hiccups, and says that it was not his fault.
-    func swim(_ dt: Double, chef: Chef, excuse: String, window w: Window, isCalm: Bool) {
+    /// He comes up out of the water that stands before the lens and rides on it, spits it out, hiccups, and says that it was not his fault. `surface` in points from below. His words lie in the calm water under him.
+    func swim(_ dt: Double, chef: Chef, excuse: String, surface: CGFloat, window w: Window, isLeft: Bool, isCalm: Bool) {
         let i = (time + 0.3).truncatingRemainder(dividingBy: 1.85) < 1.4 ? 0 : 1; if i != frame { frame = i; if i == 1 { stretch.velocity += 5 } }
-        stand(dt, chef.endSunk[i], chef, w, isLeft: false, size: 0.56, isCalm: isCalm, sinks: isCalm ? 0 : 9 * sin(time * 2.4), turn: 0.03 * sin(time * 1.9))
-        if time > 0.45, bubble == nil { let b = Bubble(excuse, size: w.height < 500 ? 15 : 19, width: 240, shift: -110); b.node.zPosition = 3; node.addChild(b.node); bubble = b; b.pop(calm: isCalm) }
-        bubble?.node.position = CGPoint(x: picture.position.x - 60 * abs(picture.xScale), y: picture.position.y + 262 * picture.yScale)
+        let unit = min(w.height * 0.4, w.width * 0.28) / 320, x = 10 + 184 * unit + (isLeft ? w.safe.left : w.safe.right)
+        stand(dt, chef.endSunk[i], chef, unit, at: CGPoint(x: isLeft ? x : w.width - x, y: surface - (88 + (isCalm ? 0 : 7 * sin(time * 2.1 + 2))) * unit), isLeft: isLeft, isCalm: isCalm, turn: 0.03 * sin(time * 1.9))
+        if time > 0.4, bubble == nil { let b = Bubble(excuse, size: max(16, min(25, w.height * 0.036)), width: w.width * 0.32, up: false, shift: isLeft ? 90 : -90); b.node.zPosition = 6; node.addChild(b.node); bubble = b; b.pop(calm: isCalm) }
+        bubble?.node.position = CGPoint(x: picture.position.x + (isLeft ? 70 : -70) * unit, y: surface - 24 * unit)
     }
-    private func stand(_ dt: Double, _ s: Sprite, _ chef: Chef, _ w: Window, isLeft: Bool, size: CGFloat, isCalm: Bool, sinks: CGFloat, turn: Double) {
-        time += dt; height.goal = 0
-        let unit = min(w.height * size, w.width * size * 0.72) / 320, h = isCalm ? 0 : height.step(dt), q = isCalm ? 0 : stretch.step(dt), flip: CGFloat = chef.looks.looksRight == isLeft ? 1 : -1, x = 52 + 184 * unit
-        node.isHidden = false; node.alpha = isCalm ? min(1, time * 2) : 1; picture.show(s)
-        picture.position = CGPoint(x: isLeft ? x : w.width - x, y: (-34 + 380 * min(0.08, h) - sinks) * unit); picture.xScale = flip * unit * (1 - 0.14 * q); picture.yScale = unit * (1 + 0.2 * q); picture.zRotation = isCalm ? 0 : turn
+    private func stand(_ dt: Double, _ s: Sprite, _ chef: Chef, _ unit: CGFloat, at p: CGPoint, isLeft: Bool, isCalm: Bool, turn: Double) {
+        time += dt; height.goal = 0; let h = isCalm ? 0 : height.step(dt), q = isCalm ? 0 : stretch.step(dt), flip: CGFloat = chef.looks.looksRight == isLeft ? 1 : -1
+        node.isHidden = false; node.alpha = isCalm ? min(1, time * 2) : 1; picture.show(s); hat.isCalm = isCalm; hat.sit(on: s); hat.step(dt)
+        picture.position = CGPoint(x: p.x, y: p.y + 380 * min(0.08, h) * unit); picture.xScale = flip * unit * (1 - 0.14 * q); picture.yScale = unit * (1 + 0.2 * q); picture.zRotation = isCalm ? 0 : turn
     }
 }
 
 private extension Chef {
-    /// Two pictures each, in the units of the window pictures but finer: he cheers, and he stands in the water up to his chest and spits.
+    /// In the units of the window pictures: he stands there with his mouth open. Two finer pictures each: he cheers, and he stands in the water up to his chest and spits.
+    var gape: Sprite { switch self { case .cuven: .cuvenEmpty; case .keel: .keelEmpty; case .granny: .grannyEmpty; case .cook: .cookEmpty } }
     var endCheer: [Sprite] { switch self { case .cuven: Sprite.cuvenEndCheer; case .keel: Sprite.keelEndCheer; case .granny: Sprite.grannyEndCheer; case .cook: Sprite.cookEndCheer } }
     var endSunk: [Sprite] { switch self { case .cuven: Sprite.cuvenEndSunk; case .keel: Sprite.keelEndSunk; case .granny: Sprite.grannyEndSunk; case .cook: Sprite.cookEndSunk } }
 }

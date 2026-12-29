@@ -25,9 +25,11 @@ final class BurgerThief {
     func start(from a: CGPoint, to b: CGPoint, cargo other: SKNode? = nil) {
         guard !isBusy else { return }
         reset(); clock = other == nil ? 0 : 0.16 - Self.coming; beat = 0; from = a; to = b
-        burger.isHidden = other != nil; cargo = other; if let other { node.addChild(other); node.isHidden = false; node.position = a }
+        burger.isHidden = other != nil; cargo = other; if let other { other.zPosition = Self.behindHands - Self.high; node.addChild(other); node.isHidden = false; node.position = a }
     }
     static let coming = 0.42
+    /// Where he flies: in front of all boards. The burger that he fetches lies behind the hands until he has it.
+    static let high: CGFloat = 250, behindHands: CGFloat = 12
     var isBusy: Bool { clock >= -Self.coming && clock < 0.7 }
     /// The burger is back on its barrel.
     func reset() { clock = -1; hasIt = false; node.isHidden = true; node.alpha = 1; node.setScale(1); node.zRotation = 0; bird.position = Self.seat; cargo?.removeFromParent(); cargo = nil; burger.isHidden = false }
@@ -38,13 +40,15 @@ final class BurgerThief {
         if cargo != nil, !hasIt, !calm {                                                            // he dives from the upper left onto the burger
             let k = Ease.clamp(1 - (0.16 - clock) / Self.coming), e = CGFloat(1 - k * k * (3 - 2 * k)); bird.position = CGPoint(x: Self.seat.x - 520 * e, y: Self.seat.y + 460 * e); bird.zRotation = -0.5 * e; bird.show(Sprite.gullHover[Int(clock * 12 + 9) % 2])
         }
-        while beat < Self.beats.count, clock >= Self.beats[beat].at { let b = Self.beats[beat].what; beat += 1; if b == .lift { hasIt = true; node.isHidden = false }; happens(b) }
+        while beat < Self.beats.count, clock >= Self.beats[beat].at { let b = Self.beats[beat].what; beat += 1; if b == .lift { hasIt = true; node.isHidden = false; cargo?.zPosition = 0 }; happens(b) }
         guard hasIt, !node.isHidden else { return }
         let t = clock - 0.16
-        if calm { node.position = from; node.alpha = CGFloat(max(0, 1 - t / 0.2)); node.isHidden = t > 0.2; return }
+        if calm { node.position = from; node.alpha = CGFloat(max(0, 1 - t / 0.2)); if t > 0.2 { finish() }; return }
         // a jerk upwards first, then away in a curve that gets faster and faster, nearer to the camera
         let k = Ease.clamp(t / 0.42), x = pow(k, 1.9), y = Ease.out(min(1, k * 1.25))
         node.position = CGPoint(x: from.x + (to.x - from.x) * CGFloat(x), y: from.y + (to.y - from.y) * CGFloat(y)); node.setScale(CGFloat(1 + 0.3 * k)); node.zRotation = CGFloat(-0.16 * sin(k * .pi) + 0.1 * k)
-        bird.show(Sprite.gullHover[Int(clock * 15) % 2]); burger.zRotation = CGFloat(sin(clock * 21)) * 0.07; node.isHidden = k >= 1
+        bird.show(Sprite.gullHover[Int(clock * 15) % 2]); burger.zRotation = CGFloat(sin(clock * 21)) * 0.07; if k >= 1 { finish() }
     }
+    /// The barrel stays empty until the match begins. Only after somebody else's burger the big one may come.
+    private func finish() { node.isHidden = true; if cargo != nil { reset() } }
 }

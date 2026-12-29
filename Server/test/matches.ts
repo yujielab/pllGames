@@ -1,7 +1,7 @@
 // Whole matches with delay, jitter, a tunnel and a rematch, and the check that both phones and the room agree afterwards.
 import { serialize } from "node:v8";
-import { Bot, Line, sleep } from "./bot.ts";
-import { base, bot, check, counted, knock, pair, peek, same, serve, sound, table, together, tune, waitFor } from "./kit.ts";
+import { Bot, Line, counted, sleep } from "./bot.ts";
+import { base, bot, check, knock, pair, peek, same, serve, sound, table, together, tune, waitFor } from "./kit.ts";
 
 /** Everything both phones and the room must agree on after a match. */
 async function agree(name: string, a: Bot, b: Bot, i: number): Promise<number> {
@@ -29,7 +29,7 @@ async function agree(name: string, a: Bot, b: Bot, i: number): Promise<number> {
   check(name, say + "both count the same hits", same(da.res?.landed, [0, 1].map((s) => of("out").filter((o) => o.r === 0 && flown.find((f) => f.p === o.p)?.from === s).length)), da.res?.landed);
   const wait = log[to].at - (log[from].at + 950 + 3_500 + da.g.dur);
   check(name, say + "the result comes right after the final bell", wait < 1_000, `${wait} ms`);
-  const gold = of("tide");
+  const gold = of("tide").filter((e) => e.gold);
   check(name, say + "the golden order has exactly one winner", gold.length === 1 && [da, db].every((d) => d.g.gold.w === gold[0].seat), `seat ${gold[0]?.seat}`);
   const sent = [a, b].sort((x, y) => x.you - y.you).map((x) => counted(x.matches[i]!));
   check(name, say + "every burger was counted once", same(da.res?.serves, sent), `counted ${da.res?.serves}`);
@@ -55,7 +55,7 @@ export async function duel(rtt: number): Promise<void> {
   await sleep(5_000);
   b.o.line.dead = false;
   const mid = await peek(a.code);
-  check(name, "in the middle of a match the storage holds the room number and the score of the evening, and nothing about a player", same(Object.keys(mid.stored), ["room"]) && same(Object.keys(mid.stored.room).sort(), ["born", "code", "e", "kept", "rules", "tune"]) && same(Object.keys(mid.stored.room.e).sort(), ["pond", "row", "wins"]) && mid.state.g.serves[0] > 0, Object.keys(mid.stored.room).join(" "));
+  check(name, "in the middle of a match the storage holds the room number and the score of the evening, and nothing about a player", same(Object.keys(mid.stored), ["room"]) && same(Object.keys(mid.stored.room).sort(), ["born", "code", "e", "kept", "rules", "tune"]) && same(Object.keys(mid.stored.room.e).sort(), ["first", "heads", "pond", "row", "sunk", "wins"]) && mid.state.g.serves[0] > 0, Object.keys(mid.stored.room).join(" "));
   await a.until(() => a.over, 25_000);
   await b.until(() => b.over, 2_000);
   check(name, "the tunnel was survived on a new connection", b.outages.length === 1 && b.d.res, `back after ${b.outages.map((x) => (x / 1000).toFixed(1))} s of silence`);
@@ -134,5 +134,18 @@ export async function lastBell(): Promise<void> {
   await b.until(() => b.over, 1_000);
   check("bell", "a burger rung 60 ms before the end counts, even over a 300 ms line, and so does one from the tunnel", same(a.d.res?.serves, [1, 1]) && same(a.d.res, b.d.res), `result ${((a.at() - D) / 1000).toFixed(1)} s after the bell`);
   check("bell", "one rung 40 ms after the end does not", a.d.refusals.some((r) => r.n === after && r.no === "late"), a.d.refusals);
+  a.stop(); b.stop();
+}
+/** At the final bell the wave eats what lies on both boards. The burger over the slow line comes long after the other phone has said that all is done. */
+export async function lastBite(): Promise<void> {
+  const D = 6_000, [a, b] = await pair(tune({ match: { length: D, highTide: 5_000, knockoutFrom: D } }), new Line(600, 10), new Line(40, 4));
+  await waitFor(b, D - 700);
+  serve(b, 0, 80);
+  await Promise.all([waitFor(a, D - 40).then(() => serve(a, 0, 100, D)), waitFor(b, D - 40).then(() => serve(b, 1, 60, D))]);
+  await a.until(() => a.over && b.over, 4_000);
+  const r = a.d.res, log = (await peek(a.code)).stat.log.filter((e: any) => e.ev === "tide" || e.ev === "end");
+  check("bell", "what lies on both boards at the final bell counts, however late it is heard of", same(r?.serves, a.you === 0 ? [1, 2] : [2, 1]) && r!.why === "time" && same(r, b.d.res) && !a.d.refusals.length && !b.d.refusals.length, r);
+  check("bell", "if it turns the match, the headline says so", r?.w === a.you && same(r.head, { k: "last", n: 1, s: a.you }), r?.head);
+  check("bell", "right after the last burger the room gives its verdict", log.length === 4 && log[3].at - log[2].at < 100, log.map((e: any) => e.at - log[0].at));
   a.stop(); b.stop();
 }

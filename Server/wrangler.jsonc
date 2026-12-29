@@ -7,14 +7,15 @@
   // Reachable only under our own domain: workers.dev is blocked in mainland China and meant for hobby projects.
   "workers_dev": false,
   "preview_urls": false,
-  // Before the first deployment: the domain that is built into the app (Flow.home).
-  // "routes": [{ "pattern": "play.example.com", "custom_domain": true }],
+  // The same address as in the app (Flow.home). Its domain has to be in the Cloudflare account; name and certificate are made by the first deployment.
+  "routes": [{ "pattern": "burger.cuven.us", "custom_domain": true }],
 
+  // Only the owner knows these. What is empty is left out on the pages; before the game goes to the App Store all of them have to be there ("npm run ready" names what is missing).
   "vars": {
     "TEAM_ID": "TEAMID0000", // developer.apple.com, Membership details
     "BUNDLE_ID": "com.cuven.hamburger",
-    "STORE_URL": "", // https://apps.apple.com/app/id..., empty = no button yet
-    "SELLER": "",
+    "STORE_URL": "", // https://apps.apple.com/app/id... or https://testflight.apple.com/join/..., empty = no button yet
+    "SELLER": "", // for the privacy page: name, mail address, and the day from which it is valid (2027-01-15)
     "CONTACT": "",
     "PRIVACY_DATE": ""
   },

@@ -124,7 +124,7 @@ public final class JoinSheet: Screen {
         words?.node.removeFromParent(); let g = window.grow
         if case .resting(let end) = state { lastCount = max(0, Int((end - stage.now).rounded(.up))) }
         let l = Lettering(services.say(note?.text ?? state.words.with(["n": String(lastCount)])), size: 17 * g, color: state.isBad ? CodeFields.red : Palette.navy, face: .text, wrap: column - 10 * g)
-        l.node.position = CGPoint(x: center + (state == .looking ? 12 * g : 0), y: (l.height > 28 * g ? 2 : 6) * g); sheet.content.addChild(l.node); words = l
+        l.node.position = CGPoint(x: center + (state == .looking ? 12 * g : 0), y: -g); sheet.content.addChild(l.node); words = l
         glass.position = CGPoint(x: center - l.width / 2 - 8 * g, y: 6 * g - 10 * g)
     }
     public override func update(_ dt: Double) {

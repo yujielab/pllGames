@@ -18,7 +18,7 @@ final class GullDines: Gag {
             side = -out; size = sc.unit * CGFloat(Scenery.far) * 1.15; seat = sc.shift(sc.shop, -190 * out, -26); from = e.place; start = e.size
         } else { side = out; size = p.size; seat = CGPoint(x: p.at.x, y: sc.edge + 3 * p.size); from = sc.door(to: p.at.x); start = sc.unit * CGFloat(Scenery.far) }
         (e == nil ? node : behind).addChild(bird)
-        words = sc.balloon(Say.Joke.compliments, from: CGPoint(x: seat.x + (e == nil ? 104 : -60) * size * side, y: seat.y + 236 * size), side: e == nil ? side : -out)
+        words = sc.balloon(Say.Joke.compliments, from: CGPoint(x: seat.x + (e == nil ? 172 : 90) * size * side, y: seat.y + (e == nil ? 160 : 210) * size), side: e == nil ? side : -out)
     }
     func still() { sit(Sprite.gullDine[1], 0) }
 
@@ -29,13 +29,13 @@ final class GullDines: Gag {
             if t.hits(0) { s.play("gull_flap", x: from.x, volume: 0.7 * quiet, rate: 1.2) }
             bird.position = way.at(p * 0.6 + Ease.out(p) * 0.4); bird.play(Sprite.gullFly, now, fps: 16); bird.squash(CGFloat(Ease.mix(Double(start), Double(size), p)), -0.08, flipped: seat.x > from.x); return
         }
-        if t.hits(Self.sits) { s.play("press_0", x: seat.x, volume: 0.5 * quiet, rate: 1.1) }
+        if t.hits(Self.sits) { s.play("drop_soft", x: seat.x, volume: 0.7 * quiet, rate: 0.8) }
         if now < Self.burps {
             // the toothpick goes in twice, and then something comes up
             let k = now - Self.sits, pick = 0.05 * sin(k * 26) * (k < 0.36 ? 1 : 0), up = Ease.ramp(now, Self.burps - 0.16, Self.burps)
             sit(Sprite.gullDine[0], Visitor.swing(0.3, k) - 0.14 * up, tilt: pick - 0.1 * up); return
         }
-        if t.hits(Self.burps) { s.play("burp_\(Int.random(in: 0 ... 2))", x: seat.x, volume: 0.9 * quiet); words?.pop() }
+        if t.hits(Self.burps) { s.play("burp_\(Int.random(in: 0 ... 2))", x: seat.x, volume: 0.9 * quiet); s.table.services.feel(.burp, strength: quiet); words?.pop() }
         if now < tips { let k = now - Self.burps; sit(Sprite.gullDine[1], Visitor.swing(0.24, k, 40) + 0.03 * sin(k * 60) * exp(-k * 5)); return }
         // so full that he falls off the rope
         if t.hits(tips + Scenery.linger) { words?.hide() }; if t.hits(tips) { s.play("whistle_1", x: seat.x, volume: 0.35 * quiet, rate: 1.5) }

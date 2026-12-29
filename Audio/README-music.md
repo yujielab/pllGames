@@ -16,8 +16,8 @@ render gives the same files every time.
 
 | file (`App/Sounds/*.flac`) | tempo | key | bars | seconds | form |
 |---|---|---|---|---|---|
-| music_title | 112 | F | 32 x 4/4 | 68.57 loop | intro 4, A 8, A' 8, B 4 (its last bar stops: the tuba burps, the clarinet begs your pardon), A'' 8 |
-| music_match | 153.6 | B flat | 96 x 4/4 | 150.000 once | intro 4, A 8, A' 8, B 8 (G minor), C 8 stop time, A'' 8, tag 4; D 8 brass march (E flat), E 8 pizzicato thieves (C minor, the breath), F 8 canon of four, G 8 shout (A flat), H 8 the tune handed round, I 8 the water rises over a low G |
+| music_title | 112 | F | 30 x 4/4 | 64.29 loop | intro 2 (the tune begins at 4.29 s), A 8, A' 8, B 4 (its last bar stops: the tuba burps, the clarinet begs your pardon), A'' 8 |
+| music_match | 153.6 | B flat | 96 x 4/4 | 150.000 once | intro 4, A 8, A' 8, B 8 (G minor), C 8 stop time, A'' 8, tag 4; D 8 brass march (F), E 8 pizzicato thieves (D minor, the breath), F 8 canon of four (F), G 8 shout (B flat), H 8 the tune handed round, I 8 the water rises over a low G |
 | music_rush | 180 | C | 15 x 4/4 + 10 x 3/4 | 30.0 once | alarm 2, A 8, brass 5; from 20.0 s a waltz of one bar a second, every ONE on a tick of the clock, last chord 29.33 s |
 | music_room | 96 | D minor | 16 x 4/4 | 40.000 loop | intro 2, A 4, A' 4, B 4, tag 2 |
 | music_win | 144 | F | 5 x 4/4 + tail | 9.43 once | fanfare 4, two hits 1 (6.67, 7.33, 7.50 s) |
@@ -29,6 +29,10 @@ render gives the same files every time.
 The match piece begins on the opening bell and is played once: its last bar is the
 dominant of the rush, which follows without a gap at high tide (150 s) and is played
 once as well.  The tune is heard five times in a match, not eight.
+
+The tuned sounds of the game (tings, ladder, bells) are made of F G A C D.  Every section of
+every piece stands in a key that owns all five: F, B flat, C major, D or G minor.  A phrase
+in E flat or A flat would make each reward a wrong note.
 
 Two phones lie on one table, so pieces that sound at the same time belong together:
 

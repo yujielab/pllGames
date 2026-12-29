@@ -22,7 +22,7 @@ export async function doors(): Promise<void> {
   check("doors", "coming back with an unknown token tells nothing about the room", lure.status === 404 && same(lure, none), lure);
   check("doors", "a code of the wrong form is refused", (await knock("12345")).status === 404 && (await knock("012345")).status === 404 && (await knock("12345678")).status === 404);
   check("doors", "a token of the wrong form is refused", (await knock(a.code, { token: "x" })).status === 400);
-  const strange: Record<string, string | number>[] = [{ ch: 9 }, { ch: "" }, { aid: 4 }, { seat: 7 }, { seen: "x" }, { rules: "1e3" }, { rules: "" }];
+  const strange: Record<string, string | number>[] = [{ ch: 9 }, { ch: "" }, { aid: 4 }, { any: 2 }, { seat: 7 }, { seen: "x" }, { rules: "1e3" }, { rules: "" }];
   const odd = await Promise.all(strange.map((query) => knock(a.code, { query })));
   const plain = await fetch(`${base}/v1/rooms/${a.code}/ws?rules=1&ch=0`, { headers: { Authorization: `Bearer ${newToken()}`, "x-test-ip": ip() } });
   check("doors", "nonsense in the address and visits without a WebSocket are refused", odd.every((r) => r.status === 400) && plain.status === 400, [...odd.map((r) => r.status), plain.status]);
@@ -30,6 +30,15 @@ export async function doors(): Promise<void> {
   await a.until(() => !a.friend, 2_000);
   const c = bot();
   check("doors", "after the friend left, another friend can come in", (await c.join(a.code, t)) && c.you === b.you);
+  const n1 = bot({ any: true }), n2 = bot({ any: true }), n3 = bot({ ch: 1 });
+  await n1.open(t);
+  await n1.join(); await n2.join(n1.code, t);
+  const first = [n1.room!.seats[0]!.ch, n2.room!.seats[1]!.ch];
+  n1.leave();
+  await n2.until(() => !n2.friend, 2_000);
+  await n3.join(n1.code, t);
+  check("doors", "two who have never chosen a cook are not the same one; who has chosen himself gets what he wants", same(first, [0, 1]) && n3.room!.seats[0]!.ch === 1 && n3.room!.seats[1]!.ch === 1, first);
+  n2.stop(); n3.stop();
   c.stop(); // his battery is empty, and he takes the iPad: another device, another token
   await a.until(() => a.friend?.on === false, 2_000);
   const early = await knock(a.code), d = bot({ ch: 3 });
@@ -195,7 +204,7 @@ export async function cheats(): Promise<void> {
   const no: Record<string, string | undefined> = {};
   const say = async (name: string, act: Parameters<Bot["act"]>[0]) => { const n = a.act(act); await a.until(() => a.confirmed >= n, 1_000); no[name] = a.d.refusals.find((r) => r.n === n)?.no; };
   await say("before anybody can have cooked", { t: "serve", o: 0, q: 100, at: 300 });
-  check("cheats", "a burger that nobody can have cooked is empty: no push, nothing for the floats", a.d.tides.length === 1 && a.d.tides[0]!.q === 0 && a.d.g.tide === 0 && same(a.d.g.fill[a.you], [50, 0]), a.d.tides[0]);
+  check("cheats", "a burger that nobody can have cooked is empty: no push, nothing for the floats", a.d.tides.length === 1 && a.d.tides[0]!.q === 0 && a.d.g.tide === 0 && same(a.d.g.fill[a.you], [25, 25]), a.d.tides[0]);
   await waitFor(a, 2_900);
   await say("honest", { t: "serve", o: 1, q: 100, at: Math.round(a.at()) });
   const tide = a.d.g.tide;

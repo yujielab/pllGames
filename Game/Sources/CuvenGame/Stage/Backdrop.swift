@@ -12,8 +12,9 @@ public final class Backdrop {
     private let scenery: any Panorama, services: any Services
     private var kick = Spring(0, frequency: 2, damping: 0.6), time = 0.0, unit: CGFloat = 1
 
-    public init(_ s: Scene, services v: any Services) {
-        services = v; scenery = switch s { case .title: TitlePanorama(); case .roster: RosterPanorama(); case .room: RoomPanorama(); case .result: ResultPanorama() }
+    /// `isCool`: only the result knows it, see `ResultPanorama`.
+    public init(_ s: Scene, services v: any Services, isCool: Bool = false) {
+        services = v; scenery = switch s { case .title: TitlePanorama(); case .roster: RosterPanorama(); case .room: RoomPanorama(); case .result: ResultPanorama(isCool: isCool) }
         for (i, s) in scenery.sheets.enumerated() { s.node.zPosition = CGFloat(i * 2); node.addChild(s.node) }
         stage.zPosition = 50; node.addChild(stage); place(0); v.loop("harbour_loop", volume: scenery.harbour, rate: 1)
     }

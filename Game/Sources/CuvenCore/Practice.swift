@@ -2,7 +2,19 @@
 /// The match begins when `RoomClient.ready(true)` is called; the computer is always ready.
 /// Pause: do not call `tick` for a while, neither here nor for the room client, and give both a clock that stood still meanwhile.
 @MainActor public final class PracticeNetwork: Network {
-    public enum Skill: Int, CaseIterable, Sendable { case easy, normal, hard }
+    public enum Skill: Int, CaseIterable, Sendable {
+        case easy, normal, hard
+        /// The next stronger one, and in how many steps the computer gets there.
+        public var next: Skill? { Skill(rawValue: rawValue + 1) }
+        public static let steps = 4
+        /// The computer grows with whoever plays against it: a win is one step up, a defeat two steps down. The strongest one stays as it is.
+        public func step(from s: Int, hasWon: Bool) -> Int { next == nil ? 0 : max(0, min(Self.steps - 1, s + (hasWon ? 1 : -2))) }
+    }
+    /// How far the computer has come on the way to the next face, 0...3. It changes at the end of a match; keep it for the next time.
+    public private(set) var step: Int
+    /// The player has just beaten the last step of this face: the next one is waiting for him.
+    public private(set) var isOutgrown = false
+    private let skill: Skill
 
     private var referee: PracticeReferee, manners: ComputerManners
     private(set) var cook: ComputerCook
@@ -17,9 +29,10 @@
     /// The computer thinks 50 times a second, no matter how fast the screen is.
     private static let beat = 0.02
 
-    /// `chef` = number of the cook the computer plays.
-    public init(skill: Skill, chef: Int, seed: UInt32, rules: Rules = .standard) {
-        self.chef = chef; referee = PracticeReferee(seed: seed, rules: rules); cook = ComputerCook(.practice(skill), seat: 1, seed: seed ^ 0x5EA_D06, rules: rules)
+    /// `step` = how far this face had come when it was played last, `chef` = number of the cook the computer plays.
+    public init(skill: Skill, step: Int = 0, chef: Int, seed: UInt32, rules: Rules = .standard) {
+        self.skill = skill; self.step = step; self.chef = chef
+        referee = PracticeReferee(seed: seed, rules: rules); cook = ComputerCook(.practice(skill, step: step), seat: 1, seed: seed ^ 0x5EA_D06, rules: rules)
         manners = ComputerManners(seed: seed ^ 0xB0A_7)
     }
 
@@ -83,8 +96,13 @@
             guard case .room(let r) = m.message else { continue }
             manners.sees(r); guard let g = r.g else { continue }
             if r.ph == .play, r.now < g.at, r.m != cookedFor { cookedFor = r.m; cook.prepare(match: r.m, g, ducks: r.seats[1]?.aid ?? 0) }
-            if let end = g.res, r.m != sawEndOf { sawEndOf = r.m; cook.remember(winner: end.w) }
+            if let end = g.res, r.m != sawEndOf { sawEndOf = r.m; grow(winner: end.w) }
         }
+    }
+    private func grow(winner: Int) {
+        guard winner >= 0 else { return isOutgrown = false }
+        isOutgrown = winner == 0 && step == Skill.steps - 1
+        step = skill.step(from: step, hasWon: winner == 0); cook.skill = .practice(skill, step: step)
     }
 }
 private final class PracticeLine: Line {

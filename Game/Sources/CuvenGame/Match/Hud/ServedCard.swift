@@ -11,7 +11,7 @@ extension Kitchen.Mark {
 final class ServedCard {
     /// Lies above the bursts of the effects.
     let node = SKNode()
-    private var card: SKNode?, stars: [SKNode] = [], age = 0.0, unit: CGFloat = 1, superbs = 0
+    private var card: SKNode?, stars: [SKNode] = [], age = 0.0, unit: CGFloat = 1
     /// The word makes room for the burp of the wave, the slip stays a moment longer.
     private static let word = 0.62, slip = 1.1, starAt = [0.1, 0.18, 0.26]
     /// What a superb burger is called: the first three without a worse one in between have a word each, then they are counted, and exactly the sixth gets the highest praise of all.
@@ -20,16 +20,16 @@ final class ServedCard {
     }
 
     func show(_ s: Kitchen.Served, plan p: HudPlan, in t: Table) {
-        clear(); superbs = s.grade == .superb ? superbs + 1 : 0
-        let (word, look): (Phrase, Effects.Shout) = switch s.grade { case .superb: (Self.praise(superbs), .great); case .good: (Say.Match.good, .good); case .fair: (Say.Match.fair, .good); case .oops: (Say.Match.oops, .bad) }
-        let text = t.say(word), at = t.fx.shout(text, at: p.bell, look, hold: Self.word, rooms: p.praise), room = p.praise.first { $0.insetBy(dx: -1, dy: -1).contains(at) } ?? p.praise[0], burst = Self.size(text, in: room, unit: t.fx.unit)
+        clear()
+        let (word, look): (Phrase, Effects.Shout) = switch s.grade { case .superb: (Self.praise(t.streak.me), .great); case .good: (Say.Match.good, .good); case .fair: (Say.Match.fair, .good); case .oops: (Say.Match.oops, .bad) }
+        let text = t.say(word), at = t.fx.shout(text, at: p.bell, look, hold: Self.word, rooms: p.praise), room = p.praise.first { $0.insetBy(dx: -1, dy: -1).contains(at) } ?? p.praise[0], (burst, foot) = Self.size(text, in: room, unit: t.fx.unit)
         unit = min(0.74, max(p.isRegular ? 0.58 : 0.4, burst.height * 0.36 / 84)); let (n, wide) = slip(s), half = CGSize(width: wide * unit / 2 + 3, height: 46 * unit)
-        n.position = CGPoint(x: min(max(at.x + 0.41 * burst.width * p.side, p.window.safe.left + half.width), p.window.width - p.window.safe.right - half.width), y: max(at.y - 0.44 * burst.height, room.minY - 4 + half.height)); n.isHidden = true; node.addChild(n); card = n; age = 0
+        n.position = CGPoint(x: min(max(at.x + max(0.41 * burst.width, 0.24 * burst.width + half.width) * p.side, p.window.safe.left + half.width), p.window.width - p.window.safe.right - half.width), y: at.y - foot - half.height + 3); n.isHidden = true; node.addChild(n); card = n; age = 0
     }
-    /// How large the burst of a drawn word comes out in a free room, as `ShoutedWord` fits it in.
-    private static func size(_ s: String, in room: CGRect, unit u: CGFloat) -> CGSize {
-        guard let d = DrawnWord.of(s) else { return CGSize(width: room.width * 0.8, height: room.height * 0.8) }
-        let p = d.plate.pictures[0], w = max(p.width, d.picture.width), h = max(p.height, d.picture.height), k = min(max(d.size * u, d.least), room.width / w, room.height / h); return CGSize(width: w * k, height: h * k)
+    /// How large the burst of a drawn word comes out in a free room, as `ShoutedWord` fits it in, and how far below its middle the letters end: the slip may cover rays, never a letter.
+    private static func size(_ s: String, in room: CGRect, unit u: CGFloat) -> (CGSize, foot: CGFloat) {
+        guard let d = DrawnWord.of(s) else { return (CGSize(width: room.width * 0.8, height: room.height * 0.8), room.height * 0.26) }
+        let p = d.plate.pictures[0], w = max(p.width, d.picture.width), h = max(p.height, d.picture.height), k = min(max(d.size * u, d.least), room.width / w, room.height / h); return (CGSize(width: w * k, height: h * k), (d.picture.height / 2 - d.plate.middle.y) * k)
     }
     /// A hundred points are a feast: golden paper and three stars.
     private func slip(_ s: Kitchen.Served) -> (SKNode, CGFloat) {

@@ -16,8 +16,15 @@ public struct ResultStory: Equatable, Sendable {
     public var isMineLeft: Bool { outcome == .win || outcome == .draw }
     func leftFirst<T>(_ a: [T]) -> [T] { isMineLeft ? a : a.reversed() }
     public let me: Chef, rival: Chef, isPractice: Bool
+    /// The one on the pier and the one in the water; after a draw me and the rival.
+    var winner: Chef { isMineLeft ? me : rival }
+    var loser: Chef { isMineLeft ? rival : me }
+    /// The shop of the loser went down before the time was up: he has been in the water for a while.
+    var isSunk: Bool { why == .tide }
     /// The rarest thing that is true about this match; nil after a match that somebody has given up, or from a newer server that knows more of them.
     public let headline: Phrase?
+    /// The cook of whom the headline tells, with the face he makes about it; nil = both of them.
+    let hero: Sprite?
     private let why: Wire.Why, percent: Int
 
     public init(_ r: Wire.Result, me: Chef, rival: Chef, seat: Seat, isPractice: Bool) {
@@ -26,21 +33,26 @@ public struct ResultStory: Equatable, Sendable {
         self.me = me; self.rival = rival; self.isPractice = isPractice; why = r.why; percent = max(1, abs(r.tide) / 10)
         outcome = r.w < 0 ? .draw : r.w == seat.rawValue ? .win : r.why == .time && abs(r.tide) < 100 ? .close : .lose
         headline = r.head.flatMap(Self.words)
+        // a fact about somebody carries his face: proud of what he has done, shocked at what the gull has done to him
+        hero = r.head.flatMap { h in h.s.map { let c = $0 == seat.rawValue ? me : rival; return h.k == "nabs" ? c.looks.panic : c.looks.happy } }
     }
     private static func words(_ h: Wire.Head) -> Phrase? {
         let n = h.n ?? 0
         return switch h.k {
-        case "blitz": Phrase("才 \(n) 秒就淹了！", "Washed out in \(n) seconds!")
+        case "blitz": Phrase("\(n) 秒结束战斗！", "All over in \(n) seconds!")
         case "comeback": Phrase("绝地翻盘！", "What a comeback!")
-        case "last": Phrase("最后 \(n) 秒翻盘！", "Snatched it with \(n) \(n == 1 ? "second" : "seconds") left!")
+        case "last": n < 2 ? Phrase("最后一秒翻盘！", "Snatched it in the last second!") : Phrase("最后 \(n) 秒翻盘！", "Snatched it with \(n) seconds left!")
+        case "atlast": Phrase("连输 \(n) 局，终于赢了！", "Lost \(n) in a row. Then this!")
+        case "level": Phrase("\(n) 比 \(n)，谁也别想走！", "\(n) all. Nobody goes home!")
+        case "turns": Phrase("浪头来回换了 \(n) 次边！", "The wave switched sides \(n) times!")
         case "rally": Phrase("一条鱼来回飞了 \(n) 趟！", "One fish, \(n) flights!")
-        case "crash": Phrase("恶作剧空中撞车！", "Pranks collided mid-air!")
+        case "crash": n < 2 ? Phrase("恶作剧空中撞车！", "Pranks collided mid-air!") : Phrase("空中相撞 \(n) 次！", "\(n) crashes in mid-air!")
         case "golden": Phrase("全靠那张金单！", "The golden order did it!")
         case "streak": Phrase("连出 \(n) 个神汉堡！", "\(n) superb burgers in a row!")
-        case "nabs": Phrase("阿偷叼走 \(n) 块肉，没给钱！", "The gull took \(n) patties. Unpaid!")
-        case "gold": Phrase("\(n) 个汉堡全是金勾！", n == 1 ? "One burger, every tick gold!" : "\(n) burgers, every tick gold!")
+        case "nabs": Phrase("海鸥叼走 \(n) 块肉，没给钱！", "The gull took \(n) patties. Unpaid!")
+        case "gold": n == 1 ? Phrase("1 个汉堡全是金勾！", "One burger, every tick gold!") : Phrase("\(n) 个汉堡全是金勾！", "\(n) burgers, every tick gold!")
         case "close": Phrase("就差一片菜叶！", "By a lettuce leaf!")
-        case "total": n == 0 ? nil : Phrase("喂了 \(n) 个，浪还没饱！", n == 1 ? "One burger and still hungry!" : "\(n) burgers and still hungry!")
+        case "total": n == 0 ? nil : n == 1 ? Phrase("喂了 1 个，浪还没饱！", "One burger and still hungry!") : Phrase("喂了 \(n) 个，浪还没饱！", "\(n) burgers and still hungry!")
         default: nil
         }
     }
@@ -63,7 +75,12 @@ public struct ResultStory: Equatable, Sendable {
         }
     }
     /// The joke below the headline. `number` = how many matches these two have played, so that both phones tell the same one and the next match another one.
-    func joke(_ number: Int) -> Phrase {
+    /// None below "By a lettuce leaf!": the banner says it already, a third time is no joke.
+    func joke(_ number: Int) -> Phrase? {
+        if outcome == .close, headline?.zh == Self.words(.init(k: "close"))?.zh { return nil }
+        return line(number)
+    }
+    private func line(_ number: Int) -> Phrase {
         let all: [Phrase] = switch (outcome, why) {
         case (.win, .left): Say.Story.friendLeft
         case (.win, .tide): Say.Story.flooded
@@ -79,14 +96,14 @@ public struct ResultStory: Equatable, Sendable {
     }
     /// What the loser mumbles; every tap on him brings the next one.
     func excuse(_ number: Int) -> Phrase? {
-        let loser = outcome == .win ? rival : me, all = Say.Loser.lines["\(loser)"] ?? []
+        let all = Say.Loser.lines["\(loser)"] ?? []
         return outcome == .draw || all.isEmpty ? nil : all[number % all.count]
     }
     /// What a friend says who has already agreed to another match: the winner dares me, after a draw he just asks.
     var call: Phrase { outcome == .draw ? Phrase("再来一局？我准备好了！", "Rematch? I’m ready!") : Phrase("还敢来吗？", "Dare to go again?") }
     /// The whole result in one breath, for VoiceOver.
     func spoken(_ number: Int) -> Phrase {
-        let first = headline ?? joke(number), stop = first.en.last.map { "!?.".contains($0) } == true ? "" : "."
+        let first = headline ?? line(number), stop = first.en.last.map { "!?.".contains($0) } == true ? "" : "."
         return Phrase("\(title.zh)\(first.zh)\(stop.isEmpty ? "" : "。")出餐 \(served[0]) 对 \(served[1])，最佳汉堡 \(best[0]) 对 \(best[1])，恶作剧 \(pranks[0]) 对 \(pranks[1])。", "\(title.en) \(first.en)\(stop) Served \(served[0]) to \(served[1]), best burger \(best[0]) to \(best[1]), pranks \(pranks[0]) to \(pranks[1]).")
     }
     /// Pieces of music: one that ends, and the loop after it.
@@ -94,7 +111,7 @@ public struct ResultStory: Equatable, Sendable {
         switch outcome {
         case .win: ("music_win", "music_win_loop")
         case .lose, .close: ("music_lose", "music_lose_loop")
-        case .draw: ("music_draw", nil)
+        case .draw: ("music_draw", "music_room")
         }
     }
 
@@ -102,7 +119,8 @@ public struct ResultStory: Equatable, Sendable {
     public static func sample(_ name: String, head: String? = nil, me: Chef, isPractice: Bool) -> ResultStory {
         let rival: Chef = me == .keel ? .granny : .keel
         func story(_ w: Int, _ why: Wire.Why, _ tide: Int, _ serves: [Int], _ best: [Int], _ landed: [Int], _ k: String?, _ n: Int? = nil) -> ResultStory {
-            ResultStory(Wire.Result(w: w, why: why, tide: tide, serves: serves, best: best, landed: landed, head: (head ?? k).map { Wire.Head(k: $0, n: n ?? 12) }), me: me, rival: rival, seat: .host, isPractice: isPractice)
+            let isBoth = ["rally", "crash", "level", "turns", "close", "total"].contains(head ?? k), hero: Int? = isBoth ? nil : (head ?? k) == "nabs" ? 1 - max(0, w) : max(0, w)
+            return ResultStory(Wire.Result(w: w, why: why, tide: tide, serves: serves, best: best, landed: landed, head: (head ?? k).map { Wire.Head(k: $0, n: n ?? 12, s: hero) }), me: me, rival: rival, seat: .host, isPractice: isPractice)
         }
         return switch name {
         case "lose": story(1, .tide, -1000, [9, 14], [88, 97], [1, 3], "streak", 7)

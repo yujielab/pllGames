@@ -1,5 +1,5 @@
 #!/bin/bash
-# Questions that only a Mac can answer. lab.sh facts | fold | astc | textures; everything worth keeping goes into the folder lab.
+# Questions that only a Mac can answer. lab.sh sound | facts | fold | astc | textures; everything worth keeping goes into the folder lab.
 set -uo pipefail
 mkdir -p lab
 bundle=com.cuven.hamburger
@@ -96,6 +96,27 @@ loads() {
     done <<< $'title|title|7\nroster|roster|9\nroom|room|9\nmatch|practise normal|14\nresult|result win|9'
   done
   cat lab/f.txt | tail -25
+}
+# The real SoundBox with the real sounds in a little app of its own (.github/sound.swift): files, mixer, limiter, clocks, transitions
+sound() {
+  id=$(find_device "iPhone 17e"); (limit 400 xcrun simctl boot "$id"; limit 400 xcrun simctl bootstatus "$id") >/dev/null 2>&1 &
+  app=build/SoundTest.app; mkdir -p $app; cp App/Sounds/* $app/
+  sed -E 's/(^|[ @a-z]) ?private (nonisolated |final |static |struct |enum |class |let |var |func )/\1 \2/' App/SoundBox.swift > build/SoundBox.swift          # every door open, so that the test can look inside
+  cat > $app/Info.plist <<'X'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.example.soundtest</string><key>CFBundleExecutable</key><string>SoundTest</string><key>CFBundleName</key><string>SoundTest</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>1</string><key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array><key>MinimumOSVersion</key><string>17.0</string><key>UIDeviceFamily</key><array><integer>1</integer></array>
+<key>UILaunchScreen</key><dict/><key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+</dict></plist>
+X
+  xcrun --sdk iphonesimulator swiftc -parse-as-library -O -module-name SoundTest -target arm64-apple-ios17.0-simulator -swift-version 6 -default-isolation MainActor -enable-upcoming-feature NonisolatedNonsendingByDefault \
+    -o $app/SoundTest build/SoundBox.swift .github/sound.swift 2>&1 | grep -E "error|warning" | sort -u | tee lab/sound-compiler.txt
+  codesign -s - -f $app 2>&1 | tail -1; wait; echo "built after $SECONDS s"; limit 120 xcrun simctl install "$id" $app || exit 1
+  (sleep 12; echo "memory: $(footprint "$(pgrep -f 'SoundTest.app/SoundTest' | head -1)" 2>/dev/null | grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B')") &
+  limit 150 xcrun simctl launch --console-pty --terminate-running-process "$id" com.example.soundtest 2>&1 | tr -d '\r' | tee lab/sound-all.txt | grep SOUND
 }
 "$1"
 exit 0

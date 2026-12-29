@@ -2,45 +2,55 @@ import CuvenCore
 import SpriteKit
 
 /// The end of a match. The big wave swallows whoever has gone under and gives back what it does not like. When the time is up it looks from one to the other and drops on the loser.
+/// Nobody's face knows the winner before the water has hit.
 extension World {
-    /// Nothing is on its way any more.
-    private func clear() { end = 0; rolling = [:]; bite = nil; for t in tosses { t.stop() }; if isShut { shop.shut(false) } }
+    private func hush(_ on: Bool) { table.services.loop("harbour_loop", volume: on ? 0 : 0.8, rate: 1) }
 
     // MARK: A knock-out
 
-    func knockOut(_ winner: Side) { clear(); winner == .me ? swallowHim() : swallowMe() }
+    func knockOut(_ winner: Side) {
+        // nothing is on its way any more
+        rolling = [:]; bite = nil; for t in tosses { t.stop() }; if isShut { shop.shut(false) }; end = 0; isOver = true; acting.close(); hush(true); light.goOut(); shop.cook.feel(winner == .me ? .fears : .stares, for: .infinity); winner == .me ? swallowHim() : swallowMe()
+        // the bite stands alone: no music, and stoves and cranes are hardly heard
+        table.services.music(nil, fade: 0.06, then: nil); after(0.01) { [self] in table.services.hush(1.2) }
+        after(Last.laughs - Last.still) { [self] in if winner == .me { laugh(1) } else { shop.cook.feel(.gloats, for: .infinity); speak(1) } }
+    }
+    /// The mouth shuts, on both telephones in the same moment. It is the loudest of the whole match.
+    private func bites() { rig?.shake(0.7); table.services.feel(.bite) }
 
     /// The mouth comes up round his shop, lifts it out of the water, and shuts.
     private func swallowHim() {
-        let wave = sea.wave, cook = shop.cook; cook.feel(.starts, for: 9)
-        after(0.01) { [self] in
-            play("tide_2"); wave.devour(.rival, at: .zero, scale: 1, closed: { [self] in shop.leave(); shop.node.zPosition = 20; rig?.shake(0.6); table.services.feel(.heavy) }, burp: { [self] in giveBack() })
-        }
-        after(0.4) { [self] in shop.node.zPosition = 45; shop.scoop(); cook.feel(.starts, for: 9) }
+        after(0.01) { [self] in sea.wave.devour(.rival, at: .zero, scale: 1, closed: { [self] in shop.leave(); shop.node.zPosition = 20; bites() }, burp: { [self] in giveBack() }) }
+        after(0.4) { [self] in shop.node.zPosition = 45; shop.scoop() }
     }
-    private func giveBack() { rig?.shake(0.4); table.matchNumber % 2 == 0 && table.pile?.on != .rival ? hatsOff() : openAsUsual() }
+    private func giveBack() { hush(false); light.comeBack(); rig?.shake(0.4); table.services.feel(.thud)
+        // every third time the gull comes to drink the sea (LastLaughs). Whoever has been taken for a burger always flies out himself
+        if table.pile?.on == .rival || table.matchNumber % 3 == 1 { openAsUsual() } else if table.matchNumber % 3 == 0 { hatsOff() }
+    }
 
+    /// Where he comes down, right of the big wave. Without camera moves my counter is still there, and he must stay above it.
+    private func lands(_ x: CGFloat) -> CGPoint { CGPoint(x: (table.isCalm ? 262 : x) * (frame.isMirrored ? -1 : 1), y: table.isCalm ? -4 : -112) }
     /// Only his hat comes back, and it is quiet for a moment.
     private func hatsOff() {
-        let side: CGFloat = frame.isMirrored ? -1 : 1, at = CGPoint(x: 340 * side, y: -112), hat = table.rival.endHat.node()
+        let side: CGFloat = frame.isMirrored ? -1 : 1, at = lands(340), hat = table.rival.endHat.node()
         jetsam.spit(hat, .init(from: sea.wave.mouth, to: at, scale: 0.79, height: 300, turns: side, after: 0.05, duration: 0.6, isGone: true), isCalm: table.isCalm) { [self] in
             let g = Gentleman(table.rival, words: table.say(Say.Curtain.hats), unit: frame.unit * 1.32, isMirrored: frame.isMirrored) { [weak self] in self?.play($0, 0.8) }
             g.node.position = at; jetsam.node.addChild(g.node); gentleman = g; play("drop_soft"); sea.spray.play(at: CGPoint(x: at.x, y: at.y - 24), scale: 0.4)
         }
     }
-    /// First his door, and he hangs over it as over his window sill. Then his pan falls on his head. Last comes the sign of his shop, and it lands round his neck.
+    /// First his door, and he hangs over it as over his window sill. Then his pan falls on his head (not in the calm version). Last comes the sign of his shop, and it lands round his neck.
     private func openAsUsual() {
-        let side: CGFloat = frame.isMirrored ? -1 : 1, from = sea.wave.mouth, at = CGPoint(x: 366 * side, y: -112), calm = table.isCalm, cook = shop.cook
+        let side: CGFloat = frame.isMirrored ? -1 : 1, from = sea.wave.mouth, at = lands(366), calm = table.isCalm, cook = shop.cook
         let raft = SKNode(), door = SKNode(), plank = Sprite.gulletDoor.node(scale: 1.25), lace = Sprite.foam[0].node(at: CGPoint(x: 0, y: -26), scale: 1.25, z: -1); plank.zRotation = .pi / 2; door.addChild(plank); door.yScale = 0.42; door.position.y = -12; door.zPosition = 3
         cook.node.removeFromParent(); for n in [cook.node, door, lace] { raft.addChild(n) }; cook.feel(.starts, for: 9)
         jetsam.spit(raft, .init(from: from, to: at, scale: 1, height: 230, turns: side, after: 0.06, duration: 0.52), isCalm: calm) { [self] in
-            sea.spray.play(at: CGPoint(x: at.x, y: at.y - 24), scale: 0.95); play("drop_wet"); play("splat_cloth", 0.5); cook.feel(.stares, for: 9)
+            sea.spray.play(at: CGPoint(x: at.x, y: at.y - 24), scale: 0.8); play("drop_wet"); play("splat_cloth", 0.5); cook.feel(.stares, for: 9)
         }
         let pan = Sprite.gulletPan.node(scale: 0.55), head = CGPoint(x: at.x, y: at.y + 168)
-        jetsam.spit(pan, .init(from: from, to: head, scale: 1, height: 250, turns: -2 * side, after: 0.3, duration: 0.6, lean: 0.3 * side, isGone: true), isCalm: calm) { [self] in
-            play("clash", 0.8); table.services.feel(.tap); cook.feel(.hangs, for: 0.62); table.fx.burst(.stars, at: window(x: head.x, y: head.y), power: 0.7, inFront: true)
-            let twin = Sprite.gulletPan.node(scale: 0.55); jetsam.spit(twin, .init(from: head, to: CGPoint(x: at.x + 236 * side, y: at.y + 14), scale: 1, height: 70, turns: -side, duration: 0.42, lean: -0.2 * side, isWhole: true), isCalm: calm) { [self] in sea.spray.play(at: CGPoint(x: at.x + 236 * side, y: at.y - 16), scale: 0.4); play("drop_wet", 0.5) }
-        }
+        if !calm { jetsam.spit(pan, .init(from: from, to: head, scale: 1, height: 250, turns: -2 * side, after: 0.3, duration: 0.6, lean: 0.3 * side, isGone: true), isCalm: calm) { [self] in
+            play("clash", 0.8); table.services.feel(.tap); cook.feel(.hangs, for: 0.64); after(0.62) { cook.feel(.stares, for: 9) }; table.fx.burst(.stars, at: window(x: head.x, y: head.y), power: 0.7, inFront: true)
+            let twin = Sprite.gulletPan.node(scale: 0.55); jetsam.spit(twin, .init(from: head, to: CGPoint(x: at.x + 196 * side, y: at.y + 8), scale: 1, height: 70, turns: -side, duration: 0.42, lean: -0.2 * side, isWhole: true), isCalm: calm) { [self] in sea.spray.play(at: CGPoint(x: at.x + 196 * side, y: at.y - 16), scale: 0.4); play("drop_wet", 0.5) }
+        } }
         // whoever has been taken for a burger is told so by the wave: no second word then
         guard table.pile?.on != .rival else { return }
         let worn = sign(), neck: CGFloat = 72; worn.isHidden = true; worn.position.y = neck; worn.zPosition = 5; raft.addChild(worn)
@@ -56,31 +66,45 @@ extension World {
     }
     /// It takes me. What one sees of that from inside is the business of the Director.
     private func swallowMe() {
-        let wave = sea.wave; isLost = true; shop.cook.feel(.gloats, for: .infinity); edge.flood.end()
-        after(0.01) { [self] in play("sink"); speak(1); wave.devour(.me, at: CGPoint(x: -frame.sill.x, y: -frame.sill.y - 156), scale: 1.2, closed: {}, burp: { [self] in hideWave(false) }) }
+        let wave = sea.wave; isLost = true; edge.flood.end()
+        after(0.01) { [self] in wave.devour(.me, at: CGPoint(x: -frame.sill.x, y: -frame.sill.y - 156), scale: 1.2, closed: { [self] in bites() }, burp: { [self] in hideWave(false); hush(false); light.comeBack(); rig?.shake(0.4); table.services.feel(.thud); shop.cook.feel(.stares, for: .infinity) }) }
         after(Last.inside - Last.still) { [self] in hideWave(true) }
     }
     private func hideWave(_ on: Bool) { sea.wave.node.isHidden = on; if on { sea.wave.behind.isHidden = true } }
 
     // MARK: The time is up
 
-    /// It looks at the loser and then, if it was close, at the winner. Then it drops on the loser. In a draw it bursts over both.
+    private var him: CGPoint { CGPoint(x: 0, y: 118) }
+    private var me: CGPoint { bay(CGPoint(x: table.window.width / 2, y: CGFloat(table.layout.counterTop) - 30)) }
+
+    /// The whistle. What he has built so far jumps into the open mouth, finished or not. If there is nothing, his empty plate does. The wave opens its mouth for it by itself.
+    func timeIsUp() {
+        guard !isOver else { return }
+        isOver = true; weighing = 0; acting.close(); let cook = shop.cook, wave = sea.wave, s = shop.sill.node.position, from = CGPoint(x: s.x, y: s.y + 26)
+        guard !isShut else { return }                                               // nobody is at home over there
+        cook.feel(.robbed, for: 0.8)
+        tosses[0].fly(Toss.Way(from: { from }, to: { wave.mouth }, start: 0.6, end: 0.36, height: 210, duration: 0.45, turns: 1, swells: 0.62), load: shop.sill.jump() ?? Sprite.tray.node()) {}
+    }
+    /// Whoever the big wave looks at is frightened: at the edge of the last bite, and while it chews after the whistle.
+    func fear(_ dt: Double) {
+        if let t = weighing { weighing = t + dt; if t > 0.6, !hasFallen { shop.cook.feel(sea.wave.suspect == .rival ? .fears : .stares, for: .infinity) } }
+        else if !isOver, table.brink == .rival, rolling.isEmpty, !acting.isOn { shop.cook.feel(.fears, for: 0.2) }
+    }
+
+    /// The verdict. When the last swell has hit, the big wave drops on the loser. In a draw it bursts over both.
     func timeUp(_ winner: Side?) {
-        clear(); let cook = shop.cook, him = CGPoint(x: 0, y: 118), me = bay(CGPoint(x: table.window.width / 2, y: CGFloat(table.layout.counterTop) - 30))
-        let (loser, other) = winner == .rival ? (me, him) : (him, me); cook.feel(.stares, for: .infinity)
-        let drop = winner.map { $0 == .me ? CGPoint(x: 0, y: -60) : CGPoint(x: me.x, y: me.y - 90) }
-        after(0.01) { [self] in sea.wave.judge(looks: [loser, other], drop: drop, scale: winner == .me ? 1.5 : 2.1) { [self] in decided(winner) } }
-        // while it looks at him he swallows hard
-        if winner == .me || winner == nil { after(0.36) { cook.feel(.starts, for: 0.3) }; after(0.7) { cook.feel(.stares, for: .infinity) } }
+        timeIsUp(); if isShut { shop.shut(false) }
+        let (loser, other) = winner == .rival ? (me, him) : (him, me), drop = winner.map { $0 == .me ? CGPoint(x: 0, y: -60) : CGPoint(x: me.x, y: me.y - 90) }
+        rig?.fall = table.falls; sea.wave.judge(looks: [loser, other], drop: drop, scale: winner == .me ? 1.5 : 2.1, after: table.falls) { [self] in decided(winner) }
     }
     private func decided(_ winner: Side?) {
-        rig?.isDecided = true; rig?.shake(0.8); play("tide_2"); table.services.feel(.heavy); verdict = winner.map { $0 == .me ? 1 : -1 }
+        rig?.fall = 0; hasFallen = true; rig?.shake(0.8); play("tide_2"); table.services.feel(.blow, strength: 1); verdict = winner.map { $0 == .me ? 1 : -1 }; light.comeBack(isDraw: winner == nil); let cook = shop.cook
         if winner != .rival { for (d, x, s) in [(0, 0.05, 1.1), (0.05, -0.7, 0.8), (0.1, 0.75, 0.8)] { shop.splash(x, scale: s, after: d) }; shop.hit(3) }
         if winner != .me { for (d, x, p) in [(0, -0.35, 1.4), (0.1, 0.2, 1.3), (0.24, 0.6, 1.1)] { edge.slap(at: frame.half.width * x, power: p, after: d) } }
         switch winner {
-        case .me: shop.cook.feel(.hurts, for: 0.5); after(0.5) { [self] in shop.cook.feel(.loses, for: .infinity) }
-        case .rival: shop.cook.feel(.cheers, for: .infinity); speak(1)
-        case nil: shop.cook.feel(.hangs, for: .infinity)
+        case .me: cook.feel(.hurts, for: 0.5); after(0.5) { cook.feel(.loses, for: .infinity) }; after(0.35) { [self] in laugh(1) }
+        case .rival: after(0.35) { [self] in cook.feel(.gloats, for: .infinity); speak(1) }
+        case nil: cook.feel(.hangs, for: .infinity)
         }
     }
 }

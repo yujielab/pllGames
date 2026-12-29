@@ -37,6 +37,8 @@ public final class RoomScreen: Screen {
     private(set) var noses: CGFloat = -1
     /// Seconds since `flow` has said "ready" in my name; no board asks for it meanwhile.
     private var willing = 0.0, isSettled = false
+    /// The one who comes running in was here before.
+    private var isBack = false
     private(set) var low: CGFloat = 0
     /// One of us is coming in: the time until he starts to run, then he runs until the noses touch.
     private(set) var arrival: (isMine: Bool, left: Double)?
@@ -71,8 +73,8 @@ public final class RoomScreen: Screen {
         mine = DuelCook(state.me.chef, side: .me); his = DuelCook(look(state.friend).chef, side: .rival)
         meet(state.friend, atOnce: true); if state.friend?.isHere == false { absent = 9 }
         burger.position = Backdrop.at(768, 830); nabs.node.zPosition = 25; burger.addChild(nabs.node); nabs.bitten = { [weak self] in self?.nibble() }
-        thief.node.zPosition = 250; backdrop.stage.addChild(thief.node); thief.happens = { [weak self] in self?.theft($0) }
-        stack.landed = { [weak self] in self?.stacked(isLid: $0) }; stack.node.zPosition = 12; backdrop.stage.addChild(stack.node)
+        thief.node.zPosition = BurgerThief.high; backdrop.stage.addChild(thief.node); thief.happens = { [weak self] in self?.theft($0) }
+        stack.landed = { [weak self] in self?.stacked(isLid: $0) }; stack.node.zPosition = BurgerThief.behindHands; backdrop.stage.addChild(stack.node)
         for (i, n) in [burger, his.node, mine.node, sparks].enumerated() { n.zPosition = CGFloat(10 + i * 10); backdrop.stage.addChild(n) }
 
         plates = [RoomPlate(.me, services: services), RoomPlate(.rival, services: services)]
@@ -239,11 +241,11 @@ public final class RoomScreen: Screen {
             arrival = (isMine, 0.5); mine.puff(); mine.make(.hello, 1.2); sound("ui_join", 1, pan: 0.3)
             if isMine { meet(f) } else { his.dive() }
         case (_?, nil):
-            arrival = nil; offer = nil; hasLeft = true; Self.met = ""; meet(nil); mine.make(.oh, 2.6); stage.retireSheets(); wiggle = 4.5
+            arrival = nil; isBack = false; offer = nil; hasLeft = true; Self.met = ""; meet(nil); mine.make(.oh, 2.6); stage.retireSheets(); wiggle = 4.5
             hint.flash(services.say(RoomWords.left), seconds: 4); sound("slip", 0.7, pan: 0.5); services.announce(services.say(Say.Room.friendLeft))
         case (let a?, let b?):
             if b.isKnown, a.chef != b.chef || !a.isKnown { sound("drop_soft", 0.6, pan: 0.4) }
-            if b.isHere, !a.isHere, isApart { arrival = (false, 0.1); mine.puff(); his.dive() } else { meet(b) }
+            if b.isHere, !a.isHere, isApart { arrival = (false, 0.1); isBack = true; mine.puff(); his.dive() } else { meet(b) }
             if b.isReady, !a.isReady { his.make(.proud, 1) }
             if b.isMean, !a.isMean, let burger = stack.handOver() { rob(burger) }
             if a.isHere != b.isHere { sound(b.isHere ? "ui_join" : "ui_page", 0.6, pan: 0.4); services.announce(services.say(b.isHere ? Say.Net.back : b.isElsewhere ? Say.Room.friendAway : Say.Net.friendLost)); if b.isHere { mine.make(.hello, 1) } }
@@ -273,7 +275,7 @@ public final class RoomScreen: Screen {
     }
     private func bump(_ isMine: Bool) {
         Self.met = state.code ?? ""; dropWait = 0.3; arrange(first: false); speak(); offerLesson(after: 2)
-        let words = services.say(isMine ? RoomWords.met : Say.Room.here), p = nose
+        let words = services.say(isMine ? RoomWords.met : isBack ? Say.Net.back : Say.Room.here), p = nose; isBack = false
         head.rest(1.3); fx.shout(words, at: plan.headline, .golden, hold: 1.2, room: plan.shout); sound("clash", 1); services.feel(.heavy); services.announce(words)
         guard !calm else { return }
         (isMine ? his : mine)?.hit(1.5); (isMine ? mine : his)?.recoil(); backdrop.punch(1)

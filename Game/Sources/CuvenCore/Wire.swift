@@ -13,6 +13,9 @@ public enum Wire {
     /// 4400 ... 4599 = the room refused the visit, code minus 4000 is the HTTP status (only for browsers, which cannot see a status).
     public enum Close { public static let expired = 4000, bad = 4007, fast = 4008, replaced = 4009 }
 
+    /// Teasing: both have poked each other at the same moment and bump their heads. Only the room can tell, so it tells both.
+    public static let bump = 4
+
     // MARK: Phone -> room
 
     /// Everything with an `n` counts exactly once: n is 1, 2, 3 ... and the phone repeats the message until the room has confirmed it.
@@ -25,7 +28,7 @@ public enum Wire {
         case pick(chef: Int, ducks: Int)
         /// I have won this match and choose what the loser gets on his head: the first, second or third thing on offer, -1 = the gull shall choose.
         case hat(match: Int, Int)
-        /// My cook makes a face: 0 tongue out, 1 laughs, 2 shows off, or 3 = I poke my friend. Between two matches only.
+        /// My cook makes a face: 0 tongue out, 1 laughs, 2 shows off. 3 = I poke my friend, 5 = I shake off the water, 6 = I make the burger between us hop. Between two matches only.
         case tease(Int)
         /// `match` = the last match this phone knows. After a match "ready" means "again".
         case ready(match: Int, on: Bool)
@@ -37,6 +40,9 @@ public enum Wire {
         case parry(n: Int, match: Int, prank: Int, countered: Bool)
         /// The final bell rang here and everything before it has been sent.
         case done(n: Int, match: Int)
+        /// I give this match up, but I stay in the room: my friend wins, before the opening bell nobody.
+        case quit(n: Int, match: Int)
+        /// I leave for good. In a match that means giving it up.
         case bye
 
         public var text: String {
@@ -51,6 +57,7 @@ public enum Wire {
             case .prank(let n, let m, let i): #"{"t":"prank","n":\#(n),"m":\#(m),"i":\#(i)}"#
             case .parry(let n, let m, let p, let r): #"{"t":"parry","n":\#(n),"m":\#(m),"p":\#(p),"r":\#(r ? 1 : 0)}"#
             case .done(let n, let m): #"{"t":"done","n":\#(n),"m":\#(m)}"#
+            case .quit(let n, let m): #"{"t":"quit","n":\#(n),"m":\#(m)}"#
             case .bye: #"{"t":"bye"}"#
             }
         }
@@ -63,12 +70,13 @@ public enum Wire {
             case "pose": guard let c = v.c, let a = v.a, let b = v.b, let g = v.g else { return nil }; self = .pose(c: c, act: a, layers: b, patties: g)
             case "pick": guard let ch = v.ch, let aid = v.aid else { return nil }; self = .pick(chef: ch, ducks: aid)
             case "hat": guard let m = v.m, let i = v.i, -1 ... 2 ~= i else { return nil }; self = .hat(match: m, i)
-            case "tease": guard let k = v.k, 0 ... 3 ~= k else { return nil }; self = .tease(k)
+            case "tease": guard let k = v.k, 0 ... 6 ~= k, k != Wire.bump else { return nil }; self = .tease(k)
             case "ready": guard let m = v.m, let on = v.on else { return nil }; self = .ready(match: m, on: on)
             case "serve": guard let n = v.n, let m = v.m, let o = v.o, let q = v.q, let at = v.at else { return nil }; self = .serve(n: n, match: m, order: o, quality: q, at: at)
             case "prank": guard let n = v.n, let m = v.m, let i = v.i else { return nil }; self = .prank(n: n, match: m, token: i)
             case "parry": guard let n = v.n, let m = v.m, let p = v.p, let r = v.r else { return nil }; self = .parry(n: n, match: m, prank: p, countered: r == 1)
             case "done": guard let n = v.n, let m = v.m else { return nil }; self = .done(n: n, match: m)
+            case "quit": guard let n = v.n, let m = v.m else { return nil }; self = .quit(n: n, match: m)
             case "bye": self = .bye
             default: return nil
             }
@@ -91,10 +99,11 @@ public enum Wire {
     }
     /// `at` = when it is called, `w` = seat that won it, -1 = nobody yet.
     public struct Gold: Codable, Sendable, Equatable { public var at: Int, o: String, w: Int; public init(at: Int, o: String, w: Int) { self.at = at; self.o = o; self.w = w } }
-    /// What a match is remembered for: the rarest thing that is true about it. `n` = the number in the headline, `s` = the seat it is about.
-    /// `k`: "blitz" (n seconds until the shop went under) · "rally" (one fish, n flights) · "crash" (two pranks met in the air) · "nabs" (the gull robbed s n times) ·
-    /// "golden" (the golden order made the difference for s) · "comeback" (s had been far behind) · "last" (s took the lead with n seconds left) · "streak" (n superb burgers in a row by s) ·
-    /// "gold" (n burgers by s without a single flaw) · "close" · "total" (n burgers of both). A newer room may know more of them: then show nothing.
+    /// What a match is remembered for: the rarest thing that is true about it and was not told after the last two. `n` = the number in the headline, `s` = the seat it is about.
+    /// `k`, the rarest first: "blitz" (n seconds until the shop went under) · "comeback" (s had been far behind) · "nabs" (the gull robbed s n times) · "crash" (n times two pranks met in
+    /// the air) · "last" (s took the lead with n seconds left; 1 = with his last bite) · "rally" (one fish, n flights) · "streak" (n superb burgers in a row by s) · "close" ·
+    /// "golden" (the golden order made the difference for s) · "gold" (n burgers by s without a single flaw) · "atlast" (s has won after n defeats in a row) · "level" (both have won n now) ·
+    /// "turns" (the lead changed hands n times) · "total" (n burgers of both). A newer room may know more of them: then show nothing.
     public struct Head: Codable, Sendable, Equatable { public var k: String, n, s: Int?; public init(k: String, n: Int? = nil, s: Int? = nil) { self.k = k; self.n = n; self.s = s } }
     /// `w` = seat of the winner, -1 = draw or no result. `gone` = seat that left or stayed away, nil = nobody or both. `head` = only if the match was played to its end.
     public struct Result: Codable, Sendable, Equatable {
@@ -102,7 +111,8 @@ public enum Wire {
         public init(w: Int, why: Why, tide: Int, serves: [Int], best: [Int], landed: [Int], gone: Int? = nil, head: Head? = nil) { self.w = w; self.why = why; self.tide = tide; self.serves = serves; self.best = best; self.landed = landed; self.gone = gone; self.head = head }
     }
     /// What the loser of the last match wears on his head through the whole next one. `of` = one to three layers from the bottom up, letters as in the orders, "^" = the lid.
-    public struct Pile: Codable, Sendable, Equatable { public var seat: Int, of: String; public init(seat: Int, of: String) { self.seat = seat; self.of = of } }
+    /// `seat` = `gull`: this time the lid has landed on the gull, so nobody wears anything.
+    public struct Pile: Codable, Sendable, Equatable { public static let gull = 2; public var seat: Int, of: String; public init(seat: Int, of: String) { self.seat = seat; self.of = of } }
     /// The winner (`by`) may choose the next layer, one of these three letters. When the time is up (`until`, on the room's clock), the gull does it.
     public struct Offer: Codable, Sendable, Equatable { public var by: Int, of: String, until: Int; public init(by: Int, of: String, until: Int) { self.by = by; self.of = of; self.until = until } }
     /// A prank on its way. `k` = kind 1...4, `from` = seat, `hit` = impact in ms since the start, `leg` = how often a fish has been thrown back.
@@ -164,7 +174,7 @@ public enum Wire {
             case "prank": guard let v = read(Throw.self), 0 ... 1 ~= v.from, floats(v.hand), floats(v.fill) else { return nil }; self = .prank(Flight(p: v.p, k: v.k, from: v.from, hit: v.hit, leg: v.leg), hand: v.hand, fill: v.fill)
             case "out": guard let v = read(Out.self), pair(v.landed) else { return nil }; self = .out(v)
             case "pose": guard let v = read(Pose.self) else { return nil }; self = .pose(v)
-            case "tease": guard let v = read(Face.self), 0 ... 3 ~= v.k else { return nil }; self = .tease(v.k)
+            case "tease": guard let v = read(Face.self), 0 ... 6 ~= v.k else { return nil }; self = .tease(v.k)
             case "pong": guard let v = read(Pong.self) else { return nil }; self = .pong(c: v.c, s: v.s)
             case "ack": guard let v = read(Ack.self) else { return nil }; self = .ack(n: v.n, no: v.no)
             default: return nil

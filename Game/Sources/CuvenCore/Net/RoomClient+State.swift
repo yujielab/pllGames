@@ -18,7 +18,7 @@ extension RoomClient {
             lastPrank = f.p; g.air.append(f); g.hand = hand; g.fill = fill; events.append(.prank(f)); remember(g.air)
         case .out(let o):
             guard let i = g.air.firstIndex(where: { $0.p == o.p }) else { return }
-            let f = g.air.remove(at: i); g.landed = o.landed; events.append(.answered(o, flight: f)); if o.r == 2 { forget(o.p) }
+            let f = g.air.remove(at: i); g.landed = o.landed; events.append(.answered(o, flight: f)); if o.r == 2, o.p == lastPrank { forget(o.p) }
         default: return
         }
         room?.g = g
@@ -32,6 +32,7 @@ extension RoomClient {
             if case .prank(_, let match, let i) = a.up, match == room?.m, 0 ... 1 ~= i { room?.g?.fill[seat][i] = 0 }
             return
         }
+        if case .quit = a.up { return }                                                       // it was over already
         if case .serve(_, _, let order, _, _) = a.up { uncounted[order] = nil }
         events.append(.refused(no))
     }

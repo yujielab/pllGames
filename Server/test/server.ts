@@ -16,7 +16,7 @@ export async function start(define = "__TEST__:true", vars: string[] = []): Prom
   const env: NodeJS.ProcessEnv = { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", CLOUDFLARE_CF_FETCH_ENABLED: "false", CI: "1", NO_COLOR: "1", WRANGLER_LOG_PATH: join(dir, "logs") };
   for (const k of Object.keys(env)) if (/^(CLOUDFLARE_API|CF_API|CLOUDFLARE_ACCOUNT)/.test(k)) delete env[k];
   const child: ChildProcess = spawn(join(home, "node_modules/.bin/wrangler"),
-    ["dev", "--local", "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", "0", "--persist-to", dir, "--define", define, ...vars.flatMap((v) => ["--var", v]), "--show-interactive-dev-session=false"],
+    ["dev", "--local", "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", "0", "--persist-to", dir, "--infer-origin-from-routes=false", "--define", define, ...vars.flatMap((v) => ["--var", v]), "--show-interactive-dev-session=false"],
     { cwd: home, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   child.stdout!.on("data", (d) => (out += d));

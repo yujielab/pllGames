@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import WebSocket from "ws";
 import { CLOSE, other, type Action, type Down, type Flight, type Game, type Result, type RoomMsg, type Tune, type Up } from "../src/protocol.ts";
 import { GOLDEN, RULES, type Pair, type Seat } from "../src/rules.ts";
+import { way } from "./proxy.ts";
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, ms)));
 /** After these codes the phone does not come back; after all others it does. */
@@ -56,7 +57,10 @@ export class Match {
   isFull(seat: Seat, i: 0 | 1): boolean { return this.g.fill[seat][i] === 100; }
 }
 
-export interface Options { base: string; ip: string; line: Line; ch?: number; aid?: number; rules?: number; auto?: boolean; twice?: boolean; cook?: Pair; quality?: Pair; pose?: number; skew?: number; mute?: boolean }
+/** How many of his burgers the room has not refused. */
+export const counted = (d: Match) => d.served.filter((s) => !d.refusals.some((r) => r.n === s.n)).length;
+
+export interface Options { base: string; ip: string; line: Line; ch?: number; any?: boolean; aid?: number; rules?: number; auto?: boolean; twice?: boolean; cook?: Pair; quality?: Pair; pose?: number; skew?: number; mute?: boolean }
 
 export class Bot {
   token = randomBytes(16).toString("base64url");
@@ -96,7 +100,7 @@ export class Bot {
   private sentAt = new Map<number, number>();
 
   constructor(o: Options) {
-    this.o = { ch: 0, aid: 0, rules: RULES.version, auto: true, twice: false, cook: [900, 1900], quality: [86, 100], pose: 1000, mute: false, skew: Math.round((Math.random() - 0.5) * 7.2e6), ...o };
+    this.o = { ch: 0, any: false, aid: 0, rules: RULES.version, auto: true, twice: false, cook: [900, 1900], quality: [86, 100], pose: 1000, mute: false, skew: Math.round((Math.random() - 0.5) * 7.2e6), ...o };
   }
   /** The current or the last match. */
   get d(): Match { return this.matches.at(-1)!; }
@@ -138,9 +142,9 @@ export class Bot {
     if (line.dead || this.asleep || this.stopped) return false;
     this.refused = null;
     const seen = re ? Math.max(0, ...this.d.warned.keys()) : 0;
-    const url = `${this.base.replace("http", "ws")}/v1/rooms/${this.code}/ws?rules=${this.o.rules}&ch=${this.o.ch}&aid=${this.o.aid}&seat=${this.room ? this.you : this.hint}&seen=${seen}&re=${re ? 1 : 0}&make=${this.make || this.forgotten ? 1 : 0}`;
+    const url = `${this.base.replace("http", "ws")}/v1/rooms/${this.code}/ws?rules=${this.o.rules}&ch=${this.o.ch}&any=${this.o.any ? 1 : 0}&aid=${this.o.aid}&seat=${this.room ? this.you : this.hint}&seen=${seen}&re=${re ? 1 : 0}&make=${this.make || this.forgotten ? 1 : 0}`;
     const ok = await new Promise<boolean>((done) => {
-      const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${this.token}`, "x-test-ip": this.o.ip }, perMessageDeflate: false });
+      const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${this.token}`, "x-test-ip": this.o.ip }, perMessageDeflate: false, ...way(url) });
       ws.on("open", () => { this.ws = ws; this.synced = false; this.heard = performance.now(); for (let i = 0; i < 5; i++) setTimeout(() => this.ws === ws && this.push({ t: "ping", c: Math.round(this.now()) }), i * 120); done(true); });
       ws.on("message", (d) => { const text = d.toString(); line.pass(1, () => { if (this.ws === ws) this.receive(text); }); });
       ws.on("close", (code) => { done(false); line.pass(1, () => { if (this.ws === ws) { this.ws = null; this.closed = code; if (!FINAL.includes(code)) void this.again(); } }); });

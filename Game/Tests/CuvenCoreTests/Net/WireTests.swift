@@ -13,7 +13,7 @@ import Testing
             let u = try #require(Wire.Up(try e.written), "\(e)")
             #expect(try Json(parsing: u.text) == e)
         }
-        #expect(Set(examples.up.map { $0["t"].string }) == ["ping", "pose", "pick", "hat", "tease", "ready", "serve", "prank", "parry", "done", "bye"])
+        #expect(Set(examples.up.map { $0["t"].string }) == ["ping", "pose", "pick", "hat", "tease", "ready", "serve", "prank", "parry", "done", "quit", "bye"])
     }
     @Test func everythingTheRoomSays() throws {
         for e in examples.down {
@@ -24,7 +24,7 @@ import Testing
         #expect(Set(examples.down.map { $0["t"].string }) == ["room", "tide", "prank", "out", "pose", "tease", "pong", "ack"])
     }
     @Test func whatIsNotAMessageIsIgnored() {
-        for t in ["", "hello", "null", "[]", "{}", #"{"t":"party","x":1}"#, #"{"t":"tide"}"#, #"{"t":"ack","n":"1"}"#, #"{"t":"tease"}"#, #"{"t":"tease","k":4}"#,
+        for t in ["", "hello", "null", "[]", "{}", #"{"t":"party","x":1}"#, #"{"t":"tide"}"#, #"{"t":"ack","n":"1"}"#, #"{"t":"tease"}"#, #"{"t":"tease","k":7}"#,
                   #"{"t":"room","code":"482913","you":2,"ph":"lobby","m":0,"now":1,"until":2,"n":0,"seats":[null,null],"wins":[0,0]}"#,
                   #"{"t":"room","code":"482913","you":0,"ph":"lobby","m":0,"now":1,"until":2,"n":0,"seats":[null],"wins":[0,0]}"#,
                   #"{"t":"room","code":"482913","you":0,"ph":"play","m":0,"now":1,"until":2,"n":0,"seats":[null,null],"wins":[0,0]}"#,
@@ -33,6 +33,7 @@ import Testing
                   #"{"t":"tide","seat":0,"o":0,"q":1,"push":0,"gold":0,"tide":0,"serves":[0],"best":[0,0],"next":[0,0],"hand":[[1,2],[1,2]],"fill":[[0,0],[0,0]]}"#] {
             #expect(Wire.Down(t) == nil, "\(t)")
         }
+        #expect(Wire.Up(Wire.Down.tease(Wire.bump).text) == nil, "only the room says that")
         for t in examples.bad { _ = Wire.Up(t) }                             // the practice referee trusts its own phone; nothing may crash
     }
     /// Texts that were damaged on the way: no crash, whatever arrives, and the client goes on afterwards.

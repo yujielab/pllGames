@@ -7,8 +7,7 @@ final class TideWave {
     let node = SKNode()
     /// How near it is, for the camera.
     private(set) var depth = 1.1
-    /// Left edge of the picture. Set with every layout, and with it the path is reckoned from the window.
-    var edge: CGFloat = 0 { didSet { if let t = table { let p = WavePath(t.window, t.layout); path = p; acting.toRival = p.toRival } } }
+    var edge: CGFloat = 0 { didSet { layout() } }
     /// Its window, its voice, its words and whether the player wants it calm.
     weak var table: Table? { didSet { acting.table = table } }
     private var path: WavePath?
@@ -29,6 +28,8 @@ final class TideWave {
 
     // MARK: What World tells it
 
+    /// With every new window: the path is reckoned from it.
+    func layout() { if let t = table { let p = WavePath(t.window, t.layout); path = p; acting.toRival = p.toRival } }
     /// Where a burger disappears, in the units of the bay: the middle of the open mouth.
     var mouth: CGPoint { CGPoint(x: place.position.x + body.mouth.x * body.heading * place.xScale, y: place.position.y + body.mouth.y * place.yScale) }
     /// The corner of its shut mouth, as long as it has the shop in it: there his stove pipe sticks out.

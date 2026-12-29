@@ -7,7 +7,7 @@ final class BayShutter {
     /// 0 = up, 1 = closed.
     var closed: Double { max(0, fall) }
     private let slats: [SKSpriteNode], hem = SKSpriteNode(texture: nil, size: .zero), sign = SKNode(), board = Slices.sign(.signCream, width: 340)
-    private let words = [0, 1].map { _ in Lettering("", size: 46, color: Palette.navy, maxWidth: 244) }, ring = Sprite.lifebuoyRed.node(at: CGPoint(x: 178, y: -4), scale: 0.86, z: 2), digits = Lettering("", size: 46, color: Palette.ink, face: .digit, maxWidth: 62)
+    private let words = [0, 1].map { _ in Lettering("", size: 54, color: Palette.navy, maxWidth: 250) }, ring = Sprite.lifebuoyRed.node(at: CGPoint(x: 178, y: -4), scale: 0.86, z: 2), digits = Lettering("", size: 46, color: Palette.ink, face: .digit, maxWidth: 62)
     private(set) var isDown = false
     /// Its painted parts: they take their colour from the light on the pier.
     var walls: [SKSpriteNode] { slats + [hem] }
@@ -42,7 +42,7 @@ final class BayShutter {
 
     /// One or two lines, and the seconds that are left (nil = no ring).
     func write(_ lines: [String], seconds: Int?) {
-        for (i, w) in words.enumerated() { let t = i < lines.count ? lines[i] : ""; if t != w.text { w.set(t) }; w.node.isHidden = t.isEmpty; w.node.position = CGPoint(x: seconds == nil ? 0 : -11, y: -92 + (lines.count == 1 ? 0 : i == 0 ? 24 : -24)) }
+        for (i, w) in words.enumerated() { let t = i < lines.count ? lines[i] : ""; if t != w.text { w.set(t) }; w.node.isHidden = t.isEmpty; w.node.position = CGPoint(x: seconds == nil ? 0 : -11, y: -92 + (lines.count == 1 ? 0 : i == 0 ? 27 : -27)) }
         ring.isHidden = seconds == nil; if let s = seconds, digits.text != "\(s)" { digits.set("\(s)"); ring.removeAllActions(); ring.run(.squash(0.86, amount: 0.12)) }
     }
     /// Swings as if somebody had knocked at it.
