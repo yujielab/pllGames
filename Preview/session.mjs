@@ -2,7 +2,7 @@
 //   node session.mjs start <name> [--device duo] [--lang zh] [--before "…"] [--do "…"]     opens the game in the background
 //   node session.mjs <name> [--shot out/x.jpg] tap 100,200 wait .5 hold 300,400,.8 …       the steps of steps.mjs, then a picture with rulers in points
 //   node session.mjs <name> stop
-// Game time only passes in the steps. Before every touch `--think` seconds go by (default .35), because a person needs them too.
+// WASM=<file> plays another build (all tools here understand it). Game time only passes in the steps. Before every touch `--think` seconds go by (default .35), because a person needs them too.
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'

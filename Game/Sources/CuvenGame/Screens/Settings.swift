@@ -1,11 +1,11 @@
 import CuvenCore
 import SpriteKit
 
-/// Switches of `flow.profile`; every one of them works at once. Below them the way to the help and the small print.
+/// Switches of `flow.profile`; every one of them works at once. Below them the way to the help on a board of its own, and one line of small print.
 public final class SettingsSheet: Screen {
     static let help = Phrase("怎么玩", "How to play")
     static let licences = Phrase("这些字体按 SIL 开放字体许可证 1.1 使用：\n站酷庆科黄油体、站酷快乐体、\nLilita One、Grandstander", "These fonts are used under the SIL Open Font License 1.1:\nZCOOL QingKe HuangYou, ZCOOL KuaiLe,\nLilita One, Grandstander")
-    private var sheet: Sheet!, rows: [Toggle] = [], links: [SignButton] = []
+    private var sheet: Sheet!, rows: [Toggle] = [], help: SignButton!, links: [LinkWord] = []
     public override var pictures: [String] { ["hud"] }
 
     public override func build() {
@@ -13,16 +13,18 @@ public final class SettingsSheet: Screen {
         rows = [
             row(Say.Settings.music, .iconMusic, \.isMusicOn),
             row(Say.Settings.sound, .iconSound, \.isSoundOn) { $0.services.play("bell", volume: 0.5, rate: 1, pan: 0) },
-            row(Say.Settings.haptic, .iconVibrate, \.isVibrationOn) { $0.services.feel(.heavy) },
+        ]
+        if services.canVibrate { rows.append(row(Say.Settings.haptic, .iconVibrate, \.isVibrationOn) { $0.services.feel(.heavy) }) }
+        rows += [
             row(Say.Settings.left, .iconHand, \.isLeftHanded),
             row(Say.Settings.tap, .iconTap2, \.tapsTwice),
             row(Say.Settings.calm, .iconCalm, \.isCalm),
         ]
+        help = SignButton(services.say(Self.help), .coral) { [weak self] in guard let self else { return }; sheet.close(then: flow.help) }; add(help, to: sheet.content)
         links = [
-            SignButton(services.say(Self.help), .coral) { [weak self] in guard let self else { return }; sheet.close(then: flow.help) },
-            SignButton(services.say(Say.Settings.privacy), .cream) { [weak self] in self?.services.openLink(Flow.home + "/privacy") },
-            SignButton(services.say(Say.Settings.contact), .cream) { [weak self] in self?.services.openLink(Flow.home + "/contact") },
-            SignButton(services.say(Say.Settings.fonts), .cream) { [weak self] in self?.stage.present(QuestionSheet(Say.Settings.fonts, detail: Self.licences, [])) },
+            LinkWord(services.say(Say.Settings.privacy)) { [weak self] in self?.services.openLink(Flow.home + "/privacy") },
+            LinkWord(services.say(Say.Settings.contact)) { [weak self] in self?.services.openLink(Flow.home + "/contact") },
+            LinkWord(services.say(Say.Settings.fonts)) { [weak self] in self?.stage.present(QuestionSheet(Say.Settings.fonts, detail: Self.licences, [])) },
         ]
         links.forEach { add($0, to: sheet.content) }
     }
@@ -37,13 +39,19 @@ public final class SettingsSheet: Screen {
 
     public override func layout() {
         let g = window.grow
-        sheet.layout(width: 640 * g, height: 312 * g)
-        let w = sheet.size.width, h = sheet.size.height, edge = 24 * g, foot = 48 * g
-        // The space between title and signs is shared out evenly between the lines.
-        let top = h / 2 - 26 * g, bottom = -h / 2 + edge * 0.85 + foot + 5 * g, lines = (rows.count + 1) / 2, step = (top - bottom) / Double(lines), column = (w - 2 * edge - 26 * g) / 2
-        for (i, r) in rows.enumerated() { r.resize(width: column, height: min(50 * g, step - 6 * g)); r.position = CGPoint(x: (i % 2 == 0 ? -1 : 1) * (column + 26 * g) / 2, y: top - (Double(i / 2) + 0.5) * step) }
-        let gap = 10 * g, one = (w - 2 * edge - 3 * gap) / 4
-        for (i, l) in links.enumerated() { l.resize(width: one, height: foot); l.position = CGPoint(x: (Double(i) - 1.5) * (one + gap), y: -h / 2 + edge * 0.85 + foot / 2) }
+        sheet.layout(width: 640 * g, height: 326 * g)
+        let w = sheet.size.width, h = sheet.size.height, edge = 24 * g, foot = 50 * g, print = max(44, 40 * g)
+        // From below: the small print, the board, and what is left is shared out evenly between the lines of switches. The last one stands in the middle if it is alone.
+        let small = -h / 2 + 9 * g + print / 2, board = small + print / 2 + 1 * g + foot / 2
+        let top = h / 2 - 26 * g, bottom = board + foot / 2 + 6 * g, lines = (rows.count + 1) / 2, step = (top - bottom) / Double(lines), column = (w - 2 * edge - 26 * g) / 2
+        for (i, r) in rows.enumerated() {
+            let isAlone = i % 2 == 0 && i == rows.count - 1
+            r.resize(width: column, height: min(50 * g, step - 4 * g)); r.position = CGPoint(x: isAlone ? 0 : (i % 2 == 0 ? -1 : 1) * (column + 26 * g) / 2, y: top - (Double(i / 2) + 0.5) * step)
+        }
+        help.resize(width: max(190 * g, help.need * foot), height: foot); help.position = CGPoint(x: 0, y: board)
+        let gap = 30 * g; links.forEach { $0.resize(size: 15 * g, gap: gap) }
+        var x = -(links.map(\.width).reduce(0, +) + gap * Double(links.count - 1)) / 2
+        for l in links { l.position = CGPoint(x: x + l.width / 2, y: small); x += l.width + gap }
     }
     public override func update(_ dt: Double) { sheet.update(dt) }
     public override func touch(_ f: Finger) { sheet.touch(f) }

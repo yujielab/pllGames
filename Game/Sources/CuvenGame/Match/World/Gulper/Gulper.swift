@@ -1,0 +1,97 @@
+import SpriteKit
+
+/// The body of the big wave. While it rolls it is put together from layers with a living face between them; when it acts, one whole drawing at a time is seen instead.
+/// 0, 0 = foot of the crest on the water line, drawn rolling to the right. Lengths are units of the picture.
+final class Gulper {
+    enum Pose: Equatable { case rolls, gape, open, gulp, swallow, chew(Int), bliss, full, burp(Int), bleh(Int), hic, grin, pardon }
+
+    /// Where the eyes and brows of a drawing are: from ... to beside the foot (+ = the way it looks), and how high above it.
+    struct Head { let from: Double, to: Double, top: Double }
+
+    let node = SKNode(), face = WaveFace()
+    private let picture = Sprite.gulperRoll[0].node(), lip = Sprite.gulperLip[0].node(z: 8), lump = Sprite.gulperLump.node(z: -1)
+    private(set) var pose = Pose.rolls
+    private var frame = 0
+    /// 1 = it looks the way it was drawn, -1 = the other way. A quick turn runs from one to the other.
+    private(set) var side = 1.0
+    /// The way it will look when the turn is over.
+    private(set) var heading = 1.0
+    private var turning: Double?
+    /// Its height (1 = as drawn), leaning in radians (+ = back), units against the way it looks, units above the water. The volume stays: what is flat is broad.
+    var stretch = Spring(1, frequency: 3.4, damping: 0.3), lean = Spring(0, frequency: 2.1, damping: 0.42), shift = Spring(0, frequency: 1.7, damping: 0.45), hop = Spring(0, frequency: 3, damping: 0.4)
+    /// Trembling, 0 ... 1: it holds something back.
+    var tremble = 0.0
+    /// How tall it may be here, 1 = as drawn: above it hang the bar and the clock.
+    var room = 1.0
+    private var lumpAge = 9.0, time = 0.0
+
+    init() { for n in [picture, lip, lump, face.node] { node.addChild(n) }; lump.isHidden = true; face.sit(0) }
+
+    private static func drawing(_ p: Pose) -> Sprite? {
+        switch p {
+        case .rolls: nil
+        case .gape: .gulperGape
+        case .open: .gulperOpen
+        case .gulp: .gulperGulp
+        case .swallow: .gulperSwallow
+        case .chew(let i): Sprite.gulperChew[i % 2]
+        case .bliss: .gulperBliss
+        case .full: .gulperFull
+        case .burp(let i): Sprite.gulperBurp[i % 2]
+        case .bleh(let i): Sprite.gulperBleh[i % 2]
+        case .hic: .gulperHic
+        case .grin: .gulperGrin
+        case .pardon: .gulperPardon
+        }
+    }
+    var head: Head {
+        switch pose {
+        case .rolls: Head(from: -112, to: 72, top: 322)
+        case .gape: Head(from: -140, to: 49, top: 362)
+        case .open: Head(from: -174, to: 15, top: 396)
+        case .gulp: Head(from: -152, to: 85, top: 246)
+        case .swallow: Head(from: -103, to: 77, top: 396)
+        case .chew: Head(from: -132, to: 73, top: 308)
+        case .bliss, .pardon: Head(from: -129, to: 74, top: 310)
+        case .full: Head(from: -99, to: 107, top: 430)
+        case .burp: Head(from: -213, to: -10, top: 318)                                  // its brows may go behind the clock, they are only pressed down
+        case .bleh: Head(from: -133, to: 64, top: 322)
+        case .hic: Head(from: -108, to: 84, top: 436)
+        case .grin: Head(from: -127, to: 68, top: 326)
+        }
+    }
+    func show(_ p: Pose) {
+        guard p != pose else { return }
+        pose = p; let s = Self.drawing(p); lip.isHidden = s != nil; face.node.isHidden = s != nil
+        if let s { picture.show(s) } else { roll(to: frame) }
+    }
+    /// The next of the six rolling drawings.
+    func roll(to i: Int) {
+        frame = i; guard pose == .rolls else { return }
+        picture.show(Sprite.gulperRoll[i]); lip.show(Sprite.gulperLip[i]); face.sit(i)
+    }
+    /// Turns round on the spot in two drawings: flat, narrow, tall.
+    func turn(to s: Double) { guard s != heading else { return }; heading = s; turning = 0; stretch.value = 0.8; stretch.velocity = 0 }
+    func face(_ s: Double) { side = s; heading = s; turning = nil }
+    /// What it has swallowed runs down its back.
+    func sendDown() { lumpAge = 0 }
+
+    static let turnTime = 0.16
+    func update(_ dt: Double) {
+        time += dt; stretch.step(dt); lean.step(dt); shift.step(dt); hop.step(dt)
+        var broad = 1.0
+        if let t = turning {
+            let u = t / Self.turnTime; turning = t + dt; if u >= 0.5 { side = heading }
+            broad = max(0.2, abs(1 - 2 * Ease.clamp(u))); if u >= 1 { turning = nil; stretch.value = 1.16 }
+        }
+        let tall = max(0.4, stretch.value), h = tall > room ? room + 0.25 * (tall - room) : tall, shake = tremble * sin(time * 71)
+        node.yScale = h; node.xScale = side * broad * (1 + 0.6 * (1 - h)) * (1 + 0.012 * shake)
+        node.zRotation = side * lean.value + 0.008 * shake; node.position = CGPoint(x: -side * shift.value + 3 * shake, y: max(-20, hop.value))
+        face.update(dt, side: side)
+        lumpAge += dt; let u = lumpAge / 0.55; lump.isHidden = u >= 1
+        if u < 1 {
+            let k = 0.7 + 0.45 * sin(.pi * min(1, u * 1.15)); lump.setScale(k); lump.zRotation = 0.62 - 0.3 * u
+            lump.position = CGPoint(x: Ease.mix(-176, -410, u), y: Ease.mix(104, -14, pow(u, 0.75)))
+        }
+    }
+}

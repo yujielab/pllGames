@@ -22,7 +22,7 @@ export async function doors(): Promise<void> {
   check("doors", "coming back with an unknown token tells nothing about the room", lure.status === 404 && same(lure, none), lure);
   check("doors", "a code of the wrong form is refused", (await knock("12345")).status === 404 && (await knock("012345")).status === 404 && (await knock("12345678")).status === 404);
   check("doors", "a token of the wrong form is refused", (await knock(a.code, { token: "x" })).status === 400);
-  const strange: Record<string, string | number>[] = [{ ch: 9 }, { ch: "" }, { aid: 2 }, { seat: 7 }, { seen: "x" }, { rules: "1e3" }, { rules: "" }];
+  const strange: Record<string, string | number>[] = [{ ch: 9 }, { ch: "" }, { aid: 4 }, { seat: 7 }, { seen: "x" }, { rules: "1e3" }, { rules: "" }];
   const odd = await Promise.all(strange.map((query) => knock(a.code, { query })));
   const plain = await fetch(`${base}/v1/rooms/${a.code}/ws?rules=1&ch=0`, { headers: { Authorization: `Bearer ${newToken()}`, "x-test-ip": ip() } });
   check("doors", "nonsense in the address and visits without a WebSocket are refused", odd.every((r) => r.status === 400) && plain.status === 400, [...odd.map((r) => r.status), plain.status]);
@@ -159,7 +159,7 @@ export async function sleeping(): Promise<void> {
   a.push({ t: "pick", ch: 2, aid: 1 });
   await sleep(12_500);
   const p = await peek(a.code);
-  check("sleep", "after a nap the room still knows both players", p.stat.sockets === 0 && same(p.state.seats.map((x: any) => [x.ch, x.aid]), [[2, 1], [3, 0]]), `memory was ${p.stat.sockets === 0 ? "rebuilt from the copies" : "kept, no nap"}`);
+  check("sleep", "after a nap the room still knows both players", p.stat.sockets === 0 && same(p.state.seats.map((x: any) => [x.ch, x.aid]), [[2, 0], [3, 0]]), `memory was ${p.stat.sockets === 0 ? "rebuilt from the copies" : "kept, no nap"}`);
   b.background();
   const told = await a.until(() => !a.friend!.on, 2_000);
   check("sleep", "when one goes, the other one is told", told && a.friend?.off === 1 && a.friend.ch === 3, a.friend);
@@ -167,10 +167,10 @@ export async function sleeping(): Promise<void> {
   await a.until(() => together(a, b), 2_000);
   a.ready();
   await b.until(() => b.friend!.rdy, 1_000);
-  b.push({ t: "pick", ch: 3, aid: 1 });
-  await a.until(() => a.friend!.aid === 1, 1_000);
-  check("sleep", "when one takes the life ring, nobody is ready any more", !a.room!.seats[a.you]!.rdy && !a.isPlaying);
-  a.ready(); b.ready();
+  b.push({ t: "pick", ch: 1, aid: 0 });
+  await a.until(() => a.friend!.ch === 1, 1_000);
+  check("sleep", "when one takes another cook, only he has to say \"ready\" again", a.room!.seats[a.you]!.rdy && !a.friend!.rdy && !a.isPlaying);
+  b.ready();
   await a.until(() => a.isPlaying && b.isPlaying, 2_000);
   await waitFor(a, 700);
   serve(a, 0);
@@ -240,7 +240,8 @@ export async function attacks(): Promise<void> {
   // the same number twice, a number left out, somebody else's match
   await waitFor(b, Math.max(b.at() + 400, 600));
   const n = serve(b, 0), text = JSON.stringify(b.d.queue[0] ?? { t: "serve", n, m: b.d.m, o: 0, q: 95, at: 1 });
-  await b.until(() => b.confirmed >= n, 1_000);
+  await b.until(() => b.confirmed >= n, 2_000);
+  await a.until(() => a.d.tides.length > 0, 2_000); // the friend hears of it on a line of his own
   const tide = a.d.g.tide, count = a.d.tides.length;
   for (let i = 0; i < 5; i++) b.ws!.send(text);
   b.ws!.send(JSON.stringify({ ...JSON.parse(text), q: 100, o: 1 })); // an old number with new contents

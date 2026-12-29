@@ -1,8 +1,8 @@
 // Runs the game in a web page: loads the WebAssembly build, paints on a canvas, passes fingers and time in.
 const dec = new TextDecoder(), enc = new TextEncoder()
-const FONTS = { 'ZCOOLQingKeHuangYou-Regular': 'ZCOOLQingKeHuangYou.ttf', LilitaOne: 'LilitaOne.ttf', 'Grandstander-Bold': 'Grandstander-Bold.ttf', 'ZCOOLKuaiLe-Regular': 'ZCOOLKuaiLe.ttf' }
+const FONTS = { 'KuaiLeFat-Regular': 'KuaiLeFat.ttf', 'ZCOOLQingKeHuangYou-Regular': 'KuaiLeFat.ttf', LilitaOne: 'LilitaOne.ttf', 'Grandstander-Bold': 'Grandstander-Bold.ttf', 'ZCOOLKuaiLe-Regular': 'ZCOOLKuaiLe.ttf' }
 // Latin letters inside a Chinese line come from the Latin font of the same face, as on the phone.
-const LATIN = { 'ZCOOLQingKeHuangYou-Regular': 'LilitaOne.ttf', 'ZCOOLKuaiLe-Regular': 'Grandstander-Bold.ttf' }
+const LATIN = { 'KuaiLeFat-Regular': 'LilitaOne.ttf', 'ZCOOLQingKeHuangYou-Regular': 'LilitaOne.ttf', 'ZCOOLKuaiLe-Regular': 'Grandstander-Bold.ttf' }
 
 export async function start(canvas, { wasm = '/game.wasm', art = '/art.json', size, safe = [0, 0, 0, 0], scale = devicePixelRatio, before = [], sound = false } = {}) {
   const [index] = await Promise.all([fetch(art).then((r) => r.json()), ...Object.entries(FONTS).map(([n, f]) => [n, f]).concat(Object.entries(LATIN).map(([n, f]) => [n, f, { unicodeRange: 'U+0020-007E, U+00A0-024F' }])).map(async ([n, f, o]) => { const face = new FontFace(n, `url(/fonts/${f})`, o ?? (LATIN[n] ? { unicodeRange: 'U+0250-FFFF' } : {})); await face.load(); document.fonts.add(face) })])

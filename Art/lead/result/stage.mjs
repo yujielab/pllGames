@@ -98,8 +98,8 @@ export const FLOAT = FLOATS.map(([x, y]) => [x - OFF, y]);
 export const floatLayer = i => B.defs() + dusk(frame(floating(FLOATS[i])));
 // home: Cuven's white shop, otherwise the rival's teal one
 export function dryPier(home = true) {
-  let o = fx('e1', railing([575, 800, 1040])) + fx('e1', pier()) + mul(blur(P(poly([[-10, 796], [470, 796], [600, 836], [560, 850], [-10, 850]]), '#6E6A94', .5), 7)) + `<g transform="translate(-478 150) scale(.72)">${(home ? cuvenShop : keelShop)()}</g>`;
-  o += mul(blur([575, 800, 1040].map(x => P(poly([[x - 16, 782], [x + 6, 778], [x + 90, 806], [x + 70, 814]]), '#6E6A94', .5)).join(''), 5));
+  let o = fx('e1', railing([575, 800, 1040])) + fx('e1', pier()) + mul(blur(P(poly([[-10, 796], [470, 796], [600, 836], [560, 850], [-10, 850]]), '#6E6A94', .5), 1.5)) + `<g transform="translate(-478 150) scale(.72)">${(home ? cuvenShop : keelShop)()}</g>`;
+  o += mul(fx('e1', [575, 800, 1040].map(x => P(poly([[x - 17, 773], [x + 19, 773], [x + 96, 803], [x + 101, 812], [x + 88, 818], [x + 66, 817]]), '#7A6A98', .55)).join('')));          // every post throws a hard shadow that begins at its foot
   return B.defs() + dusk(frame(`<clipPath id="pierw"><path d="M0 0H1700V1080H0Z"/></clipPath><g clip-path="url(#pierw)">${o}</g>`));
 }
 // the drowned shop: cut at the water line, foam at the walls, its broken reflection below; nothing opaque under the surface

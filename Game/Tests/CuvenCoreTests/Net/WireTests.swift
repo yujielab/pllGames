@@ -13,7 +13,7 @@ import Testing
             let u = try #require(Wire.Up(try e.written), "\(e)")
             #expect(try Json(parsing: u.text) == e)
         }
-        #expect(Set(examples.up.map { $0["t"].string }) == ["ping", "pose", "pick", "ready", "serve", "prank", "parry", "done", "bye"])
+        #expect(Set(examples.up.map { $0["t"].string }) == ["ping", "pose", "pick", "hat", "tease", "ready", "serve", "prank", "parry", "done", "bye"])
     }
     @Test func everythingTheRoomSays() throws {
         for e in examples.down {
@@ -21,13 +21,14 @@ import Testing
             #expect(try Json(parsing: d.text) == e)
             #expect(Wire.Down(d.text) == d)
         }
-        #expect(Set(examples.down.map { $0["t"].string }) == ["room", "tide", "prank", "out", "pose", "pong", "ack"])
+        #expect(Set(examples.down.map { $0["t"].string }) == ["room", "tide", "prank", "out", "pose", "tease", "pong", "ack"])
     }
     @Test func whatIsNotAMessageIsIgnored() {
-        for t in ["", "hello", "null", "[]", "{}", #"{"t":"party","x":1}"#, #"{"t":"tide"}"#, #"{"t":"ack","n":"1"}"#,
-                  #"{"t":"room","code":"482913","you":2,"ph":"lobby","m":0,"now":1,"until":2,"n":0,"seats":[null,null]}"#,
-                  #"{"t":"room","code":"482913","you":0,"ph":"lobby","m":0,"now":1,"until":2,"n":0,"seats":[null]}"#,
-                  #"{"t":"room","code":"482913","you":0,"ph":"play","m":0,"now":1,"until":2,"n":0,"seats":[null,null]}"#,
+        for t in ["", "hello", "null", "[]", "{}", #"{"t":"party","x":1}"#, #"{"t":"tide"}"#, #"{"t":"ack","n":"1"}"#, #"{"t":"tease"}"#, #"{"t":"tease","k":4}"#,
+                  #"{"t":"room","code":"482913","you":2,"ph":"lobby","m":0,"now":1,"until":2,"n":0,"seats":[null,null],"wins":[0,0]}"#,
+                  #"{"t":"room","code":"482913","you":0,"ph":"lobby","m":0,"now":1,"until":2,"n":0,"seats":[null],"wins":[0,0]}"#,
+                  #"{"t":"room","code":"482913","you":0,"ph":"play","m":0,"now":1,"until":2,"n":0,"seats":[null,null],"wins":[0,0]}"#,
+                  #"{"t":"room","code":"482913","you":0,"ph":"lobby","m":0,"now":1,"until":2,"n":0,"seats":[null,null],"wins":[0]}"#,
                   #"{"t":"tide","seat":2,"o":0,"q":1,"push":0,"gold":0,"tide":0,"serves":[0,0],"best":[0,0],"next":[0,0],"hand":[[1,2],[1,2]],"fill":[[0,0],[0,0]]}"#,
                   #"{"t":"tide","seat":0,"o":0,"q":1,"push":0,"gold":0,"tide":0,"serves":[0],"best":[0,0],"next":[0,0],"hand":[[1,2],[1,2]],"fill":[[0,0],[0,0]]}"#] {
             #expect(Wire.Down(t) == nil, "\(t)")

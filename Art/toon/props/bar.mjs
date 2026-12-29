@@ -79,13 +79,19 @@ export function clamp() {
 }
 // one stroke of a brush that runs dry: bristles side by side, each with its own beginning and end
 const dry = (x0, x1, y, w, seed, holes = []) => { const r = K.rng(seed), n = 5; let o = ''; for (let i = 0; i < n; i++) { const v = (i / (n - 1) - .5) * (w - 2), k = 1 - Math.abs(i - 2) * .13; let a = x0 + (x1 - x0) * r() * .05; const end = x1 - (x1 - x0) * (.02 + r() * .2); for (const [p, q] of [...holes, [2, 2]]) { const b = Math.min(end, x0 + (x1 - x0) * (p + (r() - .5) * .05)); if (b - a > 5) o += line([[a, y + v], [(a + b) / 2, y + v - .5], [b, y + v + (r() - .5)]], (w / n) * 2.1 * k, { color: '#F6FFFD', taper: [.5, .12], peak: .3 }); a = x0 + (x1 - x0) * (q + (r() - .5) * .06); } } return o; };
-/** Rims, clamps and the one highlight of the glass. It is stretched between x -62 and 167 only, there is nothing but the two rims. */
+/** Rims and the one highlight of the glass. It is stretched between x -62 and 167 only, there is nothing but the two rims. The clamps lie on top of it, see clamp(). */
 export function glass() {
-  const X = 304; return `<path d="M${-X} ${-R}H${X}M${-X} ${R}H${X}" stroke="${INK}" stroke-width="4.8"/><path d="M${-X} ${-R - 2.7}H${X}" stroke="${INK}" stroke-width="3"/><path d="M${-X} ${R + 4}H${X}" stroke="${INK}" stroke-width="7"/>` +
-    dry(-262, -84, -23.5, 7, 5, [[.66, .72], [.86, .91]]) + dry(196, 250, -23.5, 5, 9, [[.5, .62]]) + at(-X + 18, 0, 0, 1, clamp()) + at(X - 18, 0, 0, 1, clamp());
+  const X = 312.5; return `<path d="M${-X} ${-R}H${X}M${-X} ${R}H${X}" stroke="${INK}" stroke-width="4.8"/><path d="M${-X} ${-R - 2.7}H${X}" stroke="${INK}" stroke-width="3"/><path d="M${-X} ${R + 4}H${X}" stroke="${INK}" stroke-width="7"/>` + dry(-250, -76, -23.5, 7, 5, [[.66, .72], [.86, .91]]) + dry(190, 244, -23.5, 5, 9, [[.5, .62]]);
 }
-/** Two pointers of brass, above and below, exactly in the middle of the tube: here the battle stands even. */
+/** Two pointers of brass, above and below, exactly in the middle of the tube: here the battle stands even. The lower one lies on the ring of the clock. */
 export function notch() {
   const F = new Fig({ contour: 2.8, dx: 1.2, dy: 2 }), o = { fill: '#FFC93C', shade: '#D98A1B', shadeOp: .9, glow: '#FFF0A6', glowOp: .9, sx: 3.4, sy: 3.4, lx: 2.6, ly: 2.6, blur: 1.4, w: 3.6 };
-  F.part(rpoly([[-12, -50], [12, -50], [0, -28]], 3), o).part(rpoly([[-12, 54], [0, 32], [12, 54]], 3), o); return F.toString();
+  F.part(rpoly([[-13, -51], [13, -51], [0, -28]], 3), o).part(rpoly([[-11, 50], [0, 31], [11, 50]], 3), o); return F.toString();
 }
+
+// ---------- how the game puts it together (units of the tube, y up; half = half the length of the tube, b = place of the border) ----------
+// z 0 bar_left, bar_right as before | z 0.1 0.2 0.3 the rows 0 1 2 | z 1 fish, flecks | z 2 bar_glass | z 3 bar_bulge | z 4 bar_wave | z 5 bar_collar at +-(half - 32) | bar_notch above the clock
+// Row i, l = 48, 44, 40, shift = (walk * [1, .55, 1.35][i]) mod l, walk grows by 14 a second and much faster while the border moves:
+//   mine: tile k at x = -half - l + shift + k l, shown while x + l <= b + (isMine ? 6 : 46)
+//   his:  tile k at x =  half - shift - k l,     shown while x >= b - (isMine ? 46 : 6) and x < half
+// So a row always ends where the crest is opaque from rim to rim, and nothing has to be cut. isMine = the crest leans to the right.

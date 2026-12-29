@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import WebSocket from "ws";
 import type { Flight, Tune } from "../src/protocol.ts";
 import { Bot, Line, sleep, type Match, type Options } from "./bot.ts";
+export { sleep };
 import { start } from "./server.ts";
 
 let bad = 0;

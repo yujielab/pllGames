@@ -29,7 +29,7 @@ final class LetterRow {
     private static var fonts: [String: CTFont] = [:]
     private static func ctFont(_ name: String, _ size: CGFloat) -> CTFont { let key = "\(name) \(size)", f = fonts[key] ?? CTFontCreateWithName(name as CFString, size, nil); fonts[key] = f; return f }
     /// Latin letters and digits inside a Chinese line come from the Latin font of the same face. (The browser does the same with `LATIN` in host.js.)
-    private static let latin = ["ZCOOLQingKeHuangYou-Regular": "LilitaOne", "ZCOOLKuaiLe-Regular": "Grandstander-Bold"]
+    private static let latin = ["KuaiLeFat-Regular": "LilitaOne", "ZCOOLKuaiLe-Regular": "Grandstander-Bold"]
     private static func line(_ s: String, _ font: String, _ size: CGFloat) -> CTLine {
         let all = NSMutableAttributedString(string: s), key = NSAttributedString.Key(kCTFontAttributeName as String)
         all.addAttribute(key, value: ctFont(font, size), range: NSRange(location: 0, length: all.length))

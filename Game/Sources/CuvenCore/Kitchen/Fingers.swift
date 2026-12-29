@@ -76,11 +76,14 @@ extension Kitchen {
     }
     public func judge() -> Served {
         let q = rules.quality, beefs = layers.compactMap(\.beef), rest = layers.filter { $0.beef == nil }
-        let doneness = beefs.isEmpty ? q.donenessLoss : beefs.map(\.loss).reduce(0, +) / beefs.count
-        let neat = rest.map { l in l.food.isSauce ? 1 - l.amount : min(1, max(0, (abs(l.offset) - Double(q.neatFree)) / Double(q.neatZero - q.neatFree))) }
-        let neatness = rest.isEmpty ? 0 : Int((neat.reduce(0, +) / Double(rest.count) * Double(q.neatLoss)).rounded())
-        let mistakes = layers.count { !$0.isRight } + ((order?.size ?? done) - done)
+        // Rounded up, so that a hundred means: nothing but gold.
+        let doneness = beefs.isEmpty ? q.donenessLoss : (beefs.map(\.loss).reduce(0, +) + beefs.count - 1) / beefs.count
+        let crooked = rest.isEmpty ? 0 : rest.map(neatLoss).reduce(0, +) / Double(rest.count) * Double(q.neatLoss)
+        let neatness = crooked > 0 ? max(1, Int(crooked.rounded())) : 0
+        let missing = order?.layers.dropFirst(done).first, mistakes = layers.count { !$0.isRight } + ((order?.size ?? done) - done)
         let quality = max(0, 100 - min(q.donenessLoss, doneness) - neatness - mistakes * q.mistake)
-        return Served(quality: quality, grade: Referee.grade(quality, rules), doneness: doneness, neatness: neatness, mistakes: mistakes, layers: layers)
+        let worst = layers.max { cost($0) < cost($1) }.flatMap { cost($0) > 0 ? Reason(mark: mark($0), food: $0.food) : nil }
+        return Served(quality: quality, grade: Referee.grade(quality, rules), doneness: doneness, neatness: neatness, mistakes: mistakes, layers: layers,
+                      marks: layers.map(mark), reason: missing.map { Reason(mark: .wrong, food: $0) } ?? worst)
     }
 }

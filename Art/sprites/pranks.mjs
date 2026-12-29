@@ -1,11 +1,13 @@
 // pranks: gull, ink, wave, fish, the floats that arm them, and the comic effects around them.
 import { at, uid } from '../lib/toon.mjs';
-import { S, flying, hovering, grabbing, booted, dizzy } from '../toon/gull/flight.mjs';
+import { boot, S, flying, hovering, teasing, grabbing, booted, dizzy } from '../toon/gull/flight.mjs';
 import { swatted } from '../toon/pranks/swatted.mjs';
 import { FS, flyFish, flopFish, slapFish, puffFish } from '../toon/pranks/fishy.mjs';
 import { squid, inkball, splat, boom } from '../toon/pranks/inky.mjs';
 import { roller } from '../toon/pranks/roller.mjs';
 import * as B from '../toon/pranks/bits.mjs';
+import { more as wiping } from '../toon/pranks/wiper.mjs';
+import { PRANKS as PROPS } from '../toon/props/register.mjs';
 export const sprites = {};
 // draw at scale s around the origin; box is given in final units
 const add = (name, fn, s, box, o = {}) => { sprites[name] = { draw: () => at(0, 0, 0, s, fn()), box, ...o }; };
@@ -16,6 +18,7 @@ const GB = [-300, -300, 600, 600];
 frames('gull_fly', 4, flying, S, GB);
 frames('gull_hover', 2, hovering, S, GB);
 frames('gull_grab', 2, grabbing, S, GB);
+frames('gull_tease', 2, teasing, S, GB); add('boot', () => at(0, 70, 0, 1, String(boot(0))), S, [-150, -130, 300, 260]);                     // missed him!
 add('gull_flat', () => at(0, 60, 0, 1, swatted({ spat: false, stars: false })), .5, GB);
 frames('gull_dizzy', 2, i => dizzy(i) + at(20, -345, i ? 5 : -5, 1.3, B.dizzyStars(i * 2)), S, [-300, -360, 600, 660]);
 add('gull_boot', () => booted(0), S, GB);
@@ -25,7 +28,9 @@ frames('feather', 2, B.plume, 1, [-80, -80, 160, 160]);
 // ---------- spatula: at = middle of the target ----------
 frames('swat', 3, B.slapper, .9, [-420, -420, 840, 840]);
 // ---------- ink ----------
-frames('octopus', 3, squid, .52, [-260, -300, 520, 440]);    // at = middle of the ripple
+frames('octopus', 3, i => squid(i, 'body'), .52, [-260, -300, 520, 440]);    // at = middle of the ripple, which lies behind and in front of him
+add('ripple_back', () => squid(0, 'back'), .52, [-260, -300, 520, 440]); add('ripple_front', () => squid(0, 'front'), .52, [-260, -300, 520, 440]);
+Object.assign(sprites, wiping);                              // my glove with a tea towel, soap bubbles
 add('inkball', inkball, .42, [-100, -100, 260, 200]);
 for (const k of ['a', 'b', 'c']) frames(`ink_${k}`, 4, i => splat(k, i), .6, [-300, -260, 600, 520]);
 // ---------- wave: at = middle of the back edge of the counter ----------
@@ -49,3 +54,4 @@ for (const k of ['gull', 'ink', 'wave', 'fish']) { const pic = () => at(0, 1, 0,
 [.93, 1, 1.04].forEach((s, i) => add(`burst_${i}`, () => boom(i), s, [-340, -240, 680, 480]));
 frames('stars', 4, B.dizzyStars, .85, [-200, -100, 400, 200]);
 frames('cloud_dust', 4, B.dust, .8, [-180, -160, 360, 240]);
+Object.assign(sprites, PROPS); // the props of the interface (Art/toon/props) lie over the older pictures of the same name

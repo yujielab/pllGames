@@ -19,31 +19,32 @@ extension Chef {
         case .cook: Phrase("第一天上班，\n已经升职三次", "First day,\n3 promotions.")
         }
     }
+    /// Never more than two short lines: the balloon has to fit onto the lower part of the poster.
     var remarks: [Phrase] {
         switch self {
         case .cuven: [
-            Phrase("放心，我洗过爪子了。这个月洗的。", "Relax, I washed my paws. This month."),
+            Phrase("放心，爪子洗过了。这个月洗的。", "I washed my paws! This month."),
             Phrase("我闻到牛肉了！还有……你的袜子。", "I smell beef! And… your socks."),
-            Phrase("我从来不偷吃。我那叫试菜。", "I never steal food. I taste-test."),
-            Phrase("地板怎么这么滑？哦，是我的口水。", "Why is the floor so wet? Oh. That's me drooling."),
+            Phrase("我从来不偷吃，我那叫试菜。", "Steal? Me? I call it tasting."),
+            Phrase("地板怎么滑滑的？哦，我的口水。", "Why's the floor wet? Oh. Drool."),
         ]
         case .keel: [
-            Phrase("七分。满分？没有满分。", "Seven out of ten. There is no ten."),
-            Phrase("这片芝士歪了两度。重做。", "That cheese is two degrees off. Again."),
-            Phrase("不是我碰掉的，是重力。", "I didn't push it off the table. Gravity did."),
-            Phrase("我不挑剔，是你们太随便。", "I'm not picky. Everyone else is careless."),
+            Phrase("七分。满分？没有满分。", "Seven of ten. There is no ten."),
+            Phrase("这片芝士歪了两度。重做。", "That cheese is two degrees off."),
+            Phrase("不是我碰掉的，是重力。", "I didn't push it. Gravity did."),
+            Phrase("我不挑剔，是你们太随便。", "I'm not picky. You're careless."),
         ]
         case .granny: [
-            Phrase("慢点？我都七十四了，哪有时间慢！", "Slow down? At 74? Who has the time!"),
-            Phrase("浪来了站直，油来了躲开，记住没？", "Stand tall for waves, duck for hot oil. Got it, dear?"),
-            Phrase("这颗金牙，是跟鲨鱼打赌赢来的。", "Won this gold tooth off a shark. Fair and square."),
-            Phrase("冲一道浪，翻一块肉，这叫养生。", "One wave, one patty. That's my yoga."),
+            Phrase("慢点？都七十四了，哪有空慢！", "Slow down? At 74? No time, dear!"),
+            Phrase("浪来站直，油来躲开，记住没？", "Stand for waves, duck for oil."),
+            Phrase("这颗金牙，是跟鲨鱼打赌赢的。", "This gold tooth? Won off a shark."),
+            Phrase("冲一道浪翻一块肉，这叫养生。", "One wave, one patty: my yoga."),
         ]
         case .cook: [
-            Phrase("第一天上班！老板说，我可以当老板了！", "Day one, and the boss says I can be the boss!"),
-            Phrase("菜谱我背下来了，倒着也会背。", "I know the recipe by heart. Backwards, too."),
-            Phrase("是不是有什么焦了？那是我的热情！", "Is something burning? That's my passion!"),
-            Phrase("我的笔记本呢？……糟了，夹进汉堡了。", "Where's my notebook? …Oh no. It's in the burger."),
+            Phrase("第一天上班，老板说我能当老板！", "Day one, and I'm already boss!"),
+            Phrase("菜谱我背下来了，倒着也会背。", "I know the recipe backwards!"),
+            Phrase("什么焦了？那是我的热情！", "Burning? No, that's my passion!"),
+            Phrase("笔记本呢？……糟了，夹汉堡里了。", "My notes! …They're in the burger."),
         ]
         }
     }
@@ -51,13 +52,9 @@ extension Chef {
     var plea: Phrase {
         switch self {
         case .cuven: Phrase("看我看我看我！", "Me! Me! Over here!")
-        case .keel: Phrase("选谁都行，我才不在乎。哼。", "Choose whoever. I don't care. Much.")
+        case .keel: Phrase("选谁都行，我才不在乎。哼。", "Pick whoever. I don't care. Much.")
         case .granny: Phrase("孩子，选年轻的嘛。就是我。", "Pick the young one, dear. Me.")
         case .cook: Phrase("我可以的！真的！大概！", "I can do it! Really! Probably!")
         }
-    }
-    /// Pitch of the voice: a quick knocking on wood, low for the big dog, high for the smallest cook.
-    var voice: Double {
-        switch self { case .cuven: 0.62; case .keel: 0.86; case .granny: 1.12; case .cook: 1.42 }
     }
 }

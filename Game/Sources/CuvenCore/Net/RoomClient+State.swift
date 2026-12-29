@@ -18,7 +18,7 @@ extension RoomClient {
             lastPrank = f.p; g.air.append(f); g.hand = hand; g.fill = fill; events.append(.prank(f)); remember(g.air)
         case .out(let o):
             guard let i = g.air.firstIndex(where: { $0.p == o.p }) else { return }
-            let f = g.air.remove(at: i); g.landed = o.landed; events.append(.answered(o, flight: f))
+            let f = g.air.remove(at: i); g.landed = o.landed; events.append(.answered(o, flight: f)); if o.r == 2 { forget(o.p) }
         default: return
         }
         room?.g = g

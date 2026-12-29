@@ -44,3 +44,20 @@ Weather: harbour_loop, 12 s.
 | `air_crash` | two pranks meet in the middle | they meet at 0.24 s, both fall into the sea at 0.88 s |
 | `buoy` | the clock is poked | the little bell in it, water slaps |
 | `poke_0..1` | a finger pokes something soft | belly |
+
+## The ladder and the last laughs
+
+| Sound | When | What it is |
+|---|---|---|
+| `rung_0..9` | every perfect touch, left or right thumb | F G A C D over two octaves; one more spark on every third rung. A good one plays the same rung softer |
+| `fill_0..2` | layers that waited for the beef land one after the other | ba, dum, tss |
+| `drumroll` | the wave looks from side to side at the end | 1.6 s, growing, stops in the air |
+| `whistle_0..1` | the sender of a prank looks at the sky | innocent whistling, 1.3 s |
+| `soul` | a burnt patty goes to heaven | small harp upwards, a sigh from 0.16 s |
+| `jelly` | the kitchen is stunned | wobbles 11 times a second, slower and slower |
+| `bone` | the gull pays with a fish bone | five clicks, 0 to 0.25 s |
+| `fizz` | hot feet in the cold sea | steam at once, a sigh of bliss at 0.72 s |
+| `splat_cloth` | a wet cloth hits a face | hit at 0 s, slides from 0.30 s, two drops at 0.70 and 0.80 s |
+| `smack` | a big wet kiss | the plunger lets go at 0.20 s |
+| `gurgle` | the water runs off my pier | last swallow at 1.10 s |
+| `pop`, `snore`, `sniff`, `crunch` | the sleeping wave, a hungry nose, a bite | snore: in 0 to 0.85 s, out with a whistle from 0.98 s |

@@ -17,7 +17,7 @@
     private(set) var heard: [(seat: Int, up: Wire.Up)] = []
     /// How often the number of an action was more than one higher than the one before. The real room closes the line then.
     private(set) var gaps = 0
-    private var numbers = [0, 0], poses = [Wire.Pose(), Wire.Pose()]
+    private var numbers = [0, 0], poses = [Wire.Pose(), Wire.Pose()], costume: ((inout Wire.Room) -> Void)?
 
     private var tokens: [String?] = [nil, nil], lines: [TestLine?] = [nil, nil], lastWord = [0.0, 0.0], calledOff: Wire.Result?
     private var jobs: [(at: Double, number: Int, run: @MainActor () -> Void)] = [], number = 0
@@ -61,7 +61,7 @@
         if tokens[seat] != token { numbers[seat] = 0; poses[seat] = Wire.Pose() }
         tokens[seat] = token; line.seat = seat; lines[seat] = line; lastWord[seat] = now
         line.phone.down(line, .open)
-        referee.enter(seat, chef: Int(q["ch"] ?? "") ?? 0, aid: q["aid"] == "1"); deliver()
+        referee.enter(seat, chef: Int(q["ch"] ?? "") ?? 0); deliver()
         if tokens[1 - seat] != nil { say(Wire.Down.pose(poses[1 - seat]).text, to: seat) }
     }
     fileprivate func receive(_ line: TestLine, _ text: String) {
@@ -69,6 +69,7 @@
         let s = line.seat; lastWord[s] = now; heard.append((s, u))
         if let n = Self.number(u) { if n > numbers[s] + 1 { gaps += 1 }; numbers[s] = max(numbers[s], n) }
         if case .pose(_, let a, let b, let g) = u { poses[s] = Wire.Pose(a: a, b: b, g: g) }
+        if case .tease(let k) = u, referee.phase != .play { say(Wire.Down.tease(k).text, to: 1 - s) }
         referee.hear(u, from: s); deliver()
         if u == .bye { lines[s] = nil; tokens[s] = nil; line.phone.down(line, .closed(status: 0, code: 1000)); tellState() }
     }
@@ -85,11 +86,14 @@
     func say(_ text: String, to seat: Int) { if let l = lines[seat] { l.phone.down(l, .text(text)) } }
     func tellState() { for s in 0 ... 1 where tokens[s] != nil { say(state(for: s).text, to: s) } }
     private func state(for seat: Int) -> Wire.Down { .room(dressed(referee.room(for: seat))) }
+    /// What the next states show although the referee knows nothing about it.
+    func dress(_ change: @escaping (inout Wire.Room) -> Void) { costume = change }
     /// The referee thinks that everybody is always there.
     private func dressed(_ r: Wire.Room) -> Wire.Room {
         var r = r; r.code = Self.code
         for s in 0 ... 1 where lines[s] == nil { r.seats[s]?.on = false; if r.ph == .play { r.seats[s]?.end = Int((lastWord[s] + RoomClient.grace) * 1000) } }
         if let calledOff { r.ph = .result; r.g?.res = calledOff; r.g?.air = [] }
+        costume?(&r)
         return r
     }
     private func deliver() {

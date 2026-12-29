@@ -6,16 +6,16 @@ import SpriteKit
 final class RivalCard: Button {
     let skill: PracticeNetwork.Skill, chef: Chef
     private let frame0 = Slices.card(width: 420, height: 300), porthole: Porthole, stars: [SKSpriteNode], sign: Plate, who: String, line: String
-    private var words: [Lettering] = [], deal: Deal
+    private var words: [Lettering] = [], deal: Deal, flag: StartFlag?
 
-    /// `number` = 0, 1, 2 from the left, as many stars as that and one more.
-    init(_ number: Int, _ skill: PracticeNetwork.Skill, _ strength: String, _ look: Plate.Look, _ c: Chef, line: String, services: any Services, action: @escaping @MainActor () -> Void) {
+    /// `number` = 0, 1, 2 from the left, as many stars as that and one more. `flag` = words on a paper flag that is stuck into the card as soon as it lies there.
+    init(_ number: Int, _ skill: PracticeNetwork.Skill, _ strength: String, _ look: Plate.Look, _ c: Chef, line: String, flag: String?, services: any Services, action: @escaping @MainActor () -> Void) {
         self.skill = skill; chef = c; self.line = line; who = services.say(c.name); porthole = Porthole(c); deal = Deal(after: 0.36 + 0.08 * Double(number), number: number)
-        stars = (0 ..< 3).map { let s = Sprite.iconStar.node(z: 2); s.color = Palette.hex(0xD9C39A); s.colorBlendFactor = $0 <= number ? 0 : 1; s.alpha = $0 <= number ? 1 : 0.45; return s }
+        stars = (0 ..< 3).map { ($0 <= number ? Sprite.iconStar : .iconStarOff).node(z: 2) }
         sign = Plate(strength, look, width: 160, height: 48); sign.zPosition = 3; porthole.node.zPosition = 3
         let face = SKNode(); [frame0, porthole.node, sign].forEach { face.addChild($0) }; stars.forEach { face.addChild($0) }
         super.init(face, area: .zero, label: "\(strength). \(who), \(number + 1)/3. \(line)", action: action)
-        give = 0.04; alpha = 0
+        give = 0.04; alpha = 0; if let flag { let f = StartFlag(flag); f.node.zPosition = 6; face.addChild(f.node); self.flag = f }
     }
     required init?(coder aDecoder: NSCoder) { nil }
 
@@ -33,8 +33,31 @@ final class RivalCard: Button {
         let says = Lettering(line, size: 15 * g, color: Palette.brown, face: .text, wrap: w - 18 * g), top = isTall ? under - tall - 25 * g : y - ring - 3 * g, bottom = -h / 2 + 62 * g
         says.node.position.y = (top + bottom + says.height) / 2; words = [title, says]
         for l in words { l.node.zPosition = 2; face.addChild(l.node) }
+        flag?.node.position = CGPoint(x: -w / 2 + 16 * g, y: h / 2 - 5 * g); flag?.zoom = 0.44 * g
     }
     override func pressed(_ on: Bool) { sign.isDown = on; porthole.show(on ? chef.looks.happy : chef.looks.calm) }
     /// True in the frame in which it is dealt onto the paper.
-    func update(_ dt: Double, calm: Bool) -> Bool { let hit = deal.step(dt, calm: calm); deal.apply(to: self); porthole.update(dt, calm: calm); return hit }
+    func update(_ dt: Double, calm: Bool) -> Bool { let hit = deal.step(dt, calm: calm); deal.apply(to: self); porthole.update(dt, calm: calm); if deal.isDown { flag?.update(dt, calm: calm) }; return hit }
+}
+
+/// The paper flag on a cocktail stick: it is stuck into something from above, trembles and flies in the wind. Units: art units, origin = where it sticks.
+final class StartFlag {
+    let node = SKNode()
+    var zoom: CGFloat = 1
+    private let cloth = SKNode()
+    private var drop = Spring(1, frequency: 3.2, damping: 0.5), bend = Spring(0, frequency: 3.6, damping: 0.13), wait = 0.24, clock = 0.0
+
+    init(_ text: String) {
+        let word = Lettering(text, size: 34, color: Palette.navy, face: .hand, maxWidth: 150)
+        word.node.position = CGPoint(x: 94, y: 83); word.node.zPosition = 1; word.node.zRotation = -0.012
+        node.addChild(cloth); cloth.addChild(Sprite.startFlag.node()); cloth.addChild(word.node); node.isHidden = true
+    }
+    func update(_ dt: Double, calm: Bool) {
+        wait -= dt; guard wait <= 0 else { return }
+        if node.isHidden { node.isHidden = false; bend.velocity = 5; if calm { drop.jump(to: 0) } }
+        clock += dt; drop.goal = 0; drop.step(dt); bend.goal = calm ? 0 : 0.03 * sin(clock * 2.3) + 0.018 * sin(clock * 3.9 + 1); bend.step(dt)
+        cloth.position.y = drop.value * 150; cloth.zRotation = calm ? 0 : bend.value; node.setScale(zoom)
+        // The wind pulls the paper long and lets it go again.
+        cloth.xScale = calm ? 1 : 1 + 0.03 * sin(clock * 4.1); node.alpha = Ease.clamp((1 - drop.value) * 5)
+    }
 }

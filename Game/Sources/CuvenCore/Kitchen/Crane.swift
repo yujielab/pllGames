@@ -84,6 +84,6 @@ extension Kitchen {
     mutating func takeTop() -> Layer? { let t = layers.popLast(); if t?.isRight == true { done -= 1 }; return t }
     public func landing(_ offset: Double) -> Landing {
         let a = abs(offset), c = rules.crane
-        return a <= Double(c.neat) ? .neat : a <= Double(c.fine) ? .fine : a <= Double(c.wobbly) ? .wobbly : .crooked
+        return a <= Double(rules.quality.neatFree) ? .neat : a <= Double(c.fine) ? .fine : a <= Double(c.wobbly) ? .wobbly : .crooked
     }
 }

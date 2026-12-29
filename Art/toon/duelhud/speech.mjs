@@ -30,12 +30,12 @@ export function note() {
 }
 /** One stroke of the brush below a small word, 200 wide, stretchable. */
 export const underline = () => line([[-100, .6], [-52, -1.4], [8, 1.2], [64, -.6], [100, .8]], 4.6, { color: '#17355E', taper: [.45, .2], peak: .3 });
-/** A small paper flag on a toothpick, 'start here'. (0, 0) = where it sticks; free for words: x 22 ... 176, y -108 ... -56. */
+/** A small paper flag on a toothpick, 'start here'. (0, 0) = where it sticks; free for words: x 18 ... 176, y -110 ... -60. */
 export function startFlag() {
-  const F = new Fig({ contour: 3.6, dx: 1.8, dy: 3 }), pole = C([[-4, 2, 'c'], [-3.4, -60], [-4.4, -112], [0, -121, 's'], [4.4, -112], [3.6, -60], [3, 2, 'c'], [0, 7, 's']]);
-  const cloth = C([[2, -113, 'c'], [46, -119], [96, -109], [146, -112], [191, -119, 'c'], [178, -85, 'c'], [194, -49, 'c'], [146, -46], [98, -42], [48, -53], [2, -48, 'c']]);
-  F.part(pole, { fill: '#E8B57A', shade: '#8A5236', glow: '#FFE3B4', sx: 2, sy: 1, blur: 1, w: 4 })
-    .part(cloth, { fill: '#FFD34F', shade: '#D98B1F', glow: '#FFF0A8', shadeOp: .5, sx: 6, sy: 8, lx: 5, ly: 6, blur: 7, w: 4.6, detail: line([[62, -117], [58, -84], [63, -50]], 12, { color: '#E8A52A', opacity: .35, taper: [.4, .4] }) + line([[136, -112], [131, -80], [136, -47]], 14, { color: '#FFF3B8', opacity: .6, taper: [.4, .4] }) });
+  const F = new Fig({ contour: 3, dx: 1.6, dy: 2.4 }), corners = p => C(p.map(([x, y]) => [x, y, 'c']));
+  const cloth = C([[-9, -117, 'c'], [40, -123], [96, -113], [146, -115], [193, -121, 'c'], [179, -87, 'c'], [195, -52, 'c'], [146, -48], [98, -45], [44, -55], [-9, -49, 'c'], [-11, -83]]);
+  F.part(corners([[-5.5, -2], [-5.5, -126], [0, -137], [5.5, -126], [5.5, -2], [0, 9]]), { fill: '#E8B57A', shade: '#8A5236', glow: '#FFE3B4', sx: 3, sy: 1, lx: 2, ly: 1, blur: 1, w: 4 })
+    .part(cloth, { fill: '#FFD34F', shade: '#D98B1F', glow: '#FFF0A8', shadeOp: .5, sx: 6, sy: 8, lx: 5, ly: 6, blur: 7, w: 4.4, detail: line([[70, -122], [66, -86], [71, -48]], 12, { color: '#E8A52A', opacity: .35, taper: [.4, .4] }) + line([[136, -116], [131, -84], [136, -46]], 14, { color: '#FFF3B8', opacity: .6, taper: [.4, .4] }), over: line([[10, -121], [8, -84], [10, -50]], 3, { color: '#A85F16', opacity: .7 }) });
   return F + '';
 }
 /** One dot of a page row. */

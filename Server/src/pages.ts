@@ -148,9 +148,9 @@ function privacy(v: Visit): string {
   const seller = safe(v.env.SELLER || "[SELLER]"), date = safe(v.env.PRIVACY_DATE || "[PRIVACY_DATE]"), them = `<a href="https://www.cloudflare.com/privacypolicy/" rel="noreferrer">cloudflare.com/privacypolicy</a>`;
   return v.lang === "zh"
     ? `<p>生效日期：${date}。负责人：${seller}，${mail(v)}。</p><p>一句话：不用账号，不用名字，没有广告，不跟踪你。</p>` + paragraphs([
-        ["哪些内容会离开你的设备", "你开房间或进房间时，游戏会把房间号、你选的人物、要不要帮手，以及你在比赛里的操作发到我们的服务器，这样朋友的设备才能显示出来。游戏还会为每个房间随机生成一串密码，断线以后服务器靠它认出你的位置。第一次打开时，游戏会和服务器打一声招呼，不带任何关于你的内容。和所有服务器一样，我们的服务器也会看到你设备的网络地址（IP 地址）。"],
+        ["哪些内容会离开你的设备", "你开房间或进房间时，游戏会把房间号、游戏规则的版本、你选的人物、带了几只幸运鸭，以及你在比赛里和两场之间的操作（比如做鬼脸）发到我们的服务器，这样朋友的设备才能显示出来。只要房间还在，服务器就记着你们俩的比分。游戏还会为每个房间随机生成一串密码，断线以后服务器靠它认出你的位置。第一次打开时，游戏会和服务器打一声招呼，不带任何关于你的内容。和所有服务器一样，我们的服务器也会看到你设备的网络地址（IP 地址）。"],
         ["用来做什么", "只用来把你们两个连在一起、让比赛保持同步、查找故障，以及防止有人攻击服务器或乱猜房间号。我们不会用它联系你，不会用它在以后认出你，不会用它分析你，也不会交给别人。"],
-        ["保存多久", "两个人都离开以后，最多 15 分钟，房间和里面的所有内容就会删除。我们使用的平台 Cloudflare 会把访问服务器的记录保留最多 31 天。里面可能有 IP 地址、时间和访问的网址，没有你的操作。"],
+        ["保存多久", "两个人都离开以后，最多 15 分钟，房间和里面的所有内容就会删除。我们使用的平台 Cloudflare 会把访问服务器的记录保留最多 31 天。里面可能有 IP 地址、时间和访问的网址，没有你的操作。平台自己的备份最多保留 30 天，里面只有房间号、比分和时间，没有关于你的内容。"],
         ["谁在帮我们", `我们的服务器运行在美国 Cloudflare 公司的平台上。Cloudflare 按合同代我们处理这些数据，并且必须加以保护。它自己的隐私政策：${them}`],
         ["留在你设备上的内容", "你的设置、学完了哪些教学，还有上一个房间，只存在你自己的设备上。删除游戏，它们也就没了。"],
         ["崩溃报告", "如果你在系统设置里允许，苹果会把崩溃报告发给我们。报告只说明哪里出错、是什么型号的设备，不包含你的比赛内容。"],
@@ -159,9 +159,9 @@ function privacy(v: Visit): string {
         ["你的权利", `你可以问我们有哪些关于你的资料，也可以要求删除。因为没有账号，通常只有上面说的访问记录，它到期会自动删除。如果你给我们写信，我们只用来回复你。联系：${mail(v)}。`],
       ])
     : `<p>Valid from ${date}. Responsible: ${seller}, ${mail(v)}.</p><p>In short: no account, no name, no advertising, no tracking.</p>` + paragraphs([
-        ["What leaves your device", "When you open or join a room, the game sends the room code, the character you picked, whether you want extra help, and your moves in the match to our server, so that your friend’s device can show them. For every room the game also makes up a random secret, by which the server finds your place again when the connection breaks. When it is opened for the first time, the game says hello to our server without telling anything about you. Like every server, ours also sees the internet address (IP address) of your device."],
+        ["What leaves your device", "When you open or join a room, the game sends the room code, the version of its rules, the character you picked, how many lucky ducks you take along, and what you do in a match and between two matches (making a face, for example) to our server, so that your friend’s device can show it. As long as the room exists, the server remembers the score between the two of you. For every room the game also makes up a random secret, by which the server finds your place again when the connection breaks. When it is opened for the first time, the game says hello to our server without telling anything about you. Like every server, ours also sees the internet address (IP address) of your device."],
         ["What it is used for", "Only to connect the two of you, to keep the match in step, to find faults and to protect the server against attacks and code guessing. We do not use it to contact you, to recognise you later or to build a profile of you, and we do not pass it on to anyone else."],
-        ["How long", "The room and everything in it are deleted at the latest 15 minutes after both players have left. Our hosting provider Cloudflare keeps a log of the requests to our server for up to 31 days. It can contain the IP address, the time and the web address that was called. It does not contain your moves."],
+        ["How long", "The room and everything in it are deleted at the latest 15 minutes after both players have left. Our hosting provider Cloudflare keeps a log of the requests to our server for up to 31 days. It can contain the IP address, the time and the web address that was called. It does not contain your moves. The provider’s own backups are kept for up to 30 days. They hold the room code, the score and times, and nothing about you."],
         ["Who helps us", `Our server runs at Cloudflare, Inc., USA. Cloudflare handles this data on our behalf, under its contract with us, and has to protect it. Its own policy: ${them}`],
         ["On your device", "Your settings, the lessons you have finished and your last room are stored on your device only. Deleting the game deletes them."],
         ["Crash reports", "If you allow it in the system settings, Apple sends us crash reports. They describe the fault and the device model, not your matches."],

@@ -23,6 +23,7 @@ final class GullRaid: Caper {
         s.play("gull_call_0", x: s.shop.x, volume: 0.7)
     }
     var target: CGPoint? { tail == nil && air.now > -0.35 ? CGPoint(x: bird.position.x, y: bird.position.y - 40 * s.unit) : nil }
+    var isDecided: Bool { tail != nil }
     func strike() { air.jump(to: 0) }
     func layout() { if tail != nil { isOver = true }; isHanging = false }
     func end(_ e: Ending) {
@@ -71,7 +72,7 @@ final class GullRaid: Caper {
         let u = s.unit, t = air.now, window = s.table.defence?.window ?? 1.5
         if !isHanging {
             isHanging = true; if x.value == 0 { x.jump(to: perch.x); y.jump(to: perch.y) }
-            s.call(Say.Match.gull, (place.x < s.table.window.width / 2) != s.table.layout.isMirrored ? .griddle : .crates, hold: max(0.4, window - t + 0.3))
+            s.call(Say.Match.gull, (place.x < s.table.window.width / 2) != s.table.layout.isMirrored ? .griddle : .crates, hold: max(0.4, window - t + 0.3), beside: CGRect(x: perch.x - 150 * u, y: perch.y - 150 * u, width: 300 * u, height: 370 * u))
         }
         // the nearer the end, the lower and the greedier; he draws back, then he drops on the patty and has it exactly when the time is up
         let greed = Ease.clamp(t / window), wind = Ease.ramp(t, window - min(0.36, window * 0.4), window - 0.13), dive = Ease.into(Ease.ramp(t, window - 0.11, window)) * s.swing

@@ -61,7 +61,7 @@ public final class MatchScreen: Screen {
     func ring() {
         let r = table.kitchen.ring(); flush()
         switch r {
-        case .served(let s): say(.served(s)); course.served(s)
+        case .served(let s): table.count(s.quality, of: .me); say(.served(s)); course.served(s)
         case .missing(let row): say(.missing(row: row))
         case .empty: say(.refused(.nothing, .bell))
         case .refused(let why): say(.refused(why, .bell))
@@ -80,7 +80,7 @@ public final class MatchScreen: Screen {
     }
     private func thing(at p: CGPoint) -> Place? {
         let l = table.layout, x = Double(p.x), y = Double(window.height - p.y), wave = table.point(.bigWave)
-        if hypot(p.x - wave.x, p.y - wave.y) < CGFloat(l.rival.w) * 0.22 { return .bigWave }
+        if hypot(p.x - wave.x, p.y - wave.y) < CGFloat(l.rival.w) * 0.4 { return .bigWave }
         if l.clock.contains(x, y) { return .clock }
         for s in [Side.me, .rival] { let q = table.point(.porthole(s)); if hypot(p.x - q.x, p.y - q.y) < CGFloat(l.bar.h) * 0.6 { return .porthole(s) } }
         return [(Place.ticket, l.ticket), (.nextTicket, l.nextTicket), (.tray, l.tray), (.rivalChef, l.rival)].first { $0.1.contains(x, y) }?.0
@@ -96,8 +96,12 @@ public final class MatchScreen: Screen {
         if before < 0, let d = table.defence, d.age >= 0 { say(.strikes(d.kind)); course.strikes() }
         judge()
     }
-    /// A finger has touched the gull or the fish.
-    func hit() { table.defence?.swat(); table.defence?.flick(); judge() }
+    /// A finger has come down on the gull or the fish. Too early, and it dodges with a sound of scorn.
+    func hit() {
+        let was = table.defence?.isStartled ?? false; table.defence?.swat(); table.defence?.flick()
+        if !was, let d = table.defence, d.isStartled { services.play(d.kind == .fish ? "slip" : "gull_call_1", volume: 0.8, rate: 1.25, pan: 0); services.feel(.soft) }
+        judge()
+    }
     func rub(from a: CGPoint, to b: CGPoint) { let d = pranks.rub(from: a, to: b); table.defence?.rub(d); judge() }
     /// As soon as it is clear whether a prank has got me: the damage first, then everybody hears of it.
     private func judge() {

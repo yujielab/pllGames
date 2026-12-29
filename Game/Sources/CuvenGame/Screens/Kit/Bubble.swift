@@ -1,26 +1,26 @@
 import SpriteKit
 
-/// A speech balloon with a tail. `node` sits at the tip of the tail, near the mouth of whoever speaks; the balloon grows out of it and shrinks back into it.
+/// A speech balloon, inked in one stroke with its tail. `node` sits where the words come from, near the mouth of whoever speaks; the balloon grows out of it and shrinks back into it.
 public final class Bubble {
     public let node = SKNode()
     private let body = SKNode()
     public private(set) var size = CGSize.zero
     public private(set) var isOpen = false
 
-    /// `width` = longest line in points. `up` = the balloon lies above the tip, else below it. `shift` = how far its middle lies to the right of the tip.
-    public init(_ text: String, size s: CGFloat = 16, width: CGFloat = 220, up: Bool = true, shift: CGFloat = 0) {
+    /// `width` = longest line in points. `up` = the balloon lies above the mouth, else below it. `shift` = how far its middle lies to the right of the mouth.
+    /// `reach` = how far its far edge has to be from the mouth; the tail makes up for what is missing, as far as it can. Without it the tail has its own length.
+    public init(_ text: String, size s: CGFloat = 16, width: CGFloat = 220, up: Bool = true, shift: CGFloat = 0, reach: CGFloat? = nil) {
         let words = Lettering(text, size: s, color: Palette.navy, face: .text, wrap: width)
-        let w = max(words.width + s * 2.4, s * 5), h = max(words.height + s * 1.7, s * 2.9), k = min(s / 28, h / 124), side: CGFloat = shift < 0 ? -1 : 1, rise: CGFloat = up ? 1 : -1
+        let w = max(words.width + s * 2.2, s * 5.4), h = max(words.height + s * 1.6, s * 2.8), k = min(s / 28, h / 146, w / 236), side: CGFloat = shift < 0 ? -1 : 1, rise: CGFloat = up ? 1 : -1
         let card = Slices.balloon(width: w / k, height: h / k); card.setScale(k)
-        // The root of the tail stays on the straight part of the edge; if the balloon lies far to the side, the tail grows a little longer.
-        let reach = max(0, w / 2 - 80 * k), long = max(1, min(1.45, (abs(shift) - reach) / (56 * k))), root = CGPoint(x: 56 * k * long * side, y: 54 * k * rise), x = max(root.x - reach, min(root.x + reach, shift))
-        let tail = Sprite.balloonTail.node(at: root, z: 1); tail.xScale = k * long * side; tail.yScale = k * rise
+        // The root of the tail stays on the straight part of the edge; if the balloon lies far to the side or far away, the whole tail grows a little.
+        let room = max(0, w / 2 - 108 * k), far = max((abs(shift) - room) / (56 * k), reach.map { ($0 - h) / (54 * k) } ?? 0), long = max(reach == nil ? 1 : 0.8, min(1.35, far))
+        let root = CGPoint(x: 56 * k * long * side, y: (reach.map { $0 - h } ?? 54 * k * long) * rise), x = max(root.x - room, min(root.x + room, shift))
+        // Drawn with the edge from which it grows: the upper line of a balloon is thinner than the lower one.
+        let tail = (up ? Sprite.balloonTail : .balloonTailUp).node(at: root, z: 1); tail.xScale = k * long * side; tail.yScale = k * long
         card.position = CGPoint(x: x, y: root.y + rise * h / 2); words.node.position = CGPoint(x: x, y: card.position.y + words.height / 2); words.node.zPosition = 2
-        for n in [card, tail, words.node] { body.addChild(n) }; node.addChild(body); body.setScale(0.001); body.isHidden = true; size = CGSize(width: w, height: h + 54 * k)
+        for n in [card, tail, words.node] { body.addChild(n) }; node.addChild(body); body.setScale(0.001); body.isHidden = true; size = CGSize(width: w, height: abs(root.y) + h)
     }
-    /// How far the middle of a balloon lies from its tip if it only just does not reach back over it.
-    public static func beside(_ width: CGFloat, size s: CGFloat) -> CGFloat { width / 2 + s * 1.2 }
-
     public func pop(calm: Bool = false) {
         guard !isOpen else { return }; isOpen = true; body.isHidden = false
         if calm { body.setScale(1); body.alpha = 0; body.run(.fadeIn(withDuration: 0.2), withKey: "pop"); return }

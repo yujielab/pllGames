@@ -3,7 +3,7 @@
 /// Somebody who plays a match without a screen.
 protocol MatchPlayer: Sendable {
     var kitchen: Kitchen { get }
-    mutating func prepare(match m: Int, _ g: Wire.Game)
+    mutating func prepare(match m: Int, _ g: Wire.Game, ducks n: Int)
     /// Lives on until `t` seconds after the bell and returns what the referee has to know.
     mutating func live(until t: Double, _ g: Wire.Game, other: Wire.Pose) -> [Wire.Up]
 }
@@ -27,3 +27,5 @@ extension CookSkill {
     /// The same person in a hurry, or with more patience: lets go when the hook passes the middle for the `n`th time.
     func waiting(for n: Int) -> CookSkill { var s = self; s.pass = n; return s }
 }
+/// For tests that know only whether somebody has ducks at all.
+extension PracticeReferee { mutating func enter(_ seat: Int, chef: Int, aid: Bool) { enter(seat, chef: chef, ducks: aid ? 1 : 0) } }

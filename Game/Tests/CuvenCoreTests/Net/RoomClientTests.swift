@@ -9,7 +9,7 @@ import Testing
     /// Host and guest in one room, nothing has started yet.
     func pair() -> (TestPhone, TestPhone) {
         let a = room.phone(), b = room.phone()
-        a.client.open(chef: 0); room.run(1); b.client.join(TestRoom.code, chef: 2, aid: true); room.run(1)
+        a.client.open(chef: 0); room.run(1); b.client.join(TestRoom.code, chef: 2); room.run(1)
         return (a, b)
     }
     /// The same, and the opening bell has rung.
@@ -23,7 +23,7 @@ import Testing
         let (a, b) = pair()
         #expect(a.events == [.entered, .friendCame] && b.events == [.entered])
         #expect(a.client.state == .online && a.client.code == "482913" && a.client.me == .host && b.client.me == .guest)
-        #expect(a.client.room?.seats[1]?.ch == 2 && a.client.room?.seats[1]?.aid == 1)
+        #expect(a.client.room?.seats[1]?.ch == 2 && a.client.room?.seats[1]?.aid == 0)
         #expect(a.client.token.count == 22 && a.client.token != b.client.token && a.client.token.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" })
         #expect(b.client.ticket == "482913.1.\(b.client.token)")
         #expect((a.client.roundTrip ?? 0) > 30 && (a.client.roundTrip ?? 99) < 80)
@@ -159,7 +159,47 @@ import Testing
     @Test func readySurvivesABreak() {
         let (a, b) = pair(); a.isDead = true; a.client.ready(true); room.run(11); #expect(a.client.isReady && b.client.room?.seats[0]?.rdy == false)
         a.isDead = false; room.run(8); #expect(b.client.room?.seats[0]?.rdy == true)
-        a.client.pick(chef: 3, aid: true); #expect(!a.client.isReady); room.run(1); #expect(b.client.room?.seats[0] == Wire.Player(ch: 3, on: true, rdy: false, aid: 1))
+        a.client.pick(chef: 3); #expect(!a.client.isReady); room.run(1); #expect(b.client.room?.seats[0] == Wire.Player(ch: 3, on: true, rdy: false))
+    }
+    /// My own choice is seen at once, does not jump back while an older message arrives, and the room hears of it again after a break.
+    @Test func cookAndDucks() {
+        let (a, b) = pair(); room.dress { $0.seats[0]?.pond = 2 }; room.tellState(); room.run(0.5); #expect(a.client.room?.seats[0]?.pond == 2)
+        a.client.wear(ducks: 3); #expect(a.client.room?.seats[0]?.aid == 0); a.delay = 0.2
+        a.client.ready(true); room.run(1); a.client.wear(ducks: 2); #expect(a.client.room?.seats[0]?.aid == 2 && a.client.isReady && room.heard.last?.up != .pick(chef: 0, ducks: 2))
+        room.tellState(); room.run(0.25); #expect(a.client.room?.seats[0]?.aid == 2); room.run(1); #expect(room.heard.count { $0.up == .pick(chef: 0, ducks: 2) } == 1)
+        room.dress { $0.seats[0]?.aid = 2; $0.seats[0]?.pond = 2 }; room.tellState(); room.run(0.5)
+        room.dress { $0.seats[0]?.aid = 1; $0.seats[0]?.pond = 1 }; room.tellState(); room.run(0.5)
+        #expect(a.client.room?.seats[0]?.aid == 1 && b.events.suffix(2) == [.friendDucks(2), .friendDucks(1)], "a win takes one away")
+        a.isDead = true; a.client.pick(chef: 3); #expect(!a.client.isReady && a.client.room?.seats[0]?.ch == 3); room.run(11); #expect(b.client.room?.seats[0]?.ch == 0)
+        a.isDead = false; room.run(8); #expect(a.client.state == .online && b.client.room?.seats[0]?.ch == 3 && room.heard.last { if case .pick = $0.up { true } else { false } }?.up == .pick(chef: 3, ducks: 1))
+        let ticket = a.client.ticket!; a.restart(); a.client.resume(ticket, chef: 1); room.run(2); #expect(b.client.room?.seats[0]?.ch == 1, "he has chosen another cook meanwhile")
+    }
+    /// The winner chooses what the loser gets on his head. The word gets through although the line breaks, exactly once is enough, and without a choice it is the gull's turn.
+    @Test func burgerHead() {
+        let (a, b) = pair(); func offer(_ until: Double) { room.dress { $0.offer = Wire.Offer(by: 0, of: "TEO", until: Int((self.room.now + until) * 1000)) }; room.tellState() }
+        func hats() -> [Wire.Up] { room.heard.map(\.up).filter { if case .hat = $0 { true } else { false } } }
+        a.client.choose(layer: 1); offer(8); room.run(0.5); #expect(a.client.isMyChoice && !b.client.isMyChoice && abs(a.client.choiceTime! - 7.5) < 0.1 && abs(b.client.choiceTime! - 7.5) < 0.1)
+        b.client.choose(layer: 0); a.client.choose(layer: 3); room.run(0.2); #expect(hats().isEmpty)
+        a.isDead = true; a.client.choose(layer: 1); #expect(!a.client.isMyChoice); a.client.choose(layer: 2); room.run(11); a.isDead = false; offer(8); room.run(6)
+        #expect(a.client.state == .online && hats() == [.hat(match: 0, 1)] && a.events.last == .back)
+        room.dress { $0.pile = Wire.Pile(seat: 1, of: "E") }; room.tellState(); room.run(0.2); #expect(a.events.last == .pile(Wire.Pile(seat: 1, of: "E")) && b.events.last == a.events.last && a.client.choiceTime == nil)
+        offer(1); room.run(0.8); #expect(hats().count == 1); room.run(0.5); #expect(hats().last == .hat(match: 0, -1) && hats().count == 2)
+    }
+    @Test func faces() {
+        let (a, b) = pair(), n = b.events.count
+        #expect(a.client.tease(0) && !a.client.tease(1) && !a.client.tease(4)); room.run(0.6); #expect(a.client.tease(3)); room.run(0.5); #expect(b.events.dropFirst(n) == [.teased(0), .teased(3)])
+        b.isCut = true; for k in 0 ... 2 { a.client.tease(k); room.run(0.6) }; b.isCut = false; room.run(0.5); #expect(b.events.suffix(1) == [.teased(0)] && b.events.count == n + 3, "not all at once after a tunnel")
+        b.isAsleep = true; room.run(1); #expect(!a.client.tease(0), "nobody is there to see it"); b.isAsleep = false; room.run(2)
+        a.client.ready(true); b.client.ready(true); room.run(1); let m = a.events.count; #expect(!a.client.tease(0)); room.say(Wire.Down.tease(1).text, to: 0); room.run(0.5); #expect(a.events.count == m)
+    }
+    /// Two pranks meet in the air. Nobody has to answer them, and mine does not count for the last moment in which something can be thrown.
+    @Test func crash() {
+        let (a, b) = match(); room.run(3); for i in 0 ..< 2 { a.client.serve(order: i, quality: 95); b.client.serve(order: i, quality: 95); room.run(1.3) }
+        a.client.throwPrank(token: 0); room.run(0.3); #expect(!a.client.room!.g!.air.isEmpty); b.client.throwPrank(token: 0); room.run(0.5)
+        for p in [a, b] {
+            let e = p.events.compactMap { if case .answered(let o, let f) = $0 { [o.r, f?.from ?? -1] } else { nil } }
+            #expect(e == [[2, 0], [2, 1]] && p.client.room?.g?.air == [] && p.client.room?.g?.fill.map { $0[0] } == [0, 0] && p.client.room?.g?.landed == [0, 0])
+        }
     }
     /// Who comes in, or comes back, sees at once what his friend is doing: having a lesson, for example.
     @Test func whatAFriendFinds() {
@@ -171,9 +211,9 @@ import Testing
         let (a, b) = pair()
         a.client.learn(true); room.run(0.5); #expect(b.client.isFriendLearning); a.client.learn(false); room.run(0.5); #expect(!b.client.isFriendLearning)
         let n = room.heard.count, start = room.now
-        for i in 0 ..< 200 { a.client.pose(act: 1 + i % 5, layers: i % 7, patties: 9); room.run(0.02) }
+        for i in 0 ..< 200 { a.client.pose(act: 1 + i % 5, layers: i % 7, patties: 20); room.run(0.02) }
         let perSecond = Double(room.heard.dropFirst(n).count { if case .pose = $0.up { $0.seat == 0 } else { false } }) / (room.now - start); #expect(perSecond > 3 && perSecond <= 4.2)
-        room.run(0.5); #expect(b.client.friendPose == Wire.Pose(a: 5, b: 3, g: 4))
+        room.run(0.5); #expect(b.client.friendPose == Wire.Pose(a: 5, b: 3, g: 15))
         a.client.leave(); room.run(0.5); #expect(b.client.friendPose == Wire.Pose())
     }
     /// The float is empty from the tap on, also in the moment between the confirmation and the news of the throw. Near the end nothing can be thrown.
@@ -202,7 +242,7 @@ import Testing
     /// The end of a line and a last word from it arrive within one frame: what an old line says after its end does not count.
     @Test func lateMail() throws {
         let s = Script(), c = RoomClient(server: "https://pier.test", network: s); var r = PracticeReferee(seed: 1, rules: .standard)
-        r.enter(0, chef: 0, aid: false); let hello = LineEvent.text(Wire.Down.room(r.room(for: 0)).text)
+        r.enter(0, chef: 0); let hello = LineEvent.text(Wire.Down.room(r.room(for: 0)).text)
         c.join(TestRoom.code, chef: 0); c.tick(0.1); s.say?(hello); c.tick(0.2); #expect(c.state == .online && c.takeEvents() == [.entered])
         s.say?(.closed(status: 0, code: 1006)); s.say?(hello); c.tick(0.3); #expect(c.takeEvents() == [.lost]); c.tick(0.4); #expect(c.takeEvents().isEmpty)
         guard case .lost = c.state else { Issue.record("not lost: \(c.state)"); return }

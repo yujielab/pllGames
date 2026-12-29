@@ -19,15 +19,23 @@ final class Tower {
         /// It does not belong on this burger: a red cross springs up at its edge.
         var isWrong = false { didSet { if isWrong, cross.parent == nil { sprite.addChild(cross); sign = Spring(0, frequency: 3.6, damping: 0.4) } } }
         fileprivate var tilt: Double, sign = Spring(0)
+        /// Cheese melts, yolk trembles.
+        fileprivate let life: LayerLife?
+        /// Where it lay in the moment in which the burger flew off.
+        fileprivate var start = (at: CGPoint.zero, turn: CGFloat(0))
         fileprivate let cross = Sprite.cross.node(z: 0.95)
 
         init(_ s: Sprite, _ food: Food?, height: Double, offset: Double = 0, side: CGFloat = 1) {
             self.food = food; self.height = height; self.offset = offset; self.side = side; sprite = s.node()
-            tilt = -0.17 * Ease.ramp(abs(offset), 9, 34) * (offset < 0 ? -1 : 1)
+            tilt = -0.17 * Ease.ramp(abs(offset), 9, 34) * (offset < 0 ? -1 : 1); life = LayerLife(food, sprite)
         }
+        /// It leaves the burger: whether it was right does not matter any more.
+        func unmark() { cross.removeFromParent() }
     }
     let node = SKNode()
     private(set) var floors: [Floor] = []
+    /// The yolk of an egg has just been squashed: height of the place in the stack.
+    var bursts: (Double) -> Void = { _ in }
     /// Upper side of the stack as it is seen now, and when everything is still.
     private(set) var top = 0.0, height = 0.0
     /// How far the upper side has been bent sideways.
@@ -98,11 +106,24 @@ final class Tower {
             // thin things cannot be squeezed much: their picture shows only a part of what the spring does
             let seen = 1 + (q - 1) * min(1, f.height / 24), slope = (f.x + f.rest - (low.map { $0.x + $0.rest } ?? 0)) / max(16, f.height)
             f.sprite.position = CGPoint(x: f.offset / 100 * Self.width + f.x + f.rest, y: y)
-            f.sprite.yScale = seen; f.sprite.xScale = (1 + (1 - seen) * 0.5) * f.side
+            if let l = f.life {
+                if l.update(dt, speed: f.vy, isCovered: i + 1 < floors.count && !floors[i + 1].isComing, isWarm: low?.food == .patty, calm: calm) { bursts(y) }
+            }
+            f.sprite.yScale = seen * (f.life?.stretch ?? 1); f.sprite.xScale = (1 + (1 - seen) * 0.5) * f.side
             f.sprite.zRotation = -slope * 0.7 + f.tilt + (f.isWrong ? wrongness(i, calm) : 0)
             y += f.height * q
         }
         top = y
+    }
+    /// The burger flies off: from here on `scatter` moves the floors.
+    func loosen() { for f in floors { f.start = (f.sprite.position, f.sprite.zRotation) } }
+    /// In the air it comes apart. `k` = how far, 0 = all layers lie together.
+    func scatter(_ k: Double) {
+        let middle = Double(floors.count - 1) / 2
+        for (i, f) in floors.enumerated() {
+            let side = i % 2 == 0 ? 1.0 : -1.0, far = Double(i) - middle
+            f.sprite.position = CGPoint(x: f.start.at.x + side * (46 + 14 * Double(i % 3)) * k, y: f.start.at.y + far * 34 * k); f.sprite.zRotation = f.start.turn + side * (0.5 + 0.2 * Double(i % 3)) * k
+        }
     }
     /// The crosses of two neighbours sit at different ends, so that they never cover each other.
     private func mark(_ f: Floor, _ i: Int, _ dt: Double, _ calm: Bool) {

@@ -90,6 +90,8 @@ public struct Kitchen: Sendable {
         /// Points lost by the meat, by crooked layers, by wrong or missing ones.
         public var doneness: Int, neatness: Int, mistakes: Int
         public var layers: [Layer]
+        /// One for every layer, and what cost most: a layer that is missing before anything else, nil = nothing but gold.
+        public var marks: [Mark] = [], reason: Reason?
     }
     public enum Ring: Sendable, Equatable { case served(Served), missing(row: Int), empty, refused(Refusal) }
 
@@ -122,7 +124,7 @@ public struct Kitchen: Sendable {
     /// Shorter than anything a player can notice. Keeps rounding errors from stopping the clock just before a change.
     static let hair = 1e-6
 
-    /// With the life ring: `Kitchen(rules: Rules.standard.withLifeRing)`.
+    /// For somebody with ducks: `Kitchen(rules: Rules.standard.with(ducks: 2))`.
     public init(rules: Rules = .standard) {
         self.rules = rules; spots = Array(repeating: nil, count: rules.griddle.spots); freed = Array(repeating: -1, count: rules.griddle.spots)
     }

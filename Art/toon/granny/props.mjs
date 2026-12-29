@@ -30,13 +30,14 @@ export function ladleToss() {
   F.part(ellipse(X, Y - 1, 62, 17), { fill: '#8EA2C4', shade: '#DCE7F2', shadeOp: 0, glow: '#4C5F8A', glowOp: .9, lx: 8, ly: 9, blur: 5, w: 4.8 });
   return F;
 }
+// the ready patty of the kitchen (toon/food/states.mjs, meat('done')): caramel brown, craggy, on golden lace. About 170 wide, seen a little from above
 export function patty() {
-  const F = new Fig({ contour: 3.8 }), id = uid('p');
-  const rim = C([[-82, -12], [-58, -40], [-6, -52], [48, -46], [82, -20], [86, 14], [62, 38], [30, 50], [-8, 52], [-48, 44], [-78, 22]]);
-  const top = C([[-77, -12], [-54, -36], [-4, -47], [46, -41], [77, -17], [58, 8], [18, 20], [-28, 17], [-62, 5]]);
-  F.part(rim, { fill: '#7E3B20', shade: '#3E130E', shadeOp: .7, sx: 8, sy: 9, blur: 5, w: 5.5,
-    detail: dab(top, '#C0703E') + `<clipPath id="${id}"><path d="${top}"/></clipPath><g clip-path="url(#${id})">` + [-52, -8, 36].map(x => `<path d="M${x - 22} 24L${x + 26} -54" stroke="#5E2612" stroke-width="12"/>`).join('') + `</g>` + line([[-74, -4], [-30, 18], [20, 21], [66, 3]], 4, { color: '#D98A4C', taper: [.1, .1] }),
-    over: shine(-46, -24, 13, 6, -28, .9) });
+  const F = new Fig({ contour: 3.8 }), n = 11, lace = [];
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .2, b = a + Math.PI / n; lace.push([Math.cos(a) * (88 + i % 3 * 3), 8 + Math.sin(a) * (47 + i % 2 * 3)], [Math.cos(b) * 80, 8 + Math.sin(b) * 42]); }
+  F.part(C(lace), { fill: '#F0A23C', shade: '#A24A1C', glow: '#FFE28C', sx: 5, sy: 6, lx: 5, ly: 5, blur: 3, w: 5 });
+  F.part(C([[-74, -8], [-62, -32], [-30, -42], [2, -50], [36, -42], [64, -32], [76, -8], [74, 14], [54, 32], [22, 38], [-12, 41], [-48, 33], [-72, 14]]), { fill: '#8E3C1A', shade: '#3A1210', shadeOp: .8, sx: 7, sy: 8, blur: 5, w: 4.8, over: line([[-64, 14], [-36, 29], [4, 34]], 6, { color: '#F0A04A', taper: [.2, .1] }) });
+  F.raw(cel(C([[-68, -10], [-56, -31], [-26, -39], [2, -46], [34, -39], [58, -29], [69, -9], [52, 7], [20, 15], [-18, 15], [-52, 7]]), { fill: '#C4611F', shade: '#641F12', shadeOp: .7, glow: '#FFD070', sx: 9, sy: 8, lx: 9, ly: 8, blur: 6, w: 0,
+    detail: [[-34, -12, 17, 6], [6, -22, 16, 5.5], [38, -8, 15, 5.5], [-2, 2, 17, 5.5], [-14, -33, 11, 4], [36, -27, 10, 3.6]].map(([x, y, a, b]) => dab(ellipse(x, y, a, b), '#8A3713') + line([[x - a * .85, y - b * .7], [x, y - b * 1.35], [x + a * .85, y - b * .7]], 4.4, { color: '#FFBE5C', taper: [.2, .2] })).join('') }), line([[-58, -14], [-46, -28], [-24, -36]], 8.5, { color: '#fff', taper: [.3, .3] }), shine(-6, -40, 6, 3.4, -8, .95), line([[30, 26], [52, 17], [64, 4]], 5.5, { color: '#FFDC96', taper: [.2, .2] }));
   return F;
 }
 export const drop = (x, y, rot = 0, s = 1) => { const d = C([[0, -30, 'c'], [11, -8], [16, 9], [0, 24], [-16, 9], [-11, -8]]);

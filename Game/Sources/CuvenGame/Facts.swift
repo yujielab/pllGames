@@ -67,7 +67,7 @@ public final class FactsScreen: Screen {
         }
         for (name, h) in [("left", SKLabelHorizontalAlignmentMode.left), ("center", .center), ("right", .right)] {
             next("label, \(name) + its frame") { n in
-                for (j, f) in ["ZCOOLQingKeHuangYou-Regular", "ZCOOLKuaiLe-Regular", "LilitaOne", "Grandstander-Bold"].enumerated() {
+                for (j, f) in ["KuaiLeFat-Regular", "ZCOOLKuaiLe-Regular", "LilitaOne", "Grandstander-Bold"].enumerated() {
                     let l = SKLabelNode(fontNamed: f); l.text = j < 2 ? "码头Ag8" : "Burger8"; l.fontSize = 22; l.horizontalAlignmentMode = h; l.position = CGPoint(x: 0, y: CGFloat(j) * -30 + 36); l.zPosition = 2; n.addChild(l)
                     let r = l.frame; n.addChild(box(SKColor(white: 0, alpha: 0.35), CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height)))
                     n.addChild(box(red, CGRect(x: -60, y: CGFloat(j) * -30 + 36, width: 120, height: 1), z: 1))

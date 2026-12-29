@@ -3,7 +3,7 @@
 # matches <options of Preview/player.mjs>
 # films <names of Preview/films.json> [--devices …] [--langs …]
 # phones <names of Preview/cases.mjs>: two or three phones against the real server code
-# round 2: 28 December, 20:15, films for the directors, first phones
+# round 3: 29 December, rules, story and evening on the wire; all situations of two phones
 pictures duo zh
 pictures duo en
 pictures duoc zh
@@ -22,6 +22,8 @@ matches --device ipad --skill .95 --seed 9 --matches 4 --do "practise hard"
 phones friends tunnel slow pocket killed lobby
 phones quit warm practice newcomer codes linked
 phones own leaves old crash dead
+phones gone broken hiccup many
+phones pupil called versions devices
 films title ways room
 films lesson opening cooking burger
 films gull ink wave fish

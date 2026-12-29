@@ -15,6 +15,7 @@ enum Changes {
             out += game(before, after, me: new.you, mine)
             if before.res == nil, let r = after.res { out.append(.ended(r)) }
         } else if old.isPlaying { out.append(.ended(void(old, gone: nil))) }      // the room has forgotten our match
+        if old.pile != new.pile { out.append(.pile(new.pile)) }
         if new.isPlaying, old.m != new.m || !old.isPlaying { out.append(.starting(match: new.m)) }
         let a = old.seats[new.other], b = new.seats[new.other]
         switch (a, b) {
@@ -23,6 +24,7 @@ enum Changes {
         case (.some(let a), .some(let b)):
             if a.on != b.on { out.append(.friendAway(!b.on)) }
             if a.rdy != b.rdy, !new.isPlaying { out.append(.friendReady(b.rdy)) }
+            if a.aid != b.aid { out.append(.friendDucks(b.aid)) }
         case (nil, nil): break
         }
         return out

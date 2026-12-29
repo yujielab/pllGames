@@ -6,6 +6,8 @@ struct ComputerCook {
 
     let skill: CookSkill, seat: Int, rules: Rules
     private(set) var kitchen: Kitchen
+    /// How many ducks he wears in this match.
+    private(set) var ducks = 0
     /// What the other one sees of him.
     private(set) var act = Act.looks
     private var actUntil = 0.0
@@ -35,6 +37,9 @@ struct ComputerCook {
     private var plan: [Double]
     /// A prank that has arrived, when he will do something about it, and the ones that are over.
     var defence: Defence?, reactsAt = 0.0, answered: Set<Int> = []
+    /// From when on he would throw a prank of his own at the one that is coming, nil = it does not occur to him.
+    var shieldsAt: Double?
+    var faces = Faces()
     /// Since when each float has been full.
     var fullSince: [Double?] = [nil, nil]
     /// The sea learns how quick he is, as it does with everybody.
@@ -60,12 +65,12 @@ struct ComputerCook {
     // MARK: Course of a match
 
     /// The countdown runs: a clean kitchen, the first order on the board.
-    mutating func prepare(match m: Int, _ g: Wire.Game) {
-        kitchen = Kitchen(rules: rules); kitchen.warmUp()
+    mutating func prepare(match m: Int, _ g: Wire.Game, ducks n: Int = 0) {
+        ducks = n; kitchen = Kitchen(rules: rules.with(ducks: n)); kitchen.warmUp()
         match = m; time = 0; length = Double(g.dur) / 1000; mood = 1
         form = (1 + 0.08 * noise()) * (1 + 0.07 * skill.kindness * Double(mercy))
         act = .looks; gold = .silent; following = 0; isDone = false; hasSeenMistake = false
-        leftAt = 0; defence = nil; answered = []; fullSince = [nil, nil]
+        leftAt = 0; defence = nil; answered = []; fullSince = [nil, nil]; faces = Faces()
         for i in plan.indices { plan[i] = touchAge() }
         takeOrder(g); rightAt = about(skill.read) * 0.3                      // he has read it during the countdown
     }
@@ -83,8 +88,9 @@ struct ComputerCook {
             if !isDone { isDone = true; say { .done(n: $0, match: $1) } }
             return says
         }
-        guard !kitchen.isStunned else { task = nil; rightAt = kitchen.stunnedUntil + about(0.3); leftAt = rightAt; return says }
+        guard !kitchen.isStunned else { task = nil; act = .looks; rightAt = kitchen.stunnedUntil + about(0.3); leftAt = rightAt; return says }
         hearGold(g)
+        if makesFace(g, other) { return says }
         if time >= leftAt, !(skill.isOneHanded && isHolding) { useLeft(); if time >= leftAt { throwPrank(g, other) } }
         if time >= rightAt, !isDefending, !(skill.isOneHanded && time < leftAt) { useRight(g) }
         if time > actUntil { act = .looks }
@@ -148,7 +154,7 @@ struct ComputerCook {
             guard case .served(let s) = kitchen.ring() else { rightAt = time + 0.2; return }
             let order = place, at = Int(time * 1000)
             say { .serve(n: $0, match: $1, order: order, quality: s.quality, at: at) }
-            show(.rings, 0.6); takeOrder(g)
+            show(.rings, 0.6); takeOrder(g); if s.grade == .superb { wantsFace(skill.teases) }
         }
     }
     /// What comes next: take off a mistake, ring, or the next layer.
@@ -171,8 +177,8 @@ struct ComputerCook {
         if f.isSauce {                                                       // a whole line; now and then he lets go too early
             let part = chance(skill.slips * 3) ? 0.5 + 0.5 * dice.unit() : 1.1
             rightAt = time + arrives + Double(c.sauce) / 1000 * part; show(.squeezes, 1)
-        } else {                                                             // the hook is over the middle a quarter of a swing after it has arrived, then every half swing
-            let middle = Double(c.period) / 1000 * (Double(skill.pass) / 2 - 0.25)
+        } else {                                                             // the hook is over the middle a quarter of a swing after it has arrived, then every half swing; with three ducks always
+            let middle = kitchen.rules.crane.reach == 0 ? 0 : Double(c.period) / 1000 * (Double(skill.pass) / 2 - 0.25)
             rightAt = time + max(0.08, arrives + middle + skill.aim * noise()); show(.stacks, 1)
         }
         task = .letGo(f)

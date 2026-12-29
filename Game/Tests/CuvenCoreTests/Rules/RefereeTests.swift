@@ -92,12 +92,28 @@ import Testing
 
     // MARK: Numbers
 
-    @Test func theLifeRingHelpsOnlyInTheOwnKitchen() {
-        let ring = r.withLifeRing
-        #expect(ring.griddle.perfect > r.griddle.perfect && ring.griddle.good > r.griddle.good && ring.griddle.side == r.griddle.side)
-        for k in Prank.allCases { #expect(k.window(leg: 0, ring) > k.window(leg: 0, r)) }
-        #expect(ring.push == r.push && ring.match == r.match && ring.orders == r.orders && ring.golden == r.golden && ring.quality == r.quality)      // what the referee needs is the same for both
-        var k = Kitchen(rules: ring); k.begin(Order("LBk")!); k.hold(.lettuce); k.step(0.4); k.release(.lettuce); k.step(0.3)
+    @Test func ducksMakeTheKitchenEasier() {
+        #expect(r.with(ducks: 0) == r)
+        for n in 1 ... 3 {
+            let less = r.with(ducks: n - 1), more = r.with(ducks: n)
+            #expect(more.griddle.perfect > less.griddle.perfect && more.griddle.perfect < more.griddle.good && more.crane.reach < less.crane.reach)
+            #expect(more.push == r.push && more.match == r.match && more.orders == r.orders && more.golden == r.golden && more.quality == r.quality && more.pranks == r.pranks)
+        }
+        #expect(r.with(ducks: 9) == r.with(ducks: 3) && r.with(ducks: -1) == r)       // whatever the other phone says
+        var k = Kitchen(rules: r.with(ducks: 3)); k.begin(Order("LBk")!); k.hold(.lettuce); k.step(0.4); k.release(.lettuce); k.step(0.3)
         #expect(k.layers.first?.offset == 0)                                   // no swing at all
+    }
+    @Test func ducksMoveTheWater() {
+        func push(_ mine: Int, _ his: Int) -> Int { Referee.push(size: 4, quality: 80, lead: 0, highTide: false, golden: false, ducks: [mine, his], r) }
+        #expect(push(0, 0) == Referee.push(size: 4, quality: 80, lead: 0, highTide: false, golden: false, r))
+        for n in 1 ... 3 { #expect(push(n, 0) > push(n - 1, 0) && push(0, n) < push(0, n - 1) && Referee.fill(80, ducks: n, r) >= Referee.fill(80, ducks: n - 1, r)) }
+        #expect(push(5, -2) == push(3, 0) && Referee.fill(80, ducks: 1, r) > Referee.fill(80, r) && Referee.fill(20, ducks: 3, r) == 0)
+    }
+    @Test func twoPranksMeetInTheAir() {
+        let f = Wire.Flight(p: 4, k: 1, from: 1, hit: 31_800, leg: 0), back = Wire.Flight(p: 5, k: 4, from: 1, hit: 31_800, leg: 1)
+        #expect(Referee.crash(at: 30_000, [f], seat: 0, r) == f && Referee.crash(at: 31_200, [f], seat: 0, r) == f)
+        #expect(Referee.crash(at: 29_999, [f], seat: 0, r) == nil)             // still waiting for its turn
+        #expect(Referee.crash(at: 31_201, [f], seat: 0, r) == nil)             // too near
+        #expect(Referee.crash(at: 31_000, [f], seat: 1, r) == nil && Referee.crash(at: 31_000, [back], seat: 0, r) == nil)
     }
 }

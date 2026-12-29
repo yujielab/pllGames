@@ -19,7 +19,7 @@ final class Larder {
     }
     func layout(_ p: KitchenPlan) {
         for (i, f) in Food.crates.enumerated() { items[f]?.home = p.crates[i].at; items[f]?.unit = p.crates[i].unit }
-        shelf.position = p.shelf.at; shelf.setScale(p.shelf.unit); back.position = CGPoint(x: p.shelf.at.x, y: p.shelf.at.y + 2); back.setScale(p.shelf.unit)
+        shelf.show(p.isShelfLow ? .shelfLow : .shelf); shelf.position = p.shelf.at; shelf.setScale(p.shelf.unit); back.position = CGPoint(x: p.shelf.at.x, y: p.shelf.at.y + 2); back.setScale(p.shelf.unit)
         if let h = hint { place(glow, at: h) }
     }
     private func place(_ g: SKSpriteNode, at f: Food) { if let i = items[f] { g.position = CGPoint(x: i.home.x, y: i.home.y + 62 * i.unit); g.zPosition = i.floor + 0.6 } }

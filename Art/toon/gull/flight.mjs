@@ -1,5 +1,5 @@
 // flight.mjs: Nabs in the air, facing LEFT. Origin = middle of the body. Drawn large (about 580 wide); the sprite sheet uses scale S.
-// flying(i) 4 wing beats, hovering(i), grabbing(i) with the patty, booted(i) with an old boot, dizzy(i) on his feet (origin = middle, feet at y FLOOR).
+// flying(i) 4 wing beats, hovering(i), teasing(i) after a miss, grabbing(i) with the patty, booted(i) with an old boot, dizzy(i) on his feet (origin = middle, feet at y FLOOR).
 import { INK, C, cel, Fig, line, dab, shine, eye, ellipse, tube, soft, at, K, svg } from '../../lib/toon.mjs';
 import { P, WHITE, GREY, YEL, PINK, blush, tuft, frame, skull } from './parts.mjs';
 import { patty } from '../pranks/food_patty.mjs';
@@ -103,6 +103,14 @@ export const hovering = i => at(0, [4, -6][i], 0, 1, bird({ head: { x: -104, y: 
 export const grabbing = i => at(0, [6, -10][i], 0, 1, bird({ head: { x: -112, y: -112, rot: [14, 6][i], s: 1.04, tuftRot: [80, 40][i] }, tail: [12, -8][i], ...WINGS[i ? 2 : 0], ...(i ? { near: { ...WINGS[1].near, arm: [[12, -48, 58], [94, -34, 62], [172, -4, 50]], quills: [[-14, 136, -18], [14, 158, -24], [40, 158, -26], [66, 136, -24]], plumes: [[.16, 112, 96, 10, 37], [.5, 102, 102, 10, 38], [.86, 88, 96, 8, 36]] }, far: WINGS[1].far } : {}),
   load: '', legs: (F, l) => { if (l) return; leg(F, [[44, 90, 13], [78, 126, 13], [58, 166, 14]]); leg(F, [[-76, 100, 13], [-104, 130, 13], [-98, 168, 14]]); F.raw(at(-22, [338, 332][i], [-7, 7][i], 1.28, patty('done'))); clutch(F, -104, [170, 158][i], [16, 20][i], .84); clutch(F, 60, [156, 166][i], [-16, -10][i], .84); },
   face: h => shut(h) + brows(h, [[-88, -110], [-44, -140], [4, -118]], [[46, -122], [84, -142], [120, -112]], 20) + open(h, { o: [1.16, .8][i], d: [14, 2][i], tongue: 'in' }) }));
+
+// missed! He hangs there out of reach, one eye shut, tongue out, both wings at his ears, feathers wiggling: nyah, nyah
+export const teasing = i => at(0, [6, -8][i], 0, 1, bird({ head: { x: -98, y: -112, rot: [5, -5][i], s: 1.08, tuftRot: [84, 48][i] }, tail: [22, 6][i], belly: 6,
+  far: { arm: [[-40, -120, 38], [-150, -196, 38], [-196, -232, 30]], quills: [[[-206, -194][i], 92, 8, 18], [[-178, -164][i], 112, 8, 20], [[-150, -134][i], 116, 6, 20], [[-122, -104][i], 104, 2, 19]], plumes: [], bumps: 3, amp: 8 },
+  near: { over: true, arm: [[60, -8, 52], [132, -78, 50], [70, -178, 36]], side: 1, bumps: 3, amp: 10, quills: [[[14, 28][i], 100, -8, 19], [[-14, 0][i], 120, -6, 21], [[-42, -28][i], 124, -4, 21], [[-70, -56][i], 110, 2, 20]], plumes: [[.14, 40, 92, 8, 32], [.46, 14, 92, 6, 32]] },
+  legs: (F, l) => { if (l) return; leg(F, [[52, 92, 13], [[96, 118, 13], [78, 128, 13]][i], [[104, 160, 14], [64, 178, 14]][i]]); footSp(F, i ? 64 : 104, i ? 180 : 162, i ? 8 : -26, { s: .96, spread: i ? .6 : 1 }); leg(F, [[-40, 100, 13], [[-64, 140, 13], [-28, 146, 13]][i], [[-96, 176, 14], [-54, 192, 14]][i]]); footSp(F, i ? -54 : -96, i ? 194 : 178, i ? 10 : 24, { s: 1, spread: i ? 1 : .6 }); },
+  face: h => { const [e1] = h([[-26, -54]]), wink = [[58, -56, 40, 50]].map(([x, y, a, b]) => line(h([[x - a, y + b * .42], [x - a * .72, y - b * .3], [x, y - b * .62], [x + a * .72, y - b * .3], [x + a, y + b * .42]]), 13, { taper: [.35, .35] })).join('');
+    return eye(e1[0], e1[1], 106, 160, { rot: -8, look: [-.5, .62], pw: .4, ph: .36, line: 6.2 }) + wink + brows(h, [[-92, -150], [-46, -184], [8, -160]], [[44, -96], [84, -112], [122, -88]]) + open(h, { o: [.74, .9][i], tongue: ['out', 'down'][i] }); } }));
 
 // ---------- the old boot: opening at the top, sole y = 0, toe to the left, centred ----------
 export function boot(flap = 0) {

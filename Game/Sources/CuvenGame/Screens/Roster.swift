@@ -1,16 +1,18 @@
 import CuvenCore
 import SpriteKit
 
-/// Four posters on the blue wall: choose my cook. A tap makes the poster swing and the cook say something; the board below confirms.
+/// Four posters on the blue wall: choose my cook. A tap lifts his poster off the wall, the rays behind him turn and he says something; the board below confirms.
 public final class RosterScreen: Screen {
-    private static let title = Phrase("今天谁掌勺？", "Who's cooking today?"), choose = Phrase("选好了", "That's my chef"), mine = Phrase("我选了", "My pick"), his = Phrase("朋友选了", "Friend's pick")
+    private static let title = Phrase("今天谁掌勺？", "Who's cooking today?"), choose = Phrase("选好了", "That's my chef")
     /// Order on the wall, with the tilt of each poster.
     private static let order: [(Chef, Double)] = [(.cuven, 0.031), (.cook, -0.028), (.keel, 0.024), (.granny, -0.021)]
-    private var backdrop: Backdrop!, posters: [Poster] = [], done: ArrowSign!, home: IconButton!, bubble: Bubble?, speaker: Poster?
+    private var backdrop: Backdrop!, posters: [Poster] = [], done: ArrowSign!, home: IconButton!, bubble: Bubble?
     private let wall = SKNode(), head = SKNode()
     private var chosen = Chef.cuven, friend: Chef?, said: [Chef: Int] = [:], clock = 0.0, fall = Spring(1, frequency: 1.6, damping: 0.45)
     /// Seconds until the balloon goes, until somebody on the wall loses patience, and what is about to be said.
-    private var hush = 0.0, patience = 11.0, coming: (wait: Double, poster: Poster, text: Phrase)?, knocks = (left: 0, wait: 0.0, pitch: 1.0)
+    private var hush = 0.0, patience = 11.0, coming: (wait: Double, poster: Poster, text: Phrase, voice: Int)?
+    /// Seconds until the curtain, once the cook is confirmed.
+    private var leaving: Double?
     public override var music: String? { "music_title" }
     public override var pictures: [String] { Backdrop.pictures(.roster) + ["roster", "hud"] }
 
@@ -23,20 +25,20 @@ public final class RosterScreen: Screen {
             add(p, to: wall); posters.append(p); p.enter(after: 0.12 + 0.08 * Double(i)); p.isChosen = c == chosen
             p.landed = { [weak self] in self?.services.play("ui_page", volume: 0.55, rate: 0.85 + 0.1 * Double(i), pan: Double(i) * 0.3 - 0.45) }
         }
-        done = ArrowSign(services.say(Self.choose), .init(board: .headlineCoral, nail: CGPoint(x: 0, y: 47), area: CGRect(x: -240, y: -72, width: 490, height: 142), tilt: 0.017, size: 66, room: 370, text: Palette.foam, rim: Palette.hex(0x7E1B2B), shift: -10), seed: 1, services: services) { [weak self] in self?.finish() }
+        done = ArrowSign(services.say(Self.choose), .init(board: .headlineCoral, down: .headlineCoralDown, nail: CGPoint(x: 0, y: 47), area: CGRect(x: -240, y: -72, width: 490, height: 142), tilt: 0.017, size: 66, room: 370, text: Palette.foam, rim: Palette.hex(0x7E1B2B), shift: -10), seed: 1, services: services) { [weak self] in self?.finish() }
         done.zPosition = 80; add(done, to: wall)
         home = IconButton(.iconBack, size: 50, label: services.say(Say.back)) { [weak self] in _ = self?.back() }; home.sound = "ui_back"; home.zPosition = 100; home.setScale(0.001); add(home)
         home.run(.sequence([.wait(forDuration: 0.7), .pop()])); done.run(.sequence([.wait(forDuration: 0.62), .call { [weak self] in self?.done.appear(push: 1.8); self?.services.play("land_1", volume: 0.5, rate: 1, pan: 0) }]))
     }
     public override func layout() {
         backdrop.layout(window)
-        let u = window.cover, f = window.free, left = (f.minX - window.width / 2) / u, right = (f.maxX - window.width / 2) / u, middle = (left + right) / 2, wide = right - left
+        // Everything hangs in the middle of the window, also when only one side has a camera in it.
+        let u = window.cover, f = window.free, half = (min(window.width / 2 - f.minX, f.maxX - window.width / 2)) / u - 10
         // The board at the bottom is at least 52 points high and stays above the bar of the system; the posters take what is left.
         let k = max(1, 53 / (118 * u)), y = -540 + max(window.safe.bottom / u, 8) + 66 * k
-        done.zoom = k; done.position = CGPoint(x: middle, y: y)
-        let top = 354.0, size = min(1, (wide - 80) / 1376, (top - (y + 59 * k) - 6) / 742), step = 344 * size + max(0, min(84, (wide - 120 - 1376 * size) / 4))
-        stack(); for (i, p) in posters.enumerated() { p.setScale(size); p.position = CGPoint(x: middle + (Double(i) - 1.5) * step + 3, y: i % 2 == 0 ? top + 4 : top - 7) }
-        head.position.x = middle
+        done.zoom = k; done.position = CGPoint(x: 0, y: y)
+        let top = 354.0, size = min(1, half / 662, (top - (y + 59 * k) - 6) / 742), step = 333 * size + max(0, min(95, (half - 662 * size) / 2))
+        stack(); for (i, p) in posters.enumerated() { p.setScale(size); p.position = CGPoint(x: (Double(i) - 1.5) * step - 2, y: i % 2 == 0 ? top + 4 : top - 7) }
         home.resize(50 * min(1.25, window.grow)); home.position = window.point(f.minX + 36 * min(1.3, window.grow), f.minY + 36 * min(1.3, window.grow))
         bubble?.node.removeFromParent(); bubble = nil
     }
@@ -47,42 +49,53 @@ public final class RosterScreen: Screen {
     // MARK: Choosing
 
     private func pick(_ c: Chef) {
-        guard let p = posters.first(where: { $0.chef == c }) else { return }
-        patience = 12
-        if c != chosen {
+        guard leaving == nil, let p = posters.first(where: { $0.chef == c }) else { return }
+        patience = 12; let isNew = c != chosen
+        if isNew {
             chosen = c; posters.forEach { $0.isChosen = $0.chef == c }; stack(); flow.pick(c)
             services.play("ui_stamp", volume: 0.8, rate: 1, pan: 0); showStamps()
-        } else { services.play("ui_page", volume: 0.8, rate: .random(in: 0.95 ... 1.1), pan: 0) }
-        p.cheer(); let list = c.remarks, i = said[c].map { ($0 + 1) % list.count } ?? Int.random(in: 0 ..< list.count); said[c] = i; say(list[i], p, after: 0.26)
+        } else { services.play("poke_\(Int.random(in: 0 ... 1))", volume: 0.7, rate: .random(in: 0.94 ... 1.08), pan: 0) }
+        // Chosen: he shows off. Poked again: he squeaks, and has something to say about it.
+        p.cheer(); if !isNew { voice(c, 3) }
+        let list = c.remarks, i = said[c].map { ($0 + 1) % list.count } ?? Int.random(in: 0 ..< list.count); said[c] = i; say(list[i], p, after: isNew ? 0.26 : 0.42, voice: isNew ? 2 : 1)
     }
-    private func showStamps() { for p in posters { p.stamp(p.chef == chosen ? services.say(Self.mine) : nil, mine: true) } }
+    private func showStamps() { for p in posters { p.stamp(p.chef == chosen ? services.say(Poster.mine) : nil, mine: true) } }
     /// My friend chooses at the same time, his stamp is always up to date.
     private func watchFriend() {
         let r = flow.client?.room, seat = r.flatMap { $0.seats[1 - $0.you] }, c = pretended ?? seat.flatMap { $0.ch < 0 ? nil : Chef(wire: $0.ch) }
         guard c != friend else { return }
-        friend = c; for p in posters { p.stamp(p.chef == c ? services.say(Self.his) : nil, mine: false) }
+        friend = c; for p in posters { p.stamp(p.chef == c ? services.say(Poster.his) : nil, mine: false) }
         if c != nil { services.play("ui_stamp", volume: 0.6, rate: 1.15, pan: 0.2) }
     }
 
     // MARK: Talking
 
-    private func say(_ t: Phrase, _ p: Poster, after s: Double) { bubble?.hide(calm: services.reduceMotion); let old = bubble?.node; old?.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()])); bubble = nil; coming = (s, p, t) }
-    private func open(_ t: Phrase, _ p: Poster) {
-        let g = min(1.4, window.grow), at = p.mouth(in: self), width = 176 * g, half = Bubble.beside(width, size: 15 * g), f = window.free
-        let shift = max(f.minX + half + 4 - at.x, min(f.maxX - half - 4 - at.x, (half + 7 * g) * p.side))
-        let b = Bubble(services.say(t), size: 15 * g, width: width, up: false, shift: shift); b.node.position = at; b.node.zPosition = 150; addChild(b.node); b.pop(calm: services.reduceMotion)
-        bubble = b; speaker = p; hush = 3.6; p.speak(); knocks = (5, 0, p.chef.voice); services.announce(services.say(t))
+    /// `voice` = 0 tongue out, 1 laughs, 2 shows off, 3 squeaks.
+    private func voice(_ c: Chef, _ n: Int) { services.play("voice_\(c)_\(n)", volume: 0.9, rate: .random(in: 0.96 ... 1.05), pan: 0) }
+    private func say(_ t: Phrase, _ p: Poster, after s: Double, voice: Int) { quiet(); coming = (s, p, t, voice) }
+    private func quiet() { bubble?.hide(calm: services.reduceMotion); let old = bubble?.node; old?.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()])); bubble = nil }
+    /// The balloon lies on the lower part of his own picture, above the labels with our stamps, and its tail goes up to his mouth.
+    private func open(_ t: Phrase, _ p: Poster, voice n: Int) {
+        let mouth = p.chef.posterMouth, b = Bubble(services.say(t), size: 33, width: 286, up: false, shift: -mouth.x, reach: mouth.y + 393)
+        b.node.position = mouth; p.pin(b.node, z: 8); b.pop(calm: services.reduceMotion)
+        bubble = b; hush = 3.4; p.speak(1.1); voice(p.chef, n); services.announce(services.say(t))
     }
     public override func update(_ dt: Double) {
-        clock += dt; backdrop.update(dt); posters.forEach { $0.update(dt) }; done.update(dt); watchFriend(); if let bubble, let speaker { bubble.node.position = speaker.mouth(in: self) }
+        clock += dt; backdrop.update(dt); posters.forEach { $0.update(dt) }; done.update(dt); watchFriend()
         fall.goal = 0; if services.reduceMotion { fall.jump(to: 0) }; fall.step(dt); head.position.y = 450 + fall.value * 330
-        if clock > 0.95, clock - dt <= 0.95 { showStamps(); services.play("ui_stamp", volume: 0.5, rate: 1, pan: 0); if let p = posters.first(where: { $0.isChosen }) { say(p.chef.remarks[0], p, after: 0.6); said[p.chef] = 0 } }
-        if var n = coming { n.wait -= dt; coming = n; if n.wait <= 0 { coming = nil; open(n.text, n.poster) } }
-        if knocks.left > 0 { knocks.wait -= dt; if knocks.wait <= 0 { knocks.left -= 1; knocks.wait = .random(in: 0.06 ... 0.1); services.play("ui_key", volume: 0.32, rate: knocks.pitch * .random(in: 0.86 ... 1.16), pan: 0) } }
-        if hush > 0 { hush -= dt; if hush <= 0 { bubble?.hide(calm: services.reduceMotion); bubble = nil } }
-        patience -= dt; if patience <= 0 { patience = .random(in: 9 ... 13); if let p = posters.filter({ !$0.isChosen }).randomElement() { p.cheer(); say(p.chef.plea, p, after: 0.1) } }
+        if clock > 0.95, clock - dt <= 0.95 { showStamps(); services.play("ui_stamp", volume: 0.5, rate: 1, pan: 0); if let p = posters.first(where: { $0.isChosen }) { say(p.chef.remarks[0], p, after: 0.6, voice: 2); said[p.chef] = 0 } }
+        if let s = leaving { leaving = s - dt; if s > 0, s - dt <= 0 { leave() }; return }
+        if var n = coming { n.wait -= dt; coming = n; if n.wait <= 0 { coming = nil; open(n.text, n.poster, voice: n.voice) } }
+        if hush > 0 { hush -= dt; if hush <= 0 { quiet() } }
+        patience -= dt; if patience <= 0 { patience = .random(in: 9 ... 13); if let p = posters.filter({ !$0.isChosen }).randomElement() { p.cheer(); say(p.chef.plea, p, after: 0.1, voice: 2) } }
     }
-    private func finish() { flow.pick(chosen); leave() }
+    /// The cook is glad, the others hang their heads, and only then the curtain comes.
+    private func finish() {
+        guard leaving == nil else { return }
+        flow.pick(chosen); quiet(); coming = nil; leaving = services.reduceMotion ? 0.05 : 0.5; patience = 60
+        for p in posters { if p.chef == chosen { p.cheer(); p.speak(0.9); voice(chosen, 1) } else { p.slump() } }
+        if !services.reduceMotion { services.play("ting_0", volume: 0.25, rate: 1.25, pan: 0.3); services.play("ui_page", volume: 0.7, rate: 0.8, pan: 0) }
+    }
     private func leave() { if flow.client != nil { flow.backToRoom() } else { flow.title() } }
     public override func back() -> Bool { leave(); return true }
     /// Development only: pick <n> · friend <n>, as if somebody else were in the room · hurry: somebody loses patience.

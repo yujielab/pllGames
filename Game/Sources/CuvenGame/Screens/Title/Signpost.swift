@@ -1,24 +1,26 @@
 import CuvenCore
 import SpriteKit
 
-/// One arrow board of the signpost. It hangs on its two nails: a finger makes it swing, the wind moves it a little.
+/// One arrow board of the signpost. It hangs on its two nails: a finger presses it flat against the post and makes it swing, the wind moves it a little.
 final class ArrowSign: Button {
-    struct Look { let board: Sprite, nail: CGPoint, area: CGRect, tilt: Double, size: CGFloat, room: CGFloat, text: SKColor, rim: SKColor, shift: CGFloat }
+    struct Look { let board: Sprite, down: Sprite, nail: CGPoint, area: CGRect, tilt: Double, size: CGFloat, room: CGFloat, text: SKColor, rim: SKColor, shift: CGFloat }
     /// Size of the whole board; it is multiplied with the little pop when it appears.
     var zoom: CGFloat = 1 { didSet { setScale(max(0.001, pop.value) * zoom) } }
-    private let hinge = SKNode(), look: Look, seed: Double, services: any Services
+    private let hinge = SKNode(), board: SKSpriteNode, word: Lettering, look: Look, seed: Double, services: any Services
+    /// Where the paint and the word go when the board is pressed; the nails stay.
+    private static let sink = CGVector(dx: 5, dy: -8)
     private var angle: Spring, pop = Spring(0, frequency: 3.4, damping: 0.42), clock = 0.0
     private var calm: Bool { services.reduceMotion }
 
     init(_ text: String, _ look: Look, seed: Double, services: any Services, action: @escaping @MainActor () -> Void) {
         self.look = look; self.seed = seed; self.services = services; angle = Spring(look.tilt, frequency: 1.5, damping: 0.13)
-        let board = look.board.node(at: CGPoint(x: -look.nail.x, y: -look.nail.y))
-        let word = Lettering(text, size: look.size, color: look.text, face: .hand, outline: (look.rim, look.size * 0.05), shadow: (look.rim, CGVector(dx: look.size * 0.05, dy: -look.size * 0.07)), maxWidth: look.room)
-        word.node.position = CGPoint(x: look.shift - look.nail.x, y: -look.nail.y - 2); word.node.zPosition = 1
+        board = look.board.node(at: CGPoint(x: -look.nail.x, y: -look.nail.y))
+        word = Lettering(text, size: look.size, color: look.text, face: .hand, outline: (look.rim, look.size * 0.05), shadow: (look.rim, CGVector(dx: look.size * 0.05, dy: -look.size * 0.07)), maxWidth: look.room)
+        word.node.zPosition = 1
         hinge.position = look.nail; hinge.addChild(board); hinge.addChild(word.node)
         let face = SKNode(); face.addChild(hinge)
         super.init(face, area: look.area, label: text, action: action)
-        setScale(0.001)
+        place(false); setScale(0.001)
     }
     required init?(coder aDecoder: NSCoder) { nil }
 
@@ -27,9 +29,13 @@ final class ArrowSign: Button {
     /// A push in radians per second, for example when the post lands or a neighbour is hit.
     func shove(_ v: Double) { if !calm { angle.velocity += v } }
 
-    /// The side under the finger goes down at once, the rest is swinging.
+    private func place(_ down: Bool) {
+        board.show(down ? look.down : look.board)
+        word.node.position = CGPoint(x: look.shift - look.nail.x + (down ? Self.sink.dx : 0), y: -look.nail.y - 2 + (down ? Self.sink.dy : 0))
+    }
+    /// The whole board goes in at once, the side under the finger a little more; the rest is swinging.
     override func pressed(_ on: Bool) {
-        guard !calm else { return }
+        place(on); guard !calm else { return }
         let side = Double(max(-1, min(1, (finger.x - look.nail.x) / (look.area.width / 2))))
         if on { angle.value -= 0.045 * side; angle.velocity -= 1.1 * side } else { angle.velocity += 0.9 * side }
     }
@@ -56,9 +62,9 @@ final class Signpost {
         services = s; note = isNew ? FirstNote(services: s, action: practise) : nil
         let dark = Palette.hex(0x7E1B2B), deep = Palette.hex(0x0F3468)
         signs = [
-            ArrowSign(s.say(Say.Title.host), .init(board: .postCoral, nail: CGPoint(x: 12, y: 49), area: CGRect(x: -140, y: -64, width: 290, height: 128), tilt: 0.052, size: 74, room: 218, text: Palette.foam, rim: dark, shift: 10), seed: 1, services: s, action: host),
-            ArrowSign(s.say(Say.Title.join), .init(board: .postSea, nail: CGPoint(x: 12, y: 42), area: CGRect(x: -128, y: -64, width: 262, height: 124), tilt: -0.042, size: 62, room: 188, text: Palette.foam, rim: deep, shift: -8), seed: 2, services: s, action: join),
-            ArrowSign(s.say(Say.Title.practice), .init(board: .postCream, nail: CGPoint(x: 14, y: 34), area: CGRect(x: -106, y: -66, width: 214, height: 118), tilt: 0.035, size: 50, room: 146, text: Palette.navy, rim: Palette.hex(0xFFF7E4), shift: 8), seed: 3, services: s, action: practise),
+            ArrowSign(s.say(Say.Title.host), .init(board: .postCoral, down: .postCoralDown, nail: CGPoint(x: 12, y: 49), area: CGRect(x: -140, y: -64, width: 290, height: 128), tilt: 0.052, size: 74, room: 218, text: Palette.foam, rim: dark, shift: 10), seed: 1, services: s, action: host),
+            ArrowSign(s.say(Say.Title.join), .init(board: .postSea, down: .postSeaDown, nail: CGPoint(x: 12, y: 42), area: CGRect(x: -128, y: -64, width: 262, height: 124), tilt: -0.042, size: 62, room: 188, text: Palette.foam, rim: deep, shift: -8), seed: 2, services: s, action: join),
+            ArrowSign(s.say(Say.Title.practice), .init(board: .postCream, down: .postCreamDown, nail: CGPoint(x: 14, y: 34), area: CGRect(x: -106, y: -66, width: 214, height: 118), tilt: 0.035, size: 50, room: 146, text: Palette.navy, rim: Palette.hex(0xFFF7E4), shift: 8), seed: 3, services: s, action: practise),
         ]
         let post = Sprite.post.node(); pole.addChild(post); node.addChild(pole)
         for (i, p) in [CGPoint(x: -14, y: 484), CGPoint(x: -2, y: 340), CGPoint(x: -14, y: 212)].enumerated() { signs[i].position = p; signs[i].zPosition = CGFloat(3 - i); screen.add(signs[i], to: pole) }

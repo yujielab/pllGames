@@ -1,8 +1,8 @@
 // Title, character choice, room, result, help pages. All backgrounds are the plate x -407..1943, y 0..1080 of the 1536 x 1080 frame, registration point = its middle (768, 540).
 import { at, soft } from '../lib/toon.mjs';
 import * as T from '../lead/title/title.mjs'; import { signpost, board, tag } from '../lead/title/signpost.mjs'; import { runCuven, cuvenTrail } from '../lead/title/run_cuven.mjs'; import { runGull, gullTrail } from '../lead/title/run_gull.mjs';
-import { logo } from '../toon/logo/cuven_logo.mjs';
-import { poster, posterGlow, wall } from '../lead/roster/posters.mjs';
+import * as GUEST from '../lead/title/wave.mjs'; import { logo } from '../toon/logo/cuven_logo.mjs';
+import { figure, posterGlow, wall } from '../lead/roster/posters.mjs'; import * as R from '../lead/roster/sheets.mjs';
 import { bgRoom, duelBurger } from '../toon/faceoff/faceoff.mjs'; import { duelSpark, ferryTicket } from '../lead/room/pieces.mjs';
 import * as E from '../lead/result/stage.mjs'; import * as L from '../lead/layers.mjs'; import { farbird, boatSprite } from '../toon/bay/pieces.mjs'; import { glint } from '../toon/bay/surge.mjs'; import { defs } from '../toon/bay/paint.mjs';
 const { backdrop, dryPier, drownedShop } = E; import { floatingSign, signWater, scorePost, scoreBoard, scoreRow, feast } from '../lead/result/pieces.mjs';
@@ -35,12 +35,22 @@ export const sprites = {
   ...seq(4, i => ['title_gull_' + i, { draw: () => at(0, 0, 0, .81, runGull(i, { trail: false })), box: [-420, -470, 660, 520] }]),
   ...seq(4, i => ['title_gull_cross_' + i, { draw: () => at(0, 0, 0, .81, runGull(i, { trail: false, cross: true })), box: [-420, -470, 660, 520] }]),
   ...seq(4, i => ['title_gull_trail_' + i, { draw: () => at(0, 0, 0, .81, gullTrail(i)), box: [-520, -470, 660, 520] }]),
+  // the big wave as a guest behind the pier; it opens its mouth, swallows the gull and burps him out again
+  ...Object.fromEntries(Object.keys(GUEST.FACES).map(n => ['title_wave_' + n, { draw: () => GUEST.wave(n), box: GUEST.BOX, k: 1.2 }])), title_wave_ring: { draw: () => defs() + GUEST.ring(1), box: [-200, -190, 320, 380], k: 1 },
   title_shadow: { draw: () => soft(`<ellipse cx="0" cy="0" rx="165" ry="12" fill="#17355E" opacity=".34"/>`, 5), box: [-220, -40, 440, 80] },
+  // the score of the evening, hangs under the ticket of the last room (LastRoom.swift)
+  title_score: { draw: R.score, box: [-90, -40, 180, 150], k: 1.6 },
   post: { draw: () => signpost(), box: [1160, 330, 260, 700], at: [1270, 992] },
   post_coral: arrow({ tip: 'l', color: 'coral', seed: 3 }, 278, 122), post_sea: arrow({ tip: 'r', color: 'sea', seed: 8 }, 250, 108), post_cream: arrow({ tip: 'l', color: 'cream', seed: 12 }, 194, 92),
+  // pressed against the wall
+  post_coral_down: arrow({ tip: 'l', color: 'coral', seed: 3, down: true }, 278, 122), post_sea_down: arrow({ tip: 'r', color: 'sea', seed: 8, down: true }, 250, 108), post_cream_down: arrow({ tip: 'l', color: 'cream', seed: 12, down: true }, 194, 92), headline_coral_down: arrow({ tip: 'r', color: 'coral', seed: 5, nx: 0, down: true }, 470, 118),
   headline_coral: arrow({ tip: 'r', color: 'coral', seed: 5, nx: 0 }, 470, 118), headline_cream: arrow({ tip: 'r', color: 'cream', seed: 5, nx: 0 }, 540, 116),
   roster_bg: { draw: wall, ...PLATE },
-  ...Object.fromEntries(['cuven', 'keel', 'granny', 'cook'].map(n => ['poster_' + n, { draw: () => poster(n), box: [-200, -60, 420, 810] }])),
+  // the posters of the roster as sheets (Screens/Kit/Poster.swift): 0, 0 = the middle between the two nails; poster_<cook> is the figure alone, cut off below the name band at y 446
+  ...Object.fromEntries(['cuven', 'keel', 'granny', 'cook'].flatMap(n => [['poster_' + n, { draw: () => figure(n), box: [-180, -45, 360, 540] }], ['poster_field_' + n, { draw: () => R.field(n), box: [-147, -6, 294, 522] }], ['poster_band_' + n, { draw: () => R.band(n), box: [-165, -56, 330, 112] }]])),
+  poster_shadow: { draw: R.shadow, box: [-172, -30, 344, 740], k: 1 }, poster_paper: { draw: R.paper, box: [-172, -30, 344, 740] }, poster_frame: { draw: R.frame, box: [-54, -54, 108, 108] },
+  poster_rays: { draw: R.rays, box: [-314, -314, 628, 628], k: 1.3 }, poster_sun: { draw: R.sun, box: [-140, -140, 280, 280], k: 1.5 }, poster_pin: { draw: R.pin, box: [-20, -20, 44, 48], k: 3 }, poster_flash: { draw: R.flash, box: [-50, -50, 100, 100], k: 2.5 },
+  poster_mine: { draw: () => R.stamp('#C01824'), box: [-90, -36, 184, 76], k: 2.5 }, poster_his: { draw: () => R.stamp('#1F5FA8'), box: [-90, -36, 184, 76], k: 2.5 },
   poster_glow: { draw: posterGlow, box: [-240, -100, 480, 880] },
   room_bg: { draw: () => `<g transform="translate(-407 0)">${bgRoom()}</g>`, ...PLATE },
   duel_burger: { draw: () => duelBurger(), box: [560, 440, 420, 420], at: [768, 830] },
@@ -56,3 +66,6 @@ export const sprites = {
   ...seq(2, i => ['scoreboat_gull_' + i, { draw: () => at(0, 0, 0, .71, feast(i)), box: [-240, -300, 540, 340] }]),
   ...seq(6, i => ['help_' + i, { draw: () => help(i), box: [0, 0, 480, 384], at: [240, 192], k: 2, opaque: true }]),
 };
+import { inMenus as cuvenMenus } from '../toon/cuven/cast.mjs'; Object.assign(sprites, cuvenMenus);   // shadow_eyes_0/1, poster_cuven
+import * as BITS from '../toon/rooms/bits.mjs'; Object.assign(sprites, { duel_question: { draw: BITS.question, box: [-90, -230, 180, 240] }, headline_dot: { draw: BITS.dot, box: [-20, -20, 44, 44] } });   // the room: question mark, bubbles of the headline
+import { inMenus as grannyMenus } from '../toon/granny/cast.mjs'; Object.assign(sprites, grannyMenus);   // poster_granny and its patches

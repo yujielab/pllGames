@@ -14,7 +14,7 @@ final class Flood {
         // only the middle of the narrow picture is stretched, or its sides would show as a shine at the edges of the window
         veil.texture = SKTexture(rect: CGRect(x: 0.25, y: 0, width: 0.5, height: 1), in: Sprite.fade.texture)
         for n in crest + [deep, veil] { node.addChild(n) }
-        for (i, s) in [Sprite.crateTomato, Sprite.bottleKetchup, Sprite.lifebuoyRed, Sprite.layerBunTop, Sprite.crateLettuce].enumerated() { let l = Loose(s, i); node.addChild(l.node); loose.append(l) }
+        for (i, s) in [Sprite.crateTomato, Sprite.bottleKetchup, Sprite.lifebuoyRed, Sprite.bunTurn[0], Sprite.crateLettuce].enumerated() { let l = Loose(s, i); node.addChild(l.node); loose.append(l) }
         for i in 0 ..< 16 { let n = Sprite.bubble.node(z: 6); node.addChild(n); air.append((n, .random(in: 0 ... 1), .random(in: 0 ... 1), .random(in: 0.35 ... 0.8))); n.alpha = i % 2 == 0 ? 1 : 0.7 }
         node.isHidden = true
     }

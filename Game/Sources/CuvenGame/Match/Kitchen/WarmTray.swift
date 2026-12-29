@@ -33,6 +33,8 @@ final class WarmTray {
     func jump() { dip.velocity += 170; tilt.velocity += 3 }
     /// No room: it shakes its head.
     func shake() { tilt.velocity = tilt.value > 0 ? -7 : 7 }
+    /// A finger knocks on it: it rattles and the patties hop, one after the other.
+    func poke() { tilt.velocity += tilt.value > 0 ? -4 : 4; dip.velocity -= 60; for i in falls.indices where i < shown { falls[i].speed = 130 + 45 * Double(i) } }
     /// The top one is gone.
     func rob() { dip.velocity += 90 }
 

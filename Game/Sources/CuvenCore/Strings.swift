@@ -123,6 +123,12 @@ public enum Say {
         public static let wave = Phrase("抓稳！", "Hold on!")
         /// burst, only if the rules keep a fish or puffer fish
         public static let fish = Phrase("送回去！", "Send it back!")
+        /// four superb burgers in a row and more have a word each; the first one is `superb`
+        public static let amazing = Phrase("绝了！", "Amazing!"), watering = Phrase("香哭了！", "Mouth-watering!"), legendary = Phrase("鲜掉眉毛！", "Legendary!")
+        /// two pranks have met over the water
+        public static let crash = Phrase("撞上了！", "Mid-air crash!")
+        /// a shop is under water; the final bell
+        public static let washed = Phrase("淹了！", "Washed out!"), time = Phrase("时间到！", "Time!")
         /// wave countered
         public static let steady = Phrase("稳！", "Steady!")
         /// banner 1.5 s
@@ -175,6 +181,10 @@ public enum Say {
         public static let brace = Phrase("大浪来了，按住屏幕别松手！", "Big wave! Press anywhere and hold on!")
         /// only at the first ink
         public static let ink = Phrase("看不见了？用力擦！", "Can't see? Rub it off!")
+        /// after three wrong touches in one step
+        public static let bright = Phrase("往亮的地方点！", "Tap where it’s bright!")
+        /// only after the first crash of two pranks
+        public static let shield = Phrase("恶作剧还能当盾牌：迎面扔过去！", "Pranks are shields, too: throw yours at theirs!")
         /// top right, 72 x 44 pt
         public static let skip = Phrase("跳过", "Skip")
     }

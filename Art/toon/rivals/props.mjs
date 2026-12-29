@@ -30,13 +30,16 @@ export function ladleToss() {
   F.part(ellipse(X, Y - 1, 62, 17), { fill: '#8EA2C4', shade: '#DCE7F2', shadeOp: 0, glow: '#4C5F8A', glowOp: .9, lx: 8, ly: 9, blur: 5, w: 4.8 });
   return F;
 }
+// the caramel brown patty of the game (toon/food/states.mjs, 'done'): golden lace round the edge, dark crust, a wet light; no grill stripes
 export function patty() {
   const F = new Fig({ contour: 3.8 }), id = uid('p');
-  const rim = C([[-82, -12], [-58, -40], [-6, -52], [48, -46], [82, -20], [86, 14], [62, 38], [30, 50], [-8, 52], [-48, 44], [-78, 22]]);
-  const top = C([[-77, -12], [-54, -36], [-4, -47], [46, -41], [77, -17], [58, 8], [18, 20], [-28, 17], [-62, 5]]);
-  F.part(rim, { fill: '#7E3B20', shade: '#3E130E', shadeOp: .7, sx: 8, sy: 9, blur: 5, w: 5.5,
-    detail: dab(top, '#C0703E') + `<clipPath id="${id}"><path d="${top}"/></clipPath><g clip-path="url(#${id})">` + [-52, -8, 36].map(x => `<path d="M${x - 22} 24L${x + 26} -54" stroke="#5E2612" stroke-width="12"/>`).join('') + `</g>` + line([[-74, -4], [-30, 18], [20, 21], [66, 3]], 4, { color: '#D98A4C', taper: [.1, .1] }),
-    over: shine(-46, -24, 13, 6, -28, .9) });
+  const lace = C([[-88, 4], [-84, 24], [-70, 30], [-60, 42], [-42, 44], [-28, 54], [-8, 52], [10, 57], [28, 50], [46, 50], [60, 39], [76, 34], [86, 18], [88, -6], [60, -24], [0, -34], [-64, -24]]);
+  const rim = C([[-82, -12], [-58, -40], [-6, -52], [48, -46], [82, -20], [84, 6], [64, 28], [30, 39], [-8, 42], [-48, 35], [-78, 14]]);
+  const top = C([[-77, -13], [-54, -36], [-4, -47], [46, -41], [77, -18], [58, 6], [18, 17], [-28, 15], [-62, 3]]);
+  F.part(lace, { fill: '#F0A23C', shade: '#A4481A', shadeOp: .7, glow: '#FFE28C', glowOp: .8, sx: 4, sy: 6, lx: 4, ly: 4, blur: 3, w: 5 });
+  F.part(rim, { fill: '#8A3F1E', shade: '#3E1412', shadeOp: .75, sx: 8, sy: 9, blur: 5, w: 5, contour: 0,
+    detail: dab(top, '#A9561F') + `<clipPath id="${id}"><path d="${top}"/></clipPath><g clip-path="url(#${id})">` + dab(C([[-66, -20], [-40, -30], [-22, -22], [2, -36], [30, -34], [40, -20], [68, -20], [60, -4], [34, -2], [22, 10], [-4, 4], [-26, 12], [-44, -2], [-64, -2]]), '#7E3714', .62) + dab(C([[-30, -16], [-10, -24], [14, -20], [24, -10], [6, -4], [-18, -4]]), '#C87432', .75) + dab(C([[34, -28], [50, -26], [54, -18], [40, -16]]), '#C87432', .6) + `</g>` + line([[-76, -4], [-30, 17], [20, 20], [72, -1]], 4.5, { color: '#E09A4C', taper: [.1, .1] }),
+    over: shine(-46, -25, 14, 6.5, -28, .95) + shine(-22, -36, 5, 3, -14, .9) });
   return F;
 }
 export const drop = (x, y, rot = 0, s = 1) => { const d = C([[0, -30, 'c'], [11, -8], [16, 9], [0, 24], [-16, 9], [-11, -8]]);

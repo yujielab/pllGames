@@ -8,6 +8,8 @@ struct KitchenPlan {
     /// 1, or -1 for left-handers: griddle, bell and rail are turned over.
     let side: CGFloat
     let griddle: Stand, board: Stand, crane: Stand, tray: Stand, bell: Stand, shelf: Stand, parcels: Stand
+    /// The window ends right below the bottles: their shelf has a flatter front.
+    let isShelfLow: Bool
     /// How high the burger may grow in its box, and how high while the hook has to pass above it, art units of the burger.
     let burgerRoom: Double, hookRoom: Double
     /// In the order of `Food.crates`.
@@ -20,7 +22,7 @@ struct KitchenPlan {
         // The two rows of patties lie 78 above and 94 below the middle of the iron: the border between the touch boxes runs right between them.
         let gx = l.spots.map(\.x).min() ?? 0, gw = 2 * l.spots[0].w, gy = l.spots[0].y, gh = 2 * l.spots[0].h
         let gu = (gw + (l.isRegular ? 12 : 5)) / 550
-        griddle = Stand(at: w.point(gx + gw / 2 - 3 * gu * side, min(gy + gh / 2 - 8 * gu, w.height - 272 * gu)), unit: gu)
+        griddle = Stand(at: w.point(gx + gw / 2 - 3 * gu * side, min(gy + gh / 2 - 8 * gu, w.height - 290 * gu)), unit: gu)
 
         let u = l.burger.w / 268
         board = Stand(at: w.point(l.burger.midX, min(l.burger.maxY, w.height - 2 - 84 * u)), unit: u)
@@ -31,7 +33,7 @@ struct KitchenPlan {
         rail = (ends.min() ?? 0) ... (ends.max() ?? 1)
 
         let t = l.tray, tu = min(t.w / 156, t.h / 78)
-        tray = Stand(at: w.point(t.midX, t.maxY - 30 * tu), unit: tu)
+        tray = Stand(at: w.point(t.midX, min(t.maxY - 30 * tu, w.height - 2 - 49 * tu)), unit: tu)
         let b = l.bell, bu = b.h * 1.42 / 206
         bell = Stand(at: w.point(b.midX - 24 * bu * side, b.maxY - (l.isRegular ? 2 : 5) - 182 * bu), unit: bu)
         // the free wood between the edge of the crates and the bell
@@ -43,5 +45,6 @@ struct KitchenPlan {
             Stand(at: w.point(box.midX, box.maxY - (i < 6 ? 5 * cu : 26 * cu)), unit: i < 6 ? cu : cu * 0.93)
         }
         shelf = Stand(at: w.point(l.crates[7].midX, l.crates[7].maxY - 40 * cu), unit: c.w * 3 / 336)
+        isShelfLow = l.crates[7].maxY - 40 * cu + 47 * shelf.unit > w.height - 1
     }
 }

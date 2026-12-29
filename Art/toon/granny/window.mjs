@@ -1,35 +1,44 @@
 // Granny Swell in the shop window. Same coordinates as windowChef() in toon/rivals: origin on the ledge line in the middle, about 300 x 330, she looks to the LEFT. Nothing is drawn below y = 0.
 // spillGranny(frame): the part of the flood that runs over the front of the sill (belongs to 'soaked').
-// windowGranny(pose, frame) with pose cook 0-3, gloat 0-1, soaked 0-1, cheer 0-1, ouch 0, serve 0, blink 0 (cook 0 with the eyes shut), start 0 (somebody has poked her), fist 0-1 (just you wait, young man).
+// windowGranny(pose, frame) with pose cook 0-3, soaked 0-1, cheer 0-1, ouch 0, blink 0 (cook 0 with the eyes shut), start 0 (somebody has poked her), fist 0-1 (just you wait, young man). The pictures in which she talks to you are in shop.mjs.
 import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, poly, sw, at, put, bold, uid, flipLight } from './ink.mjs';
 import { head, FOAM, YEL, YEL_S, CORAL, G, star, roll, limp } from './head.mjs';
 import { MOODS } from './moods.mjs';
 import { wet, APR, FOLD, hibiscus, poncho, pocket, arm, shaka, palmUp } from './body.mjs';
-import { fist, pump, openHand, sillHand, pointOut } from './hands.mjs';
+import { fist, pump, openHand, sillHand } from './hands.mjs'; import * as H from '../../lib/hands.mjs';
 import { spatula, spatulaToss, patty, drop, juice, sea } from './props.mjs';
-import { burger } from '../result/food_burger.mjs';
-const U = .66, HS = .6;
-const hd = (F, mood, { x = 0, y = 0, rot = 0, s = HS, ...o } = {}) => { const m = MOODS[mood], q = { ...m, ...o, ey: { ...m.ey, ...o.ey }, near: { ...m.near, ...o.near }, far: { ...m.far, ...o.far }, mo: { ...m.mo, ...o.mo } }; return put(F, U, () => head(q), { x, y: y - 164, rot, s }); };
-const held = (tool, y = -62, rot = 0, s = .94) => fist(at(4, y, rot, s, tool().toString()));
-const swish = l => l.map(p => line(p, 5, { taper: [.1, .1], peak: .5 })).join('');
+export const U = .66, HS = .6;
+export const placed = {};                                   // where the last head was put, for the mark 'crown'
+// how high the eyes reach in the drawing of the head; and the mark itself: the middle of the line on which a pile of toppings rests, its tilt, the width of the skull there
+export const lids = q => Math.min(...[[10, q.near], [-61, q.far]].map(([, e]) => { const E = { y: -12, h: 104, kind: q.eyes, ...q.ey, ...e }; return E.kind === 'joy' || E.kind === 'squeeze' ? -52 : E.y - E.h / 2; }));
+// where the eyes are (for the two black rings of the ink prank) and the cheek that is turned to us (for the print of a fish fin): marks 'eyes' [x, y, tilt, distance of the two eyes] and 'cheek' [x, y, tilt]
+export const sight = q => { const N = { x: 10, y: -12, ...q.ey, ...q.near }, L = { x: -61, y: -11, ...q.ey, ...q.far }; return { mid: [(N.x + L.x) / 2, (N.y + L.y) / 2], gap: N.x - L.x }; };
+const onHead = ({ x, y, rot, s }, u, v) => { const a = rot * Math.PI / 180; return [x + s * (u * Math.cos(a) - v * Math.sin(a)), y + s * (u * Math.sin(a) + v * Math.cos(a))]; }, r1 = v => +v.toFixed(1);
+export const eyesAt = p => [...onHead(p, ...p.mid), p.rot, p.gap * p.s].map(r1), cheekAt = p => [...onHead(p, 64, 44), p.rot].map(r1);
+export const crownAt = ({ x, y, rot, s, top = -64 }, hy = Math.min(-104, top - 38), hx = -2) => { const a = rot * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return [x + s * (hx * c - hy * n), y + s * (hx * n + hy * c), rot, 234 * s].map(v => +v.toFixed(1)); };
+export const hd = (F, mood, { x = 0, y = 0, rot = 0, s = HS, ...o } = {}) => { const m = MOODS[mood], q = { ...m, ...o, ey: { ...m.ey, ...o.ey }, near: { ...m.near, ...o.near }, far: { ...m.far, ...o.far }, mo: { ...m.mo, ...o.mo } }; Object.assign(placed, { x, y: y - 164, rot, s, top: lids(q), ...sight(q) }); return put(F, U, () => head(q), { x, y: y - 164, rot, s }); };
+// a tool in the hand on the left side; lean = how far its handle leans to the right in its own drawing
+const spade = (T, tool, { x, y, rot, s = .56, lean = 0 }) => T.sub(H.grip(at(0, 0, -lean, .94, bold(U / s / .94, () => tool().toString())), { tilt: lean, slide: -10, k: U / s, light: -1 }), { x, y, rot, sx: -s, sy: s });
+
+export const swish = l => l.map(p => line(p, 5, { taper: [.1, .1], peak: .5 })).join('');
 // trunk with apron; b = belly push, dy = shoulders up or down
-function trunk(F, { dx = 0, dy = 0 } = {}) {
+export function trunk(F, { dx = 0, dy = 0 } = {}) {
   const P = p => p.map(([x, y, c]) => { const k = Math.max(0, Math.min(1, -y / 110)); return [x + dx * k, y + dy * k, c]; });
   F.part(C(P([[-34, -118], [30, -120], [66, -104], [90, -62], [98, -14], [98, 50], [-98, 50], [-98, -10], [-90, -60], [-68, -102]])), { ...wet, sx: 14, sy: 9, blur: 8});
   F.part(C(P([[-60, -70, 'c'], [2, -62], [66, -72, 'c'], [70, -44], [78, -14], [82, 40], [-80, 40], [-78, -14], [-68, -42]])), { ...APR, over: line([[-64, -30], [-68, -10], [-68, 10]], 4.5, { color: FOLD }) + line([[66, -30], [71, -10], [71, 10]], 4.5, { color: FOLD }) });
   F.raw(pocket(0, -17, 1, .84));
 }
-const cape = (F, { dx = 0, dy = 0, l = 0, r = 0, sway = 0 } = {}) => poncho(F, { N: [[-46, -112], [-26, -104], [0, -101], [26, -104], [46, -114]].map(([x, y]) => [x + dx, y + dy]), H: [[-104 + dx, -70 + dy + l], [-62 + dx * .8, -55 + dy], [0 + dx * .7, -49 + dy], [62 + dx * .8, -55 + dy], [106 + dx, -72 + dy + r]], Bu: [[-10, -8], [-5, 1], [0, 3], [5, 1], [12, -8]], n: 17, h: 13, k: .52, sway });
+export const cape = (F, { dx = 0, dy = 0, l = 0, r = 0, sway = 0 } = {}) => poncho(F, { N: [[-46, -112], [-26, -104], [0, -101], [26, -104], [46, -114]].map(([x, y]) => [x + dx, y + dy]), H: [[-104 + dx, -70 + dy + l], [-62 + dx * .8, -55 + dy], [0 + dx * .7, -49 + dy], [62 + dx * .8, -55 + dy], [106 + dx, -72 + dy + r]], Bu: [[-10, -8], [-5, 1], [0, 3], [5, 1], [12, -8]], n: 17, h: 13, k: .52, sway });
 
 const POSE = {
   // three patties in the air at any time; the right hand catches them and passes them on below the ledge, the spatula sends them up again. She does not even break a sweat.
   cook(F, T, n, eyes) {
     const dy = [2, -3, -1, 3][n], sx = [-3, -1, 2, 1][n], L = [[-126, -116], [-128, -106], [-124, -96], [-122, -88]][n], R = [[136, -92], [136, -44], [132, -62], [134, -98]][n], lr = [6, 0, -4, -10][n];
     trunk(F, { dy, dx: sx });
-    arm(F, [[-62, -84 + dy], [-104, -50], [-140, -50 + (L[1] + 100) * .4], [L[0] - 2, L[1] + 8]]); arm(F, n === 1 || n === 2 ? [[62, -84 + dy], [98, -58], [R[0] - 6, R[1] + 6]] : [[62, -84 + dy], [104, -48], [146, -48 + (R[1] + 94) * .4], [R[0] + 1, R[1] + 8]]);
+    arm(F, [[-62, -84 + dy], [-106, -42 + (n > 1) * 5], [-147, -40 + (L[1] + 100) * .5 + (n > 1) * 3], [L[0] - 4, L[1] + 8]]); arm(F, n === 1 || n === 2 ? [[62, -84 + dy], [98, -58], [R[0] - 6, R[1] + 6]] : [[62, -84 + dy], [104, -48], [146, -48 + (R[1] + 94) * .4], [R[0] + 1, R[1] + 8]]);
     cape(F, { dx: sx, dy, l: [-6, -2, 2, 4][n], r: [2, 6, 2, -4][n], sway: [.12, -.1, -.16, .06][n] });
     hd(F, 'cook', { eyes, x: sx * 1.6, y: dy * 1.4 + 15, s: .58, rot: [-3, 0, 4, 1][n], lag: [[4, 5], [2, -6], [-5, -4], [-2, 5]][n], cl: [[2, 5], [2, -4], [-3, -4], [-2, 4]][n], ey: { look: [[-.75, -.55], [-.5, -.95], [.3, -.95], [.55, -.6]][n] }, j: [9, 3, 5, 14][n], by: [-10, -4, -8, -14][n], mo: { twinkle: [0, .6, 1, .5][n] } });
-    put(T, U, () => held(spatulaToss), { x: L[0], y: L[1], rot: lr, s: .56, flip: -1 });
+    spade(T, spatulaToss, { x: L[0], y: L[1], rot: lr, lean: 25.7 });
     const air = [0, 1, 2].map(i => (i + n / 4) / 3 + .02), pos = t => [-158 + 308 * t, -206 - 122 * (1 - Math.abs(2 * t - 1) ** 2.7) + 30 * t], full = (x, y, r, q = 1) => put(T, U, patty, { x, y, rot: r, s: .36, sq: q });
     const load = n === 0 || n === 3;
     put(T, U, () => palmUp(), { x: R[0], y: R[1], rot: [4, 14, 8, -4][n], s: .54 });
@@ -39,18 +48,6 @@ const POSE = {
     const s = n % 2 ? 4 : 0; return swish([[[-196, -196 - s], [-206, -220 - s], [-200, -246 - s]], [[176, -164 + s], [188, -190 + s], [184, -214 + s]]]) + (n === 0 ? juice(-180, -170, 20, .6) + juice(-134, -168, -14, .7) : n === 1 ? juice(-176, -196, 40, .6) + juice(-124, -190, -20, .55) : '');
   },
   blink: (F, T) => POSE.cook(F, T, 0, 'joy'),
-  // head thrown back, she holds her side and points straight at you
-  gloat(F, T, n) {
-    const d = n ? 5 : -4;
-    trunk(F, { dy: n ? 4 : -2, dx: 8 });
-    arm(F, n ? [[60, -84 + d], [108, -92], [142, -72], [122, -46]] : [[60, -84 + d], [108, -94], [146, -84], [138, -58]]);
-    arm(F, n ? [[-52, -84 + d], [-90, -108], [-116, -108], [-124, -84]] : [[-52, -86 + d], [-92, -118], [-122, -122], [-136, -96]]);
-    cape(F, { dx: 8, dy: d, l: n ? 2 : -8, r: n ? 6 : -8, sway: n ? .16 : -.12 });
-    hd(F, 'gloat', { x: n ? 16 : 22, y: n ? 22 : 4, rot: n ? 5 : 15, s: HS * 1.08, j: n ? 28 : 48, lag: n ? [3, 8] : [4, -8], cl: n ? [2, 8] : [-3, -8], mo: { flap: n ? 0 : 12, w: n ? 3 : 0 }, by: n ? -20 : -32 });
-    put(T, U, () => sillHand(), { x: n ? 114 : 132, y: n ? -2 : -50, rot: n ? 0 : 22, s: .62 });
-    put(T, U, pointOut, { x: n ? -122 : -134, y: n ? -81 : -93, s: n ? .5 : .56, rot: n ? -26 : -18, flip: -1 });
-    return swish(n ? [[[166, -36], [175, -46], [178, -58]], [[172, -14], [184, -20], [194, -30]], [[72, -28], [66, -36], [64, -46]]] : [[[172, -76], [180, -92], [178, -110]], [[196, -84], [204, -102], [202, -122]], [[-24, -326], [-14, -336], [0, -340]]]) + (n ? drop(-92, -230, -60, .42) + drop(142, -226, 58, .42) : drop(-104, -252, -46, .5) + drop(162, -272, 44, .5));
-  },
   // up to the chest in the sea: one hand wrings out the hair, the fist shakes at you
   soaked(F, T, n) {
     trunk(F, { dy: n ? -2 : 2 });
@@ -70,7 +67,7 @@ const POSE = {
     cape(F, { dy: d, dx: n ? 4 : -4, l: n ? -16 : -4, r: n ? -14 : -4, sway: n ? [-.4, .4] : [.12, -.12] });
     hd(F, 'cheer', { x: n ? 2 : -4, y: n ? -12 : 4, rot: n ? 6 : -6, j: n ? 34 : 18, lag: n ? [4, 7] : [-3, -5], cl: n ? [-2, 7] : [2, -5], mo: { flap: n ? 0 : 6 }, by: n ? -26 : -18 });
     put(F, U, () => shaka(), { x: n ? 134 : 144, y: n ? -178 : -158, rot: n ? 2 : 20, s: .6 });
-    put(F, U, () => held(spatula), { x: n ? -130 : -142, y: n ? -172 : -150, rot: n ? 8 : -10, s: .56, flip: -1 });
+    spade(F, spatula, { x: n ? -130 : -142, y: n ? -172 : -150, rot: n ? 8 : -10 });
     return swish(n ? [[[196, -200], [206, -216], [206, -236]], [[182, -262], [184, -276], [178, -290]]] : [[[-190, -206], [-198, -226], [-194, -246]], [[196, -156], [206, -170], [208, -188]]]);
   },
   // hit: cap off, one eye shut, the gold tooth takes a flight
@@ -104,19 +101,8 @@ const POSE = {
     put(T, U, pump, { x: n ? -133 : -122, y: n ? -134 : -168, rot: n ? -20 : -2, s: .6, flip: -1 });
     return swish(n ? [[[-184, -146], [-194, -160], [-196, -180]], [[-90, -168], [-84, -182], [-86, -198]]] : [[[-172, -198], [-182, -214], [-182, -234]], [[-186, -178], [-200, -192], [-204, -210]], [[-74, -200], [-68, -216], [-70, -230]]]);
   },
-  // order up: hand bell in one hand, the burger on the other
-  serve(F, T) {
-    trunk(F, { dx: -4 });
-    arm(F, [[62, -86], [116, -84], [146, -122], [136, -160]]);
-    cape(F, { dx: -4, l: 0, r: -10, sway: .1 });
-    arm(F, [[-60, -84], [-104, -72], [-126, -44], [-124, -28]]);
-    hd(F, 'serve', { x: -4, y: 2, rot: -7, lag: [3, -3], cl: [2, 0], ey: { look: [-.6, .1] } });
-    put(F, U, () => held(bell, -62, 0, .92), { x: 136, y: -160, rot: 30, s: .58 });
-    put(T, U, () => palmUp(at(0, -46, 0, .92, bold(1, () => burger(190)))), { x: -122, y: -24, rot: -4, s: .62 });
-    return swish([[[136, -290], [128, -304], [126, -320]], [[158, -304], [158, -320], [164, -336]], [[252, -232], [266, -230], [280, -234]], [[246, -208], [260, -200], [274, -198]]]);
-  },
 };
-function bell() {                                            // grip at 0,0, mouth of the bell up, clapper swinging out
+export function bell() {                                            // grip at 0,0, mouth of the bell up, clapper swinging out
   const F = new Fig({ contour: 3.4 }), B = { fill: YEL, shade: '#C26A12', glow: '#FFF3B0', sx: 9, sy: 9, lx: 6, ly: 6, blur: 5, w: 5 };
   F.part(tube([[0, 56, 13], [0, 20, 11], [0, -44, 10]]).d, { fill: CORAL, shade: '#B22E33', glow: '#FFC0A8', sx: 4, sy: 4, blur: 3, w: 5 });
   F.part(tube([[0, -128, 5], [14, -160, 5]]).d, { ...B, w: 4.6 }); F.part(ellipse(18, -168, 16, 16), { ...B, fill: '#E9A524', w: 4.8 });
@@ -144,7 +130,7 @@ export function windowGranny(pose = 'cook', n = 0) {
   return bold(U, () => { const F = new Fig(), T = new Fig(), fx = POSE[pose](F, T, n), id = uid('w');
     return `<g><clipPath id="${id}"><path d="M-600-900H600V0H-600Z"/></clipPath><g clip-path="url(#${id})">${F}${pose === 'soaked' ? sea(330, { seed: 0, bob: n ? 1 : -.4 }) : ''}${T}${fx}</g></g>`; });
 }
-export const FRAMES = { cook: 4, gloat: 2, soaked: 2, cheer: 2, ouch: 1, serve: 1, blink: 1, start: 1, fist: 2 };
+export const FRAMES = { cook: 4, soaked: 2, cheer: 2, ouch: 1, blink: 1, start: 1, fist: 2 };
 export const spillGranny = n => { const id = uid('w'); return bold(U, () => `<clipPath id="${id}"><path d="M-600-9H600V300H-600Z"/></clipPath><g clip-path="url(#${id})">${sea(330, { seed: 0, bob: n ? 1 : -.4 })}</g>`); };
 // chest up, for the porthole; the head goes on top
 export function chest() { const F = new Fig(); trunk(F); cape(F); return F; }

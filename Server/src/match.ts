@@ -2,6 +2,7 @@
 // so the tests can play a match in a millisecond. All times are ms since the opening bell.
 import type { Action, Down, Flight, Game, No, Result, Why } from "./protocol.ts";
 import { other } from "./protocol.ts";
+import { burger, head, over, story, type Story } from "./story.ts";
 import { Dice, FISH, FULL, GOLDEN, deck, earn, fill, flight, goldenOrder, impact, meets, orders, push, ticket, tide, type Pair, type Rules, type Seat } from "./rules.ts";
 
 const BACK = 400; // a golden burger is dated back at most so far before it arrives
@@ -27,6 +28,7 @@ export interface MatchState extends Omit<Game, "air" | "res"> {
   goldDue: number | null;
   full: number | null; // since when the water has been at a shop: over, unless something from before still arrives
   done: [boolean, boolean];
+  story: Story;
   res: Result | null;
 }
 /** Something that happens at a certain time. hard = worth an alarm; soft = the next message is early enough. */
@@ -38,7 +40,7 @@ export function deal(m: number, bell: number, seed: number, r: Rules, ducks: Pai
   return {
     m, ducks, at: bell, dur: r.match.length, high: r.match.highTide, orders: list, gold: { at, o: gold, w: -1 }, deck: kinds, dealt: [2, 2],
     tide: 0, serves: [0, 0], best: [0, 0], landed: [0, 0], next: [0, 0], hand: [[kinds[0]!, kinds[1]!], [kinds[0]!, kinds[1]!]], fill: [[r.pranks.start, 0], [r.pranks.start, 0]],
-    air: [], ids: 0, last: [null, null], rang: [null, null], tried: [false, false], claims: [], goldDue: null, full: null, done: [false, false], res: null,
+    air: [], ids: 0, last: [null, null], rang: [null, null], tried: [false, false], claims: [], goldDue: null, full: null, done: [false, false], story: story(), res: null,
   };
 }
 
@@ -93,11 +95,12 @@ export class Match {
   }
   private count(seat: Seat, o: number, size: number, q: number, at: number, won: boolean, now: number): void {
     const s = this.s, r = this.r;
-    const by = push(size, q, seat === 0 ? s.tide : -s.tide, at >= s.high, won, [s.ducks[seat], s.ducks[other(seat)]], r);
+    const by = push(size, q, seat === 0 ? s.tide : -s.tide, at >= s.high, won, [s.ducks[seat], s.ducks[other(seat)]], r), before = s.tide;
     s.serves[seat]++;
     s.best[seat] = Math.max(s.best[seat], q);
     s.fill[seat] = earn(s.fill[seat], fill(q, s.ducks[seat], r));
     s.tide = tide(s.tide, seat, by, at, r);
+    burger(s.story, seat, q, at, before, s.tide, won ? by : 0, r);
     if (Math.abs(s.tide) < FULL) s.full = null;
     else s.full ??= now;
     this.say({ t: "tide", seat, o, q, push: by, gold: won ? 1 : 0, tide: cut(s.tide), serves: s.serves, best: s.best, next: s.next, hand: s.hand, fill: s.fill });
@@ -116,7 +119,7 @@ export class Match {
     s.hand[seat][i] = s.deck[s.dealt[seat]++ % s.deck.length]!;
     s.fill[seat][i] = 0;
     this.tell(a);
-    if (met) for (const x of [met, a]) this.land(x, 2);
+    if (met) { over(s.story, k, seat, 2); for (const x of [met, a]) this.land(x, 2); }
     return;
   }
   private launch(from: Seat, k: number, leg: number, now: number): Air | null {
@@ -128,6 +131,7 @@ export class Match {
   private put(from: Seat, k: number, leg: number, hit: number): Air {
     const a: Air = { p: ++this.s.ids, k, from, hit, leg, due: hit + this.r.pranks.answer };
     this.s.air.push(a);
+    this.s.story.legs = Math.max(this.s.story.legs, leg);
     return a;
   }
   private tell(a: Air): void { this.say({ t: "prank", ...show(a), hand: this.s.hand, fill: this.s.fill }); }
@@ -142,6 +146,7 @@ export class Match {
     const s = this.s;
     s.air.splice(s.air.indexOf(a), 1);
     if (r === 0) s.landed[a.from]++;
+    if (r !== 2) over(s.story, a.k, other(a.from), r);
     this.say({ t: "out", p: a.p, r, landed: s.landed });
   }
   /** The player in this seat was away and is here again. Pranks he has never heard of (newer than `seen`) start their flight again,
@@ -181,7 +186,8 @@ export class Match {
   end(w: Seat | -1, why: Why, gone?: Seat): void {
     const s = this.s;
     if (s.res) return;
-    s.res = { w, why, tide: cut(s.tide), serves: [...s.serves], best: [...s.best], landed: [...s.landed], ducks: [0, 0], ...(gone === undefined ? {} : { gone }) };
+    const line = head(s.story, w, why, cut(s.tide), s.serves, s.dur);
+    s.res = { w, why, tide: cut(s.tide), serves: [...s.serves], best: [...s.best], landed: [...s.landed], ...(gone === undefined ? {} : { gone }), ...(line ? { head: line } : {}) };
     s.air = [];
   }
   /** What becomes due. `isHere`: nobody is hit by a prank while his phone is away. `heard`: when each phone has said something last. */

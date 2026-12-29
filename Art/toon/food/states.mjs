@@ -1,7 +1,7 @@
 // states.mjs: the patty on the griddle, seen from above, about 200 wide, origin = middle. One clear picture per state.
-import { INK, C, cel, Fig, line, dab, shine, ellipse, soft, rng, scatter, clip, tube } from '../../lib/toon.mjs';
-import { rim, mince, fleck, meatBall, TAU } from '../counter/meat.mjs';
-import { fat, disc, lace, crustTop, bead, bubble, twinkle } from '../counter/hot.mjs';
+import { INK, C, cel, Fig, line, dab, shine, ellipse, soft, scatter } from '../../lib/toon.mjs';
+import { rim, mince, fleck, meatBall } from '../counter/meat.mjs';
+import { fat, disc, lace, crustTop, bead, twinkle } from '../counter/hot.mjs';
 const halo = (rx, ry) => soft(dab(ellipse(2, 0, rx, ry), '#A79AB4', .5), 9); // lifts dark meat off the dark iron
 const pts2 = p => p.map(q => q.slice(0, 2)), dark = (rx, ry, op = .6) => soft(dab(ellipse(6, 13, rx, ry), '#0E0A18', op), 6);
 export const PINK = { side: '#DE4356', sideShade: '#8E1836', top: '#FB878C', topShade: '#B02C50', topGlow: '#FFD6CC' };
@@ -26,13 +26,12 @@ export const STATES = {
     F.raw(line([[-65, cy], [-57, cy - 15], [-36, cy - 26]], 6.5, { color: '#fff', taper: [.3, .3], opacity: .95 }), shine(-25, cy - 29, 4.5, 2.6, -14, .95), bead(-44, cy + 15, 6.5, '#FFB36A'), bead(24, cy + 22, 7, '#FFB36A'), bead(60, cy - 4, 6, '#FFB36A'), bead(18, cy - 27, 5, '#FFB36A'));
     return dark(98, 52) + fat(3, 103, 54, { bub: 13 }) + F;
   },
-  // turned: matt dark crust hangs over a side that is still pink
+  // turned: a light, matt crust hangs over a side that is still pink; the glaze and the dark brown come only with the second side
   turned: () => {
     const F = new Fig({ contour: 3.4 }), cy = -10;
     F.part(C(pts2(rim({ cy: 17, rx: 79, ry: 35, n: 13, amp: 4, seed: 8 }))), { fill: '#F9808A', shade: '#A8244A', shadeOp: .7, glow: '#FFD6CC', sx: 8, sy: 5, blur: 4, w: 4.8, detail: fleck([[-52, 34, 6, 3.4, 24], [-22, 45, 6, 3.2, 8], [12, 46, 6.5, 3.4, 0], [44, 38, 6, 3.2, -18], [66, 24, 5, 3, -30]]) });
-    lace(24, { fill: '#8A411C', shade: '#2C0E10', glow: '#E08A3A' }, { cy: cy + 1, rx: 84, ry: 35, amp: 8, n: 20 })(F);
-    F.raw(cel(C(rim({ cy: cy - 5, rx: 70, ry: 28, n: 15, amp: 4, seed: 18 })), { fill: '#6A2A14', shade: '#220A0E', shadeOp: .7, glow: '#C87434', glowOp: .6, sx: 10, sy: 8, lx: 8, ly: 6, blur: 7, w: 3.4, detail: crustTop(cy - 5, 17, { base: '#3A1210', lit: '#B8622A' }),
-      over: line([[-54, cy - 6], [-46, cy - 18], [-28, cy - 26]], 4.5, { color: '#FFD9A8', taper: [.3, .3], opacity: .8 }) }));
+    lace(24, { fill: '#D79A55', shade: '#85522A', glow: '#FFE2A8' }, { cy: cy + 1, rx: 84, ry: 35, amp: 8, n: 20 })(F);
+    F.raw(cel(C(rim({ cy: cy - 5, rx: 70, ry: 28, n: 15, amp: 4, seed: 18 })), { fill: '#BC7A45', shade: '#7A4326', shadeOp: .6, glow: '#F2C08A', glowOp: .6, sx: 10, sy: 8, lx: 8, ly: 6, blur: 7, w: 3.4, detail: crustTop(cy - 5, 17, { base: '#8F5530', lit: '#E8B27A' }) }));
     return dark(94, 54) + fat(9, 98, 54, { bub: 9, op: .8 }) + F;
   },
   // ready: caramel glaze, big shine, twinkles, calm golden juice
@@ -71,27 +70,4 @@ export function smokeStub(x, y, h, d, k = 1, ph = 0) {
 export const meat = s => STATES[s]();
 export const meatShadow = () => soft(dab(ellipse(0, 0, 88, 42), '#1A1024', .62), 9);
 
-// ---------- one patty turning over in the air: raw face goes away, crust comes up. The game moves it up and down. ----------
-export function flip(i) {
-  // rx, ry of the visible face, th thickness, rot, face, slant of the lace
-  const K = [ // before the top: raw up; then on edge; then crust up
-    { rx: 86, ry: 34, th: 24, rot: -17, face: 'raw', sx: 1 }, { rx: 90, ry: 18, th: 32, rot: -42, face: 'raw', sx: 1 }, { rx: 93, ry: 12, th: 36, rot: -80, face: 'crust', sx: 1 },
-    { rx: 90, ry: 20, th: 31, rot: 34, face: 'crust', sx: 1 }, { rx: 92, ry: 34, th: 20, rot: 9, face: 'crust', sx: 1 }][i];
-  const { rx, ry, th, rot } = K, cy = -th / 2, crust = K.face === 'crust', F = new Fig({ contour: 3.6 });
-  const LC = { fill: '#E8983A', shade: '#8E3A18', glow: '#FFE08A' }, skirt = (y, o = {}) => lace(24, LC, { cy: y, rx: rx + 6, ry: ry + 5, amp: 8, n: 19, ...o })(F);
-  if (!crust) skirt(cy + th);            // crisp lace on the lower edge
-  const side = crust ? { side: '#F0747E', sideShade: '#9A2244' } : { side: '#B4573A', sideShade: '#54201C' };
-  const band = y => soft(line([[-rx - 4, y], [-rx * .6, y + ry * .82], [0, y + ry], [rx * .6, y + ry * .82], [rx + 4, y]], 15, { color: crust ? '#8E4020' : '#7A3318', taper: [1, 1] }), 2);
-  F.sub(disc({ rx, ry, cy, th, n: 15, amp: 4, seed: 12, ...side, sideArt: crust ? band(cy + 4) : band(cy + th - 4) + soft(line([[-rx, cy + 4], [0, cy + ry + 6], [rx, cy + 4]], 9, { color: '#FF9C9C', taper: [1, 1] }), 2),
-    ...(crust ? { top: '#A04A1E', topShade: '#481712', topGlow: '#F7AC54', topArt: '' } : { top: PINK.top, topShade: PINK.topShade, topGlow: PINK.topGlow, topArt: `<g transform="translate(0 ${cy}) scale(${rx / 82} ${ry / 36})">${minceTop(0, 5, 26, 74, 32) + flecks(0)}</g>` }),
-    topOver: !crust ? line([[-rx * .82, cy], [-rx * .7, cy - ry * .5], [-rx * .4, cy - ry * .78]], 6.5, { color: '#fff', taper: [.3, .3], opacity: .95 }) : '' }));
-  if (crust) { // like meat_turned: dark lace hangs over the pink side, craggy face on top of it
-    lace(24, { fill: '#9A4A1E', shade: '#34100F', glow: '#F09A46' }, { cy, rx: rx + 5, ry: ry + 5, amp: 8, n: 20 })(F);
-    F.raw(cel(C(pts2(rim({ cy: cy - 2, rx: rx - 10, ry: ry * .76, n: 14, amp: 3 + ry * .06, seed: 18 }))), { fill: '#7A3418', shade: '#260B0E', shadeOp: .7, glow: '#D98238', glowOp: .7, sx: 8, sy: 5, lx: 7, ly: 5, blur: 6, w: 3.4, detail: `<g transform="translate(0 ${cy - 2}) scale(${rx / 80} ${ry / 40})">${crustTop(0, 17, { base: '#3F1512', lit: '#D07A34' })}</g>`, over: ry > 12 ? line([[-rx * .7, cy - 3], [-rx * .6, cy - ry * .42], [-rx * .36, cy - ry * .66]], 5, { color: '#FFE3BE', taper: [.3, .3], opacity: .9 }) : '' })); }
-  const a = rot * Math.PI / 180, W = (x, y) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
-  // fat thrown off, opposite to the turn
-  const D = [[[-104, 26, 200], [-88, 48, 220], [100, -34, 30]], [[-70, 78, 235], [-44, 94, 250], [84, -70, 55]], [[-46, 96, 255], [40, 100, 285], [30, -112, 80]], [[98, 66, 320], [70, 88, 300], [-100, -48, 150]], [[104, 30, 340], [-100, 34, 200], [92, 52, 315]]][i];
-  const drops = D.map(([x, y, q], j) => drop(x, y, -q - 90 + 180, .5 + (j % 2) * .16, j === 1 ? '#FF8A70' : '#FFC04D')).join('');
-  return drops + `<g transform="rotate(${rot})">${F}</g>`;
-}
 export const drop = (x, y, ang, s, c = '#FF8A70') => `<g transform="translate(${x} ${y}) rotate(${ang}) scale(${s})"><path d="M0,-24C4,-10 11,0 11,8A11,11 0 0 1 -11,8C-11,0 -4,-10 0,-24Z" fill="${c}" stroke="${INK}" stroke-width="${Math.min(9, 3.6 / s)}" stroke-linejoin="round"/>` + shine(-3.6, 6, 3, 4.4, 10, 1) + '</g>';

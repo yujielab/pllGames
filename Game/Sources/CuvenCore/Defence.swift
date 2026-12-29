@@ -1,6 +1,6 @@
 /// What the player does against a prank that has arrived. One value per prank, fed with time and fingers; the views draw it.
 /// Gull: tap him. Ink: rub it off. Wave: hold on to anything until it has broken. Fish: touch it and it flies back.
-/// Whoever hears of a prank too late, because the line was slow, still gets the whole window.
+/// Whoever hears of a prank too late, because the line was slow, still sees it coming and gets the whole window.
 /// Gull and fish want the right moment: whoever touches them while they are still in the air startles them, and they are out of reach for a while.
 /// So a quick eye helps and drumming with the fingers does not.
 public struct Defence: Sendable {
@@ -26,7 +26,7 @@ public struct Defence: Sendable {
     public init(_ flight: Wire.Flight, matchTime: Double, rules: Rules = .standard, ease: Int = 100) {
         let k = Prank(rawValue: max(0, min(Prank.allCases.count, flight.k) - 1)) ?? .gull, r = rules.pranks
         kind = k; self.flight = flight; self.rules = r
-        age = min(0, matchTime - Double(flight.hit) / 1000)
+        age = min(-Double(r.seen) / 1000, matchTime - Double(flight.hit) / 1000)
         window = Double(max(r.shortest * 100, k.window(leg: flight.leg, rules) * ease)) / 100_000
     }
 

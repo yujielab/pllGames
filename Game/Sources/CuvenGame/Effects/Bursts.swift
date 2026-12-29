@@ -36,9 +36,10 @@ extension Effects {
             put(Bit(frames: Sprite.cloudDust, fps: 12, size: 0.8 * k, end: 1.1 * k, life: 0.36, fadeOut: 0.1))
             for x: CGFloat in [-1, 1] { put(Bit(frames: Sprite.puffDust, fps: 9, at: CGPoint(x: 46 * x, y: 8), speed: CGVector(dx: any(270, 400) * x, dy: any(10, 70)), drag: 4.5, size: 0.35 * k, end: 0.7 * k, life: 0.44, delay: 0.03)) }
         case .puff: put(Bit(frames: Sprite.puffDust, fps: 9, speed: CGVector(dx: any(-20, 20), dy: 60), drag: 2, angle: any(-0.4, 0.4), size: 0.5 * k, end: 0.8 * k, life: 0.44))
-        case .steam:
-            put(Bit(frames: Sprite.steam, fps: 6, loops: true, speed: CGVector(dx: 0, dy: 110), drag: 1, size: 0.6 * k, end: 1.1 * k, life: 1, fadeIn: 0.12, fadeOut: 0.5, alpha: 0.9))
-            for i in 0 ..< 2 { put(Bit(frames: Sprite.puffWisp, fps: 6, at: CGPoint(x: any(-24, 24), y: 0), speed: CGVector(dx: any(-40, 40), dy: any(150, 220)), drag: 1.6, angle: any(-0.5, 0.5), size: 0.35 * k, end: 0.75 * k, life: 0.66, delay: Double(i) * 0.09, sway: 20 * k)) }
+        case .steam:                                                                 // rises beside and behind the food, never in front of its crust
+            for (i, x) in ([-66, 62, 8] as [CGFloat]).prefix(calm ? 2 : 3).enumerated() {
+                put(Bit(frames: Sprite.puffWisp, fps: 4.4, at: CGPoint(x: x + any(-6, 6), y: i == 2 ? 44 : 12), speed: CGVector(dx: x * 0.4, dy: any(70, 110)), drag: 1.2, size: any(0.7, 0.85) * k, end: any(1, 1.2) * k, width: i == 1 ? -1 : 1, life: 0.9, delay: Double(i) * 0.07, fadeIn: 0.1, fadeOut: 0.5, alpha: 0.6))
+            }
         case .smoke:
             for i in 0 ..< 2 { put(Bit(frames: Sprite.smoke, fps: 8, loops: true, at: CGPoint(x: any(-18, 18), y: 0), speed: CGVector(dx: any(-14, 14), dy: 130), drag: 0.8, size: 0.6 * k, end: (1.15 - 0.3 * CGFloat(i)) * k, life: 1.2, delay: Double(i) * 0.24, fadeIn: 0.12, fadeOut: 0.5)) }
         case .grease:

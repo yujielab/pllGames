@@ -4,9 +4,9 @@ import SpriteKit
 final class Shouts {
     /// One word: the burst and its letters (Chinese: every character, English: every word), which pop up one after the other.
     private final class Word {
-        let node = SKNode(), text: String, look: Effects.Shout, hold: Double, isCalm: Bool, room: CGRect?, half: CGSize
-        /// Points per art unit of the burst.
-        let scale: CGFloat
+        let node = SKNode(), text: String, look: Effects.Shout, hold: Double, isCalm: Bool, hasRoom: Bool, half: CGSize
+        /// Points per art unit of the burst, and the size of its letters.
+        let scale: CGFloat, size: CGFloat
         var letters: [(node: SKNode, place: CGPoint)] = [], home = CGPoint.zero, age = 0.0, hasBurst = false
         var rect: CGRect { CGRect(x: home.x - half.width, y: home.y - half.height, width: 2 * half.width, height: 2 * half.height) }
 
@@ -29,16 +29,16 @@ final class Shouts {
         }
 
         /// Takes the smallest burst in which the letters come out about as large as in any other, when it has to fit into `free`.
-        init(_ s: String, _ l: Effects.Shout, hold h: Double, room r: CGRect?, free: CGSize, _ fx: Effects) {
-            text = s; look = l; hold = h; room = r; isCalm = fx.isCalm
+        init(_ s: String, _ l: Effects.Shout, hold h: Double, hasRoom r: Bool, free: CGSize, _ fx: Effects) {
+            text = s; look = l; hold = h; hasRoom = r; isCalm = fx.isCalm
             // in a low place the burst gets broader than it is drawn
             let texts = Self.lines(s), plans = Self.bursts.flatMap { b in texts.map { lines in
                 let y = min(1.15 * fx.unit, free.height / b.sprite.height), x = min(1.15 * fx.unit, free.width / b.sprite.width, 1.32 * y)
                 let area = lines.count == 1 ? b.one : b.two, letters = min(area.width * x / (lines.map(\.width).max() ?? 1), area.height * y / (lines.count == 1 ? 1 : 1.9)), k = min(1, Self.best * fx.unit / letters)
                 return (sprite: b.sprite, x: x * k, y: min(y, x) * k, size: letters * k, lines: lines)
             } }
-            let most = plans.map(\.size).max() ?? 0, plan = plans.first { $0.size >= 0.92 * most } ?? plans[0], size = plan.size, burst = plan.sprite.node()
-            scale = plan.y; half = CGSize(width: plan.sprite.width * plan.x / 2, height: plan.sprite.height * plan.y / 2); burst.xScale = plan.x; burst.yScale = plan.y; node.addChild(burst)
+            let most = plans.map(\.size).max() ?? 0, plan = plans.first { $0.size >= 0.92 * most } ?? plans[0], burst = plan.sprite.node()
+            scale = plan.y; size = plan.size; half = CGSize(width: plan.sprite.width * plan.x / 2, height: plan.sprite.height * plan.y / 2); burst.xScale = plan.x; burst.yScale = plan.y; node.addChild(burst)
             if l == .bad { burst.color = Palette.hex(0xB9A9C9); burst.colorBlendFactor = 1 }
             for (i, line) in plan.lines.enumerated() {
                 var x = -line.width * size / 2; let y = plan.lines.count == 1 ? 0 : size * (i == 0 ? 0.52 : -0.52)
@@ -64,9 +64,10 @@ final class Shouts {
         return CGRect(x: left, y: low, width: max(40, w.width - w.safe.right - 4 - left), height: max(40, w.height - max(w.safe.top, fx.ceiling) - 4 - low))
     }
     /// Shows a word and returns where it has found room.
-    @discardableResult func say(_ text: String, at p: CGPoint, _ look: Effects.Shout, hold: Double, room: CGRect?, in fx: Effects) -> CGPoint {
+    @discardableResult func say(_ text: String, at p: CGPoint, _ look: Effects.Shout, hold: Double, rooms: [CGRect], in fx: Effects) -> CGPoint {
         while words.count > 2 { words.removeFirst().node.removeFromParent() }
-        let free = room ?? sky(fx), n = Word(text, look, hold: hold, room: room, free: free.size, fx)
+        let choice = (rooms.isEmpty ? [sky(fx)] : rooms).map { (free: $0, word: Word(text, look, hold: hold, hasRoom: !rooms.isEmpty, free: $0.size, fx)) }
+        guard let (free, n) = choice.max(by: { $0.word.size < $1.word.size }) else { return p }
         put(n, near: p, in: free); words.append(n); layer.addChild(n.node); n.node.zPosition = 60 + CGFloat(words.count) * 3; show(n)
         return n.home
     }
@@ -103,8 +104,8 @@ final class Shouts {
     func layout(_ fx: Effects, from old: Window) {
         let all = words; words = []; notes.forEach { $0.age = $0.hold }
         for n in all {
-            n.node.removeFromParent(); guard n.room == nil, n.age < n.hold else { continue }
-            say(n.text, at: CGPoint(x: n.home.x / max(1, old.width) * fx.window.width, y: n.home.y / max(1, old.height) * fx.window.height), n.look, hold: n.hold, room: nil, in: fx); words.last?.age = n.age; words.last.map(show)
+            n.node.removeFromParent(); guard !n.hasRoom, n.age < n.hold else { continue }
+            say(n.text, at: CGPoint(x: n.home.x / max(1, old.width) * fx.window.width, y: n.home.y / max(1, old.height) * fx.window.height), n.look, hold: n.hold, rooms: [], in: fx); words.last?.age = n.age; words.last.map(show)
         }
     }
     func clear() { words.forEach { $0.node.removeFromParent() }; notes.forEach { $0.node.removeFromParent() }; words = []; notes = [] }

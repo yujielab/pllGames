@@ -13,7 +13,8 @@ const suckers = (t, side, a = .3, b = .92, n = 5) => Array.from({ length: n }, (
 const arm = (F, sp, side) => { const t = tube(sp); F.part(t.d, { ...OS, over: suckers(t, side) }); };
 const lids = { lidColor: '#FFA58A', line: 5.6 };
 const ringD = [[-262, 16, 's'], [-226, 4], [-190, 16, 's'], [-146, -6], [-104, 8, 's'], [-62, -8], [-20, 12, 's'], [30, -8], [74, 10, 's'], [118, -8], [160, 14, 's'], [206, 0], [264, 14, 's']];
-export function squid(i = 1) {
+// part: 'all', or 'body' without the water, 'back' and 'front' = the ripple behind and in front of him
+export function squid(i = 1, part = 'all') {
   const F = new Fig({ contour: 4.4, dx: 2, dy: 3 }), k = [.12, 1, -.12][i], up = [26, 0, -22][i], lean = [8, 0, 0][i], cr = '#B32C52', Y = y => y < -186 ? y - up : y;
   const back = new Fig({ contour: 3.8, dx: 1.6, dy: 2.6 }).part(C([[-262, 16, 's'], [-236, -22], [-204, -16, 's'], [-176, -44], [-130, -34, 's'], [-90, -58], [90, -58], [128, -34, 's'], [174, -46], [206, -16, 's'], [238, -24], [264, 14, 's'], [120, 40], [-120, 40]]), { fill: '#FFFDF6', shade: '#7FC8DC', sx: 6, sy: 10, blur: 7, w: W });
   // arms: 0 flung up in joy, 1 one points at the target, 2 braced on the rim
@@ -52,6 +53,7 @@ export function squid(i = 1) {
   const ring = new Fig({ contour: 3.8, dx: 1.6, dy: 2.6 }).part(C([...ringD, [246, 34], [204, 40, 's'], [150, 54], [84, 46, 's'], [20, 60], [-60, 48, 's'], [-134, 56], [-196, 40, 's'], [-248, 34]]), { fill: '#35C0CE', shade: '#1B6FA0', shadeOp: .8, glow: '#A6F0EE', sx: 8, sy: 16, blur: 9, w: W,
     detail: `<path d="${C(ringD, false)}" fill="none" stroke="#FFFDF6" stroke-width="30" stroke-linejoin="round"/>`, over: line([[-150, 38], [-100, 34], [-40, 38]], 5, { color: '#B9F6F0' }) + line([[60, 34], [110, 36], [160, 32]], 5, { color: '#B9F6F0' }) });
   const w = [[[-170, -180, 14, -30], [168, -196, 14, 30], [-60, -400, 12, -8], [70, -404, 12, 10], [-318, -190, 11, -40], [322, -180, 11, 40]], [[-300, -220, 11, -30], [214, -300, 11, 24]], []][i].map(a => drop(...a)).join('');
+  if (part !== 'all') return part === 'back' ? back : part === 'front' ? ring : F + v + w + front;
   return i === 2 ? back + ring + F + v + front : back + F + ring + v + w + front;
 }
 

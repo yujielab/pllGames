@@ -115,7 +115,7 @@ extension Kitchen {
         var k = kitchen("LBk")
         k.hold(.lettuce); k.step(0.05); k.release(.lettuce); k.step(0.5)
         #expect(k.burger == "L" && abs(k.layers[0].offset) == 34)
-        #expect(k.landing(34) == .crooked && k.landing(-12) == .fine && k.landing(5) == .neat && k.landing(-22) == .wobbly)
+        #expect(k.landing(34) == .crooked && k.landing(-12) == .fine && k.landing(4) == .neat && k.landing(-22) == .wobbly)
     }
     @Test func theDropIsJudgedByTheTouchAndNotByThePicture() {
         var a = kitchen("LBk"), b = a

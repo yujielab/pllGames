@@ -3,8 +3,8 @@ import SpriteKit
 
 /// The rival's cook in his window. He does what the other phone tells about its kitchen, and shows what he thinks of everything else.
 final class BayCook {
-    /// `loses` and `stares` are for the end: he hides behind his sill, or looks across the water without a word.
-    enum Mood { case cooks, serves, cheers, gloats, hurts, loses, stares }
+    /// `starts` and `fumes`: somebody has poked him. `loses` and `stares` are for the end: he hides behind his sill, or looks across the water without a word.
+    enum Mood { case cooks, serves, cheers, gloats, hurts, starts, fumes, loses, stares }
     /// Registration point of all pictures: middle of the sill, where this node lies.
     let node = SKNode()
     /// Water that runs over the sill when he stands in it. The shop puts it in front of its ledge.
@@ -14,12 +14,14 @@ final class BayCook {
     /// The shutter comes down: he pulls his head in behind the sill. Afterwards he pops up again and is glad to be back.
     var isDucked = false { didSet { if !isDucked, oldValue { feel(.cheers, for: 1.1) } } }
     private(set) var mood = Mood.cooks
-    /// Where the burger lies that he holds up with the bell in his other hand, in the units of the bay.
-    var plate: CGPoint { CGPoint(x: looks.looksRight ? -88 : 88, y: 152) }
+    /// Where the burger lies that he holds up with the bell in his other hand, in the units of the bay, and how wide it is there.
+    var plate: (at: CGPoint, width: CGFloat) { looks.serve.mark("plate").map { (CGPoint(x: $0.x * 0.76, y: $0.y * 0.76), $0.width * 0.76) } ?? (CGPoint(x: looks.looksRight ? -88 : 88, y: 152), 70) }
     private let picture = SKSpriteNode(texture: nil, size: .zero)
     private var chef: Chef, looks: Chef.Looks, shown: Sprite, low = 0.0, left = 0.0, since = 0.0, time = Double.random(in: 0 ... 9), frame = 0.0, wait = 0.6, thump = 0.0
     /// Seconds until he blinks. Below zero the eyes are shut.
     private var blink = 1.4
+    /// How often he has been poked in a row, the seconds since the last time, and how long he still hides from it.
+    private var pokes = 0, sincePoke = 9.0, hides = 0.0
     private var stretch = Spring(0, frequency: 4.2, damping: 0.32), lean = Spring(0, frequency: 2.4, damping: 0.4)
 
     init(_ c: Chef) { chef = c; looks = c.looks; shown = c.looks.cook[0]; node.addChild(picture); node.setScale(0.76); spill.setScale(0.76); picture.show(shown); spill.isHidden = true }
@@ -31,7 +33,16 @@ final class BayCook {
         mood = m; left = seconds
     }
 
+    /// A finger has touched him: he jumps. Who goes on gets a fist to see, and then he hides for a moment. Returns how often in a row, 0 = he has other things on his mind.
+    func poke() -> Int {
+        guard !isDucked, hides <= 0, [.cooks, .starts, .fumes, .stares].contains(mood), mood != .stares || left < 5 else { return 0 }
+        pokes = sincePoke < 2.4 ? pokes + 1 : 1; sincePoke = 0; let n = pokes
+        if isWet || n == 2 || n == 3 { wait = 0; feel(.fumes, for: 0.85) } else if n == 1 { feel(.starts, for: 0.45) } else { pokes = 0; hides = 1.35; feel(.stares, for: 2.1) }
+        stretch.velocity += 5; return n
+    }
+
     func update(_ dt: Double, act: Act, isCalm: Bool) {
+        sincePoke += dt; hides -= dt
         time += dt; left -= dt; since += dt; if left <= 0, mood != .cooks { mood = .cooks; frame = 0; wait = 0.3; stretch.velocity += 2 }
         var turn = 0.012 * sin(time * 1.3), isSoaked = false, slide = 0.0
         let shudder = isCalm ? 0 : 9 * sin(time * 85) * max(0, 1 - since * 1.8)
@@ -45,6 +56,9 @@ final class BayCook {
             // Minnow giggles behind her hand before she laughs out loud
             if chef == .cook, frame < 6 { frame += dt * 8; show(Sprite.cookGiggle[Int(frame) % 2]) } else if loop(looks.gloat, 5.5, dt) { stretch.velocity += 1.3 }
         case .hurts: show(looks.ouch); turn -= 0.05
+        case .starts: show(isWet ? looks.soaked[0] : chef.start); isSoaked = isWet
+        case .fumes where isWet: rage(dt); isSoaked = true
+        case .fumes: if loop(chef.fist, 9, dt) { stretch.velocity += 1.2 }
         case .loses:
             // down behind the sill in shame, and after a while only his eyes come up again
             blinks(dt); show(isWet && since > 0.5 ? looks.soaked[1] : since < 1.2 ? looks.ouch : blink < 0 ? chef.blink : looks.cook[0])
@@ -53,7 +67,7 @@ final class BayCook {
         }
         // the soaked pictures bring their own water, for all others it is laid over him
         spill.isHidden = !isWet; if isSoaked { spill.show(looks.spill[Int(frame) % looks.spill.count]) } else if isWet { spill.show(Sprite.swash[Int(time * 6) % 2]) }
-        low = max(0, min(1, low + (isDucked ? dt / 0.26 : -dt / 0.3))); let d = isCalm ? 0 : low == 0 ? slide : isDucked ? Ease.windUp(low, 1.4) : 1 - Ease.back(1 - low, 1.6); if d > 0 { sink(min(0.96, d)) }; picture.alpha = isCalm ? 1 - low : 1
+        let down = isDucked || hides > 0.6; low = max(0, min(1, low + (down ? dt / 0.26 : hides > 0 && low <= 0.9 ? 0 : -dt / 0.3))); let d = isCalm ? 0 : low == 0 ? slide : down ? Ease.windUp(low, 1.4) : 1 - Ease.back(1 - low, 1.6); if d > 0 { sink(min(0.96, d)) }; picture.alpha = isCalm ? 1 - low : 1
         let s = (isCalm ? 0 : stretch.step(dt)) + max(0, -d), breath = 0.011 * sin(time * 2.3)
         picture.yScale = 1 + 0.32 * s + breath; picture.xScale = 1 - 0.2 * s - breath * 0.6; picture.zRotation = isCalm ? 0 : turn + lean.step(dt); picture.position.x = mood == .hurts || mood == .loses ? shudder : 0
     }
@@ -93,4 +107,7 @@ final class BayCook {
 private extension Chef {
     /// The first picture of the toss with the eyes shut.
     var blink: Sprite { switch self { case .cuven: .cuvenBlink; case .keel: .keelBlink; case .granny: .grannyBlink; case .cook: .cookBlink } }
+    /// Poked: he jumps, and he shakes his fist.
+    var start: Sprite { switch self { case .cuven: .cuvenStart; case .keel: .keelStart; case .granny: .grannyStart; case .cook: .cookStart } }
+    var fist: [Sprite] { switch self { case .cuven: Sprite.cuvenFist; case .keel: Sprite.keelFist; case .granny: Sprite.grannyFist; case .cook: Sprite.cookFist } }
 }

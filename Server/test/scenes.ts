@@ -138,7 +138,7 @@ export async function lastThrow(): Promise<void> {
 }
 /** Two pranks into a tunnel shortly before the end: there is time for one, the other gives up. Nobody is hit by something unseen. */
 export async function noTime(): Promise<void> {
-  const [a, b] = await pair(tune({ match: { length: 16_000, highTide: 15_000, serveGap: 200, knockoutFrom: 16_000 }, golden: { from: 14_000, to: 14_000 }, pranks: { last: 6_900 } }, { only: 1 }));
+  const [a, b] = await pair(tune({ match: { length: 16_000, highTide: 15_000, serveGap: 200, knockoutFrom: 16_000 }, golden: { from: 14_000, to: 14_000 }, pranks: { last: 4_500 } }, { only: 1 }));
   await waitFor(a, 600);
   for (const o of [0, 1, 2, 3]) { serve(a, o); await sleep(260); }
   b.o.line.dead = true;

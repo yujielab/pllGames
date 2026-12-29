@@ -25,8 +25,8 @@ struct Trickster: MatchPlayer {
 
     init(_ t: Trick, seat: Int, rules: Rules = .standard) { trick = t; self.seat = seat; self.rules = rules; kitchen = Kitchen(rules: rules) }
 
-    mutating func prepare(match m: Int, _ g: Wire.Game) {
-        kitchen = Kitchen(rules: rules); kitchen.warmUp(); match = m; place = 0; time = 0; rightAt = 0.3; leftAt = 0; holds = nil; isDone = false; begin(g)
+    mutating func prepare(match m: Int, _ g: Wire.Game, ducks n: Int) {
+        kitchen = Kitchen(rules: rules.with(ducks: n)); kitchen.warmUp(); match = m; place = 0; time = 0; rightAt = 0.3; leftAt = 0; holds = nil; isDone = false; begin(g)
     }
     private mutating func begin(_ g: Wire.Game) { if let o = Order(g.orders[place % g.orders.count]) { kitchen.begin(Referee.ticket(o, begunAt: Int(time * 1000), rules)) } }
 

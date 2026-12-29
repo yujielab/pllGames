@@ -6,7 +6,7 @@ import Testing
 @MainActor @Suite struct ChangesTests {
     @Test(arguments: 1 ... 40) func whateverIsMissed(seed: Int) {
         var referee = PracticeReferee(seed: UInt32(seed), rules: LineTests.rules), dice = Dice(seed: UInt32(seed) &* 77), events: [RoomClient.Event] = []
-        referee.enter(0, chef: 0, aid: false); referee.enter(1, chef: 1, aid: false)
+        referee.enter(0, chef: 0); referee.enter(1, chef: 1)
         referee.hear(.ready(match: 0, on: true), from: 0); referee.hear(.ready(match: 0, on: true), from: 1)
         var known = referee.room(for: 0), n = [0, 0], first = known.g!, heardAll = 0
         let start = referee.now + 4450
@@ -34,7 +34,7 @@ import Testing
     }
     /// The room has lost its memory in the middle of a match: this match ends without a winner, and a new one is a new one.
     @Test func aRoomThatHasForgotten() {
-        var referee = PracticeReferee(seed: 4); referee.enter(0, chef: 0, aid: false); referee.enter(1, chef: 1, aid: false); let empty = referee.room(for: 0)
+        var referee = PracticeReferee(seed: 4); referee.enter(0, chef: 0); referee.enter(1, chef: 1); let empty = referee.room(for: 0)
         for s in 0 ... 1 { referee.hear(.ready(match: 0, on: true), from: s) }
         let playing = referee.room(for: 0); var other = playing; other.m = 9
         #expect(Changes.between(nil, playing) == [.starting(match: 1)] && Changes.between(empty, playing) == [.starting(match: 1)] && Changes.between(playing, playing).isEmpty)

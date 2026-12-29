@@ -1,10 +1,16 @@
-// Cuven's victory dance: tiptoe, one knee up, hips out, cheeseburger held high like a cup, spatula twirling.
-import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, poly, svg, g, at } from './toon.mjs';
+// Cuven's victory dance: tiptoe, one knee up, hips out. The outer hand (left in the picture) lifts the cheeseburger free against the sky like a cup, the inner fist rests on the hip and holds the spatula like a sword:
+// the score board stands right beside him, so nothing of his upper half reaches far beyond the trunk on that side. The top of the burger stays under the sign in the upper left corner of the result.
+import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, poly, svg, g, at, uid } from './toon.mjs';
 import { fur, lock, headFig, FUR_S, FUR_G, PIV, CORAL } from './cuven_head.mjs';
 import { NAVY, APR, APR_S, YEL, YEL_S, GLV, GLV_S, glove, sleeve, boot } from './cuven_parts.mjs';
 import { growSleeve } from './sleeves.mjs';
 import { burger } from './food_burger.mjs';
-import { bootAir, bootTip, spinSpatula, fist, trophyHand, sparkle, wag, arcs } from './win_parts.mjs';
+import { bootAir, bootTip, trophyHand } from './win_parts.mjs';
+import { flipLight } from './toon.mjs';
+import { STEEL } from './props.mjs';
+import { grab, union } from '../../lib/hands.mjs';
+import { rimLight, elbow } from '../cuven/rim.mjs';
+import { furry } from '../cuven/roombody.mjs';
 const TR = { fill: '#24477F', shade: '#0E1F40', glow: '#6C93DA', sx: 12, sy: 8, blur: 7, w: 5 };
 const lean = (deg, px, py, dx = 0, dy = 0) => { const a = deg * Math.PI / 180, c = Math.cos(a), q = Math.sin(a); return { x: dx + px - px * c + py * q, y: dy + py - px * q - py * c, rot: deg }; };
 // Four frames of the dance: 0 up on the left toe with the right knee high, 1 down in the squash, 2 up on the right toe with the left knee high, 3 down again.
@@ -20,24 +26,33 @@ const KICK = { // legs [near, far], apron skirt with its hem and folds, pocket
     hem: [[-318, -320], [-238, -290], [-162, -230], [-80, -186], [6, -166], [96, -172], [172, -162], [242, -182]], folds: [[[-130, -290], [-124, -250], [-96, -214]], [[150, -304], [172, -260], [200, -224]], [[-186, -324], [-192, -296], [-180, -268]]], pk: [26, -216, 3] } };
 KICK[3] = { ...KICK[1], skirt: [[-168, -306, 'c'], [-20, -284], [90, -290], [196, -334, 'c'], [240, -250], [286, -176, 'c'], [206, -152], [110, -150], [16, -134], [-76, -152], [-170, -150], [-250, -196], [-316, -214, 'c'], [-236, -262]],
   hem: [[-296, -222], [-236, -210], [-164, -172], [-74, -172], [16, -154], [108, -170], [200, -172], [270, -192]], folds: [[[-120, -280], [-156, -246], [-196, -230]], [[150, -304], [168, -258], [190, -224]], [[60, -266], [54, -226], [62, -196]]], pk: [28, -214, 2] };
+// u = lean of the upper half; cup = where the wrist under the burger is in the picture (before the lean) and its tilt; arm = the way of the trophy arm behind the cuff, in the leaning upper half; tool = lean of the spatula in the fist on the hip
 const DANCE = [
-  { u: [9, -40, -270, -30, -92], tail: [15, -140, -360, 14, -4], far: [[322, -528, 38], [358, -660, 35], [336, -800, 32]], cup: [332, -808, -14], near: [[-274, -524, 38], [-306, -600, 35], [-282, -668, 33]], fist: [-270, -716, 14, -14], head: { x: 66, y: -588, rot: -17 }, md: 'joy', act: {} },
-  { u: [3, -40, -270, -26, -20], tail: [-4, -140, -360, 6, 0], far: [[330, -478, 39], [380, -570, 36], [366, -700, 32]], cup: [362, -708, -8], near: [[-286, -488, 39], [-346, -552, 36], [-344, -624, 33]], fist: [-336, -672, 4, -38], head: { x: 58, y: -566, rot: -7 }, md: 'happy', act: { ear: [22, -20], hat: { y: -14, rot: 3 }, brow: -8 } },
-  { u: [-5, -40, -270, -10, -92], tail: [6, -140, -360, 0, 0], far: [[318, -530, 38], [358, -650, 35], [352, -790, 32]], cup: [350, -798, 2], near: [[-262, -540, 38], [-280, -622, 35], [-246, -692, 33]], fist: [-232, -740, 18, 12], head: { x: 60, y: -592, rot: 0 }, md: 'joy', act: { ear: [-6, 4], hat: { y: 2 } } },
-  { u: [2, -40, -270, -26, -20], tail: [22, -140, -360, 10, 0], far: [[326, -484, 39], [370, -582, 36], [350, -714, 32]], cup: [346, -722, -10], near: [[-284, -494, 39], [-338, -564, 36], [-326, -636, 33]], fist: [-316, -684, 8, -10], head: { x: 62, y: -566, rot: -10 }, md: 'happy', act: { ear: [16, -14], hat: { y: -12, rot: -3 }, brow: -6 } }];
-export function cuvenWinFig({ fx = true, f = 0 } = {}) {
+  { u: [9, -40, -270, -30, -92], tail: [1, -140, -360, 14, 0], cup: [-322, -768, -5], arm: [[-196, -516, 40], [-306, -510, 38], [-350, -566, 34]], cuff: [[-50, -520, 66, 80], [-96, -528, 60, 70], [-144, -524, 56, 58], [-196, -517, 50]], tool: 40, head: { x: 66, y: -588, rot: -17 }, md: 'joy', act: {} },
+  { u: [3, -40, -270, -26, -20], tail: [4, -140, -360, 6, 0], cup: [-344, -664, -12], arm: [[-196, -496, 40], [-312, -480, 39], [-352, -556, 35]], cuff: [[-50, -520, 66, 80], [-96, -524, 60, 70], [-144, -512, 56, 58], [-196, -498, 50]], tool: 34, head: { x: 58, y: -566, rot: -7 }, md: 'happy', act: { ear: [22, -20], hat: { y: -14, rot: 3 }, brow: -8 } },
+  { u: [-5, -40, -270, -10, -92], tail: [6, -140, -360, 0, 0], cup: [-318, -772, -2], arm: [[-196, -536, 40], [-300, -572, 38], [-318, -652, 34]], cuff: [[-50, -520, 66, 80], [-96, -532, 60, 70], [-144, -536, 56, 58], [-196, -538, 50]], tool: 38, head: { x: 60, y: -592, rot: 0 }, md: 'joy', act: { ear: [-6, 4], hat: { y: 2 } } },
+  { u: [2, -40, -270, -26, -20], tail: [-13, -140, -360, 4, 6], cup: [-340, -670, -8], arm: [[-196, -500, 40], [-308, -488, 39], [-346, -564, 35]], cuff: [[-50, -520, 66, 80], [-96, -524, 60, 70], [-144, -514, 56, 58], [-196, -502, 50]], tool: 36, head: { x: 62, y: -566, rot: -10 }, md: 'happy', act: { ear: [16, -14], hat: { y: -12, rot: -3 }, brow: -6 } }];
+const back = ([deg, px, py, dx, dy], [x, y]) => { const a = -deg * Math.PI / 180, u = x - dx - px, v = y - dy - py; return [px + u * Math.cos(a) - v * Math.sin(a), py + u * Math.sin(a) + v * Math.cos(a)]; };   // from the picture into the leaning upper half
+// the spatula with its blade down, light from the upper left all the same
+function sword() {
+  const F = new Fig({ contour: 4 }), R = p => p.map(([x, y, ...r]) => [-x, -y, ...r]);
+  F.part(tube(R([[0, 64, 13], [0, 20, 14], [0, -56, 11]])).d, { fill: CORAL, shade: '#B72F33', glow: '#FFB3A2', sx: 5, sy: 4, lx: 4, ly: 3, blur: 3, w: 5 });
+  F.part(tube(R([[0, -52, 7], [2, -90, 6.5], [0, -122, 8]]), { cap0: 0, cap1: 0 }).d, { ...STEEL, sx: 3, sy: 3, blur: 1.5, w: 4.6 });
+  F.part(C(R([[-36, -118, 's'], [36, -118, 's'], [60, -226, 's'], [0, -236], [-60, -226, 's']])), { ...STEEL, sx: 11, sy: 10, blur: 6, w: 5.5, over: [-23, 0, 23].map(x => dab(tube(R([[x * .82, -146, 5.5], [x * 1.12, -202, 6.5]])).d, INK)).join('') });
+  return `<g transform="rotate(180)">${F}</g>`;
+}
+export function cuvenWinFig({ f = 0 } = {}) {
   const Z = DANCE[f], Q = KICK[f];
   const G = new Fig({ contour: 4.5 }), U = lean(...Z.u); let F = new Fig({ contour: 4.5 });
   // tail, wagging high
   const T = new Fig({ contour: 4.5 });
-  T.part(C([[-120, -300], [-190, -250], [-262, -236, 'c'], ...lock([-262, -236], [-352, -218], [-330, -256], 1, .14), ...lock([-330, -256], [-432, -264], [-396, -304], 1, .16), ...lock([-396, -304], [-486, -350], [-430, -372], 1, .16),
-    ...lock([-430, -372], [-488, -454], [-430, -446], 1, .16), [-452, -486], [-430, -540, 'c'], [-398, -500], [-364, -424], [-306, -366], [-226, -370], [-140, -420]]),
-    fur({ over: line([[-180, -326], [-286, -302], [-376, -362], [-412, -486]], 10, { color: FUR_G, opacity: .45 }) + line([[-250, -266], [-320, -272], [-366, -302]], 5, { color: FUR_S, opacity: .7 }) }));
+  const TL = C([[-120, -300], [-190, -250], [-262, -236, 'c'], ...lock([-262, -236], [-352, -218], [-330, -256], 1, .14), ...lock([-330, -256], [-432, -264], [-396, -304], 1, .16), ...lock([-396, -304], [-486, -350], [-430, -372], 1, .16),
+    ...lock([-430, -372], [-488, -454], [-430, -446], 1, .16), [-452, -486], [-430, -540, 'c'], [-398, -500], [-364, -424], [-306, -366], [-226, -370], [-140, -420]]);
+  T.part(TL, fur({ over: rimLight(TL, 6, 6) + line([[-180, -326], [-286, -302], [-376, -362], [-412, -486]], 10, { color: FUR_G, opacity: .45 }) + line([[-250, -266], [-320, -272], [-366, -302]], 5, { color: FUR_S, opacity: .7 }) }));
   G.sub(T, { ...lean(Z.tail[0], Z.tail[1], Z.tail[2], Z.tail[3], Z.tail[4] + Z.u[4] + 92) });
-  // far arm with the cup hand
-  F.part(tube([[140, -490, 42], [232, -462, 40], ...Z.far]).d, fur({ sx: 9, sy: 12 }));
-  trophyHand(F, ...Z.cup, 1, burger(236));
-  sleeve(F, [[110, -500, 52], [180, -470, 54], [238, -478, 49]]);
+  // far arm, bent: the fist comes back to the hip and is drawn later, in front of the apron
+  const farArm = (F, k) => { const FA = tube([[140, -490, 42], [210, -480, 40], [254, -442, 37], [250, -392, 34], [212, -360, 32]]); furry(F, [FA.d, elbow(FA, .56, 37, .5)], { sx: 9, sy: 12 }, 5.5); sleeve(F, [[110, -500, 52], [166, -488, 54], [216, -462, 49]]); };
+  farArm(F);
   G.sub(F, U);
   // near leg on tiptoe
   const nearLeg = () => { G.part(tube(Q.near).d, TR); Q.nb(G); }, farLeg = () => { G.part(tube(Q.far).d, TR); Q.fb(G); };
@@ -57,19 +72,28 @@ export function cuvenWinFig({ fx = true, f = 0 } = {}) {
   for (const sp of [[[34, -520, 11], [6, -560, 11], [0, -610, 11]], [[172, -520, 10], [174, -560, 10], [152, -600, 10]]]) F.part(tube(sp).d, { fill: APR, shade: APR_S, w: 4.5, contour: 0 });
   F.part(C(Q.skirt), { fill: APR, shade: APR_S, shadeOp: .65, glow: '#fff', glowOp: .7, sx: 16, sy: 18, blur: 11, w: 5.5,
     over: line(Q.hem, 3, { color: '#C9955C', taper: [1, 1] }) + Q.folds.map((p, i) => line(p, 6 - (i > 1), { color: '#C9955C' })).join('') });
+  // the same arm once more over the raised knee; the trunk stays in front of it
+  if (!f) { const A = new Fig({ contour: 4.5 }), id = uid('fa'); farArm(A); F.raw(`<mask id="${id}" maskUnits="userSpaceOnUse" x="-900" y="-1100" width="1800" height="1400"><path d="M-900-1100H900V300H-900Z" fill="#fff"/><path d="${body}" fill="#000" stroke="#000" stroke-width="5"/></mask><g mask="url(#${id})">${A}</g>`); }
   F.part(C([[26, -526, 'c'], [106, -510], [180, -532, 'c'], [196, -430], [184, -328, 'c'], [90, -276], [-30, -270], [-138, -292, 'c'], [-60, -368], [0, -446]]), { fill: APR, shade: APR_S, shadeOp: .6, glow: '#fff', glowOp: .8, sx: 20, sy: 14, blur: 12, w: 5.5,
     over: line([[30, -508], [104, -493], [178, -512]], 3, { color: '#C9955C', taper: [1, 1] }) });
-  // near sleeve and arm on top of the bib's edge, swung up
-  const arm = tube([[-100, -500, 41], [-196, -496, 40], ...Z.near]).d;
-  F.part(arm, fur({ sx: 9, sy: 12 }));
-  growSleeve(F, [[-50, -520, 66, 80], [-96, -524, 60, 70], [-144, -512, 56, 58], [-196, -498, 50]], arm, fur({ sx: 9, sy: 12 }), { top: 0, low: .25, bands: [[0, .11], [.31, .42], [.6, .7], [.86, .95]], fold: [[-96, -462], [-72, -458], [-48, -464]] });
+  // near sleeve and arm on top of the bib's edge, swung up to the burger
+  const [wx, wy] = back(Z.u, Z.cup), NA = tube([[-100, -510, 41], ...Z.arm, [wx, wy, 32]]), AS = [NA.d, elbow(NA, .5, 38, .7)], again = new Fig();
+  furry(F, AS, { sx: 9, sy: 12 }, 5.5); furry(again, AS, { sx: 9, sy: 12 }, 5.5);
+  growSleeve(F, Z.cuff, again.body.join(''), null, { top: 0, low: .25, bands: [[0, .11], [.31, .42], [.6, .7], [.86, .95]], fold: [[-96, -462], [-72, -458], [-48, -464]] });
   F.part(tube([[-210, -338, 10], [-124, -288, 13], [30, -268, 13], [140, -298, 12], [206, -342, 10]], { cap0: .5, cap1: .5 }).d, { fill: '#FFE3B0', shade: APR_S, sx: 3, sy: 6, blur: 3, w: 4.5 });
   F.raw(`<g transform="translate(${Q.pk[0]} ${Q.pk[1]}) rotate(${Q.pk[2]}) scale(.8)">` + cel(C([[-68, -52, 'c'], [0, -44], [68, -52, 'c'], [64, 20], [44, 46], [0, 52], [-44, 46], [-64, 20]]), { fill: CORAL, shade: '#C2353A', glow: '#FFB8A6', sx: 9, sy: 9, blur: 6, lx: 6, ly: 6, w: 5,
     over: `<path d="M-56 -36Q0 -28 56 -36" fill="none" stroke="#FFD9CC" stroke-width="3" stroke-dasharray="8 6"/><g transform="translate(0 30) scale(.34)" stroke="${INK}" stroke-width="9" stroke-linejoin="round"><path d="M2 -150L70 -46L2 -30L-64 -46Z" fill="#FFFDF6"/><path d="M-134 -92L2 -40L136 -96L82 0H-78Z" fill="#FFFDF6"/></g>` }) + `</g>`);
-  fist(F, Z.fist[0], Z.fist[1], Z.fist[2], 1, Z.fist[3]);
+  F.sub(grab(at(0, 0, 0, .9, sword()), { tilt: Z.tool, slide: -8 }), { x: 214, y: -364, rot: -138, s: .96 });
   F.sub(new Fig().sub(headFig(Z.md, Z.act), { x: -PIV[0], y: -PIV[1] }), { ...Z.head, s: .76 });
+  // the cup: mirrored hand, but the burger keeps its light
+  const cup = new Fig({ contour: 4 }); flipLight(() => trophyHand(cup, 0, 0, 0, 1, `<g transform="scale(-1 1)">${flipLight(() => burger(236))}</g>`)); F.sub(cup, { x: wx, y: wy - 6, rot: Z.cup[2] - Z.u[0], sx: -1, sy: 1 });
   G.sub(F, U);
-  return (fx ? wag() + arcs(-214, -880, [[236, 214, 242, 9], [292, 226, 243, 7], [236, 282, 310, 9], [292, 281, 298, 7]]) : '') + G.toString() + (fx ? sparkle(330, -960) : '');
+  return G.toString();
+}
+// the line above his brows on which a pile of toppings lies: [x, y, tilt, width] in the units of the figure
+export function winCrown(f) {
+  const Z = DANCE[f], turn = ([x, y], deg) => { const a = deg * Math.PI / 180; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; }, q = turn([(310 - PIV[0]) * .76, ((Z.md === 'joy' ? 88 : 98) + (Z.act.brow || 0) / 2 - PIV[1]) * .76], Z.head.rot), [deg, px, py, dx, dy] = Z.u, p = turn([Z.head.x + q[0] - px, Z.head.y + q[1] - py], deg);
+  return [px + p[0] + dx, py + p[1] + dy, Z.head.rot + deg - 2, 322 * .76];
 }
 export const cuvenWinShadow = () => soft(`<ellipse cx="60" cy="0" rx="150" ry="17" fill="#17355E" opacity=".4"/><ellipse cx="40" cy="6" rx="300" ry="22" fill="#17355E" opacity=".14"/>`, 7);
 export default () => svg(1100, 1300, `<rect width="1100" height="1300" fill="#BFE8EA"/>`, g({ x: 560, y: 1240 }, cuvenWinShadow(), cuvenWinFig()));

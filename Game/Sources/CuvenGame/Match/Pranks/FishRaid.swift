@@ -22,6 +22,7 @@ final class FishRaid: Caper {
     /// Its middle, wherever it is.
     var middle: CGPoint { s.shift(body.node.position, 0, air.now < 0 ? 0 : 70) }
     var target: CGPoint? { tail == nil && air.now > -0.35 ? middle : nil }
+    var isDecided: Bool { tail != nil }
     func strike() { air.jump(to: 0) }
     func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(0); last = body.node.position; s.fx.hush(.prank) }
 

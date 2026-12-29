@@ -19,7 +19,7 @@ export function artIndex() {
   if (existsSync(join(root, 'App/Art.xcassets'))) walk(join(root, 'App/Art.xcassets')); return out
 }
 export function serve({ port = 0, wasm } = {}) {
-  const dirs = { '/art/': join(root, 'App/Art.xcassets'), '/fonts/': join(root, 'Art/fonts'), '/sounds/': join(root, 'App/Sounds'), '/': join(here, 'web') }
+  const dirs = { '/art/': join(root, 'App/Art.xcassets'), '/fonts/': join(root, 'App/Fonts'), '/sounds/': join(root, 'App/Sounds'), '/': join(here, 'web') }
   const srv = createServer((q, r) => {
     const path = decodeURIComponent(q.url.split('?')[0]); let body, type = TYPES[extname(path)] ?? 'text/html'
     try {
@@ -33,7 +33,7 @@ export function serve({ port = 0, wasm } = {}) {
 const findWasm = (scratch) => ['Products/Release-webassembly-wasm32', 'Products/Debug-webassembly-wasm32'].map((d) => join(scratch, 'out', d, 'PreviewHost.wasm')).filter(existsSync).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
 
 /** One browser with any number of games in it. */
-export async function browser({ scratch = join(here, process.env.SCRATCH ?? '.build'), wasm = findWasm(scratch) } = {}) {
+export async function browser({ scratch = join(here, process.env.SCRATCH ?? ".build"), wasm = process.env.WASM ?? findWasm(scratch) } = {}) {
   if (!wasm) throw new Error('No build found. Run Preview/build.sh first.')
   const srv = await serve({ wasm }), b = await chromium.launch({ args: ['--disable-dev-shm-usage', '--disable-gpu', '--font-render-hinting=none'] })
   return {

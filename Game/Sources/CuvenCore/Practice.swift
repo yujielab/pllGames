@@ -4,7 +4,8 @@
 @MainActor public final class PracticeNetwork: Network {
     public enum Skill: Int, CaseIterable, Sendable { case easy, normal, hard }
 
-    private var referee: PracticeReferee, cook: ComputerCook
+    private var referee: PracticeReferee
+    private(set) var cook: ComputerCook
     private let chef: Int
     private var hear: (@MainActor (LineEvent) -> Void)?
     /// What happens with the next tick: a network never answers while it is still being asked.
@@ -28,12 +29,12 @@
     }
     public func connect(_ url: String, token: String, event: @escaping @MainActor (LineEvent) -> Void) -> any Line {
         func value(_ key: String) -> Int { url.split(whereSeparator: { "?&".contains($0) }).first { $0.hasPrefix(key + "=") }.flatMap { Int($0.dropFirst(key.count + 1)) } ?? 0 }
-        let me = value("ch"), aid = value("aid") == 1
+        let me = value("ch")
         soon.append { [weak self] in
             guard let self else { return }
             hear = event; event(.open)
-            if referee.seats[1] == nil { referee.enter(1, chef: chef, aid: false); referee.hear(.ready(match: 0, on: true), from: 1) }
-            referee.enter(0, chef: me, aid: aid); deliver()
+            if referee.seats[1] == nil { referee.enter(1, chef: chef); referee.hear(.ready(match: 0, on: true), from: 1) }
+            referee.enter(0, chef: me); deliver()
         }
         return PracticeLine(self)
     }
@@ -78,7 +79,7 @@
             guard m.to != 0 else { continue }
             if case .pose(let p) = m.message { seen = p }
             guard case .room(let r) = m.message, let g = r.g else { continue }
-            if r.ph == .play, r.now < g.at, r.m != cookedFor { cookedFor = r.m; cook.prepare(match: r.m, g) }
+            if r.ph == .play, r.now < g.at, r.m != cookedFor { cookedFor = r.m; cook.prepare(match: r.m, g, ducks: r.seats[1]?.aid ?? 0) }
             if let end = g.res, r.m != sawEndOf { sawEndOf = r.m; cook.remember(winner: end.w) }
         }
     }

@@ -16,7 +16,7 @@ import Testing
     @Test func theNumbersFitTogether() {
         let r = Rules.standard
         #expect(r.griddle.perfect < r.griddle.good && r.griddle.good < r.griddle.side && r.griddle.perfect < r.griddle.dark && r.griddle.rest + r.griddle.perfect < r.griddle.burnt)
-        #expect(r.crane.neat < r.crane.fine && r.crane.fine < r.crane.wobbly && r.crane.wobbly < r.crane.reach)
+        #expect(r.quality.neatFree < r.crane.fine && r.crane.fine < r.crane.wobbly && r.crane.wobbly < r.crane.reach)
         #expect(r.match.knockoutFrom < r.match.highTide && r.match.highTide < r.match.length && r.golden.to < r.match.highTide && r.golden.from > r.golden.notice)
         #expect(r.orders.count < Referee.golden && r.orders.repeatFrom < r.orders.sizes.count && r.orders.rushSize >= 3 && r.orders.sizes.allSatisfy { $0 >= 3 })
         #expect(r.push.grades.map { $0[0] } == r.push.grades.map { $0[0] }.sorted(by: >) && r.push.grades.last?[0] == 0 && r.push.leaderLoses < 100)

@@ -61,7 +61,7 @@ extension QuestionSheet {
     static func sample(_ n: Int) -> QuestionSheet {
         func home(_ isMain: Bool = true) -> Answer { Answer(Say.Result.home, isMain: isMain) {} }
         let all: [@MainActor () -> QuestionSheet] = [
-            { QuestionSheet(Say.Net.none, detail: Say.Net.perm, [home(), Answer(Say.Net.settings) {}]) },
+            { QuestionSheet(Say.Net.none, detail: Say.Net.perm, [Answer(Say.Net.settings, isMain: true) {}, home(false)]) },
             { QuestionSheet(Say.Net.server, [home()]) },
             { QuestionSheet(Say.Net.elsewhere, [home()]) },
             { QuestionSheet(Say.Version.mine, [Answer(Say.Version.update, isMain: true) {}, home(false)]) },

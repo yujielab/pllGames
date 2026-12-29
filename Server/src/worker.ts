@@ -1,5 +1,5 @@
 // The front door: opens rooms, checks everything that needs no room, and serves the few web pages.
-import { COOKS, CODE, PLACES, REFUSE, TOKEN, ipKey, makeCode, placeDigit, type Tune } from "./protocol.ts";
+import { COOKS, CODE, DUCKS, PLACES, REFUSE, TOKEN, ipKey, makeCode, placeDigit, type Tune } from "./protocol.ts";
 import { BOOKS } from "./rules.ts";
 import { page } from "./pages.ts";
 import type { Room } from "./room.ts";
@@ -77,11 +77,11 @@ async function open(req: Request, env: Env, url: URL, extra: Extra): Promise<Res
 }
 
 /** GET /v1/rooms/482913/ws?rules=1&ch=1&aid=0&seat=-1&seen=0&re=0&make=0 with the phone's token, as a WebSocket.
- *  ch, aid = cook and life ring; seat = the place I had here before, -1 = none; re = 1: I was in a match here, seen = the last prank of it that I know;
+ *  ch, aid = cook and number of ducks, for a room that does not know me yet; seat = the place I had here before, -1 = none; re = 1: I was in a match here, seen = the last prank of it that I know;
  *  make = 1: open the room again under these digits if it is gone. */
 async function enter(req: Request, env: Env, url: URL, code: string, extra: Extra): Promise<Response> {
   const token = (__TEST__ && extra.browser) || /^Bearer (.+)$/.exec(req.headers.get("Authorization") ?? "")?.[1] || "", q = url.searchParams, rules = q.get("rules");
-  const isFine = TOKEN.test(token) && req.headers.get("Upgrade")?.toLowerCase() === "websocket" && whole(rules, 0, 9999) && whole(q.get("ch"), 0, COOKS - 1) && whole(q.get("aid") ?? "0", 0, 1)
+  const isFine = TOKEN.test(token) && req.headers.get("Upgrade")?.toLowerCase() === "websocket" && whole(rules, 0, 9999) && whole(q.get("ch"), 0, COOKS - 1) && whole(q.get("aid") ?? "0", 0, DUCKS)
     && /^(-1|0|1)$/.test(q.get("seat") ?? "-1") && /^\d{0,6}$/.test(q.get("seen") ?? "");
   if (!isFine) return refuse("bad");
   if (!known(+rules!)) return unknownRules(+rules!);

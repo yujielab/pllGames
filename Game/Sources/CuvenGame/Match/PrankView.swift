@@ -10,16 +10,21 @@ public final class PrankView: MatchPart {
     private var coming: [any Caper] = [], going: [any Caper] = []
     /// Seconds since the final bell: whatever is still flying about fades away.
     private var leaving: Double?
+    /// Seconds since a prank on my side has been called off without an answer, after a lost connection for example.
+    private var stray = 0.0
 
     public init(_ t: Table) { table = t; scene = Scenery(table: t) }
     public func layout() {
-        table.fx.ceiling = CGFloat(max(table.layout.bar.maxY, table.layout.clock.maxY))
+        let plate = HudPlan(table.layout, table.window).portholes[0]
+        table.fx.ceiling = max(CGFloat(table.layout.clock.maxY), table.window.height - plate.at.y + 92 * plate.unit)              // no word covers the clock and the names
         for a in coming + going { a.layout() }
     }
 
     public func update(_ dt: Double) {
         for a in coming + going { a.update(dt) }
         if let t = leaving { leaving = t + dt; let left = CGFloat(1 - Ease.ramp(t + dt, 0, 0.35)); node.alpha = left; behind.alpha = left; if left <= 0 { clear() } }
+        stray = table.defence == nil && coming.contains(where: { !$0.isDecided }) ? stray + dt : 0
+        if stray > 1 { table.fx.hush(.prank); for a in coming where !a.isDecided { drop(a) } }
         guard coming.contains(where: \.isOver) || going.contains(where: \.isOver) else { return }
         for a in coming + going where a.isOver { a.node.removeFromParent(); a.behind.removeFromParent() }
         coming.removeAll(where: \.isOver); going.removeAll(where: \.isOver)

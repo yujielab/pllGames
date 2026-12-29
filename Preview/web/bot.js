@@ -4,7 +4,7 @@
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), mid = (b) => [b[0] + b[2] / 2, b[1] + b[3] / 2]
 
 export default function bot(game, { skill = .7, seed = 1 } = {}) {
-  let r = seed * 7919 + 17, finger = 5000, s = null, frame = 0
+  let r = seed * 7919 + 17, finger = 5000, s = null, frame = 0; game.canvas ??= document.querySelector('canvas')
   const rnd = () => { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; return r / 2 ** 32 }, gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd())
   const slow = 1 + (1 - skill) * 1.6, aim = 4 + (1 - skill) * 9, since = new Map(), notes = { taps: 0, holds: 0, rubs: 0, serves: 0, defended: {}, sent: 0 }
   /** True as soon as `on` has been true for as long as a person needs to notice it and decide. */

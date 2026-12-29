@@ -16,8 +16,7 @@ public enum Face: Sendable {
         let isLatin = !s.unicodeScalars.contains { $0.value > 0x2E80 }
         switch self {
         case .digit: return .lilita
-        case .sign: return isLatin ? .lilita : .huangYou
-        case .hand: return isLatin ? .lilita : .kuaiLe
+        case .sign, .hand: return isLatin ? .lilita : .fat
         case .text: return isLatin ? .grandstander : .kuaiLe
         }
     }
@@ -27,7 +26,7 @@ public enum Face: Sendable {
 /// They are written down here because the boxes that the system reports differ from version to version.
 struct Font: Equatable {
     let name: String, top: CGFloat, bottom: CGFloat, line: CGFloat
-    static let huangYou = Font(name: "ZCOOLQingKeHuangYou-Regular", top: 0.81, bottom: -0.10, line: 1.20)
+    static let fat = Font(name: "KuaiLeFat-Regular", top: 0.79, bottom: -0.07, line: 1.20)
     static let kuaiLe = Font(name: "ZCOOLKuaiLe-Regular", top: 0.77, bottom: -0.05, line: 1.24)
     static let lilita = Font(name: "LilitaOne", top: 0.70, bottom: 0, line: 1.08)
     static let grandstander = Font(name: "Grandstander-Bold", top: 0.65, bottom: 0, line: 1.16)
@@ -38,7 +37,7 @@ struct Font: Equatable {
 public final class Lettering {
     /// Origin = middle of the text; of a text with `wrap` the middle of its upper edge.
     public let node = SKNode()
-    private var rows: [LetterRow] = [], font = Font.huangYou
+    private var rows: [LetterRow] = [], font = Font.fat
     private let face: Face, outline: (SKColor, CGFloat)?, shadow: (SKColor, CGVector)?, align: SKLabelHorizontalAlignmentMode, wrap: CGFloat?
     public let size: CGFloat
     public private(set) var text = ""

@@ -152,7 +152,7 @@ export function roomHead(mood = 'grin') {
   F.raw(...M.brows);
   // forehead curl, hat, wave with its spray, near ear
   F.part(tube([[340, 62 - L, 13], [364, 88 - L, 15], [373, 114 - L, 13], [354, 136 - L, 9.5], [332, 124 - L, 6], [337, 106 - L, 2]], { cap0: .9 }).d, fur({ fill: '#4460B4', glowOp: .9, sx: 5, sy: 5, lx: 4, ly: 4, blur: 3, contour: 0, w: 4.5 }));
-  const H = new Fig({ contour: 4 }); paperBoat(H); F.sub(H, { x: 372 + hx, y: 82 - L + hy, rot: 10 + hr, s: 1.1 });
+  const H = new Fig({ contour: 4 }); paperBoat(H); F.sub(H, { x: 365 + hx, y: 82 - L + hy, rot: 9 + hr, s: 1.1 });
   const [shape] = M.near, up = p => p.map(([x, y, k]) => k ? [x, y - L, k] : [x, y - L]), crest = tuft([130, 122], [[[84, 104], [134, 84]], [[96, 12], [194, 14]]], 1, .24), low0 = shape === 'up' ? [[176, 166 + L, 'c'], [140, 150]] : [[150, 220 + L, 'c'], [128, 164]];
   const wave = C(up([...low0, [130, 122, 'c'], ...crest, [252, 0], [304, 30], [314, 92, 'c'], [290, 78], [268, 90], [248, 110], [222, 130], [190, shape === 'up' ? 150 + L : 190 + L, 'c']])), ear = C(ne(EARS[shape]));
   F.part(wave, fur({ glowOp: .75, sx: 10, sy: 12, over: rimLight(wave, 6, 7) + line(up([[180, 112], [190, 66], [228, 38], [272, 38]]), 10, { color: '#A9C2FF', opacity: .85 }) + line(up([[212, 110], [226, 80], [260, 60]]), 6, { color: '#A9C2FF', opacity: .5 }) }));
@@ -163,4 +163,4 @@ export function roomHead(mood = 'grin') {
 }
 const place = (M) => { const { rot = 0, x = 0, y = 0 } = MOODS[M].pose || {}; return { x, y, rot: 10 + rot, s: .77 }; };
 export const headOn = (mood = 'grin') => new Fig({ contour: 4 }).sub(new Fig().sub(roomHead(mood), { x: -PIV[0], y: -PIV[1] }), place(mood));
-export function crownOf(mood) { const { x, y, rot, s } = place(mood), a = rot * Math.PI / 180, dx = (306 - PIV[0]) * s, dy = (98 - (MOODS[mood].lift || 0) - PIV[1]) * s; return [x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a), rot - 3, 318 * s].map(v => +v.toFixed(1)); }
+export function crownOf(mood) { const { x, y, rot, s } = place(mood), a = rot * Math.PI / 180, dx = (314 - PIV[0]) * s, dy = (84 - (MOODS[mood].lift || 0) * .9 - PIV[1]) * s; return [x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a), rot - 2, 328 * s].map(v => +v.toFixed(1)); }

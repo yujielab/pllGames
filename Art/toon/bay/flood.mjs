@@ -54,7 +54,7 @@ function building(i) {
   if (i === 4) o = clip(poly([[780, 203], [1480, 78], [1480, 420], [780, 420]]), o);
   const L = S.shutter(976, 52, 501), RR = S.shutter(1324, 52, 502, 1);
   o += fx('e1', (i === 3 ? rot(-9, 1026, 222, L) : i === 4 ? '' : L) + (i === 4 ? rot(11, 1326, 220, RR) : RR) + surf(S.wb(1028, 200, 15, 190, r), S.CREAM, { n: 14, len: 50, w: 5, dir: 90, seed: 81, ew: 3 }) + surf(S.wb(1310, 200, 14, 190, r), S.CREAM, { n: 14, len: 50, w: 5, dir: 90, base: .25, seed: 82, ew: 3 })) + S.interior();
-  const sign = i < 2 ? S.fishRopes(1412, 144, 9) + fish(1412, 144, 9, .92) : i === 2 ? hang(1438, 107, 1440, 176, 74) : i === 3 ? hang(1440, 118, 1452, 190, 84) : '';
+  const sign = i < 2 ? S.fishRopes(1430, 212, 9) + fish(1430, 212, 9, .92) : i === 2 ? hang(1438, 107, 1440, 176, 74) : i === 3 ? hang(1440, 118, 1452, 190, 84) : '';
   return o + (i > 2 ? fx('e1', attic(i)) : '') + (i === 4 ? fx('e1', S.awning()) : '') + rot(ra, 1180 + dx, 140, `<g transform="translate(${dx} ${dy})">${fx('e1', S.roof())}</g>`) + (i === 4 ? '' : fx('e1', S.awning())) + fx('e1', sign);
 }
 // one rope of the sign has torn: the fish dangles by its tail

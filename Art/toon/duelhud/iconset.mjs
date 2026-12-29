@@ -61,6 +61,7 @@ export const SET = {
   burger() { return at(0, 1, 0, .82, miniBurger(5.6)); },
   clock() { const F = fig(); F.part(tube([[-18, 24, 4.5], [-27, 36, 4.5]]).d, p(BRASS, .4)).part(tube([[18, 24, 4.5], [27, 36, 4.5]]).d, p(BRASS, .4)).part(at0(-22, -27, 13, 9, -40), p(BRASS, .5)).part(at0(22, -27, 13, 9, 40), p(BRASS, .5)).part(ellipse(0, 3, 33), p(CORAL, 1.1)); F.raw(cel(ellipse(0, 3, 23.500), { ...S(WHITE, .6), sx: -3, sy: -4, glow: undefined, w: 3.6 }), `<path d="M0 -10V3L10 9" fill="none" stroke="${INK}" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/>`); return F + hi([[-27, -3], [-23, -14], [-15, -21]], 4.4); },
   star() { const F = fig(); F.part(starPath(0, 3, 38), p(GOLD, 1.3)); return F + hi([[-11, -11], [-5, -21]], 6); },
+  star_off() { return cel(starPath(0, 3, 37), { fill: '#EBD9B4', shade: '#A98A55', shadeOp: .6, sx: -4, sy: -6, blur: 3, w: 4, line: '#8F7750' }); }, // not earned: pressed into the paper
   globe() { const F = fig(), g = { fill: '#6DBE45', shade: '#2F8F3A', glow: '#C8F08A' }; const land = [C([[-34, -16], [-24, -30], [-8, -34], [-2, -26], [-9, -17], [-4, -8], [-14, 0], [-17, 10], [-26, 4], [-33, 4]]), C([[6, -34], [22, -32], [36, -14], [34, 2], [24, -4], [18, 3], [9, -6], [13, -16], [4, -22]]), C([[-4, 14], [8, 9], [18, 15], [14, 27], [4, 36], [-6, 28]])];
     F.part(ellipse(0, 0, 35), { ...p(SEA, 1.4), detail: land.map(d => `<path d="${d}" fill="${g.fill}" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>`).join('') }); return F + hi([[-28, -5], [-24, -17], [-15, -26]], 5); },
 };

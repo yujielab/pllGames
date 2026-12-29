@@ -33,6 +33,14 @@ export function band(name) {
   const [fill, shade, glow] = INKS[name].band;
   return at(-W / 2, -510, 0, 1, cel(C([[8, 470, 'c'], [W / 2, 463], [W - 8, 470, 'c'], [W - 10, 556, 'c'], [W / 2, 550], [10, 556, 'c']]), { fill, shade, glow, glowOp: .7, sx: 6, sy: 8, lx: 5, ly: 6, blur: 6, w: 4.8 }));
 }
+/** A paper label with the print of a rubber stamp: whose cook this is. 0, 0 = its middle; free for words 134 x 36. */
+export const stamp = color => `<path d="${rrect(-80, -26, 160, 52, 9)}" transform="translate(3 5)" fill="#10264A" opacity=".4"/>` + cel(rrect(-80, -26, 160, 52, 9), { fill: '#FFF9EA', shade: '#E0C391', sx: 3, sy: 4, blur: 3, w: 3.4 }) + `<path d="${rrect(-73, -19.5, 146, 39, 6)}" fill="none" stroke="${color}" stroke-width="3.6" stroke-dasharray="58 3 90 2.5 34 4 120 3"/>`;
+/** The score of the evening on a luggage label. 0, 0 = where its string comes out from under the ticket of the last room; free for digits 122 x 40 around 0, 62. */
+export const score = () => {
+  const d = C([[-56, 25, 'c'], [55, 24, 'c'], [76, 43, 'c'], [74, 95, 'c'], [-75, 97, 'c'], [-77, 45, 'c']]), string = `<path d="M-3,-30C-7,-8 -5,12 0,34M4,-30C8,-10 6,14 1,34" fill="none" stroke-linecap="round"`;
+  return `<path d="${d}" transform="translate(4 6)" fill="#10264A" opacity=".34"/>` + cel(d, { fill: '#FFF6E0', shade: '#DDB684', sx: 4, sy: 5, blur: 4, w: 4 }) + `<path d="${C([[-50, 33, 'c'], [49, 32, 'c'], [68, 48, 'c'], [66, 87, 'c'], [-67, 89, 'c'], [-69, 49, 'c']])}" fill="none" stroke="#C98B5A" stroke-width="2.4" stroke-dasharray="7 5"/>`
+    + `<circle cx="0" cy="36" r="6.4" fill="#7A4A12" stroke="${INK}" stroke-width="2.6"/>` + string + ` stroke="${INK}" stroke-width="7"/>` + string + ` stroke="#F2D6A2" stroke-width="3"/>`;
+};
 export const pin = () => `<ellipse cx="4" cy="7" rx="10.500" ry="10" fill="#10264A" opacity=".34"/>` + cel(ellipse(0, 0, 10.5, 10), { fill: '#FFC93C', shade: '#C26A17', glow: '#FFF2B0', sx: 3, sy: 4, blur: 2, w: 3.6 }) + shine(-3, -3.5, 3, 2);
 /** A flash on brass: four points, two of them long. */
-export const flash = () => { const d = (a, b, c) => C([[0, -a, 'c'], [c, -c, 's'], [b, 0, 'c'], [c, c, 's'], [0, a, 'c'], [-c, c, 's'], [-b, 0, 'c'], [-c, -c, 's']]); return `<path d="${d(44, 30, 4.6)}" fill="#FFFDF0" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round" paint-order="stroke"/>`; };
+export const flash = () => { const d = (a, b, c) => C([[0, -a, 'c'], [c, -c, 's'], [b, 0, 'c'], [c, c, 's'], [0, a, 'c'], [-c, c, 's'], [-b, 0, 'c'], [-c, -c, 's']]); return `<path d="${d(44, 31, 8)}" fill="#FFFDF0" stroke="#7A4A12" stroke-width="4.4" stroke-linejoin="round" paint-order="stroke"/>` + `<path d="${d(26, 18, 5)}" fill="#FFF3B0"/>`; };

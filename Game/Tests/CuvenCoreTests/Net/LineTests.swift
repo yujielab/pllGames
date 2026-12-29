@@ -27,7 +27,10 @@ import Testing
         init(_ p: TestPhone, seed: UInt32) { phone = p; dice = Dice(seed: seed) }
         func play(_ new: [RoomClient.Event]) {
             let c = phone.client!
-            for e in new { if case .prank(let f) = e { shown[f.p, default: 0] += 1; if f.from != c.me.rawValue { answers.append((Double(f.hit) / 1000 + 0.2 + dice.unit(), f.p)) } } }
+            for e in new {
+                if case .prank(let f) = e { shown[f.p, default: 0] += 1; if f.from != c.me.rawValue { answers.append((Double(f.hit) / 1000 + 0.2 + dice.unit(), f.p)) } }
+                if case .answered(let o, _) = e { answers.removeAll { $0.p == o.p } }                // it met another one in the air, or the room had no more patience
+            }
             guard let g = c.room?.g, let ms = c.matchTime, ms > 0 else { return }
             let t = ms / 1000
             for a in answers where t >= a.at { c.answer(a.p, countered: dice.pick(2) == 0) }
@@ -67,18 +70,22 @@ import Testing
         for p in [a, b] {
             let e = p.events, tides = e.compactMap { if case .tide(let t) = $0 { t } else { nil } }, pranks = e.compactMap { if case .prank(let f) = $0 { f.p } else { nil } }
             let outs = e.compactMap { x -> (Wire.Out, Wire.Flight?)? in if case .answered(let o, let f) = x { (o, f) } else { nil } }
-            #expect((0 ... 1).map { s in tides.count { $0.seat == s } } == r.serves && tides.last?.tide == r.tide && tides.last?.serves == r.serves)
+            let told: [Int] = [tides.count { $0.seat == 0 }, tides.count { $0.seat == 1 }]
+            #expect(told == r.serves && tides.last?.tide == r.tide && tides.last?.serves == r.serves)
             for s in 0 ... 1 { let o = tides.filter { $0.seat == s && $0.o != Referee.golden }.map(\.o); #expect(o == Array(0 ..< o.count), "in the right order") }
             #expect(tides.count { $0.gold == 1 } == (g.gold.w == -1 ? 0 : 1))
             #expect(Set(pranks).count == pranks.count && pranks == pranks.sorted())
-            #expect(outs.map(\.0.p).filter { $0 != 0 }.count == Set(outs.map(\.0.p).filter { $0 != 0 }).count)
-            #expect(outs.count { $0.0.r == 0 } == r.landed[0] + r.landed[1] && outs.last?.0.landed == r.landed)
+            let over: [Int] = outs.map { $0.0.p }.filter { $0 != 0 }, once: Set<Int> = Set(over); #expect(over.count == once.count)
+            let hits: Int = outs.count { $0.0.r == 0 }, met: Int = outs.count { $0.0.r == 2 }, landed: Int = r.landed[0] + r.landed[1]
+            #expect(hits == landed && outs.last?.0.landed == r.landed && met % 2 == 0)
             #expect(e.count { if case .starting = $0 { true } else { false } } == 1 && e.count { if case .ended = $0 { true } else { false } } == 1)
             let line = e.filter { $0 == .lost || $0 == .back }; #expect(line.enumerated().allSatisfy { $1 == ($0 % 2 == 0 ? .lost : .back) } && line.count % 2 == 0)
             #expect(p.client.state == .online && p.client.queue.isEmpty)
             if w.every == 0 { #expect(!e.contains { if case .refused(let no) = $0 { no != "late" || w.loss == 0 } else { false } }, "nothing looks possible that the room will not accept") }
         }
-        #expect(cooks.allSatisfy { $0.shown.values.allSatisfy { $0 == 1 } } && r.serves[0] > 15 && (w.every > 0 || r.landed[0] + r.landed[1] > 2))
+        let over = a.events.count { if case .answered = $0 { true } else { false } }
+        let isEachShownOnce: Bool = cooks.allSatisfy { c in c.shown.values.allSatisfy { $0 == 1 } }
+        #expect(isEachShownOnce && r.serves[0] > 15 && (w.every > 0 || over > 4))
         if w.every > 0 { #expect(b.events.contains(.back) && !a.events.contains(.lost)) }
     }
 }

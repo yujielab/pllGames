@@ -35,6 +35,7 @@ public final class Effects {
         self.services = services
         air = Air(back: back, front: front); shouts = Shouts(front); flights = Flights(front)
         tint.anchorPoint = .zero; tint.zPosition = 90; tint.isHidden = true; front.addChild(tint)
+        back.accessibilityElementsHidden = true; front.accessibilityElementsHidden = true      // whatever is worth hearing is announced by the screens
     }
     /// The player asked for calm: nothing trembles, flashes or flies far.
     var isCalm: Bool { services.reduceMotion }
@@ -44,8 +45,10 @@ public final class Effects {
 
     /// A word in a comic burst: pops, trembles, goes. It moves aside when it would leave the window or cover another word.
     /// `room` = the free part of the picture, in window points, that it has to fit into.
-    public func shout(_ text: String, at p: CGPoint, _ look: Shout = .good, hold: Double = 0.8, room: CGRect? = nil) {
-        let q = shouts.say(text, at: p, look, hold: hold, room: room, in: self)
+    public func shout(_ text: String, at p: CGPoint, _ look: Shout = .good, hold: Double = 0.8, room: CGRect? = nil) { shout(text, at: p, look, hold: hold, rooms: room.map { [$0] } ?? []) }
+    /// The same with several free parts to choose from: it takes the one in which it comes out largest.
+    func shout(_ text: String, at p: CGPoint, _ look: Shout, hold: Double, rooms: [CGRect]) {
+        let q = shouts.say(text, at: p, look, hold: hold, rooms: rooms, in: self)
         if !isCalm, look == .great || look == .golden { burst(.stars, at: q, power: 1.2, inFront: true) }
     }
     /// One drop that swells and falls: drool, sweat, water from a wet edge.

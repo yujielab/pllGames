@@ -54,13 +54,18 @@ public enum Referee {
     // MARK: A burger is served
 
     public static func grade(_ quality: Int, _ r: Rules = .standard) -> Grade { Grade(rawValue: r.push.grades.firstIndex { quality >= $0[0] } ?? 3)! }
-    /// How much of a prank float a burger fills, in percent.
-    public static func fill(_ quality: Int, _ r: Rules = .standard) -> Int { r.push.grades[grade(quality, r).rawValue][2] }
+    /// How much of a prank float a burger fills, in percent. `ducks` = how many the cook wears.
+    public static func fill(_ quality: Int, ducks: Int = 0, _ r: Rules = .standard) -> Int {
+        let f = r.push.grades[grade(quality, r).rawValue][2]
+        return f == 0 ? 0 : f + Rules.Ducks.pick(r.ducks.floats, ducks)
+    }
     /// How far one burger pushes the water. `size` = layers of its ticket, `lead` = own lead before it (negative when behind): the one who is ahead pushes less.
-    public static func push(size: Int, quality: Int, lead: Int, highTide: Bool, golden: Bool, _ r: Rules = .standard) -> Int {
+    /// `ducks` = how many the cook wears and how many the other one.
+    public static func push(size: Int, quality: Int, lead: Int, highTide: Bool, golden: Bool, ducks: [Int] = [0, 0], _ r: Rules = .standard) -> Int {
         let g = r.push.grades[grade(quality, r).rawValue][1], m = max(highTide ? r.push.highTide : 100, golden ? r.push.golden : 100)
-        let l = max(-full, min(full, lead))
-        let p = Int((Int64(r.push.perLayer * size * g) * Int64(m * (100 * full - r.push.leaderLoses * l)) + 500_000_000) / 1_000_000_000)   // 64 bits: the browser preview counts with 32
+        let l = max(-full, min(full, lead)), d = (Rules.Ducks.pick(r.ducks.push, ducks[0]) * Rules.Ducks.pick(r.ducks.against, ducks[1]) + 50) / 100
+        // 64 bits: the browser preview counts with 32
+        let p = Int((Int64(r.push.perLayer * size * g) * Int64(m * (100 * full - r.push.leaderLoses * l)) * Int64(d) + 50_000_000_000) / 100_000_000_000)
         return min(r.push.most, p)
     }
     /// The tide after a burger that was served at `at`. In the first part of the match it stops at the doorstep: nobody goes under that early.
@@ -85,6 +90,11 @@ public enum Referee {
     public static func impact(at now: Int, last: Int?, leg: Int = 0, _ r: Rules = .standard) -> Int? {
         let soonest = now + flight(leg: leg, r), hit = leg == 0 ? max(soonest, (last ?? -r.pranks.gap) + r.pranks.gap) : soonest
         return hit > r.match.length - r.pranks.last ? nil : hit
+    }
+    /// Two pranks can meet: whoever throws one at `now` hits the one that is flying towards him, and both fall into the sea. It must have set off already and
+    /// must not be here yet. So a full float is a shield as well. A fish that comes back is too quick for that.
+    public static func crash(at now: Int, _ air: [Wire.Flight], seat: Int, _ r: Rules = .standard) -> Wire.Flight? {
+        air.first { $0.from != seat && $0.leg == 0 && $0.hit - r.pranks.flight <= now && $0.hit - now >= r.pranks.crash }
     }
     /// The sea learns how quick a player is: his share of the usual time for a counter-move, in percent. It shrinks a little with every prank he counters
     /// and grows with every hit, so that a child and an adult both send back about half of them. His phone keeps it from match to match, starting with

@@ -1,4 +1,4 @@
-// parts.mjs: shared pieces for the food: colours, geometry, lacy rims, ruffles, seeds.
+// foodparts.mjs: shared pieces for the food: colours, lines, the two pictures of a layer, geometry, lacy rims, ruffles, seeds.
 import { INK, C, cel, Fig, line, dab, shine, ellipse, mix, tube, soft, rng, poly, sample } from '../../lib/toon.mjs';
 export { INK, C, cel, Fig, line, dab, shine, ellipse, mix, tube, soft, rng, poly, sample };
 export { svg, clip, uid, scatter } from '../../lib/toon.mjs';
@@ -9,6 +9,18 @@ export const CHZ = { f: '#FFC22E', s: '#EE7A14', g: '#FFEE8C' };
 export const SAU = { f: '#FFB583', s: '#EC7440', g: '#FFE9CC' };
 export const MEAT = { f: '#8E4525', s: '#3B1418', g: '#D98246', dk: '#5A2519', lace: '#6E2F1A' };
 export const TAU = Math.PI * 2;
+// Lines inside the food are thin and have the colour of the food itself, only much darker. Black is kept for the outline of the whole burger.
+export const TINT = { bun: '#6E2A10', leaf: '#14522C', tomato: '#7A0F22', onion: '#6A1C66', pickles: '#1E4A1E', cheese: '#A44A08', egg: '#7A5A7C', yolk: '#A8420A', meat: '#4E1A0E', lace: '#7A3410', ketchup: '#780C1E', house: '#9C3410', mustard: '#9A5A04' };
+// One layer of the burger, in two pictures: paint() = the food with its thin lines, ink() = its silhouette in black.
+// In a stack the ink of ALL layers lies below the paint of ALL layers: the burger gets one bold outline and no black line runs through the filling.
+export class Layer extends Fig {
+  constructor() { super({ contour: 6.4, dx: 1.2, dy: 1.8 }); }
+  shape(color, dx, dy, sx = 1) { return `<g fill="${color}" stroke="${color}" stroke-linejoin="round" stroke-linecap="round" transform="translate(${dx} ${dy})${sx === 1 ? '' : ` scale(${sx} 1)`}">${this.under.join('')}</g>`; }
+  ink() { return this.shape(INK, this.dx, this.dy); }
+  paint() { return this.body.join(''); }
+  // what it throws on the layer below: its own shape, a little narrower, so that nothing falls beside the burger
+  shadow(dy = 3, op = .42) { return `<g opacity="${op}">${soft(this.shape('#5A1410', 2, dy, .92), 3)}</g>`; }
+}
 export const pol = (cx, cy, rx, ry, a, k = 1) => [cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k];
 // point on the front (lower) half of an ellipse at a given x
 export const front = (rx, ry, cy) => x => cy + ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));

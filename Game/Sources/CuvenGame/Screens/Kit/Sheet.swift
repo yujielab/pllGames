@@ -15,7 +15,8 @@ public final class Sheet {
     public private(set) var isLeaving = false
 
     private unowned let screen: Screen
-    private let veil = SKSpriteNode(color: Palette.ink, size: .zero), hang = SKNode(), board = SKNode()
+    /// Behind the paper it becomes night over the harbour, never just dark.
+    private let veil = SKSpriteNode(color: Palette.hex(0x123A63), size: .zero), hang = SKNode(), board = SKNode()
     private let paper: Slices, ropes = [Sprite.cord.node(z: 1), Sprite.cord.node(z: 1)]
     private var title: Plate?, cross: IconButton?
     private let isClosable: Bool
@@ -24,7 +25,7 @@ public final class Sheet {
     private var drop = Spring(1, frequency: 1.75, damping: 0.6), swing = Spring(0, frequency: 0.8, damping: 0.13), shade = Spring(0, frequency: 2, damping: 1)
     private var clock = 0.0, after: (@MainActor () -> Void)?, isAside = false, isDown = false
     /// Seconds until the paper may come down: the other one has to be out of the way first, and its pictures have to be in memory.
-    private var wait = 0.0, isLoaded = false
+    private var wait = 0.0, isLoaded = false, hasAsked = false
     /// Screens whose paper is on its way up for good.
     private static var leaving: Set<ObjectIdentifier> = []
 
@@ -38,6 +39,10 @@ public final class Sheet {
         if isClosable { let c = IconButton(.iconClose, size: 46, label: screen.services.say(Self.close)) { [weak self] in self?.close() }; c.sound = "ui_back"; c.zPosition = 20; screen.add(c, to: board); cross = c }
         Self.leaving.remove(ObjectIdentifier(screen)); swing.velocity = 0.42; wait = isAbove ? 0.2 : 0
         screen.services.play("ui_whoosh", volume: 0.3, rate: 1.15, pan: 0)
+    }
+    /// In the first frame, when everything on the paper has been built: only what is not there yet is loaded in the background.
+    private func load() {
+        hasAsked = true
         #if canImport(UIKit)
         Textures.shared.prepare(screen.pictures) { [weak self] in self?.isLoaded = true }
         #else
@@ -59,17 +64,19 @@ public final class Sheet {
         paper.setScale(k); paper.resize(width: size.width / k, height: size.height / k)
         veil.size = w.size
         middle = CGPoint(x: f.midX, y: (w.height + w.safe.bottom - head) / 2); way = w.height - middle.y + size.height / 2 + 60
-        title?.resize(width: min(size.width * 0.62, 260 * w.grow), height: 50 * w.grow); title?.position.y = size.height / 2 + 2
+        // As wide as its word and the two nails.
+        if let title { let h = 50 * w.grow; title.resize(width: min(size.width * 0.62, max(3, title.need + 0.1) * h), height: h); title.position.y = size.height / 2 + 2 }
         cross?.resize(46 * min(1.2, w.grow)); cross?.position = CGPoint(x: size.width / 2 - 8, y: size.height / 2 - 6)
         hang.position = CGPoint(x: middle.x, y: w.height)
         for (i, r) in ropes.enumerated() { r.position = CGPoint(x: (i == 0 ? -1 : 1) * size.width * 0.36, y: w.height); r.xScale = k * 1.2; r.yScale = (2 * w.height - middle.y - size.height / 2 + 20) / 200 }
         place()
     }
     public func update(_ dt: Double) {
+        if !hasAsked { load() }
         clock += dt
         if isCovered != isAside, !isLeaving { isAside.toggle(); isDown = false; if !isAside { swing.velocity = 0.3; wait = 0.32 } }
         // The darkness belongs to the lowest sheet, so it does not flicker when one paper takes the place of another.
-        shade.goal = isLeaving || isAbove ? 0 : 0.62; shade.step(dt)
+        shade.goal = isLeaving || isAbove ? 0 : 0.58; shade.step(dt)
         if isLeaving {
             // A short dip before it goes up.
             let t = clock / 0.42; if !isAside { drop.jump(to: screen.services.reduceMotion ? 0 : Ease.windUp(Ease.clamp(t), 1.4)) }

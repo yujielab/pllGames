@@ -8,6 +8,8 @@ public final class Plate: SKNode {
         case coral, sea, cream
         var up: Sprite { self == .coral ? .signCoral : self == .sea ? .signSea : .signCream }
         var down: Sprite { self == .coral ? .signCoralDown : self == .sea ? .signSeaDown : .signCreamDown }
+        /// White letters have a rim in the dark shade of their board; dark letters on the cream board need none.
+        var rim: SKColor? { self == .coral ? Palette.hex(0x7E1B2B) : self == .sea ? Palette.hex(0x0F3468) : nil }
     }
     private let board: Slices, words = SKNode(), icon: Sprite?, picture: SKSpriteNode?
     private var word: Lettering?, look: Look
@@ -41,7 +43,7 @@ public final class Plate: SKNode {
     private func write() {
         word?.node.removeFromParent()
         let h = size.height, room = size.width - h * 0.8 - (picture == nil ? 0 : h * 0.62)
-        let l = Lettering(text, size: h * share, color: look == .cream ? Palette.navy : Palette.foam, outline: look == .cream ? nil : (Palette.ink, h * 0.05), maxWidth: room)
+        let l = Lettering(text, size: h * share, color: look == .cream ? Palette.navy : Palette.foam, outline: look.rim.map { ($0, h * 0.05) }, maxWidth: room)
         words.addChild(l.node); word = l
         if let picture, let icon {
             let side = h * 0.6, gap = h * 0.12, all = side + gap + l.width

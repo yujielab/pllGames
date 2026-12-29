@@ -38,8 +38,8 @@ struct PracticeReferee {
     // MARK: Coming, going, starting
 
     /// Somebody takes a seat, or comes back to his own: then nothing is forgotten.
-    mutating func enter(_ seat: Int, chef: Int, aid: Bool) {
-        if seats[seat] == nil { seats[seat] = Wire.Player(ch: chef, on: true, rdy: false, aid: aid ? 1 : 0); counted[seat] = 0 }
+    mutating func enter(_ seat: Int, chef: Int, ducks: Int = 0) {
+        if seats[seat] == nil { seats[seat] = Wire.Player(ch: chef, on: true, rdy: false, aid: ducks); counted[seat] = 0 }
         tellRoom()
     }
     private mutating func tellRoom() { for s in 0 ... 1 where seats[s] != nil { mail.append((s, .room(room(for: s)))) } }
@@ -69,9 +69,9 @@ struct PracticeReferee {
         case .ping(let c): mail.append((seat, .pong(c: c, s: now)))
         case .pose(let c, let act, let layers, let patties):
             mail.append((seat, .pong(c: c, s: now))); mail.append((1 - seat, .pose(Wire.Pose(a: act, b: layers, g: patties))))
-        case .pick(let chef, let aid):
+        case .pick(let chef, _):                                               // nobody needs ducks against the computer, it adapts by itself
             guard phase != .play else { return }
-            seats[seat]?.ch = chef; seats[seat]?.aid = aid ? 1 : 0; seats[seat]?.rdy = false; tellRoom()
+            seats[seat]?.ch = chef; seats[seat]?.rdy = false; tellRoom()
         case .ready(_, let on):
             guard phase != .play else { return }
             seats[seat]?.rdy = on; if seats.allSatisfy({ $0?.rdy == true }) { start() }; tellRoom()
@@ -80,6 +80,7 @@ struct PracticeReferee {
         case .prank(let n, let m, let float): count(seat, n, m) { $0.throwPrank(seat, float) }
         case .parry(let n, let m, let prank, let countered): count(seat, n, m) { $0.answer(seat, prank, countered) }
         case .done(let n, let m): count(seat, n, m) { $0.finalBell(seat) }
+        default: break
         }
     }
     /// Each action counts exactly once. `action` returns why it does not count, or nil; what it has to tell goes out after the confirmation.
@@ -120,9 +121,10 @@ struct PracticeReferee {
     /// A burger counts: water, numbers, prank floats.
     private mutating func burger(_ seat: Int, _ place: Int, size: Int, _ quality: Int, _ at: Int, golden: Bool) {
         guard var g = game else { return }
-        let by = Referee.push(size: size, quality: quality, lead: seat == 0 ? g.tide : -g.tide, highTide: at >= g.high, golden: golden, rules)
+        let ducks = [seat, 1 - seat].map { seats[$0]?.aid ?? 0 }
+        let by = Referee.push(size: size, quality: quality, lead: seat == 0 ? g.tide : -g.tide, highTide: at >= g.high, golden: golden, ducks: ducks, rules)
         g.tide = Referee.tide(g.tide, seat: seat, push: by, at: at, rules)
-        g.serves[seat] += 1; g.best[seat] = max(g.best[seat], quality); g.fill[seat] = Referee.earn(g.fill[seat], percent: Referee.fill(quality, rules))
+        g.serves[seat] += 1; g.best[seat] = max(g.best[seat], quality); g.fill[seat] = Referee.earn(g.fill[seat], percent: Referee.fill(quality, ducks: ducks[0], rules))
         game = g; fullDue = abs(g.tide) < Referee.full ? nil : fullDue ?? now + rules.golden.hold
         mail.append((nil, .tide(Wire.Tide(seat: seat, o: place, q: quality, push: by, gold: golden ? 1 : 0, tide: Self.cut(g.tide),
                                           serves: g.serves, best: g.best, next: g.next, hand: g.hand, fill: g.fill))))
@@ -132,26 +134,30 @@ struct PracticeReferee {
 
     private mutating func throwPrank(_ seat: Int, _ i: Int) -> String? {
         guard let g = game, now >= g.at, 0 ... 1 ~= i, g.fill[seat][i] >= 100 else { return "none" }
-        guard launch(g.hand[seat][i], from: seat, leg: 0) else { return "late" }
+        let kind = g.hand[seat][i], met = Referee.crash(at: now - g.at, g.air, seat: seat, rules)
+        if met != nil { add(kind, from: seat, hit: now - g.at + rules.pranks.flight, leg: 0) } else if !launch(kind, from: seat, leg: 0) { return "late" }
         game?.hand[seat][i] = deck[dealt[seat] % deck.count].wire; game?.fill[seat][i] = 0; dealt[seat] += 1
-        tellFlight(); return nil
+        tellFlight()
+        if let met, let mine = game?.air.last { land(met, .crashed); land(mine, .crashed) }
+        return nil
     }
     /// False = it would arrive too late.
     private mutating func launch(_ kind: Int, from seat: Int, leg: Int) -> Bool {
         guard let g = game, let hit = Referee.impact(at: now - g.at, last: lastImpact[1 - seat], leg: leg, rules) else { return false }
-        pranks += 1; lastImpact[1 - seat] = max(lastImpact[1 - seat] ?? hit, hit)
-        game?.air.append(Wire.Flight(p: pranks, k: kind, from: seat, hit: hit, leg: leg)); return true
+        lastImpact[1 - seat] = max(lastImpact[1 - seat] ?? hit, hit); add(kind, from: seat, hit: hit, leg: leg); return true
     }
+    private mutating func add(_ kind: Int, from seat: Int, hit: Int, leg: Int) { pranks += 1; game?.air.append(Wire.Flight(p: pranks, k: kind, from: seat, hit: hit, leg: leg)) }
     private mutating func tellFlight() { if let g = game, let f = g.air.last { mail.append((nil, .prank(f, hand: g.hand, fill: g.fill))) } }
     private mutating func answer(_ seat: Int, _ p: Int, _ countered: Bool) -> String? {
         guard let f = game?.air.first(where: { $0.p == p && $0.from != seat }) else { return "none" }
-        land(f, countered: countered)
+        land(f, countered ? .countered : .hit)
         if countered, f.k == Prank.fish.wire, f.leg + 1 < rules.pranks.fish.legs, launch(f.k, from: seat, leg: f.leg + 1) { tellFlight() }
         return nil
     }
-    private mutating func land(_ f: Wire.Flight, countered: Bool) {
-        game?.air.removeAll { $0.p == f.p }; if !countered { game?.landed[f.from] += 1 }
-        if let g = game { mail.append((nil, .out(Wire.Out(p: f.p, r: countered ? 1 : 0, landed: g.landed)))) }
+    private enum End: Int { case hit, countered, crashed }                     // the number is `Wire.Out.r`
+    private mutating func land(_ f: Wire.Flight, _ end: End) {
+        game?.air.removeAll { $0.p == f.p }; if end == .hit { game?.landed[f.from] += 1 }
+        if let g = game { mail.append((nil, .out(Wire.Out(p: f.p, r: end.rawValue, landed: g.landed)))) }
     }
 
     // MARK: Course of time
@@ -174,7 +180,7 @@ struct PracticeReferee {
             now = max(now, due)
             if due == goldDue { decideGold() }
             else if due == fullDue { if goldDue != nil { decideGold() }; if fullDue != nil { settle() } }       // the golden burger may still turn the tide
-            else if due == given, let silent { land(silent, countered: false) }
+            else if due == given, let silent { land(silent, .hit) }
             else { settle() }
         }
         now = max(now, time)

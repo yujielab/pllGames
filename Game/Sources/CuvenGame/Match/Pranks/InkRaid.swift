@@ -19,6 +19,8 @@ final class InkRaid: Caper {
         shots = blots.points.map { _ in let n = Sprite.inkball.node(z: 6); n.isHidden = true; node.addChild(n); return n }
         s.play("throw", x: s.shop.x, volume: 0.6)
     }
+    /// Once it has hit it dries by itself.
+    var isDecided: Bool { air.now >= 0 }
     func strike() {
         air.jump(to: 0); shots.forEach { $0.isHidden = true }; blots.splat()
         s.play("ink_hit"); s.table.services.feel(.thud); s.call(Say.Match.ink, .griddle, hold: (s.table.defence?.window ?? 2.6) - 0.2)

@@ -1,9 +1,11 @@
 // Cuven the sea dog: head construction. Drawn on a 640 canvas, 3/4 view to the right; pivot (nape) at PIV.
-import { INK, C, cel, Fig, line, dab, shine, eye, ellipse, tube, soft, poly, clip } from './toon.mjs';
+import { INK, C, cel, Fig, line, dab, shine, eye, ellipse, tube, soft, poly, clip, lightSide } from './toon.mjs';
 export const FUR = '#2D3A72', FUR_S = '#12132F', FUR_G = '#7BA0EE', CRM = '#F3EADB', CRM_S = '#C39A86', TAN = '#E8A050', TAN_S = '#B5652A';
 export const PAPER = '#FCF1D3', PAPER_S = '#E3C88F', PAPER_D = '#CDAA6B', CORAL = '#FF6B57';
 export const PIV = [300, 452];
 import { bend } from '../rivals/cuven_head.mjs';
+import { rimLight } from '../cuven/rim.mjs';
+const lit = d => rimLight(d, 7 * lightSide(), 7.5);   // the crisp light on the sunny side of the fur
 // Fur lock on an outline walked clockwise: valley a -> tip t -> valley b. dir 1: the first side is the full, convex one; -1: the second.
 export function lock(a, t, b, dir = 1, k = .2) {
   const m = (p, q, s) => [(p[0] + q[0]) / 2 + (q[1] - p[1]) * s, (p[1] + q[1]) / 2 - (q[0] - p[0]) * s];
@@ -67,8 +69,8 @@ export function headFig(mood = 'happy', { ear: [eN, eF] = [0, 0], hat: hd = {}, 
   F.part(C(bend(wet ? [[418, 112], [470, 112], [520, 156], [546, 230], [556, 310], [552, 386, 'c'], [538, 330], [534, 300, 'c'], [526, 340], [516, 374, 'c'], [506, 320], [494, 270, 'c'], [470, 240], [446, 200]] : sur ? [[420, 118], [462, 66], [520, 44], [574, 64], [604, 116, 'c'], ...lock([604, 116], [610, 160], [578, 142], 1), ...lock([578, 142], [568, 184], [540, 150], 1), [500, 164], [456, 200]] : [[418, 112], [474, 108], [526, 150], [554, 214], [552, 250, 'c'], ...lock([552, 250], [532, 284], [518, 254], 1), ...lock([518, 254], [492, 276], [484, 240], 1), [446, 200]], [430, 140], eF, 160)), fur({ fill: '#25305F', glowOp: .3 }));
   // skull and cheek ruff
   const skull = C([[300, 58], [392, 78], [456, 156], [474, 250], [474, 330], [452, 420], [390, 480], [316, 500], [276, 490, 'c'],
-    ...lock([276, 490], [226, 532], [214, 484], -1), ...lock([214, 484], [158, 510], [160, 446], -1), ...lock([160, 446], [104, 452], [130, 380], -1), [124, 310], [128, 220], [156, 134], [218, 76]]);
-  F.part(skull, fur({ over: soft(`<ellipse cx="220" cy="200" rx="46" ry="60" fill="${FUR_G}" opacity=".3"/>`, 16) + line([[196, 412], [196, 438], [180, 462]], 5, { color: FUR_S, opacity: .85 }) + line([[234, 446], [238, 468], [228, 490]], 5, { color: FUR_S, opacity: .85 }) }));
+    ...lock([276, 490], [218, 540], [212, 484], -1), ...lock([212, 484], [140, 522], [156, 444], -1), ...lock([156, 444], [82, 456], [126, 374], -1), [122, 310], [128, 220], [156, 134], [218, 76]]);
+  F.part(skull, fur({ over: soft(`<ellipse cx="220" cy="200" rx="46" ry="60" fill="${FUR_G}" opacity=".3"/>`, 16) + lit(skull) + line([[196, 412], [196, 438], [180, 462]], 5, { color: FUR_S, opacity: .85 }) + line([[234, 446], [238, 468], [228, 490]], 5, { color: FUR_S, opacity: .85 }) }));
   // muzzle, one big soft bean with the chin
   const chinY = sur ? 4 : sly || wet ? -22 : 0;
   const muz = C([[214, 366], [226, 312], [284, 284], [350, 268], [420, 250], [490, 268], [538, 308], [550, 356], [534, 424], [492, 496 + chinY], [402, 536 + chinY], [312, 516 + chinY], [246, 450]]);
@@ -99,16 +101,19 @@ export function headFig(mood = 'happy', { ear: [eN, eF] = [0, 0], hat: hd = {}, 
   const h0 = wet ? { x: 366, y: 84, rot: 10, s: 1.2 } : sur ? { x: 392, y: -26, rot: 17, s: 1.1 } : { x: 372, y: 86, rot: 12, s: 1.1 };
   F.sub(H, { x: h0.x + (hd.x || 0), y: h0.y + (hd.y || 0), rot: h0.rot + (hd.rot || 0), s: h0.s });
   if (sur) F.raw(...[[[354, 32], [350, 0]], [[398, 42], [402, 10]], [[442, 62], [454, 32]]].map(p => line(p, 8, { taper: [.6, .6] })));
-  const wave = C([...(sur ? [[176, 170, 'c']] : [[150, 220, 'c'], [128, 150]]), [146, 62], [204, 6], [268, 2], [310, 36], [314, 92, 'c'], [290, 78], [268, 90], [248, 110], [222, 130], [190, sur ? 150 : 190, 'c']]);
-  F.part(wave, fur({ glowOp: .75, sx: 10, sy: 12, over: line([[176, 118], [186, 64], [226, 30], [270, 30]], 10, { color: '#A9C2FF', opacity: .85 }) + line([[212, 110], [224, 78], [258, 58]], 6, { color: '#A9C2FF', opacity: .5 }) }));
+  // two flicks of spray at the back of the wave; after a bath it hangs smooth
+  const spray = wet ? [[146, 62], [204, 6], [268, 2]] : [[130, 122, 'c'], ...lock([130, 122], [84, 104], [134, 84], 1, .24), ...lock([134, 84], [96, 12], [194, 14], 1, .24), [252, 0]];
+  const wave = C([...(sur ? [[176, 170, 'c'], [142, 152]] : wet ? [[150, 220, 'c'], [128, 150]] : [[150, 220, 'c'], [128, 164]]), ...spray, [wet ? 310 : 304, wet ? 36 : 30], [314, 92, 'c'], [290, 78], [268, 90], [248, 110], [222, 130], [190, sur ? 150 : 190, 'c']]);
+  F.part(wave, fur({ glowOp: .75, sx: 10, sy: 12, over: lit(wave) + line(wet ? [[176, 118], [186, 64], [226, 30], [270, 30]] : [[182, 114], [192, 68], [230, 40], [272, 38]], 10, { color: '#A9C2FF', opacity: .85 }) + (wet ? line([[212, 110], [224, 78], [258, 58]], 6, { color: '#A9C2FF', opacity: .5 }) : '') }));
   // near ear
   if (wet) {
     const far2 = C(bend([[214, 108], [160, 110], [112, 160], [84, 250], [70, 350], [62, 420], [66, 494, 'c'], [84, 446], [92, 420, 'c'], [98, 470], [116, 530, 'c'], [122, 470], [122, 424, 'c'], [140, 456], [162, 500, 'c'], [160, 440], [158, 384, 'c'], [176, 330], [190, 250], [214, 180]], [205, 140], eN, 320));
-    F.part(far2, fur({ over: line(bend([[176, 170], [136, 250], [116, 350]], [205, 140], eN, 320), 9, { color: FUR_G, opacity: .6 }) + line(bend([[166, 230], [146, 300], [142, 380]], [205, 140], eN, 320), 6, { color: FUR_G, opacity: .4 }) + line(bend([[96, 330], [90, 390], [90, 420]], [205, 140], eN, 320), 5, { color: FUR_S, opacity: .8 }) }));
+    F.part(far2, fur({ over: lit(far2) + line(bend([[176, 170], [136, 250], [116, 350]], [205, 140], eN, 320), 9, { color: FUR_G, opacity: .6 }) + line(bend([[166, 230], [146, 300], [142, 380]], [205, 140], eN, 320), 6, { color: FUR_G, opacity: .4 }) + line(bend([[96, 330], [90, 390], [90, 420]], [205, 140], eN, 320), 5, { color: FUR_S, opacity: .8 }) }));
     return F;
   }
   const EARTIP = [[46, 360, 'c'], ...lock([46, 360], [54, 412], [84, 384], -1).slice(0), ...lock([84, 384], [104, 430], [126, 388], -1), ...lock([126, 388], [160, 414], [174, 360], -1)];
-  F.part(C(bend(sur ? [[214, 112], [160, 62], [84, 40], [20, 66], [-20, 128, 'c'], ...lock([-20, 128], [-34, 178], [6, 160], -1), ...lock([6, 160], [4, 206], [46, 172], -1), ...lock([46, 172], [62, 212], [92, 172], -1), [140, 190], [200, 206]] :
-    [[216, 108], [166, 108], [110, 156], [72, 244], [52, 330], ...EARTIP, [184, 300], [190, 240], [214, 180]], [205, 140], eN)), fur({ over: line(bend(sur ? [[170, 112], [104, 78], [44, 96]] : [[176, 170], [132, 240], [112, 320]], [205, 140], eN), 9, { color: FUR_G, opacity: .45 }) }));
+  const near = C(bend(sur ? [[214, 112], [160, 62], [84, 40], [20, 66], [-20, 128, 'c'], ...lock([-20, 128], [-34, 178], [6, 160], -1), ...lock([6, 160], [4, 206], [46, 172], -1), ...lock([46, 172], [62, 212], [92, 172], -1), [140, 190], [200, 206]] :
+    [[216, 108], [166, 108], [110, 156], [72, 244], [52, 330], ...EARTIP, [184, 300], [190, 240], [214, 180]], [205, 140], eN));
+  F.part(near, fur({ over: lit(near) + line(bend(sur ? [[170, 112], [104, 78], [44, 96]] : [[176, 170], [132, 240], [112, 320]], [205, 140], eN), 9, { color: FUR_G, opacity: .45 }) }));
   return F;
 }

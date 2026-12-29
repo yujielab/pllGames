@@ -26,10 +26,17 @@ final class RoomCourse: Course {
     private var news: [RoomClient.Event] = [], rest = 0.0
     /// Pranks on their way to me that I cannot see yet.
     private var flights: [Wire.Flight] = []
+    /// Two pranks that have met in the air, until both have been reported.
+    private var met: (his: Prank?, mine: Prank?, isLate: Bool) = (nil, nil, false)
+    /// The order on my friend's board: he works through the same list as I do, and the golden one comes between.
+    private var his = (place: -1, isGoldNext: false, isGold: false)
     private(set) var hints: Hints!
     /// Seconds since I have made my last face, and whether my friend is making one right now.
     private var sinceFace = 99.0, isTeased = false
     private var result: Wire.Result?, sinceBell = 0.0, sinceEnd = 0.0, isDone = false, isGone = false
+    /// How long the wave and the camera play the end; whoever taps when the winner is clear goes straight to the result.
+    private var finale = 3.0
+    private static let enough = 2.0
 
     init(_ c: RoomClient, practice p: PracticeRoom?) { client = c; practice = p }
 
@@ -51,7 +58,7 @@ final class RoomCourse: Course {
         if let p = r.seats[1 - seat], p.ch >= 0 { table.rival = Chef(wire: p.ch) } else if table.rival == table.me { table.rival = Chef.allCases.first { $0 != table.me } ?? .keel }
         readClock(0)
         if table.clock < 0 { table.kitchen.warmUp(); play(nil) } else { following = client.nextOrder; count = -1 }          // back after the app was closed: the griddle is cold
-        flights = g.air.filter { $0.from != seat }
+        flights = g.air.filter { $0.from != seat }; table.ducks = (r.seats[seat]?.aid ?? 0, r.seats[1 - seat]?.aid ?? 0)
         table.isRivalAway = isFriendAway; watchPatience()
         hints = Hints(table, flow); match.addChild(hints.speech.node); hints.speech.node.zPosition = 699
         readRoom(g, isFirst: true); leader = table.tide > 0 ? .me : table.tide < 0 ? .rival : nil
@@ -102,6 +109,7 @@ final class RoomCourse: Course {
             if isNew, !isFirst { match.say(.floatFull(slot: i, table.floats[i].kind)) }
         }
         table.rivalFloats = g.fill[1 - seat].count { $0 >= 100 }; table.pose = client.friendPose; table.ping = client.roundTrip
+        if !his.isGold, g.next[1 - seat] != his.place { his.place = g.next[1 - seat]; table.rivalOrder = order(his.place) }
         let teases = table.pose.a == Self.teases; if teases, !isTeased { match.say(.teased(by: .rival)) }; isTeased = teases
     }
 
@@ -126,7 +134,8 @@ final class RoomCourse: Course {
         if call.state == .silent, now >= g.gold.at - rules.golden.notice, now < g.gold.at { gold?.state = .near; match.say(.goldenSoon) }
         guard now >= g.gold.at else { return }
         guard g.gold.w < 0 else { gold?.state = .over; return }
-        gold?.state = .called; table.golden = (call.order, false); table.next = coming; match.say(.goldenCalls(call.order))
+        gold?.state = .called; if table.pose.b == 0 { his.isGold = true; table.rivalOrder = call.order } else { his.isGoldNext = true }
+        table.golden = (call.order, false); table.next = coming; match.say(.goldenCalls(call.order))
         let k = table.kitchen; if k.layers.isEmpty, k.load == nil, k.waiting == nil { following = place; next() }
     }
     private func winGold(_ s: Side) {
@@ -150,6 +159,7 @@ final class RoomCourse: Course {
         switch e {
         case .tide(let t): burger(t)
         case .prank(let f): if f.from != seat { flights.append(f) }                    // my own ones are in the air already
+        case .answered(let o, flight: let f?) where o.r == 2: crash(f)
         case .answered(let o, flight: let f?) where f.from == seat:
             let k = Prank(rawValue: f.k - 1) ?? .gull; match.say(o.r == 1 ? .countered(k, by: .rival) : .suffered(k, by: .rival))
         case .refused("order"), .refused("fast"):                                       // the room is at another order than I am, and it is right
@@ -163,9 +173,16 @@ final class RoomCourse: Course {
         if s == .me, table.parcels > 0 { table.parcels -= 1; match.say(.posted); rest = 0.35 }
         table.serves = (t.serves[seat], t.serves[1 - seat]); table.tide = mine(t.tide)
         if t.gold == 1 { winGold(s) }
+        if s == .rival { table.count(t.q, of: .rival); follow(t) } else if t.gold == 1 { his.isGoldNext = false }
         match.say(.pushed(by: s, quality: t.q, amount: Double(t.push) / Double(Referee.full), golden: t.gold == 1))
         guard table.tide != 0 else { return }
         let l: Side = table.tide > 0 ? .me : .rival; if l != leader { if leader != nil { match.say(.lead(l)) }; leader = l }
+    }
+
+    /// My friend has served: what comes to his board now?
+    private func follow(_ t: Wire.Tide) {
+        his.isGold = his.isGoldNext; his.isGoldNext = false; his.place = t.next[1 - seat]
+        table.rivalOrder = his.isGold ? gold?.order : order(his.place)
     }
 
     // MARK: Pranks
@@ -181,6 +198,17 @@ final class RoomCourse: Course {
         flights.removeFirst(); let d = Defence(f, matchTime: table.clock, rules: rules, ease: flow.profile.pranksEase); hints?.comes(d.kind); match.face(d)
     }
     func strikes() { hints?.strikes() }
+    /// They fall into the sea, and nobody has to do anything about them any more. The room reports both, one after the other.
+    private func crash(_ f: Wire.Flight) {
+        let k = Prank(rawValue: f.k - 1) ?? .gull
+        if f.from == seat { met.mine = k }
+        else if let i = flights.firstIndex(where: { $0.p == f.p }) { flights.remove(at: i); met.his = k; match.say(.thrown(k, by: .rival, slot: nil, leg: 0)) }      // hit before it was to be seen here
+        else if table.defence?.flight.p == f.p, table.defence?.outcome == nil { table.defence = nil; met.his = k }
+        else { met.isLate = true }                                                      // over a very slow line his one has been here already: mine is simply gone
+        guard let mine = met.mine, met.his != nil || met.isLate else { return }
+        if let his = met.his { match.say(.crashed(his: his, mine: mine)); hints?.crashed() } else { match.say(.countered(mine, by: .rival)) }
+        met = (nil, nil, false)
+    }
     func answered(_ d: Defence) {
         if d.outcome == .countered { hints?.knows(Hint(d.kind)) }
         if let o = d.outcome { flow.profile.pranksEase = Referee.ease(flow.profile.pranksEase, after: o, of: d.kind, rules) }
@@ -225,16 +253,16 @@ final class RoomCourse: Course {
         result = r; table.defence = nil; hints?.speech.hush(); play(nil); match.stage.retireSheets()
         if r.why != .away { table.tide = mine(r.tide); table.serves = (r.serves[seat], r.serves[1 - seat]) }
         switch r.why {
-        case .tide: match.say(.knockOut(winner: side(r.w)))
+        case .tide: finale = 3.6; match.say(.knockOut(winner: side(r.w)))
         case .time: match.say(.timeUp(winner: r.w < 0 ? nil : side(r.w)))
         case .left: match.say(.timeUp(winner: side(r.w)))
         case .away: isGone = true; flow.lostMatch(gone: r.gone, seat: client.me)
         }
     }
-    /// Three seconds belong to the camera, then comes the result.
+    func touched() { if sinceEnd > Self.enough { finale = Self.enough } }
     private func leaveSoon(_ dt: Double) {
         table.clock += dt; sinceEnd += dt
-        if !isGone, sinceEnd > 3, let r = result { isGone = true; flow.finished(r, me: table.me, rival: table.rival) }
+        if !isGone, sinceEnd > finale, let r = result { isGone = true; flow.finished(r, me: table.me, rival: table.rival) }
     }
 
     // MARK: Menu

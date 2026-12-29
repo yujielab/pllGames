@@ -53,9 +53,12 @@ import Testing
         #expect(abs(prank(.gull, ease: 160).window - 1.44) < 1e-9 && abs(prank(.gull, ease: 60).window - 0.54) < 1e-9)
         #expect(prank(.fish, leg: 7, ease: 60).window == 0.4)                  // no hand is quicker than that
     }
-    @Test func aPrankThatIsHeardOfLateStillGivesTheWholeWindow() {
-        var d = prank(.gull, heardAt: 62.5); #expect(d.age == 0 && d.urgency == 0)
-        d.step(0.8, fingersDown: 0); #expect(d.outcome == nil); d.swat(); #expect(d.outcome == .countered)
+    @Test func aPrankThatIsHeardOfLateIsStillSeenComing() {
+        for late in [59.7, 60, 62.5] {
+            var d = prank(.gull, heardAt: late); #expect(d.age == -0.6 && d.urgency == 0)
+            d.step(1.4, fingersDown: 0); #expect(d.outcome == nil); d.swat(); #expect(d.outcome == .countered)
+        }
+        #expect(prank(.gull, heardAt: 59).age == -1)
     }
 
     // MARK: Ink

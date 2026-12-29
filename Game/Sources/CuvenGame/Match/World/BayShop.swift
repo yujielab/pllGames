@@ -5,6 +5,8 @@ import SpriteKit
 final class BayShop {
     let node = SKNode()
     let cook: BayCook, shutter = BayShutter(), spray = Splashes()
+    /// His own burger in his face.
+    let splat = Splat()
     /// 0 dry ... 4 only roof and window above the water.
     private(set) var stage = 0
     private let hull = SKNode(), houses = [Sprite.shop[0].node(), Sprite.shop[0].node(z: 0.1)], ledges = [Sprite.shopLedge[0].node(z: 3), Sprite.shopLedge[0].node(z: 3.1)]
@@ -17,7 +19,7 @@ final class BayShop {
     init(_ c: Chef) {
         cook = BayCook(c); node.addChild(smoke.node); node.addChild(hull); node.addChild(flood); node.addChild(breath.node); node.addChild(spray.node); smoke.node.zPosition = -1; breath.node.zPosition = 5.5; spray.node.zPosition = 6
         for n in houses + ledges + [wreck.node] { hull.addChild(n) }; for n in [houses[1], ledges[1], wreck.node, flood] { n.isHidden = true }
-        cook.node.zPosition = 1; hull.addChild(cook.node); shutter.node.zPosition = 2; hull.addChild(shutter.node); cook.spill.zPosition = 4; hull.addChild(cook.spill); shutter.dress(.shop[0])
+        cook.node.zPosition = 1; hull.addChild(cook.node); splat.node.zPosition = 1.5; hull.addChild(splat.node); shutter.node.zPosition = 2; hull.addChild(shutter.node); cook.spill.zPosition = 4; hull.addChild(cook.spill); shutter.dress(.shop[0])
     }
     /// Something hits the house: a swell, a splash, a prank.
     func hit(_ power: Double) { bob.velocity += 46 * power; lean.velocity += (Bool.random() ? 1 : -1) * 0.2 * power }
@@ -44,7 +46,7 @@ final class BayShop {
         hull.position.y = rock - d; hull.zRotation = turn
         if !shutter.isDown, shutter.closed < 0.3 { cook.isDucked = false }
         cook.isWet = stage >= 2; cook.update(dt, act: act, isCalm: isCalm); cook.spill.isHidden = cook.spill.isHidden || shutter.closed > 0.6; cook.node.isHidden = shutter.closed > 0.6
-        shutter.update(dt, isCalm: isCalm); spray.update(dt); breath.update(dt)
+        shutter.update(dt, isCalm: isCalm); spray.update(dt); splat.update(dt); breath.update(dt)
         smoke.update(dt, at: hull.convert(Self.pipe[stage], to: node), isOn: lost == nil && shutter.closed == 0)
         if let t = lost { lost = t + dt; sink(t, rock) }
     }

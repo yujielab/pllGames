@@ -39,11 +39,13 @@ export const CORAL = ['#FF6B57', '#B22E33', '#FFC0A8'], TEAL = ['#1FB5B0', '#0B6
 export function grip(tool, { tilt = 24, handle = CORAL, slide = 0, k, light } = {}) {
   const h = kit({ k, light }), R = 74, q = turn(tilt, 0, -R), F = h.F;
   h.fused([[[-25, 2], [-31, -26], [-36, -58], [-20, -84], [14, -84], [32, -60], [30, -26], [25, 2]], q([[-44, 22], [-46, -12], [-34, -36], [0, -42], [30, -38], [40, -14], [40, 14], [28, 38], [-4, 44], [-32, 42]])]);
-  roll(h);
-  F.raw(`<g transform="translate(0 ${-R}) rotate(${tilt}) translate(0 ${-slide})">${text(tool)}${handle ? rubber(handle, 82, 68, h.k) : ''}</g>`);
+  const own = `<g transform="translate(0 ${-R}) rotate(${tilt}) translate(0 ${-slide})">${text(tool)}${handle ? rubber(handle, 82, 68, h.k) : ''}</g>`; F.raw(own);
   for (const [y, w, l, r] of [[30, 16.5, -20, 34], [1, 17.5, -27, 39], [-29, 17, -23, 36]]) { const t = tube(q([[r, y - 1, w], [r - 26, y - 4, w * 1.03], [l + 14, y - 1, w], [l, y + 3, w * .94]])); h.part(t.d, { sx: 3, sy: 5, blur: 3.5, w: 4.8 }); }
-  const [r0] = q([[-36, 30]]), th = tube([[(r0[0] - 20) / 2, (r0[1] - 30) / 2, 15], ...q([[-49, 0, 16.5], [-35, -26, 16.5], [-3, -25, 16]])]);
-  h.part(th.d, { sx: 4, sy: 6, blur: 3.5, w: 4.8, ink: tail(th, 5, 10), over: fade((r0[0] - 20) / 2, (r0[1] - 30) / 2 + 4, 19, 15) });
+  const th = tube([[-17, -6, 14.5], [-26 - tilt * .1, -44, 15.5], ...q([[-49, 0, 16.5], [-35, -26, 16.5], [-3, -25, 16]])]);
+  h.part(th.d, { sx: 4, sy: 6, blur: 3.5, w: 4.8, ink: tail(th, 1, 2) });
+  roll(h);
+  // the end of the handle comes out in front of the ball of the thumb and of the cuff
+  const id = T.uid('hd'); F.raw(`<clipPath id="${id}"><path d="${poly(q([[-60, 47], [60, 47], [60, 140], [-60, 140]]))}"/></clipPath><g clip-path="url(#${id})">${own}</g>`, h.line(q([[-13.5, 47], [0, 48], [13.5, 47]]), 4.8, { taper: [1, 1] }));
   F.wrist = [0, 0, 0]; F.hold = [0, -R, tilt];
   return F;
 }
@@ -54,9 +56,9 @@ export function grab(tool, { tilt = 0, handle = CORAL, slide = 0, k, light } = {
   F.raw(`<g transform="translate(0 -84) rotate(${tilt - 90}) translate(0 ${-slide})">${text(tool)}${handle ? rubber(handle, 82, 68, h.k) : ''}</g>`);
   h.fused([[[-24, 2], [-32, -24], [-38, -56], [-24, -80], [22, -80], [38, -56], [32, -24], [24, 2]], q([[-20, -44], [18, -46], [26, 0], [18, 44], [-22, 42]])]);
   for (const [y, w] of [[30, 16.5], [1, 17.5], [-29, 17]]) { const t = tube(q([[-24, y, w - 1], [-4, y - 2, w], [20, y - 2, w * 1.02], [33, y, w * .95]])), e = q([[-30, y]])[0]; h.part(t.d, { sx: 3, sy: 5, blur: 3.5, w: 4.8, ink: tail(t, 5, 5), over: fade(e[0], e[1], 19, 14) }); }
-  F.raw([[-14, -36, -5], [1, -38, 0], [16, -36, 5]].map(([x, y, r]) => h.line([[x - r * .6, y + 11], [x, y], [x + r * .6, y - 11]], 5)).join(''));
-  const th = tube([[-24, -40, 15.5], ...q([[-30, -44, 16.5], [-4, -60, 16.5], [22, -46, 16]])]);
-  h.part(th.d, { sx: 4, sy: 6, blur: 3.5, w: 4.8, ink: tail(th, 6, 8), over: fade(-23, -34, 19, 15) });
+  F.raw([[-8, -36, -5], [6, -38, 0], [20, -36, 5]].map(([x, y, r]) => h.line([[x - r * .6, y + 11], [x, y], [x + r * .6, y - 11]], 5)).join(''));
+  const th = tube([[-17, -22, 14.5], ...q([[-30, -44, 16.5], [-4, -60, 16.5], [22, -46, 16]])]);
+  h.part(th.d, { sx: 4, sy: 6, blur: 3.5, w: 4.8, ink: tail(th, 1, 12), over: fade(-12, -24, 15, 14) });
   roll(h);
   F.wrist = [0, 0, 0]; F.hold = [0, -84, tilt - 90];
   return F;

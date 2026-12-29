@@ -1,39 +1,47 @@
-// What two friends carry from one match to the next: the score of the evening, a duck for whoever keeps losing, a silly hat for the loser.
-// Plain code without anything of Cloudflare. It is a handful of small numbers without a name, so the room may store it.
-import { DUCKS, HATS, other, type Offer } from "./protocol.ts";
-import type { Pair, Seat } from "./rules.ts";
+// What two friends carry from one match to the next: the score, the lucky ducks for the weaker one, and the pile of toppings on the loser's head.
+// Plain numbers and letters without a name, so the room may store them. Game/Sources/CuvenCore/Net/Evening.swift does the same for practice.
+import { DUCKS, other, type Offer, type Pile, type Why } from "./protocol.ts";
+import { RULES, type Dice, type Pair, type Rules, type Seat } from "./rules.ts";
+import { ducksFor, type Story } from "./story.ts";
 
-/** wins = since these two have been playing with each other, row = matches lost in a row, hats = what everybody wears, 0 = nothing. */
-export interface Evening { wins: Pair; row: Pair; hats: Pair; offer?: Offer }
-export const evening = (): Evening => ({ wins: [0, 0], row: [0, 0], hats: [0, 0] });
-/** Picks one of n: 0 ... n - 1. */
-type Pick = (n: number) => number;
+/** wins = since these two have been playing with each other, row = defeats in a row, pond = how many ducks each of them may take. */
+export interface Evening { wins: Pair; row: Pair; pond: Pair; pile?: Pile; offer?: Offer }
+export const evening = (): Evening => ({ wins: [0, 0], row: [0, 0], pond: [0, 0] });
+const LID = "^";
 
-/** Somebody has won. Returns how many ducks come (1) or go (-1) for each seat; `ducks` = how many they have now.
- *  The second defeat in a row brings the first duck, every further one another; a win takes one away. */
-export function won(e: Evening, w: Seat, ducks: Pair): Pair {
-  const loser = other(w), change: Pair = [0, 0];
+/** Somebody has won. `ducks` = how many both wear; returns how many they wear from now on. `until` = when the time to choose is over.
+ *  Giving up costs the point and nothing else: nobody is there to be teased or helped. */
+export function won(e: Evening, w: Seat, why: Why, ducks: Pair, y: Story, length: number, until: number, dice: Dice, r: Rules = RULES): Pair {
+  const l = other(w);
   e.wins[w]++;
+  if (why === "left") return ducks;
   e.row[w] = 0;
-  e.row[loser]++;
-  if (ducks[w] > 0) change[w] = -1;
-  if (e.row[loser] >= 2 && ducks[loser] < DUCKS) change[loser] = 1;
-  e.hats[w] = 0; // whoever wins throws his hat into the sea
-  return change;
+  e.row[l]++;
+  e.pond[l] = Math.max(e.pond[l], ducksFor(y, l, why, e.row[l], length, r), ducks[l] > 0 ? Math.min(DUCKS, ducks[l] + 1) : 0);
+  e.pond[w] = Math.max(0, e.pond[w] - 1);
+  grow(e, w, until, dice, r);
+  return [Math.min(ducks[0], e.pond[0]), Math.min(ducks[1], e.pond[1])];
 }
-/** The winner may choose for the loser: one of three hats, none of them the one that he wears already. */
-export function offer(e: Evening, by: Seat, until: number, pick: Pick): void {
-  const all = Array.from({ length: HATS }, (_, i) => i + 1).filter((h) => h !== e.hats[other(by)]);
-  e.offer = { by, of: [0, 0, 0].map(() => all.splice(pick(all.length), 1)[0]!) as Offer["of"], until };
+/** The pile gets one more layer and goes to the loser. The winner chooses which, until the lid closes it: then the loser is a burger for one whole match,
+ *  and after that the gull carries it off and a new one begins. */
+function grow(e: Evening, w: Seat, until: number, dice: Dice, r: Rules): void {
+  if (e.pile?.of.endsWith(LID)) delete e.pile;
+  const of = e.pile?.of ?? "";
+  if (of.length === 2) { e.pile = { seat: other(w), of: of + LID }; return; }
+  const left = [...r.orders.toppings].filter((x) => !of.includes(x));
+  e.offer = { by: w, of: [0, 0, 0].map(() => left.splice(dice.pick(left.length), 1)[0]).join(""), until };
 }
-/** Bonk. 0 = the gull chooses. */
-export function wear(e: Evening, hat: number, pick: Pick): void {
-  if (!e.offer) return;
-  e.hats[other(e.offer.by)] = hat || e.offer.of[pick(3)]!;
+/** Bonk. `i` = which of the three, -1 = the gull chooses. */
+export function choose(e: Evening, i: number, dice: Dice): void {
+  const o = e.offer;
+  if (!o) return;
+  e.pile = { seat: other(o.by), of: (e.pile?.of ?? "") + o.of[i < 0 ? dice.pick(o.of.length) : i]! };
   delete e.offer;
 }
-/** Somebody else sits here now: a new evening begins. Only the hat of the other one stays where it is. */
+/** Somebody else sits here now, so a new evening begins. Only what the other one may take from the pond is left to him. */
 export function newcomer(e: Evening, seat: Seat): void {
-  Object.assign(e, { ...evening(), hats: seat === 0 ? [0, e.hats[1]] : [e.hats[0], 0] });
+  const pond: Pair = seat === 0 ? [0, e.pond[1]] : [e.pond[0], 0];
+  delete e.pile;
   delete e.offer;
+  Object.assign(e, evening(), { pond });
 }

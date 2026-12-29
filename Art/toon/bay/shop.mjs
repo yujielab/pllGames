@@ -104,7 +104,7 @@ export function fish(x = 1392, y = 128, rot = 9, s = 1) {
   const eyelet = [[-30, -27], [34, -14]].map(([a, b]) => P(dab(a, b, 8, 8, r), '#5F4A44')).join('');
   return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${o}${eyelet}</g>`;
 }
-function fishRopes(x, y, rot) { const a = rot * Math.PI / 180, q = (u, v) => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)], r = rng(5); return [[-28, -26, 1378, 108], [32, -14, 1438, 107]].map(([u, v, X, Y]) => { const b = q(u, v); return `<path d="M${X},${Y}L${b[0]},${b[1]}" stroke="#8E7053" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M${X - .8},${Y}L${b[0] - .8},${b[1]}" stroke="#E6CEA0" stroke-width="2.6" stroke-dasharray="4 2.4" fill="none"/>` + P(dab(X, Y, 12, 10, r), '#C9AC82'); }).join(''); }
+function fishRopes(x, y, rot) { const a = rot * Math.PI / 180, q = (u, v) => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)], r = rng(5); return [[-28, -26, x - 34, 108], [32, -14, x + 26, 107]].map(([u, v, X, Y]) => { const b = q(u, v); return `<path d="M${X},${Y}L${b[0]},${b[1]}" stroke="#8E7053" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M${X - .8},${Y}L${b[0] - .8},${b[1]}" stroke="#E6CEA0" stroke-width="2.6" stroke-dasharray="4 2.4" fill="none"/>` + P(dab(X, Y, 12, 10, r), '#C9AC82'); }).join(''); }
 
 // Laid rope: dark core, fat slanting strands, each one lit on its upper left
 export function ropeLine(pts, w, seed) {

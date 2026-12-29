@@ -26,12 +26,10 @@ final class BaySea {
         rest = x
     }
 
-    /// A burger goes into the water and sends a swell to the other side.
+    /// A swell runs from the mouth of the wave to one of the shops.
     func send(_ t: Surge.Trip, arrive: @escaping () -> Void) {
-        (surges.first { !$0.isOn } ?? surges[0]).start(t, plop: { [weak self] in if t.thrown != nil { self?.plop(at: t.from, scale: t.start) } }, arrive: arrive)
+        (surges.first { !$0.isOn } ?? surges[0]).start(t, arrive: arrive); spray.play(at: CGPoint(x: t.from.x, y: t.from.y - 20), scale: 0.4 * t.start); nudge.velocity += 5
     }
-    /// Something falls into the water.
-    func plop(at p: CGPoint, scale k: CGFloat) { spray.play(at: CGPoint(x: p.x, y: p.y + 30 * k), scale: 0.44 * k); nudge.velocity += 5 * Double(min(1, k)) }
     /// True when the lip of the big wave hits the water.
     func update(_ dt: Double, tide: Double, heave: Double) -> Bool {
         // when we are losing, the water stands at our rope

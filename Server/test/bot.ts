@@ -56,7 +56,7 @@ export class Match {
   isFull(seat: Seat, i: 0 | 1): boolean { return this.g.fill[seat][i] === 100; }
 }
 
-export interface Options { base: string; ip: string; line: Line; ch?: number; aid?: 0 | 1; rules?: number; auto?: boolean; twice?: boolean; cook?: Pair; quality?: Pair; pose?: number; skew?: number; mute?: boolean }
+export interface Options { base: string; ip: string; line: Line; ch?: number; aid?: number; rules?: number; auto?: boolean; twice?: boolean; cook?: Pair; quality?: Pair; pose?: number; skew?: number; mute?: boolean }
 
 export class Bot {
   token = randomBytes(16).toString("base64url");
@@ -79,7 +79,7 @@ export class Bot {
   private asleep = false; // the app is in the background
   private connecting = false;
   private forgotten = false; // the room does not know this phone's match any more
-  private synced = false; // true once this connection has seen the state and everything unconfirmed was sent again
+  synced = false; // true once this connection has seen the state and everything unconfirmed was sent again
   private n = 0;
   confirmed = 0; // the last action the room has answered
   closed: number | null = null;
@@ -89,6 +89,7 @@ export class Bot {
   heardLast = new Map<string, Down[]>(); // a few messages of every kind
   sent: Record<string, Pair> = {};
   got: Record<string, Pair> = {};
+  faces: number[] = []; // what the friend has teased me with
   outages: number[] = [];
   rtts: number[] = [];
   acks: number[] = [];
@@ -237,7 +238,12 @@ export class Bot {
         if (m.gold) g!.gold.w = m.seat;
         return this.floats(m.hand, m.fill);
       case "prank": this.floats(m.hand, m.fill); return this.fly(m);
-      case "out": this.d.outs.set(m.p, [...(this.d.outs.get(m.p) ?? []), m.r]); g!.landed = m.landed; return;
+      case "out":
+        this.d.outs.set(m.p, [...(this.d.outs.get(m.p) ?? []), m.r]);
+        g!.landed = m.landed;
+        if (m.r === 2) { clearTimeout(this.d.air.get(m.p)?.timer); this.d.air.delete(m.p); } // it has fallen into the sea
+        return;
+      case "tease": this.faces.push(m.k); return;
     }
   }
   private confirm(n: number, no?: string): void {

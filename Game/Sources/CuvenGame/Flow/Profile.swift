@@ -22,6 +22,8 @@ public struct Profile: Codable, Equatable, Sendable {
     public var pranksEase = Rules.standard.pranks.ease.start
     /// Six digits of the room of the last match with a friend.
     public var lastRoom: String?
+    /// The score of the evening in that room, my wins first.
+    public var lastWins: [Int]?
     public var chef: Chef { get { Chef(wire: chefNumber) } set { chefNumber = newValue.rawValue } }
     public init() {}
 
@@ -31,7 +33,7 @@ public struct Profile: Codable, Equatable, Sendable {
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) { if let v = try? c.decode(T.self, forKey: key) { value = v } }
         read(.chefNumber, &chefNumber); read(.isLeftHanded, &isLeftHanded); read(.isSoundOn, &isSoundOn); read(.isMusicOn, &isMusicOn); read(.isVibrationOn, &isVibrationOn)
         read(.tapsTwice, &tapsTwice); read(.isCalm, &isCalm); read(.wasCalm, &wasCalm); read(.hasPlayed, &hasPlayed); read(.hasLearnt, &hasLearnt); read(.hasSaidHello, &hasSaidHello); read(.hints, &hints); read(.pranksEase, &pranksEase)
-        lastRoom = try? c.decode(String.self, forKey: .lastRoom)
+        lastRoom = try? c.decode(String.self, forKey: .lastRoom); lastWins = try? c.decode([Int].self, forKey: .lastWins)
     }
     /// The text in the storage of the phone.
     static func read(_ text: String?) -> Profile { text.flatMap { try? JSONDecoder().decode(Profile.self, from: Data($0.utf8)) } ?? Profile() }

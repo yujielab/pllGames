@@ -37,6 +37,6 @@ public final class Slices: SKNode {
     public static func sign(_ s: Sprite, width: CGFloat) -> Slices { made(Slices(s, base: CGSize(width: 420, height: 130)), width, nil) }
     public static func paper(width: CGFloat, height: CGFloat) -> Slices { made(Slices(.paper, base: CGSize(width: 700, height: 500), tall: true), width, height) }
     public static func card(width: CGFloat, height: CGFloat) -> Slices { made(Slices(.card, base: CGSize(width: 420, height: 300), tall: true), width, height) }
-    public static func balloon(width: CGFloat, height: CGFloat) -> Slices { made(Slices(.balloon, base: CGSize(width: 300, height: 170), tall: true), width, height) }
+    public static func balloon(width: CGFloat, height: CGFloat) -> Slices { made(Slices(.balloon, base: CGSize(width: 300, height: 170), caps: 72, tall: true), width, height) }
     private static func made(_ n: Slices, _ w: CGFloat, _ h: CGFloat?) -> Slices { n.resize(width: w, height: h); return n }
 }

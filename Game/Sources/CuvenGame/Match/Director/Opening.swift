@@ -9,14 +9,14 @@ struct Opening {
     let bay: BayFrame
 
     /// Moments and places of the camera. In between it runs along a smooth curve.
-    /// The shop stays on the right side of the picture, because the big numbers of the countdown stand in the middle: his grin must not be covered.
+    /// The big numbers of the countdown stand in the third beside the crates: his grin stays free of them.
     private var keys: [(at: Double, shot: Shot)] {
-        let x = Double(bay.sill.x), y = Double(bay.sill.y), wide = Double(bay.half.width), close = min(1.9, wide / 420), aside = { (part: Double, zoom: Double) in part * wide / zoom }
+        let x = Double(bay.sill.x), y = Double(bay.sill.y), close = min(1.9, Double(bay.half.width) / 420), aside = bay.isMirrored ? -34.0 : 34
         return [
-            (Self.start, Shot(x: x - aside(0.52, 0.96), y: 640, zoom: 0.96, roll: 0.035)),
-            (-2.75, Shot(x: x - aside(0.5, 1.12), y: 330, zoom: 1.12, roll: -0.022)),
-            (-2.05, Shot(x: x - aside(0.47, close * 0.93), y: y + 104, zoom: close * 0.93, roll: 0)),
-            (-1.3, Shot(x: x - aside(0.45, close), y: y + 100, zoom: close, roll: 0.008)),
+            (Self.start, Shot(x: x - 420, y: 640, zoom: 0.96, roll: 0.035)),
+            (-2.75, Shot(x: x - 90, y: 330, zoom: 1.12, roll: -0.022)),
+            (-2.05, Shot(x: x + aside, y: y + 104, zoom: close * 0.93, roll: 0)),
+            (-1.3, Shot(x: x + aside * 1.2, y: y + 100, zoom: close, roll: 0.008)),
             (-0.34, Shot(x: 0, y: -10, zoom: 0.965, roll: -0.004)),
             (0, .rest),
         ]

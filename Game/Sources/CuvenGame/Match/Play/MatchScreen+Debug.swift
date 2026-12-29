@@ -3,6 +3,7 @@ import CuvenCore
 /// Commands for pictures and tests.
 extension MatchScreen {
     /// tide 0.5 · left 25 · chefs 1 2 · floats gull 0.4 ink 1 · rivalfloats 2 · parcels 2 · ping 600 · hint tomato | bell | spot 2 | nothing
+    /// streak 3 0 · ducks 2 0 (mine, his) · pile me LTO | rival LE^ | none · rivalorder BCLT 2 (and how many layers lie on his bun)
     /// step <smash|flip|lift|hold|drop|sauce|bell|tide|gull|prank|real> (in the lesson) · tip <smash|flip|lift|hold|drop|bell|send|gull|ink|wave|fish|undo> (in a practice match)
     /// order [golden] BCLTKPhEs · lay 3 | wrong (the next layers lie on the bun at once) · moment <name> [values]
     func debug(_ w: [String]) {
@@ -16,6 +17,10 @@ extension MatchScreen {
         case "parcels": table.parcels = Int(number(1))
         case "rivalfloats": table.rivalFloats = Int(number(1))
         case "ping": table.ping = number(1)
+        case "streak": table.streak = (Int(number(1)), Int(number(2)))
+        case "ducks": table.ducks = (Int(number(1)), Int(number(2)))
+        case "pile": table.pile = w.count > 2 ? (w[1] == "me" ? .me : .rival, w[2]) : nil
+        case "rivalorder": table.rivalOrder = w.count > 1 ? Order(w[1]) : nil; table.pose.b = Int(number(2))
         case "order":
             guard let o = w.last.flatMap(Order.init) else { return }
             let isGold = w.contains("golden"); if isGold { table.golden = (o, true) }
@@ -48,7 +53,7 @@ extension MatchScreen {
         let lost = 100 - quality
         s.quality = quality; s.grade = Referee.grade(quality); if !table.kitchen.layers.isEmpty { s.layers = table.kitchen.layers }; s.neatness = w.contains("crooked") ? lost : 0; s.mistakes = w.contains("wrong") ? lost : 0; s.doneness = s.neatness + s.mistakes > 0 ? 0 : lost
         for i in s.layers.indices where s.layers[i].beef != nil { s.layers[i].beef = Kitchen.Beef(loss: s.doneness, look: w.contains("pale") ? .pale : w.contains("dark") ? .dark : .good) }
-        say(.served(s))
+        table.count(quality, of: .me); say(.served(s))
     }
     /// The name of the moment, then a side (me, rival), a prank (gull, ink, wave, fish) or a number, in any order.
     private func moment(_ w: [String]) {
@@ -62,7 +67,10 @@ extension MatchScreen {
         case "teased": say(.teased(by: who))
         case "poked": say(.poked(w.contains("wave") ? .bigWave : w.contains("clock") ? .clock : w.contains("ticket") ? .ticket : w.contains("tray") ? .tray : side.map(Place.porthole) ?? .rivalChef))
         case "count": say(.count(number))
-        case "push": table.tide = max(-1, min(1, table.tide + (who == .me ? 0.12 : -0.12))); say(.pushed(by: who, quality: 92, amount: 0.12, golden: false))
+        case "push":                                                                                                    // push rival 40 [golden]
+            let q = number > 0 ? number : 92, by = who == .me ? 1.0 : -1, isGold = w.contains("golden")
+            let a = Double(Referee.push(size: 4, quality: q, lead: Int(table.tide * by * 1000), highTide: table.isHighTide, golden: isGold)) / Double(Referee.full)
+            if who == .rival { table.count(q, of: .rival) }; table.tide = max(-1, min(1, table.tide + by * a)); say(.pushed(by: who, quality: q, amount: a, golden: isGold))
         case "lead": say(.lead(who))
         case "missing": say(.missing(row: number))
         case "served": served(number, w)
@@ -76,6 +84,8 @@ extension MatchScreen {
         case "full": table.floats[0] = Float2(kind, fill: 1, isFull: true); say(.floatFull(slot: 0, kind))
         case "send": say(.thrown(kind, by: .me, slot: 0, leg: 0))
         case "incoming": arrive(in: 1.8)
+        case "crash":                                                                                                   // crash <his> <mine>
+            let k = w.compactMap { n in Prank.allCases.first { "\($0)" == n } }; table.defence = nil; say(.crashed(his: k.first ?? .gull, mine: k.count > 1 ? k[1] : .ink))
         case "strikes": arrive(in: 0)
         case "countered": if who == .me { table.defence = nil }; say(.countered(kind, by: who))
         case "suffered":

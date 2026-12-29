@@ -105,7 +105,7 @@ export function act(who = 'cuven', pose = 'cook', i = 0, { water = 330 } = {}) {
 export function spill(who = 'cuven', i = 0, { water = 330 } = {}) { const id = uid('w'); return bold(U, () => `<clipPath id="${id}"><path d="M-600-9H600V300H-600Z"/></clipPath><g clip-path="url(#${id})">${sea(water, { seed: who === 'cuven' ? 2 : 0, bob: i ? 1 : -.4 })}</g>`); }
 
 // ---------- the four faces of the duel bar ----------
-const FACE = { cuven: { calm: ['calm', {}], happy: ['happy', {}], panic: ['panic', {}], wet: ['wet', { fish: 0, ear: [0, 0] }] }, keel: { calm: ['calm', {}], happy: ['cheer', {}], panic: ['panic', { noDrops: 1 }], wet: ['wet', { fish: 0 }] } };
+const FACE = { cuven: { calm: ['calm', {}], happy: ['happy', {}], panic: ['panic', {}], wet: ['wet', { fish: 0, ear: [0, 0] }], tease: ['tease', {}], poked: ['poked', {}] }, keel: { calm: ['calm', {}], happy: ['cheer', {}], panic: ['panic', { noDrops: 1 }], wet: ['wet', { fish: 0 }] } };
 export function portFace(who = 'cuven', mood = 'calm', { r = 42.5, s = .43, blink = false } = {}) {
   const [md, more] = FACE[who][mood], a = blink ? { ...more, blink: 1 } : more, cy = -17, cx = Math.sqrt(r * r - cy * cy), id = uid('pf'), wet = mood === 'wet';
   let w = ''; if (wet) { const T = [[-50, 12], [-30, 8], [-12, 14], [8, 8], [28, 14], [50, 9]], b = C(T, false) + 'V60H-50Z', F = [-40, -29, -17, -5, 7, 19, 31, 41];

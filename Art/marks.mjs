@@ -3,12 +3,12 @@ import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url
 const here = path.dirname(fileURLToPath(import.meta.url)), app = path.join(here, '../App/Art.xcassets'), man = path.join(here, 'manifest'), [group, only = ''] = process.argv.slice(2);
 const files = {}; for (const a of fs.readdirSync(app)) if (a.endsWith('.spriteatlas')) for (const s of fs.readdirSync(path.join(app, a))) if (s.endsWith('.imageset')) files[s.slice(0, -9)] = path.join(app, a, s, s.slice(0, -9) + '.png');
 const read = (g) => JSON.parse(fs.readFileSync(path.join(man, g + '.json'))), food = read('food'), all = Object.entries(read(group)).filter(([n]) => n.startsWith(only)), marked = all.filter(([, m]) => m.points?.crown);
-// from bottom to top; the number is the step to the next one in units of the food pictures
-const PILE = [['layer_lettuce', 20], ['layer_egg', 12], ['layer_bun_top', 0]], C = 300, cols = 6, comp = [];
+// from bottom to top; the number is the step to the next one, as in Stage/BurgerHead.swift
+const PILE = [['pile_lettuce', 30], ['pile_egg', 30], ['pile_lid', 0]], C = 300, cols = 6, comp = [];
 for (const [i, [name, m]] of marked.entries()) {
   const z = Math.min(1, (C - 70) / m.w, (C - 90) / m.h), ox = (i % cols) * C + (C - m.w * z) / 2, oy = Math.floor(i / cols) * C + C - 24 - m.h * z, w = Math.round(m.w * z), h = Math.round(m.h * z);
   comp.push({ input: await sharp(files[name]).resize(w, h, { fit: 'fill' }).png().toBuffer(), left: Math.round(ox), top: Math.round(oy) });
-  const [x, y, tilt, width] = m.points.crown, px = ox + m.ax * m.w * z + x * z, py = oy + (1 - m.ay) * m.h * z - y * z, s = width * 1.3 / 240 * z, a = -tilt * Math.PI / 180; let up = 0;
+  const [x, y, tilt, width] = m.points.crown, px = ox + m.ax * m.w * z + x * z, py = oy + (1 - m.ay) * m.h * z - y * z, s = width / 185 * z, a = -tilt * Math.PI / 180; let up = 0;
   for (const [n, step] of PILE) {
     const f = food[n], fw = Math.max(1, Math.round(f.w * s)), fh = Math.max(1, Math.round(f.h * s)), D = Math.ceil(Math.hypot(fw, fh)) * 2 + 4;           // a square with the registration point in its middle, turned around it
     const sq = await sharp({ create: { width: D, height: D, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: await sharp(files[n]).resize(fw, fh, { fit: 'fill' }).png().toBuffer(), left: Math.round(D / 2 - f.ax * fw), top: Math.round(D / 2 - (1 - f.ay) * fh) }]).png().toBuffer();

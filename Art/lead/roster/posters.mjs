@@ -19,7 +19,8 @@ export function poster(name) {
     cel(C([[a - 7, 470, 'c'], [W / 2, 463], [W - a + 7, 470, 'c'], [W - a + 5, 556, 'c'], [W / 2, 550], [a - 5, 556, 'c']]), { fill: band[0], shade: band[1], glow: band[2], glowOp: .7, sx: 6, sy: 8, lx: 5, ly: 6, blur: 6, w: 4.8 }) +
     [[26, 20], [W - 26, 18]].map(([u, v]) => cel(ellipse(u, v, 10, 9.5), { fill: '#FFC93C', shade: '#C26A17', glow: '#FFF2B0', sx: 3, sy: 4, blur: 2, w: 3.4 }) + shine(u - 3, v - 3.5, 3, 2)).join(''));
 }
-/** Only the cook, cut off below the name band: the sheets behind and in front of him are in sheets.mjs. */
-export const figure = name => { const id = 'pf' + name; return `<clipPath id="${id}"><path d="M-190 -60H190V490H-190Z"/></clipPath><g clip-path="url(#${id})">${at(-W / 2, -20, 0, 1, LIST[name].who())}</g>`; };
+/** Only the cook, cut off below the name band: the sheets behind and in front of him are in sheets.mjs. Same place for all four: head in the upper two thirds of the field, 0, 0 = middle between the nails. */
+const STAND = { cook: [-94, 652, .66, chef, { trail: false }], keel: [-56, 566, .66, keel], granny: [58, 548, .74, granny], cuven: [-112, 628, .65, cuven] };
+export const figure = name => { const [x, y, s, who, o] = STAND[name], id = 'pf' + name; return `<clipPath id="${id}"><path d="M-146 -40H146V490H-146Z"/></clipPath><g clip-path="url(#${id})">${at(x, y, 0, s, who(o))}</g>`; };
 export const posterGlow = () => at(-W / 2, -20, 0, 1, soft(`<path d="${sheet(42)}" fill="#FFE98A" stroke="#FFE98A" stroke-width="34" stroke-linejoin="round"/>`, 12));
 export { wall } from './roster_wall.mjs';

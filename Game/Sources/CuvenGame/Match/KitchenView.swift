@@ -24,6 +24,8 @@ public final class KitchenView: MatchPart {
     private var lift = (y: CGFloat(-9999), wasLow: false, isUp: false), hasOrder = false
     /// The patty that flies to the burger right now, and how many burgers I have served: a late landing must not touch the next one.
     private var flying: SKNode?, burgers = 0, isParked = false, grade: Grade?
+    /// Superb burgers in a row: the bell rings higher, the word grows, and from the third on the flames are blue.
+    private var superbs = 0
 
     public init(_ t: Table) {
         table = t; voice = KitchenVoice(t); plan = KitchenPlan(t.layout, t.window); tray = WarmTray(room: t.kitchen.rules.griddle.tray)
@@ -72,6 +74,7 @@ public final class KitchenView: MatchPart {
         case .parked: isParked = true; parcels.expect()
         case .posted: post()
         case .order: hasOrder = true
+        case .poked(.tray): tray.poke(); voice.play("plate", 0.35, rate: 1.5, at: .tray); voice.feel(.tap)
         case .opening: voice.set(isOver: false); griddle.isOut = false
         case .timeUp, .knockOut: voice.set(isOver: true); griddle.isOut = true
         default: break
@@ -119,7 +122,10 @@ public final class KitchenView: MatchPart {
         case .press: voice.play(oneOf: 2, "press", at: p)
         case .smash: griddle.jolt(i, 1); voice.play("sizzle_start", 0.9, at: p); voice.feel(.thud); table.fx.burst(.grease, at: at)
         case .scrape: voice.play(oneOf: 2, "flip", at: p); voice.feel(.tap)
-        case .slap: griddle.jolt(i, 0.7); voice.play("sizzle_start", 0.8, rate: 1.1, at: p); voice.feel(.soft); table.fx.burst(.grease, at: at); table.fx.burst(.steam, at: at, power: 0.8)
+        case .slap:
+            // flipped right on the star
+            if table.kitchen.spots[i]?.firstLoss == 0 { griddle.spots[i].flag.cheer(); voice.play(oneOf: 3, "ting", 0.7, at: p) }
+            griddle.jolt(i, 0.7); voice.play("sizzle_start", 0.8, rate: 1.1, at: p); voice.feel(.soft); table.fx.burst(.grease, at: at); table.fx.burst(.steam, at: at, power: 0.8)
         case .toss: toss(i)
         case .ash: voice.play("puff", 0.4, rate: 1.4, at: p); table.fx.burst(.dust, at: at, power: 0.7)
         }
@@ -210,14 +216,19 @@ public final class KitchenView: MatchPart {
     }
     private func serve(_ s: Kitchen.Served) {
         burgers += 1; flying?.isHidden = true; flying = nil; tosses = [:]; voice.breakStreak()
-        bell.ring(); voice.play("bell", vary: 0.02, at: .bell); voice.feel(.success); burger.serve(s.layers)
-        grade = s.grade
+        superbs = s.grade == .superb ? superbs + 1 : 0; grade = s.grade
+        if superbs > 1 { voice.play("streak_\(min(3, superbs - 2))", 0.8, vary: 0, at: .bell) }
+        if superbs == 3 { voice.play("flame", at: .spot(0)) }; griddle.isBlue = superbs > 2
+        bell.ring(); voice.play("bell", rate: pow(2, [0, 0, 2, 4, 5, 7][min(5, superbs)] / 12), vary: 0.004, at: .bell); voice.feel(.success)
+        burger.serve(s.layers, mess: min(1, Double(s.neatness + s.mistakes) / 40))
     }
+    /// What a superb burger is called, the first, second, third, and every one after that without a worse one in between.
+    private static let praises = [Say.Match.superb, Phrase("绝了！", "Amazing!"), Phrase("香哭了！", "Mouth-watering!"), Phrase("鲜掉眉毛！", "Legendary!")]
     /// What the guests say, in the moment the burger falls into the water. The word hangs on the rope and leaves the new board free.
     private func praise() {
         guard let g = grade else { return }
         grade = nil
-        let (word, look): (Phrase, Effects.Shout) = switch g { case .superb: (Say.Match.superb, .great); case .good: (Say.Match.good, .good); case .fair: (Say.Match.fair, .good); case .oops: (Say.Match.oops, .bad) }
+        let (word, look): (Phrase, Effects.Shout) = switch g { case .superb: (Self.praises[min(3, max(0, superbs - 1))], .great); case .good: (Say.Match.good, .good); case .fair: (Say.Match.fair, .good); case .oops: (Say.Match.oops, .bad) }
         table.fx.shout(table.say(word), at: over(plan.crane.at, -150, plan.crane.unit), look, hold: 0.7)
     }
     /// The line is back: the last parcel flies to the guests.
@@ -228,7 +239,7 @@ public final class KitchenView: MatchPart {
     private func over(_ p: CGPoint, _ high: CGFloat, _ unit: CGFloat) -> CGPoint { CGPoint(x: p.x, y: p.y + high * unit) }
     private func finish(_ c: BurgerView.Cue) {
         switch c {
-        case .lid: voice.play("land_4", 0.8, vary: 0, at: .board); voice.play("drop_soft", at: .board); voice.feel(.soft); burger.gleam(1.3); bell.call()
+        case .lid: voice.play("land_4", 0.8, vary: 0, at: .board); voice.play("drop_soft", at: .board); voice.feel(.soft); burger.gleam(1.3); bell.call(); table.fx.burst(.bun, at: burger.top, power: 0.7); table.fx.burst(.gleam, at: over(point(.board) ?? .zero, 80, burger.scale))
         case .fliesOff(let n, let from):
             let isParcel = isParked, to = isParcel ? parcels.next : table.point(.bigWave); isParked = false
             voice.play("throw", 0.6, at: .board); table.fx.burst(.dust, at: point(.board) ?? .zero, power: 0.8)
@@ -237,6 +248,7 @@ public final class KitchenView: MatchPart {
                 parcels.land(); voice.play("plate", 0.6, rate: 0.85, at: .bell); voice.feel(.soft)
             }
         case .board: voice.play("plate", 0.7, at: .board); praise()
+        case .yolk(let p): voice.play("drop_wet", 0.6, rate: 1.25, at: .board); table.fx.burst(.drops(.egg), at: p, power: 0.7, inFront: true)
         }
     }
 

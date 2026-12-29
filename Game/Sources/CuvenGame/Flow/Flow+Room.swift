@@ -22,7 +22,7 @@ extension Flow {
         case .friendCame: if practice != nil || isLearning { friendCame() }
         case .back: keepPlace(c, isPlaying: c.room?.ph == .play)
         case .starting:
-            keepPlace(c, isPlaying: true); profile.lastRoom = c.code; isWilling = false
+            keepPlace(c, isPlaying: true); isWilling = false; if profile.lastRoom != c.code { profile.lastRoom = c.code; profile.lastWins = nil }
             let isRunning = (c.matchTime ?? 0) > -1500, match = MatchScreen(RoomCourse(c, practice: nil)); stage.foresee(match)
             soon = (isRunning ? 0 : 0.6, { [weak self] in self?.stage.go { match } })           // both stamps want to be seen, unless the match is running already
         case .ended: keepPlace(c, isPlaying: false)
@@ -64,7 +64,7 @@ extension Flow {
         guard let room = arena?.room else { return leave() }
         profile.hasPlayed = true
         let isPractice = practice != nil
-        if !isPractice { if r.w == room.you { tally.me += 1 } else if r.w >= 0 { tally.friend += 1 } }
+        if !isPractice { if r.w == room.you { tally.me += 1 } else if r.w >= 0 { tally.friend += 1 }; profile.lastWins = [tally.me, tally.friend] }
         let count = isPractice ? nil : tally; stage.go { ResultScreen(r, me: me, rival: rival, seat: Seat(rawValue: room.you) ?? .host, isPractice: isPractice, tally: count) }
     }
     /// The match has ended while my app was closed.
@@ -88,7 +88,7 @@ extension Flow {
         case .server: stage.present(QuestionSheet(Say.Net.server, [home]))
         case .replaced: stage.present(QuestionSheet(Say.Net.elsewhere, [home]))
         case .noRoom, .expired, .full: stage.present(QuestionSheet(Self.powerCut, [home]))        // the server has forgotten the room
-        default: stage.present(QuestionSheet(Say.Net.none, detail: Say.Net.perm, [home, .init(Say.Net.settings) { [weak self] in self?.openSettings() }]))
+        default: stage.present(QuestionSheet(Say.Net.none, detail: Say.Net.perm, [.init(Say.Net.settings, isMain: true) { [weak self] in self?.openSettings() }, .init(Say.Result.home) { [weak self] in self?.leave() }]))
         }
     }
 }

@@ -12,13 +12,14 @@ async function agree(name: string, a: Bot, b: Bot, i: number): Promise<number> {
   for (const f of flown) {
     const [thrower, victim] = f.from === a.you ? [a, b] : [b, a], shown = (x: Bot) => x.matches[i]!.shown.get(f.p)?.length ?? 0;
     const outs = of("out").filter((o) => o.p === f.p), back = of("connect").find((e) => e.seat === f.from && e.at > f.at);
-    if (shown(victim) !== 1 && outs[0]?.r !== 1) wrong.push(`${f.p} shown ${shown(victim)} times to its victim`);
+    if (shown(victim) !== 1 && outs[0]?.r === 0) wrong.push(`${f.p} shown ${shown(victim)} times to its victim`);
     if (shown(victim) > 1) wrong.push(`${f.p} shown twice`);
     if (outs.length !== 1) wrong.push(`${f.p} counted ${outs.length} times`);
     // The thrower sees it land too, unless all was over while he was in the tunnel himself.
-    if (!shown(thrower) && !(back && outs[0]?.at < back.at) && outs[0]?.r !== 1) wrong.push(`${f.p} not seen by its thrower`);
+    if (!shown(thrower) && !(back && outs[0]?.at < back.at) && outs[0]?.r === 0) wrong.push(`${f.p} not seen by its thrower`);
   }
-  check(name, say + "every prank was shown once to its victim and counted once, none lost, none doubled", !wrong.length, wrong.length ? wrong : `${flown.length} pranks`);
+  const met = of("out").filter((o) => o.r === 2).length;
+  check(name, say + "every prank was shown once to its victim and counted once, none lost, none doubled", !wrong.length && met % 2 === 0, wrong.length ? wrong : `${flown.length} pranks${met ? `, ${met / 2} crashes in mid-air` : ""}`);
   // Whoever hears late of a prank (a slow message, a busy computer) sees at least 0.6 s of its flight, so only then may the two moments differ.
   // If the victim was in the tunnel it flies once more, and the thrower sees that too: the last time counts.
   const seen = flown.map((f) => ({ f, victim: f.from === a.you ? db : da, times: [da, db].map((d) => d.shown.get(f.p)?.at(-1)) })).filter((x) => x.times.every(Boolean));
@@ -46,7 +47,7 @@ export async function duel(rtt: number): Promise<void> {
   const third = await knock(a.code);
   check(name, "the third phone is refused", third.status === 409 && third.body.e === "full", third);
   await a.until(() => a.friend, 1_000);
-  check(name, "both see cook and life ring of the other one", a.friend?.ch === 1 && a.friend.aid === 1 && b.friend?.ch === 2 && b.friend.aid === 0);
+  check(name, "both see the cook of the other one, and nobody can bring ducks with him", a.friend?.ch === 1 && a.friend.aid === 0 && a.friend.pond === 0 && b.friend?.ch === 2 && b.friend.aid === 0);
   a.ready(); b.ready();
   await b.until(() => b.isPlaying, 3_000);
   await waitFor(b, 4_000);
@@ -54,7 +55,7 @@ export async function duel(rtt: number): Promise<void> {
   await sleep(5_000);
   b.o.line.dead = false;
   const mid = await peek(a.code);
-  check(name, "in the middle of a match the storage holds the room number and nothing that a phone has sent", same(Object.keys(mid.stored), ["room"]) && same(Object.keys(mid.stored.room).sort(), ["born", "code", "kept", "rules", "tune"]) && mid.state.g.serves[0] > 0, Object.keys(mid.stored.room).join(" "));
+  check(name, "in the middle of a match the storage holds the room number and the score of the evening, and nothing about a player", same(Object.keys(mid.stored), ["room"]) && same(Object.keys(mid.stored.room).sort(), ["born", "code", "e", "kept", "rules", "tune"]) && same(Object.keys(mid.stored.room.e).sort(), ["pond", "row", "wins"]) && mid.state.g.serves[0] > 0, Object.keys(mid.stored.room).join(" "));
   await a.until(() => a.over, 25_000);
   await b.until(() => b.over, 2_000);
   check(name, "the tunnel was survived on a new connection", b.outages.length === 1 && b.d.res, `back after ${b.outages.map((x) => (x / 1000).toFixed(1))} s of silence`);

@@ -25,8 +25,6 @@ export function counter({ foot = false } = {}) {
   // knots, stretched along the grain
   const kn = (x, y, z) => { const t = Math.atan2(x - VX, y - VY) * -180 / Math.PI; return `<g transform="translate(${x} ${y}) rotate(${t})"><g fill="none" stroke="#7D8FA2" opacity=".5"><path d="${C(ell(0, 0, 10 * z, 24 * z))}" stroke-width="${2 * z}"/><path d="${C(ell(1, 2, 17 * z, 44 * z))}" stroke-width="${1.6 * z}"/></g>` + P(C(ell(0, 0, 5.4 * z, 11 * z)), '#9A7A66', .75) + P(C(ell(.6, 1, 2.6 * z, 6 * z)), '#5E4A4C', .8) + '</g>'; };
   o += fx('e1', KN.map(q => kn(...q)).join(''));
-  // stains: a mug ring and two pale old splashes, all faint
-  o += mul(`<g fill="none" stroke="#A58A78"><path d="${C(ell(975, 972, 38, 16), false)}" stroke-width="4.5" opacity=".34"/><path d="${C(ell(977, 973, 34, 14), false)}" stroke-width="1.8" opacity=".4"/></g>`);
   o += mul(blur(P(`M${foot ? -120 : -20},1040H${W + 20}V1056H${foot ? -120 : -20}Z`, '#4F6A8C', .35), 6)) + (foot ? front() : '') + ends + backEdge(foot ? -120 : 0);
   // light: a pool of sun from the upper left, cool shade low and right
   return o + glow(620, 600, 900, 330, '#FFF6DC', .4) + mul(glow(2350, 1100, 1200, 480, '#8FB2C6', .55) + glow(1175, 1120, 1500, 110, '#8FB2C6', .5));

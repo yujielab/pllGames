@@ -9,6 +9,8 @@ final class GriddleView {
     let spots: [GriddleSpot]
     /// The match is over: the fire goes out, nothing sizzles or smokes any more.
     var isOut = false { didSet { spots.forEach { $0.isCold = isOut } } }
+    /// Three superb burgers in a row: the flames burn blue.
+    var isBlue = false { didSet { if isBlue != oldValue { flare.velocity += 40; sink.velocity -= 60 } } }
     private let body = SKNode(), iron = Sprite.griddle.node(), fire = Sprite.fire[0].node(z: 0.1)
     private var time = 0.0, sink = Spring(0, frequency: 7, damping: 0.22), flare = Spring(1, frequency: 1.6, damping: 0.8), later: [(spot: Int, left: Double, power: Double)] = []
 
@@ -35,7 +37,7 @@ final class GriddleView {
         for i in later.indices { later[i].left -= dt }
         for l in later where l.left <= 0 { spots[l.spot].jolt(l.power) }; later.removeAll { $0.left <= 0 }
         body.position.y = calm ? 0 : sink.value; body.zRotation = rock
-        fire.show(Sprite.fire[Int(time * 10) % 4]); iron.haze(haze * 0.8)
+        fire.show((isBlue ? Sprite.fireBlue : Sprite.fire)[Int(time * 10) % 4]); iron.haze(haze * 0.8)
         for (i, s) in spots.enumerated() { s.update(dt, k.spots[i], k.rules.griddle, calm: calm) }
     }
 }

@@ -2,18 +2,19 @@
 import { Fig, C, tube, line, dab, soft, shine, at, cel, INK, mix, text, rng, poly, ellipse, rrect } from '../../lib/toon.mjs';
 const WOOD = { fill: '#C98B5A', shade: '#7A4430', glow: '#F2C48E' }, SIDE = { fill: '#9A6240', shade: '#5B3226' }, BRASS = { fill: '#FFC93C', shade: '#C26A17', glow: '#FFF2B0' };
 const PAINT = { coral: { fill: '#FF6B57', shade: '#B22F55', glow: '#FFB49A', ink: '#FFFBEF', drop: '#8E2140' }, sea: { fill: '#2F86D6', shade: '#1B3F92', glow: '#8FD0FF', ink: '#FFFBEF', drop: '#153A78' }, cream: { fill: '#FFF0CF', shade: '#D39A62', glow: '#FFFFFF', ink: '#17355E', drop: '#F7D9A4' } };
-// one board: w x h, arrow tip on 'l' or 'r', origin in the middle
-export function board({ x, y, w, h, rot = 0, tip = 'l', color = 'coral', label, size, seed = 1, nx = 14, ty = size * .39 }) {
+// one board: w x h, arrow tip on 'l' or 'r', origin in the middle. down = a finger presses it against the post: no edge below it, paint and word 5 to the right and 8 lower, the nails where they were
+export function board({ x, y, w, h, rot = 0, tip = 'l', color = 'coral', label, size, seed = 1, nx = 14, ty = size * .39, down = false }) {
   const p = PAINT[color], r = rng(seed), k = tip === 'l' ? -1 : 1, a = w / 2, b = h / 2, t = 34, j = () => (r() - .5) * 5, F = new Fig({ contour: 5, dx: 2, dy: 4 });
   const pts = [[-k * a, -b + 3 + j(), 'c'], [-k * a * .35, -b + j()], [k * a * .3, -b + j()], [k * (a - t), -b + 2 + j(), 'c'], [k * (a - 2), 0, 'c'], [k * (a - t + 2), b + j(), 'c'], [k * a * .25, b + j()], [-k * a * .4, b + j()], [-k * a, b - 3 + j(), 'c'], [-k * (a - 7), b * .35, 'c'], [-k * (a + 1), b * .12, 'c']];
   const d = C(pts), side = C(pts.map(([u, v, c]) => [u + 3, v + 13, c]));
   let grain = ''; for (let i = 0; i < 5; i++) { const v = -b + (i + .7) * h / 5 + j(); grain += line([[-a * .95, v + j()], [-a * .2, v + j() * 1.6], [a * .3, v + j()], [a * .92, v + j() * 1.5]], 2.6, { color: p.shade, opacity: .34, taper: [.2, .1] }); }
   const chip = (u, v, s) => dab(C([[u - 13 * s, v - 4 * s, 's'], [u, v - 7 * s], [u + 15 * s, v - 2 * s, 's'], [u + 5 * s, v + 6 * s], [u - 8 * s, v + 4 * s]]), '#D9A06C') + line([[u - 9 * s, v - 1 * s], [u + 11 * s, v]], 2, { color: '#8A5236', opacity: .7 });
   const chips = chip(-k * (a - 22), b - 9, 1) + chip(k * (a - 62), -b + 8, .9) + chip(-k * a * .28, b - 5, .7);
-  F.part(side, { ...SIDE, sx: 6, sy: 8, blur: 4, w: 5 }).part(d, { ...p, shadeOp: .6, glowOp: .8, sx: 10, sy: 13, lx: 8, ly: 9, blur: 9, w: 5.4, detail: grain + chips });
+  if (!down) F.part(side, { ...SIDE, sx: 6, sy: 8, blur: 4, w: 5 });
+  F.part(d, { ...p, shadeOp: .6, glowOp: .8, sx: 10, sy: 13, lx: 8, ly: 9, blur: 9, w: 5.4, detail: grain + chips });
   const nail = (u, v) => cel(ellipse(u, v, 7, 6.6), { fill: '#D9E4EE', shade: '#6C84A6', sx: 3, sy: 4, blur: 2, w: 3.4 }) + shine(u - 2, v - 2.5, 2, 1.5);
   const tx = -k * 10, drop = text(label, tx + 3, ty + 5, { size, fill: p.drop }), top = text(label, tx, ty, { size, fill: p.ink });
-  return at(x, y, rot, 1, soft(`<path d="${side}" transform="translate(9 16)" fill="#17355E" opacity=".28"/>`, 7) + F + nail(nx - 9, -b + 13) + nail(nx + 9, -b + 14) + drop + top);
+  return at(x, y, rot, 1, soft(`<path d="${side}" transform="translate(9 ${down ? 13 : 16})" fill="#17355E" opacity=".28"/>`, 7) + (down ? at(5, 8, 0, 1, F + '') : F) + nail(nx - 9, -b + 13) + nail(nx + 9, -b + 14) + drop + top);
 }
 export function signpost({ x = 1270, base = 992, top = 402 } = {}) {
   const w = 26, F = new Fig({ contour: 5, dx: 2, dy: 3.5 });

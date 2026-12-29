@@ -8,7 +8,7 @@ final class FirstNote: Button {
     private let paper = SKNode(), services: any Services
     private var swing = Spring(-0.05, frequency: 1.7, damping: 0.11), pop = Spring(0, frequency: 3.2, damping: 0.42), clock = 0.0, untilHop = 3.0
     /// The note has jumped: the board above it moves too.
-    var hopped: (@MainActor () -> Void)?
+    final var hopped: (@MainActor () -> Void)?
 
     init(services s: any Services, action: @escaping @MainActor () -> Void) {
         services = s

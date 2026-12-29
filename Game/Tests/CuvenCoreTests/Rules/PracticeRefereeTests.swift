@@ -7,7 +7,7 @@ import Testing
 
     /// A match that has been running for `t` ms. `matches` = which one it is.
     private func referee(at t: Int, match: Int = 1, seed: UInt32 = 5) -> PracticeReferee {
-        var f = PracticeReferee(seed: seed); f.enter(0, chef: 1, aid: false); f.enter(1, chef: 2, aid: false)
+        var f = PracticeReferee(seed: seed); f.enter(0, chef: 1); f.enter(1, chef: 2)
         while f.match < match {
             if let g = f.game, f.phase == .play { f.advance(to: g.at + g.dur + r.match.settle) }
             for s in 0 ... 1 { f.hear(.ready(match: f.match, on: true), from: s) }
@@ -35,13 +35,13 @@ import Testing
     @Test func everyActionCountsOnce() {
         var f = referee(at: 20_000)
         for _ in 0 ..< 3 { f.hear(.serve(n: 1, match: 1, order: 0, quality: 95, at: 20_000), from: 0) }
-        #expect(f.game?.serves == [1, 0]); f.enter(0, chef: 1, aid: false)     // comes back and repeats what was not confirmed
+        #expect(f.game?.serves == [1, 0]); f.enter(0, chef: 1)     // comes back and repeats what was not confirmed
         #expect(f.room(for: 0).n == 1)
         f.hear(.serve(n: 1, match: 1, order: 0, quality: 95, at: 20_000), from: 0); #expect(f.game?.serves == [1, 0] && f.refusals.isEmpty)
     }
     @Test func whoeverComesBackIsStillReady() {
-        var f = PracticeReferee(seed: 1); f.enter(0, chef: 1, aid: false); f.hear(.ready(match: 0, on: true), from: 0); f.enter(0, chef: 1, aid: false)
-        #expect(f.seats[0]?.rdy == true); f.hear(.bye, from: 0); f.enter(0, chef: 3, aid: false); #expect(f.seats[0]?.rdy == false && f.seats[0]?.ch == 3)
+        var f = PracticeReferee(seed: 1); f.enter(0, chef: 1); f.hear(.ready(match: 0, on: true), from: 0); f.enter(0, chef: 1)
+        #expect(f.seats[0]?.rdy == true); f.hear(.bye, from: 0); f.enter(0, chef: 3); #expect(f.seats[0]?.rdy == false && f.seats[0]?.ch == 3)
     }
     @Test func quickerThanHandsCanBeIsWorthNothing() {
         var f = referee(at: 3900); f.serve(0, 0, 100, at: 3900); #expect(f.game?.tide == 0 && f.game?.serves == [1, 0])

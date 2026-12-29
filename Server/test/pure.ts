@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { vectors } from "../../rules/vectors.mjs";
 import { Match, deal } from "../src/match.ts";
-import { CODE, PLACES, ipKey, makeCode, parseUp, placeDigit, type Action, type Down } from "../src/protocol.ts";
+import { CODE, PLACES, ipKey, makeCode, other, parseUp, placeDigit, type Action, type Down, type Head, type Result, type TideMsg } from "../src/protocol.ts";
 import { Dice, FULL, GOLDEN, RULES, type Seat } from "../src/rules.ts";
 import type { Bot } from "./bot.ts";
 import { check, same } from "./kit.ts";
@@ -20,7 +20,7 @@ export function pure(): void {
     const text = [...JSON.stringify(messages.up[i % messages.up.length])];
     for (let j = 0; j <= i % 3; j++) text.splice(dice.pick(text.length), dice.pick(3), signs[dice.pick(signs.length)]!);
     const u: any = parseUp(text.join(""));
-    if (u && Object.entries(u).some(([k, v]) => !(k === "t" ? typeof v === "string" : typeof v === "boolean" || (Number.isInteger(v) && (v as number) >= 0)))) odd++;
+    if (u && Object.entries(u).some(([k, v]) => !(k === "t" ? typeof v === "string" : typeof v === "boolean" || (Number.isInteger(v) && (v as number) >= (k === "i" && u.t === "hat" ? -1 : 0))))) odd++;
   }
   check("messages", "60 000 damaged messages: none throws, none gets through with a strange value", odd === 0, odd);
 
@@ -35,10 +35,11 @@ export function pure(): void {
 /** Two players who do anything at any time, right or wrong. Whatever they do, these sentences stay true. */
 function random(): void {
   const wrong = new Set<string>(), ends: Record<string, number> = {}, must = (ok: unknown, what: string) => { if (!ok) wrong.add(what); };
-  let burgers = 0, thrown = 0;
+  const heads: Record<string, number> = {};
+  let burgers = 0, thrown = 0, crashes = 0;
   for (let seed = 0; seed < 3_000; seed++) {
-    const d = new Dice(seed), said: Down[] = [], state = deal(1 + seed, 0, seed, RULES), m = new Match(state, RULES, (x) => said.push(JSON.parse(JSON.stringify(x))));
-    const here: [boolean, boolean] = [true, true], count = [0, 0], skill = [40 + d.pick(60), 40 + d.pick(60)], n = [0, 0];
+    const d = new Dice(seed), said: Down[] = [], state = deal(1 + seed, 0, seed, RULES, [d.pick(4), d.pick(4)]), m = new Match(state, RULES, (x) => said.push(JSON.parse(JSON.stringify(x))));
+    const rung = new Map<string, number>(), here: [boolean, boolean] = [true, true], count = [0, 0], skill = [40 + d.pick(60), 40 + d.pick(60)], n = [0, 0];
     let now = -1_000, before = 0;
     const advance = () => { for (;;) { const due = m.dues(here, [now, now]).filter((x) => x.at <= now).sort((a, b) => a.at - b.at)[0]; if (!due) return; due.run(); } };
     while (!state.res && now < 200_000) {
@@ -54,11 +55,14 @@ function random(): void {
       const kind = d.pick(12), u = all[kind < 5 ? 0 : Math.min(5, kind - 4)]!, from = said.length, no = m.act(seat, u, now, here[seat === 0 ? 1 : 0]);
       if (no) must(said.length === from, "what does not count tells nobody anything");
       if (d.pick(40) === 0) { const x = d.pick(2) as Seat; here[x] = !here[x]; if (here[x]) m.welcomeBack(x, d.pick(state.ids + 1), now); }
-      if (no === undefined && u.t === "serve") count[seat]!++;
+      if (no === undefined && u.t === "serve") { count[seat]!++; rung.set(`${seat} ${u.o}`, Math.max(Math.min(u.at, now), u.o === GOLDEN && u.q >= RULES.golden.minimum ? now - 400 : 0)); }
       for (const x of said.slice(from)) {
         if (x.t === "tide") { must(Math.abs(x.tide) <= FULL, "the water stays between the shops"); must(x.push >= 0 && x.push <= RULES.push.most, "no burger pushes further than allowed"); must(now >= RULES.match.knockoutFrom || Math.abs(state.tide) <= RULES.match.door, "nobody goes under early"); }
-        if (x.t === "prank") { must(x.hit >= now, "a prank never arrives before it was thrown"); must(x.hit <= RULES.match.length - RULES.pranks.last, "no prank arrives at the very end"); thrown++; }
+        if (x.t === "prank") { must(x.hit >= now, "a prank never arrives before it was thrown"); must(x.hit <= RULES.match.length - RULES.pranks.last || said.some((y) => y.t === "out" && y.p === x.p && y.r === 2), "no prank arrives at the very end"); thrown++; }
       }
+      const met = said.slice(from).filter((x) => x.t === "out" && x.r === 2) as { p: number; landed: [number, number] }[];
+      must(met.length === 0 || (u.t === "prank" && met.length === 2 && met[1]!.p === state.ids && same(met[0]!.landed, state.landed)), "pranks meet in pairs, when one is thrown, and count for nobody");
+      crashes += met.length / 2;
       must(state.fill.flat().every((f) => f >= 0 && f <= 100) && state.hand.flat().every((k) => k >= 1 && k <= 4), "floats hold 0 to 100 percent of one of the four pranks");
       must(state.air.length <= 4 + state.ids, "the air is not full of old pranks");
       const sum = state.serves[0] + state.serves[1];
@@ -74,11 +78,40 @@ function random(): void {
     must(res.w === -1 ? res.tide === 0 : res.w === (res.tide > 0 ? 0 : 1), "the winner is the one who pushed the water over");
     must((res.why === "tide") === (Math.abs(res.tide) === FULL), "a full tide and nothing else is a knock-out");
     must(same(said.filter((x) => x.t === "out" && x.r === 0).length, res.landed[0] + res.landed[1]), "every hit was told");
+    must(same(res.head, headline(said, rung, res)), "the headline is true, and nothing rarer happened");
+    if (!same(res.head, headline(said, rung, res)) && wrong.size < 2) console.log(seed, res, headline(said, rung, res));
+    if (res.head) heads[res.head.k] = (heads[res.head.k] ?? 0) + 1;
     must(same(said.filter((x) => x.t === "prank").map((x) => (x as { p: number }).p).sort((x, y) => x - y), Array.from({ length: state.ids }, (_, i) => i + 1)), "every prank was told once");
     ends[res.why] = (ends[res.why] ?? 0) + 1;
     burgers += sum(res.serves);
   }
-  check("random", "3000 random matches with wrong and right actions: the rules hold in every one", !wrong.size, wrong.size ? [...wrong] : `${burgers} burgers, ${thrown} pranks, ends ${JSON.stringify(ends)}`);
+  check("random", "3000 random matches with wrong and right actions: the rules hold in every one", !wrong.size, wrong.size ? [...wrong] : `${burgers} burgers, ${thrown} pranks, ${crashes} crashes, ends ${JSON.stringify(ends)}, headlines ${JSON.stringify(heads)}`);
+}
+const rare = RULES.story;
+/** The headline once more, worked out in another way: from everything that the phones were told. */
+function headline(said: Down[], rung: Map<string, number>, res: Result): Head {
+  const tides = said.filter((x) => x.t === "tide") as TideMsg[], w = res.w, at = (x: TideMsg) => rung.get(`${x.seat} ${x.o}`)!, far = Math.abs(res.tide);
+  const rows = ([0, 1] as const).map((s) => Math.max(0, ...tides.filter((x) => x.seat === s).map((x) => (x.q >= 95 ? "x" : " ")).join("").split(" ").map((x) => x.length)));
+  const kinds = new Map(said.filter((x) => x.t === "prank").map((x) => [(x as { p: number }).p, x as { k: number; from: Seat; leg: number }]));
+  const robbed = ([0, 1] as const).map((s) => said.filter((x) => x.t === "out" && x.r === 0 && kinds.get(x.p)!.k === 1 && other(kinds.get(x.p)!.from) === s).length);
+  const most = (p: number[]): Seat => (p[0] === p[1] ? (w === 1 ? 1 : 0) : p[0]! > p[1]! ? 0 : 1), cook = most(rows), victim = most(robbed), flights = Math.max(0, ...[...kinds.values()].map((x) => x.leg + 1));
+  const lead = tides.map((x) => (w === 0 ? x.tide : -x.tide)), took = lead.findLastIndex((x, i) => x > 0 && !(lead[i - 1]! > 0)), last = lead.findLastIndex((x) => x < FULL) + 1;
+  const q = ([0, 1] as const).map((s) => tides.filter((x) => x.seat === s).map((x) => x.q)), flawless = q.map((l) => l.filter((x) => x >= rare.gold).length);
+  const left = w === -1 ? Infinity : RULES.match.length - at(tides[took]!), lines: [boolean, Head][] = [
+    [res.why === "tide" && at(tides[last]!) < rare.blitz, { k: "blitz", n: res.why === "tide" ? Math.floor(at(tides[last]!) / 1000) : 0, s: w as Seat }],
+    [flights > rare.rally, { k: "rally", n: flights }],
+    [said.some((x) => x.t === "out" && x.r === 2), { k: "crash" }],
+    [robbed[victim]! >= rare.nabs, { k: "nabs", n: robbed[victim]!, s: victim }],
+    [w !== -1 && tides.some((x) => x.gold && x.seat === w && x.push > far), { k: "golden", s: w as Seat }],
+    [w !== -1 && Math.min(...lead) <= -rare.comeback, { k: "comeback", s: w as Seat }],
+    [left <= rare.last, { k: "last", n: Math.max(1, Math.ceil(left / 1000)), s: w as Seat }],
+    [rows[cook]! >= rare.streak, { k: "streak", n: rows[cook]!, s: cook }],
+    [w !== -1 && flawless[w]! > 0, { k: "gold", n: flawless[w]!, s: w as Seat }],
+    [w !== -1 && flawless[1 - w]! > 0 && q[1 - w]!.reduce((x, y) => x + y) / q[1 - w]!.length < rare.learner, { k: "gold", n: flawless[1 - w]!, s: (1 - w) as Seat }],
+    [w === -1 && flawless[most(flawless)]! > 0, { k: "gold", n: flawless[most(flawless)]!, s: most(flawless) }],
+    [w !== -1 && far <= rare.close, { k: "close" }]
+  ];
+  return lines.find(([isTrue]) => isTrue)?.[1] ?? { k: "total", n: tides.length };
 }
 const sum = (p: [number, number]) => p[0] + p[1];
 

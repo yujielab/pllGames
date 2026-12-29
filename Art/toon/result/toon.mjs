@@ -7,6 +7,7 @@ export const { rng, uid, ellipse, rrect, rpoly, blob, frill, scatter, clip, text
 // Mirrored figures: flipLight(() => ...) draws with the light from the upper RIGHT, so that after a horizontal flip it is upper left again.
 const LIGHT = { k: 1 };
 export const flipLight = fn => { const o = LIGHT.k; LIGHT.k = -o; try { return fn(); } finally { LIGHT.k = o; } };
+export const lightSide = () => LIGHT.k;   // 1, or -1 inside flipLight()
 export const INK = '#211A2C';            // soft black, a little plum. The only outline colour for characters and props.
 const f = n => +(+n).toFixed(2);
 const hex = c => { const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };

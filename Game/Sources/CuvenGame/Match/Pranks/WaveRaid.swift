@@ -12,6 +12,7 @@ final class WaveRaid: Caper {
     init(_ s: Scenery, age: Double) {
         self.s = s; air = Beat(age); behind.addChild(crest); for n in [water, ring, hands] { node.addChild(n); n.isHidden = true }
     }
+    var isDecided: Bool { tail != nil }
     func strike() { air.jump(to: 0) }
     func end(_ e: Ending) { guard tail == nil else { return }; ending = e; tail = Beat(0); s.fx.hush(.prank) }
 

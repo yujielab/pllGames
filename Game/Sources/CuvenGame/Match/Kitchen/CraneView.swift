@@ -6,7 +6,7 @@ import SpriteKit
 final class CraneView {
     /// The rail lies behind the bell, the rest in front of it.
     let rail = Slices(.rail, base: CGSize(width: 700, height: 40), caps: 70), node = SKNode()
-    private let rope = RopeLine(), trolley = Sprite.trolley.node(z: 3), hook = Sprite.hook.node(z: 2), load = Sprite.loadLettuce.node(z: 2.1), front = Sprite.hookFront.node(z: 2.2)
+    private let rope = RopeLine(), wheels = [-34, 34].map { Sprite.spokes.node(at: CGPoint(x: $0, y: 22), z: 0.1) }, crank = Sprite.crank[0].node(at: CGPoint(x: 0, y: -33), z: 0.2), trolley = Sprite.trolley.node(z: 3), hook = Sprite.hook.node(z: 2), load = Sprite.loadLettuce.node(z: 2.1), front = Sprite.hookFront.node(z: 2.2)
     /// Trolley, height of the platform, the free hook, tilt of the hook against its rope, tilt of the trolley.
     private var car = Spring(0, frequency: 5.5, damping: 0.62), low = Spring(-300, frequency: 3.4, damping: 0.62), free = Spring(0, frequency: 1.2, damping: 0.1), lag = Spring(0, frequency: 3.2, damping: 0.28), nod = Spring(0, frequency: 5, damping: 0.3)
     private var at = CGPoint(x: 0, y: -300), speed = CGVector.zero, time = 0.0, plan: KitchenPlan?
@@ -22,7 +22,7 @@ final class CraneView {
     /// Share of the way over which the hook runs to meet the food, and part of the carrying time after which it has it.
     private static let reach = 0.42, meets = 0.46
 
-    init() { for n in [rope.node, trolley, hook, load, front] { node.addChild(n) }; rope.node.zPosition = 1; load.isHidden = true }
+    init() { for n in [rope.node, trolley, hook, load, front] { node.addChild(n) }; for n in wheels + [crank] { trolley.addChild(n) }; rope.node.zPosition = 1; load.isHidden = true }
     func layout(_ p: KitchenPlan) {
         plan = p; node.position = p.crane.at; node.setScale(p.crane.unit)
         rail.position = CGPoint(x: (p.rail.lowerBound + p.rail.upperBound) / 2, y: p.crane.at.y); rail.setScale(p.crane.unit)
@@ -100,12 +100,18 @@ final class CraneView {
         let a = straight + lag.value * 0.5 + lag.goal * 0.5, ring = CGPoint(x: Double(at.x) - Self.platform * sin(a), y: min(Double(at.y) + Self.platform * cos(a), shortest + 14))
         trolley.position.x = car.value; trolley.zRotation = calm ? 0 : nod.value
         hook.position = ring; hook.zRotation = a; front.position = ring; front.zRotation = a
+        wind(hypot(Double(ring.x) - car.value, Double(ring.y) - Self.exit))
         rope.hang(from: CGPoint(x: car.value + 60 * sin(trolley.zRotation), y: Self.exit), to: ring, bow: calm ? 0 : max(-14, min(14, Double(speed.dx) * 0.014)))
         guard let l else { load.isHidden = true; return }
         load.isHidden = false; load.show(l.food.load); load.zRotation = a; load.setScale(1); load.position = CGPoint(x: ring.x + Self.platform * sin(a), y: ring.y - Self.platform * cos(a)); load.zPosition = 2.1
         let t = l.age / (Double(k.rules.crane.carry) / 1000) / Self.meets
         if l.stage == .carrying, t < 1 { fly(l.food, t, calm) }
         if l.stage == .squeezing, !calm { let s = 0.09 * sin(l.amount * 34); load.xScale = 1 - 0.09 + s; load.yScale = 1.05 - s * 0.6 }
+    }
+    /// The wheels roll along the rail and the crank turns with the rope that comes off the drum. The crank is drawn for every eighth of a turn, so that its light stays where it is.
+    private func wind(_ rope: Double) {
+        for w in wheels { w.zRotation = -car.value / 19.5 }
+        let turn = rope / 17, i = Int((turn / (.pi / 4)).rounded()); crank.show(Sprite.crank[((-i % 8) + 8) % 8]); crank.zRotation = turn - Double(i) * .pi / 4
     }
     /// From the crate into the hook: up in an arc, bottles turn over on their way.
     private func fly(_ f: Food, _ t: Double, _ calm: Bool) {

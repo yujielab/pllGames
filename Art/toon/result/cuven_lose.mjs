@@ -45,4 +45,6 @@ export function cuvenLoseFig({ water = true, raft = true, f = 0 } = {}) {
   const drops = (raft ? [[232, -560, 0, .85], [262, -400, 0, .7], [-214, -470, 0, .8], [-170, -760, 14, .75], [214, -760, -14, .75], [396, -90, 0, .6]] : f ? [[236, -470, 0, .85], [258, -330, 0, .65], [-222, -400, 0, .8], [-196, -720, 20, .65], [226, -716, -22, .8]] : [[228, -560, 0, .8], [254, -404, 0, .75], [-216, -480, 0, .75], [-176, -770, 14, .75], [210, -780, -14, .7]]).map(([a, b, ...q]) => drop(a, b - 40, ...q)).join('');
   return (raft ? sunk(8, G) : G) + drops + (water ? at(0, 4, 0, 1, floatLine(900, { seed: 5 })) : '');
 }
+// where a pile of toppings lies, in the units of the figure (not yet mirrored)
+export const loseCrown = f => { const r = (2 + f * 2) * Math.PI / 180, x = 10 * .76, y = (100 + f * 4 - PIV[1]) * .76; return [34 + x * Math.cos(r) - y * Math.sin(r), -476 + f * 9 + x * Math.sin(r) + y * Math.cos(r) - 58, 2 + f * 2 - 2, 322 * .76]; };
 export default () => svg(1100, 1150, `<rect width="1100" height="1150" fill="#BFE8EA"/>`, g({ x: 550, y: 1040, sx: -1, sy: 1 }, flipLight(() => cuvenLoseFig())));

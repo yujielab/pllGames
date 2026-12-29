@@ -1,5 +1,5 @@
 // hot.mjs: what lies on the iron. Copied from toon/kitchen/food.mjs and adapted: pressing() is new, with Cuven's navy arm from the lower left.
-import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, rng, mix, scatter, poly, uid, clip } from '../../lib/toon.mjs';
+import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, rng, scatter, clip } from '../../lib/toon.mjs';
 import { rim, mince, fleck, meatBall, TAU } from './meat.mjs';
 const STEEL = { fill: '#C3CFDA', shade: '#5F7391', glow: '#FFFFFF' };
 const hole = (x, y, rx, ry, rot = 0) => C(Array.from({ length: 10 }, (_, i) => { const a = -i / 10 * TAU, X = Math.cos(a) * rx, Y = Math.sin(a) * ry; return [x + X * Math.cos(rot) - Y * Math.sin(rot), y + X * Math.sin(rot) + Y * Math.cos(rot)]; }));
@@ -13,16 +13,16 @@ export function fat(seed, rx = 100, ry = 52, { op = 1, bub = 8 } = {}) {
     line([[-rx * .86, -ry * .42], [-rx * .58, -ry * .8], [-rx * .16, -ry * 1.0]], 4, { color: '#FFE9B0', opacity: .9 }) + line([[rx * .3, ry * 1.0], [rx * .66, ry * .8], [rx * .92, ry * .36]], 3.4, { color: '#FFD48A', opacity: .85 }) + '</g>' + b;
 }
 // thick little disc: side wall + top face from one lumpy rim
-export function disc({ rx, ry, cy, th, n = 15, amp = 4, seed, side, sideShade, top, topShade, topGlow, topArt = '', topOver = '', sideArt = '', sideOver = '', contour = 3 }) {
+export function disc({ rx, ry, cy, th, n = 15, amp = 4, seed, side, sideShade, top, topShade, topGlow, topArt = '', topOver = '', sideArt = '', sideOver = '', contour = 3, line: ink = INK, w = 5, wTop = 3.6, light = {} }) {
   let t = rim({ cy, rx, ry, n, amp, seed }); const ix = t.reduce((m, p, i) => p[0] > t[m][0] ? i : m, 0); t = [...t.slice(ix), ...t.slice(0, ix)];
   const lx = t.reduce((m, p, i) => p[0] < t[m][0] ? i : m, 0), all = [t[0], ...t.slice(0, lx + 1).map((p, i) => [p[0] * .99, p[1] + th * (i && i < lx ? 1 : .75)]), ...t.slice(lx)], F = new Fig({ contour });
-  F.part(C(all), { fill: side, shade: sideShade, shadeOp: .75, sx: 6, sy: 6, blur: 4, w: 5, detail: sideArt, over: sideOver });
-  return F.raw(cel(C(t), { fill: top, shade: topShade, shadeOp: .65, glow: topGlow, glowOp: .75, sx: 11, sy: 9, lx: 8, ly: 6, blur: 7, w: 3.6, detail: topArt, over: topOver }));
+  F.part(C(all), { fill: side, shade: sideShade, shadeOp: .75, sx: 6, sy: 6, blur: 4, line: ink, w, detail: sideArt, over: sideOver });
+  return F.raw(cel(C(t), { fill: top, shade: topShade, shadeOp: .65, glow: topGlow, glowOp: .75, sx: 11, sy: 9, lx: 8, ly: 6, blur: 7, ...light, line: ink, w: wTop, detail: topArt, over: topOver }));
 }
 // crisp lace: the thin, bubbly skirt a smashed patty gets
-export function lace(seed, pal, { rx = 87, ry = 44, cy = 2, amp = 9, n = 19, dots = pal.shade } = {}) {
+export function lace(seed, pal, { rx = 87, ry = 44, cy = 2, amp = 9, n = 19, dots = pal.shade, line: ink = INK, w = 4, contour = w === 4 ? 2.6 : undefined } = {}) {
   const r = rng(seed + 50), ds = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU + r() * .25, k = .9 + r() * .08, x = Math.cos(a) * rx * k, y = cy + Math.sin(a) * ry * k, q = 2.2 + r() * 2.2; return dab(ellipse(x, y, q * 1.25, q * .8), dots, .75) + dab(ellipse(x - .6, y + q * .75, q, q * .34), pal.glow, .8); }).join('');
-  return F => F.part(C(rim({ cy, rx, ry, n, amp, seed, irr: 1, tight: true, drop: 2 })), { ...pal, shadeOp: .8, glowOp: .85, sx: 3, sy: 4, lx: 4, ly: 4, blur: 3, w: 4, contour: 2.6, detail: ds });
+  return F => F.part(C(rim({ cy, rx, ry, n, amp, seed, irr: 1, tight: true, drop: 2 })), { ...pal, shadeOp: .8, glowOp: .85, sx: 3, sy: 4, lx: 4, ly: 4, blur: 3, line: ink, w, contour, detail: ds });
 }
 export const twinkle = (x, y, s, c = '#FFF6CF') => { const p = k => C([[0, -s * k, 'c'], [s * .26 * k, -s * .26 * k], [s * k, 0, 'c'], [s * .26 * k, s * .26 * k], [0, s * k, 'c'], [-s * .26 * k, s * .26 * k], [-s * k, 0, 'c'], [-s * .26 * k, -s * .26 * k]]); return `<g transform="translate(${x} ${y}) rotate(8)">${soft(dab(ellipse(0, 0, s * .8), '#FFD36A', .7), s * .25)}<path d="${p(1)}" fill="${c}" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/></g>`; };
 

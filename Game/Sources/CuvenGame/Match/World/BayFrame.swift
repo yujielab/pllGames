@@ -14,10 +14,12 @@ struct BayFrame {
     let half: CGSize
     /// Top of my kitchen, the arm of the bell, above the middle of the window.
     let rise: CGFloat
+    /// The layout for left hands: bell and crates stand on the left.
+    let isMirrored: Bool
     /// Scale of the counter and the awning, compared with the bay behind them.
     let near: CGFloat
-    /// Where my burgers go into the water, in units from the sill: between crane and bell, where nothing hides them.
-    let dive: CGPoint
+    /// Where a burger hits my window that the wave has spat back: in the wider gap beside the bar, in units from the middle of the window. And how wide it may be there.
+    let pane: (at: CGPoint, width: CGFloat)
     /// Where his swells reach our counter: in the open water beside the tickets.
     let strand: CGPoint
     /// Place of the buoy: beside the bell, or left of it where there is no room.
@@ -30,14 +32,15 @@ struct BayFrame {
 
     init(_ w: Window, _ l: MatchLayout) {
         let edge = CGFloat(l.counterTop), u = min((edge - CGFloat(l.rival.y)) / (Self.cook + Self.water), 1.25 * w.height / 1080)
-        // the clock hangs over the middle: the cook stands a little to the right of it, as far as his window stays inside his box
-        let clear = min(CGFloat(l.clock.w) / 2 + 70 * u, (CGFloat(l.rival.w) / 2 - Self.window * u) * 0.85)
+        // the clock hangs over the middle: the cook stands so far to the right of it that it touches neither his cap nor what he holds up
+        let clear = min(CGFloat(l.clock.w) / 2 + 70 * u, (CGFloat(l.rival.w) / 2 - Self.window * u) * 0.85), free = CGFloat(l.clock.midX) + CGFloat(l.clock.w) * 0.41 + 118 * u
         unit = u; half = CGSize(width: w.width / 2 / u, height: w.height / 2 / u)
-        counter = half.height - edge / u; let x = CGFloat(l.rival.midX) + max(0, clear); sill = CGPoint(x: x / u - half.width, y: counter + Self.water)
+        counter = half.height - edge / u; let x = max(CGFloat(l.rival.midX) + clear, free); sill = CGPoint(x: x / u - half.width, y: counter + Self.water)
         rise = (w.height / 2 - CGFloat(l.bell.y - 0.6 * l.bell.h)) / u
         near = max(w.height / 1080, w.width * 1.04 / 2350) / u
-        let isRight = l.bell.midX > l.burger.midX, crane = CGFloat(l.burger.midX), bell = CGFloat(isRight ? l.bell.x : l.bell.maxX), room = w.width - CGFloat(l.bell.maxX)
-        dive = CGPoint(x: ((crane + bell) / 2 - x) / u, y: -112)
+        let isRight = l.bell.midX > l.burger.midX; isMirrored = !isRight; let bell = CGFloat(isRight ? l.bell.x : l.bell.maxX), room = w.width - CGFloat(l.bell.maxX)
+        let left = CGFloat(l.bar.x), right = w.width - CGFloat(l.bar.maxX), isThere = abs(right - left) < 2 ? isRight : right > left
+        pane = (CGPoint(x: (isThere ? w.width - right * 0.48 : left * 0.48) / u - half.width, y: half.height * 0.62), min(0.66 * max(left, right), 0.27 * w.height) / u)
         strand = CGPoint(x: max(-380, 200 - x / u), y: -158)
         buoy = !isRight ? 376 : room > 130 * u ? (w.width - room / 2 - x) / u : (bell - x) / u - 60
     }

@@ -5,7 +5,8 @@
 import { INK, C, cel, Fig, line, dab, shine, ellipse, poly, tube, soft, uid, at, put, turn, bold, sw } from './ink.mjs';
 import { cuvenHeadFig, PIV, fur as cfur } from './cuven_head.mjs';
 import { keelHeadFig, fur as kfur, navy, cream, gold, STR } from './keel_head.mjs';
-import { fist, pump, openHand, ledgeHand, pointYou, openTube, GLOVE } from './hands.mjs';
+import { fist, pump, openHand, ledgeHand, pointYou, openTube, fused, union, GLOVE } from './hands.mjs';
+import { rimLight, elbow } from '../cuven/rim.mjs';
 import { spatula, spatulaToss, ladle, ladleToss, patty, drop, juice, sea, TEAL, TEAL_S, TEAL_G, CORAL } from './props.mjs';
 export const U = .66;                                   // ink weight in window units (1 = the full-size figures)
 const STRIPE = '#17355E', TEE = { fill: '#FFFDF6', shade: '#8C97C8', shadeOp: .7 };
@@ -40,9 +41,10 @@ export function torso(who, near) {
   return F;
 }
 // rubber-hose arm with sleeve; spine runs shoulder -> wrist
-export function arm(F, who, spine, { cut = .42, w = 14 } = {}) {
+export function arm(F, who, spine, { cut = .42, w = 14, tuft = 1, at: el = cut + .2 } = {}) {
   const sp = spine.map(([x, y], i) => [x, y, w - 1.5 * Math.min(1, i / (spine.length - 1))]), a = tube(sp, { cap0: 0 });
-  F.part(a.d, who === 'cuven' ? cfur({ sx: 6, sy: 7, lx: 5, ly: 5, blur: 4 }) : { ...kfur, sx: 6, sy: 7, lx: 5, ly: 5, blur: 4, w: 5, detail: [.66, .78].map(t => dab(a.band(t, t + .05, 6), STR)).join('') });
+  if (who === 'cuven') { const S = tuft ? [a.d, elbow(a, el, w, .85)] : [a.d]; fused(F, S, cfur({ sx: 6, sy: 7, lx: 5, ly: 5, blur: 4, over: rimLight(union(...S), 2.6 * LW.light, 2.6) })); }
+  else F.part(a.d, { ...kfur, sx: 6, sy: 7, lx: 5, ly: 5, blur: 4, w: 5, detail: [.66, .78].map(t => dab(a.band(t, t + .05, 6), STR)).join('') });
   const S = [0, .25, .5, .75, 1].map((u, i) => [...a.at(u * cut).p, w + (who === 'cuven' ? 5 + u * 2 : 4 + u * 2)]), t = tube(S, { cap0: .4, cap1: .2 }), ink = openTube(t, 9, 6, 2), e = t.at(1);
   const ring = (k, r, o) => { const n = e.tan, v = s => [e.p[0] + n[0] * k - n[1] * s, e.p[1] + n[1] * k + n[0] * s], h = S[4][2]; return tube([[...v(-h), r], [e.p[0] + n[0] * (k + 5), e.p[1] + n[1] * (k + 5), r + .8], [...v(h), r]]).d; };
   if (who === 'cuven') {
@@ -54,7 +56,8 @@ export function arm(F, who, spine, { cut = .42, w = 14 } = {}) {
   }
 }
 export const HS = { cuven: .335, keel: .53 };
-export const head = (F, who, mood, { x = 0, y = 0, rot = 0, s = HS[who], act } = {}) => who === 'cuven' ? put(F, U, () => new Fig().sub(cuvenHeadFig(mood, act), { x: -PIV[0], y: -PIV[1] }), { x, y: y - 118, rot, s }) : put(F, U, () => new Fig().sub(keelHeadFig(mood, act), { x: 0, y: -146 }), { x, y: y - 106, rot, s });
+export const LAST = {};   // where the last head of Cuven was put: { x, y, rot, s, px, py (pivot in the drawing of the head), mood, act }, for the crown marks
+export const head = (F, who, mood, { x = 0, y = 0, rot = 0, s = HS[who], act } = {}) => who === 'cuven' ? (LAST.cuven = { x, y: y - 118, rot, s, px: PIV[0], py: PIV[1], mood, act }) && put(F, U, () => new Fig().sub(cuvenHeadFig(mood, act), { x: -PIV[0], y: -PIV[1] }), { x, y: y - 118, rot, s }) : put(F, U, () => new Fig().sub(keelHeadFig(mood, act), { x: 0, y: -146 }), { x, y: y - 106, rot, s });
 export const held = (tool, y = -62, rot = 0, s = 1) => bold(LWk() / s, () => at(4, y, rot, s, tool().toString()));
 import { LW } from './ink.mjs';
 const LWk = () => LW.k;
@@ -103,7 +106,8 @@ export function portrait(who = 'keel', mood = 'calm', { ink = .95, act = {}, rot
   const cu = who === 'cuven', s = cu ? .385 : .6, F = new Fig();
   return bold(ink, () => {
     if (!bare) F.sub(torso(who), { x: cu ? -14 : 8, y: 178, s: 1.12 });
-    put(F, ink, () => new Fig().sub(cu ? cuvenHeadFig(mood, { eyeK: 1.1, ...act }) : keelHeadFig(mood, { wk: .74, ...act }), cu ? { x: -326, y: -304 } : { x: 8, y: -10 }), { s, y: cu ? -6 : -12, rot: { calm: 0, happy: cu ? -5 : 5, panic: 0, angry: cu ? 4 : -4 }[mood] ?? rot });
+    put(F, ink, () => new Fig().sub(cu ? cuvenHeadFig(mood, { eyeK: 1.1, ...act }) : keelHeadFig(mood, { wk: .74, ...act }), cu ? { x: -326, y: -304 } : { x: 8, y: -10 }), { s, y: cu ? -6 : -12, rot: { calm: 0, happy: cu ? -5 : 5, panic: 0, angry: cu ? 4 : -4, tease: -7, poked: 5 }[mood] ?? rot });
+    if (cu) LAST.cuven = { x: 0, y: -6, rot: { happy: -5, angry: 4, tease: -7, poked: 5 }[mood] ?? (mood in { calm: 1, panic: 1 } ? 0 : rot), s, px: 326, py: 304, mood, act };
     return `<g>${F}</g>`;
   });
 }

@@ -12,6 +12,8 @@ protocol Caper: AnyObject {
     var node: SKNode { get }
     var behind: SKNode { get }
     var isOver: Bool { get }
+    /// It is known how it ends.
+    var isDecided: Bool { get }
     func update(_ dt: Double)
     /// The window has changed in the middle of it.
     func layout()
@@ -25,6 +27,7 @@ protocol Caper: AnyObject {
 }
 extension Caper {
     var target: CGPoint? { nil }
+    var isDecided: Bool { true }
     func layout() {}
     func strike() {}
     func rub(from a: CGPoint, to b: CGPoint) -> CGFloat { 0 }
@@ -85,16 +88,37 @@ struct Scenery {
     /// The side of the other cook's window from which things fly to `x`: his face stays free.
     func door(to x: CGFloat) -> CGPoint { shift(shop, x < shop.x ? -128 : 128, 26) }
 
-    /// Free pieces of sky: beside the other shop over the griddle, and beside it over the crates.
+    /// Free pieces of sky: over the griddle on the way to the ticket, and beside the other shop over the crates.
     enum Pocket { case griddle, crates }
-    func room(_ p: Pocket) -> CGRect {
-        let l = table.layout, w = table.window, left = Double(w.safe.left) + 4, right = Double(w.width - w.safe.right) - 4, top = max(l.bar.maxY, l.menu.maxY) + 4, isLeft = (p == .griddle) != l.isMirrored
-        let floor = p == .griddle ? (l.tokens.map(\.y).min() ?? l.counterTop) + 10 : l.bell.y + 2, x = isLeft ? left : l.rival.maxX + 4, end = isLeft ? l.rival.x - 4 : right
-        return CGRect(x: x, y: Double(w.height) - floor + 4, width: max(1, end - x), height: max(1, floor - top - 4))
+    /// Each of them in two shapes: broad, below the name plate of the bar, and high, between the bar and the edge of the window.
+    func rooms(_ p: Pocket) -> [CGRect] {
+        let l = table.layout, w = table.window, plan = HudPlan(l, w), isLeft = (p == .griddle) != l.isMirrored, plate = plan.portholes[isLeft ? 0 : 1], out: CGFloat = isLeft ? -1 : 1
+        let low = w.height - CGFloat(p == .griddle ? (l.tokens.map(\.y).min() ?? l.counterTop) + 10 : l.bell.y - 0.5 * l.bell.h), edge = isLeft ? w.free.minX + 4 : w.free.maxX - 4
+        let inner = p == .crates ? CGFloat(isLeft ? l.rival.x : l.rival.maxX) : isLeft ? plan.coming.minX : plan.coming.maxX, hasMenu = (l.menu.midX < l.width / 2) == isLeft
+        func box(to x: CGFloat, below top: CGFloat) -> CGRect { CGRect(x: min(edge, x), y: low, width: max(1, abs(x - edge)), height: max(1, top - low)) }
+        return [box(to: inner + 4 * out, below: plate.at.y - 96 * plate.unit), box(to: plate.at.x + 130 * plate.unit * out, below: w.height - (hasMenu ? CGFloat(l.menu.maxY) + 4 : w.safe.top + 8))]
     }
-    /// The short call of a prank, at the top of a free place.
-    func call(_ text: Phrase, _ p: Pocket, _ look: Effects.Shout = .prank, hold: Double) {
-        let r = room(p); fx.shout(table.say(text), at: CGPoint(x: r.midX, y: r.maxY), look, hold: hold, room: r)
+    /// What is left of a rectangle to the left, to the right and above another one.
+    private static func rest(of f: CGRect, beside b: CGRect) -> [CGRect] {
+        guard f.intersects(b) else { return [f] }
+        let left = b.minX - f.minX, right = f.maxX - b.maxX, above = f.maxY - b.maxY; var all: [CGRect] = []
+        if left > 60 { all.append(CGRect(x: f.minX, y: f.minY, width: left, height: f.height)) }
+        if right > 60 { all.append(CGRect(x: b.maxX, y: f.minY, width: right, height: f.height)) }
+        if above > 40 { all.append(CGRect(x: f.minX, y: b.maxY, width: f.width, height: above)) }
+        return all
+    }
+    /// The short call of a prank, at the top of a free place. `beside` = a figure over there that it must not cover; then it may hide the next ticket for a moment.
+    func call(_ text: Phrase, _ p: Pocket, _ look: Effects.Shout = .prank, hold: Double, beside b: CGRect? = nil) {
+        var r = rooms(p), at = CGPoint(x: r[0].midX, y: r[0].maxY)
+        if let b {
+            if p == .griddle {                                                       // from the floats to the other shop, down to the order on the board
+                let l = table.layout, x0 = l.isMirrored ? l.rival.maxX + 4 : (l.tokens.map(\.maxX).max() ?? 0) + 4, x1 = l.isMirrored ? (l.tokens.map(\.x).min() ?? 0) - 4 : l.rival.x - 4, y = Double(table.window.height) - l.ticket.y + 6
+                r.append(CGRect(x: x0, y: y, width: max(1, x1 - x0), height: max(1, Double(r[0].maxY) - y)))
+            }
+            let free = r.flatMap { Self.rest(of: $0, beside: b) }
+            at = CGPoint(x: b.midX, y: b.midY); if !free.isEmpty { r = free }
+        }
+        fx.shout(table.say(text), at: at, look, hold: hold, rooms: r)
     }
 
     /// Progress of a flight as it is drawn, and how visible the thing is. Calm: it does not fly, it fades out where it starts and in where it arrives.

@@ -30,13 +30,18 @@ export function ladleToss() {
   F.part(ellipse(X, Y - 1, 62, 17), { fill: '#8EA2C4', shade: '#DCE7F2', shadeOp: 0, glow: '#4C5F8A', glowOp: .9, lx: 8, ly: 9, blur: 5, w: 4.8 });
   return F;
 }
-export function patty() {
-  const F = new Fig({ contour: 3.8 }), id = uid('p');
-  const rim = C([[-82, -12], [-58, -40], [-6, -52], [48, -46], [82, -20], [86, 14], [62, 38], [30, 50], [-8, 52], [-48, 44], [-78, 22]]);
-  const top = C([[-77, -12], [-54, -36], [-4, -47], [46, -41], [77, -17], [58, 8], [18, 20], [-28, 17], [-62, 5]]);
-  F.part(rim, { fill: '#7E3B20', shade: '#3E130E', shadeOp: .7, sx: 8, sy: 9, blur: 5, w: 5.5,
-    detail: dab(top, '#C0703E') + `<clipPath id="${id}"><path d="${top}"/></clipPath><g clip-path="url(#${id})">` + [-52, -8, 36].map(x => `<path d="M${x - 22} 24L${x + 26} -54" stroke="#5E2612" stroke-width="12"/>`).join('') + `</g>` + line([[-74, -4], [-30, 18], [20, 21], [66, 3]], 4, { color: '#D98A4C', taper: [.1, .1] }),
-    over: shine(-46, -24, 13, 6, -28, .9) });
+// The patty of the kitchen, caramel brown with a golden, crisp skirt (toon/food/states.mjs, "done") in few big shapes. rot = how far the drawing gets turned afterwards: the light stays where it is.
+export function patty(rot = 0) {
+  const F = new Fig({ contour: 3.8 }), a = -rot * Math.PI / 180, L = (x, y) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)], lit = (sx, sy, lx = sx, ly = sy) => { const p = L(sx, sy), q = L(lx, ly); return { sx: p[0], sy: p[1], lx: q[0], ly: q[1] }; };
+  const wave = (cx, cy, rx, ry, n, amp, ph = 0) => C(Array.from({ length: n * 2 }, (_, i) => { const t = (i + ph) / (n * 2) * Math.PI * 2, k = 1 + (i % 2 ? -amp : amp) * (.8 + .4 * Math.sin(i * 2.3)); return [cx + Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k]; }));
+  F.part(wave(0, 15, 88, 41, 11, .055), { fill: '#F0A03A', shade: '#A2481A', glow: '#FFE79A', ...lit(5, 6), blur: 4, w: 5 });
+  F.part(C([[-75, -30], [-79, -6], [-74, 14], [-46, 34], [-6, 42], [36, 38], [69, 23], [80, 2], [76, -30], [40, -44], [-36, -44]]), { fill: '#99441D', shade: '#3E1410', shadeOp: .75, ...lit(7, 8), blur: 5, w: 5.2, over: rot ? '' : line([[-68, 8], [-42, 25], [-10, 31], [22, 30]], 5, { color: '#EE9B45', taper: [.3, .2] }) });
+  // dark crust in islands, every one with a golden upper edge
+  const isle = p => dab(C(p), '#7C2F10') + line(p.slice(0, 4).map(([x, y]) => [x, y - 1.5]), 4.6, { color: '#FFC05E', taper: [.4, .4] });
+  const v = Math.abs(rot % 180) > 90 ? [[-34, 10], [-8, 16], [22, 11]] : [[-60, -20], [-52, -35], [-26, -45]];
+  F.raw(cel(wave(1, -17, 77, 35, 9, .035, .6), { fill: '#CC6A24', shade: '#6E2412', shadeOp: .6, glow: '#FFCB66', glowOp: .85, ...lit(9, 8, 8, 7), blur: 7, w: 4,
+    detail: [[[-52, 0], [-42, -9], [-28, -7], [-16, 0], [-22, 8], [-36, 6], [-44, 10]], [[-22, -26], [-8, -36], [8, -31], [24, -34], [28, -24], [10, -20], [-6, -24], [-14, -18]], [[26, -12], [38, -22], [52, -20], [62, -10], [52, -3], [40, -7], [32, -2]], [[-10, 2], [2, -9], [14, -7], [30, 0], [22, 10], [8, 7], [-2, 11]]].map(isle).join(''),
+    over: line(v, 13, { color: '#fff', taper: [.35, .25] }) + (rot ? '' : shine(-9, -47, 7, 3.2, -4)) + [[-14, -10, 5.5], [44, 4, 5], [12, -14, 4]].map(([x, y, r]) => dab(ellipse(x, y, r, r * .85), '#FFD58C') + dab(ellipse(x - r * .3, y - r * .3, r * .4), '#fff')).join('') }));
   return F;
 }
 export const drop = (x, y, rot = 0, s = 1) => { const d = C([[0, -30, 'c'], [11, -8], [16, 9], [0, 24], [-16, 9], [-11, -8]]);

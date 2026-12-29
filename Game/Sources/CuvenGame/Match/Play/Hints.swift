@@ -4,7 +4,7 @@ import CuvenCore
 /// The first ones replace the lesson for players who have skipped it.
 enum Hint: String, CaseIterable {
     case smash, flip, lift, hold, drop, bell, send, gull
-    case ink, wave, fish, undo
+    case ink, wave, fish, undo, shield
     static let basics: [Hint] = [.smash, .flip, .lift, .hold, .drop, .bell, .send, .gull]
 
     private static let crate = Phrase("按住箱子，吊车会送过去", "Hold a crate. The crane takes it over"), tapCrate = Phrase("点一下箱子，吊车会送过去", "Tap a crate. The crane takes it over")
@@ -24,6 +24,7 @@ enum Hint: String, CaseIterable {
         case .wave: tapsTwice ? Self.anyTap : Say.Lesson.brace
         case .fish: Self.back
         case .undo: Say.Lesson.undo
+        case .shield: Say.Lesson.shield
         }
     }
     init(_ p: Prank) { self = switch p { case .gull: .gull; case .ink: .ink; case .wave: .wave; case .fish: .fish } }
@@ -54,6 +55,8 @@ final class Hints {
     /// A prank has taken off over there: its flight is time enough to read. When it strikes, the call of the prank itself takes over.
     func comes(_ p: Prank) { show(Hint(p)) }
     func strikes() { if let c = current, [.gull, .ink, .wave, .fish].contains(c) { current = nil; speech.hush() } }
+    /// Two pranks have met: nobody would guess that it can be done on purpose.
+    func crashed() { strikes(); show(.shield) }
     func hears(_ e: Kitchen.Event) {
         switch e {
         case .pressed: knows(.smash)

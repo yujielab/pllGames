@@ -3,6 +3,7 @@ import SpriteKit
 
 /// Three strengths of the computer, each with a cook who knows exactly how good he is, and the lesson once more.
 public final class PracticeSheet: Screen {
+    private static let start = Phrase("从这开始", "Start here")
     private var sheet: Sheet!, cards: [RivalCard] = [], lesson: SignButton!
     public override var pictures: [String] { ["hud"] + Chef.allCases.flatMap { [$0.looks.calm.name, $0.looks.happy.name] } }
 
@@ -20,10 +21,11 @@ public final class PracticeSheet: Screen {
     }
     public override func build() {
         sheet = Sheet(self, title: services.say(Say.Practice.title)); addChild(sheet.node)
-        let list: [(PracticeNetwork.Skill, Phrase, SignButton.Look)] = [(.easy, Say.Practice.easy, .cream), (.normal, Say.Practice.normal, .sea), (.hard, Say.Practice.hard, .coral)]
-        for (i, (skill, text, look)) in list.enumerated() {
+        // The coral board is the one for whoever comes for the first time. How strong the other two are is told by the stars alone.
+        let list: [(PracticeNetwork.Skill, Phrase)] = [(.easy, Say.Practice.easy), (.normal, Say.Practice.normal), (.hard, Say.Practice.hard)]
+        for (i, (skill, text)) in list.enumerated() {
             let c = Self.rival(skill, me: flow.profile.chef), says = Self.boast(c).randomElement().map(services.say) ?? ""
-            let card = RivalCard(i, skill, services.say(text), look, c, line: says, services: services) { [weak self] in self?.flow.practise(skill, rival: c) }
+            let card = RivalCard(i, skill, services.say(text), i == 0 ? .coral : .cream, c, line: says, flag: i == 0 ? services.say(Self.start) : nil, services: services) { [weak self] in self?.flow.practise(skill, rival: c) }
             card.zPosition = CGFloat(1 + 4 * i); add(card, to: sheet.content); cards.append(card)
         }
         lesson = SignButton(services.say(Say.Practice.lesson), .cream, icon: .iconAgain) { [weak self] in self?.flow.lesson() }; add(lesson, to: sheet.content)

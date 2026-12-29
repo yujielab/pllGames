@@ -53,13 +53,20 @@ public enum LineEvent: Sendable, Equatable {
         /// The friend's phone is gone (`Wire.Player.isElsewhere` says why), or it is back.
         case friendAway(Bool)
         case friendReady(Bool)
+        /// So many lucky ducks he wears now.
+        case friendDucks(Int)
         /// Both are ready, the countdown runs. Also after `resume`, then in the middle of the match.
         case starting(match: Int)
         case tide(Wire.Tide)
         case prank(Wire.Flight)
+        /// Countered, it got him, or two of them met in the air: that one is told for both, one right after the other.
         case answered(Wire.Out, flight: Wire.Flight?)
         /// Also when the match does not count: `why` = away, `gone` = who was away too long, nil = nobody, the room had to start anew.
         case ended(Wire.Result)
+        /// What the loser has on his head is another pile now, or sits on the other head. nil = the gull has carried it off.
+        case pile(Wire.Pile?)
+        /// My friend makes a face, 0 ... 2, or 3 = he pokes me.
+        case teased(Int)
         case lost, back
         /// The room did not accept an action: "late", "order", "fast", "none", "away", "old".
         case refused(String)
@@ -87,8 +94,8 @@ public enum LineEvent: Sendable, Equatable {
     public var code: String? { room?.code ?? address }
     public func takeEvents() -> [Event] { defer { events = [] }; return events }
 
-    // Who I am in this room
-    private var chef = 0, aid = false
+    // Who I am in this room: my cook, my ducks (nil = only the room knows), and whether the room has not confirmed that choice yet
+    var chef = 0, ducks: Int?, isChoosing = false
     /// The six digits, known before the room has answered. `place` = the seat I had before, -1 = none. `mayMake`: open the room again under these digits when it is gone.
     private var address: String?, place = -1, mayMake = false
     /// In the middle of a match: only my own place will do.
@@ -96,37 +103,42 @@ public enum LineEvent: Sendable, Equatable {
     // The line. Everything that arrives waits in `inbox` for the next tick; `visit` tells the mail of the current line from that of older ones.
     private enum Mail { case answer(Int, String), line(LineEvent) }
     private var line: (any Line)?, visit = 0, inbox: [(visit: Int, mail: Mail)] = []
-    private var isSynced = false, asked: Double?, nextTry: Double?, tries = 0, isAsleep = false
+    var isSynced = false
+    private var asked: Double?, nextTry: Double?, tries = 0, isAsleep = false
     /// `began` = since when this phone has been trying to get in; time asleep does not count.
-    private var now = 0.0, began = 0.0, heard = 0.0, spoke = 0.0, quickPings = 0
-    private var clock = RoomClock()
+    var now = 0.0
+    private var began = 0.0, heard = 0.0, spoke = 0.0, quickPings = 0
+    private(set) var clock = RoomClock()
     // What I have done. An action stays in the queue until the room has confirmed it; `sent` = when it went out on the current line.
     struct Action { let n: Int, match: Int, up: Wire.Up; var sent: Double? }
     var queue: [Action] = [], lastNumber = 0
     /// Burgers whose effect on the water has not been told yet: place of the order and quality.
     var uncounted: [Int: Int] = [:]
     var lastPrank = 0
-    /// The latest impact that I have planned for the friend, in ms since the bell, and the match whose final bell has rung here.
-    private var lastHit: Int?, lastDone: Int?
-    private var myPose = Wire.Pose(), sentPose: Wire.Pose?, wantsReady: Bool?
+    /// The impacts that I have planned for the friend, by the number of the prank, in ms since the bell. And the match whose final bell has rung here.
+    private var planned: [Int: Int] = [:], lastDone: Int?
+    private var myPose = Wire.Pose(), sentPose: Wire.Pose?
+    var wantsReady: Bool?
+    /// Which layer I have chosen for the loser, until the room has it. When I have made a face last, and when my friend has.
+    var layer: Int?, teasedAt = -9.0, wasTeasedAt = -9.0
 
     /// A match waits so long for somebody who is gone, counted from his last word. The server has the same number (`TIMES.grace`).
     static let grace = 25.0
 
     // MARK: Coming and going
 
-    public func open(chef: Int, aid: Bool = false) { begin(.opening, chef, aid, code: nil, ticket: nil); mayMake = true }
+    public func open(chef: Int) { begin(.opening, chef, code: nil, ticket: nil); mayMake = true }
     /// `reopen`: open the room again under the same digits if it is gone. For links and "last room"; digits typed by hand need an existing room.
     /// `ticket`: whatever was kept from an earlier visit. It is used if it belongs to this room, so that nobody takes two places in it.
-    public func join(_ code: String, chef: Int, aid: Bool = false, reopen: Bool = false, ticket: String? = nil) { begin(.joining, chef, aid, code: code, ticket: ticket); mayMake = reopen }
+    public func join(_ code: String, chef: Int, reopen: Bool = false, ticket: String? = nil) { begin(.joining, chef, code: code, ticket: ticket); mayMake = reopen }
     /// Comes back after the app was closed. Tells `.entered` and then, if a match was running, `.starting` or `.ended`; `.closed(.noRoom)` if the room is gone.
-    public func resume(_ ticket: String, chef: Int, aid: Bool = false) { begin(.joining, chef, aid, code: String(ticket.prefix { $0 != "." }), ticket: ticket) }
+    public func resume(_ ticket: String, chef: Int) { begin(.joining, chef, code: String(ticket.prefix { $0 != "." }), ticket: ticket) }
 
-    private func begin(_ s: State, _ chef: Int, _ aid: Bool, code: String?, ticket: String?) {
+    private func begin(_ s: State, _ chef: Int, code: String?, ticket: String?) {
         hangUp()
         let t = ticket?.split(separator: ".").map(String.init) ?? [], isMine = t.count == 3 && t[0] == code
-        self.chef = chef; self.aid = aid; address = code; mayMake = false; isReturning = false; token = isMine ? t[2] : Self.newToken(); place = isMine ? Int(t[1]) ?? -1 : -1
-        room = nil; events = []; queue = []; lastNumber = 0; uncounted = [:]; lastPrank = 0; lastHit = nil; lastDone = nil; wantsReady = nil; clock = RoomClock(); friendPose = Wire.Pose()
+        self.chef = chef; ducks = nil; isChoosing = true; address = code; mayMake = false; isReturning = false; token = isMine ? t[2] : Self.newToken(); place = isMine ? Int(t[1]) ?? -1 : -1
+        room = nil; events = []; queue = []; lastNumber = 0; uncounted = [:]; lastPrank = 0; planned = [:]; lastDone = nil; wantsReady = nil; layer = nil; clock = RoomClock(); friendPose = Wire.Pose()
         state = s; tries = 0; began = now; nextTry = now
     }
     static func newToken() -> String {
@@ -161,6 +173,7 @@ public enum LineEvent: Sendable, Equatable {
         let mail = inbox; inbox = []
         for m in mail where m.visit == visit { read(m.mail, at: arrival) }
         clock.step(dt * 1000, smooth: room?.isPlaying ?? false)
+        if isMyChoice, choiceTime == 0 { choose(layer: -1) }
         if isSynced { talk(pause: dt) } else if let asked, now - asked > Double(isReturning ? 3 + min(tries, 2) : 4 + 2 * min(tries, 2)) { failed(status: 0) }
         if let t = nextTry, now >= t, !isAsleep { knock() }
         giveUpIfTooLong()
@@ -187,7 +200,7 @@ public enum LineEvent: Sendable, Equatable {
             return
         }
         let ws = server.hasPrefix("http") ? "ws" + server.dropFirst(4) : server
-        let url = "\(ws)/v1/rooms/\(address)/ws?rules=\(rulesVersion)&ch=\(chef)&aid=\(aid ? 1 : 0)&seat=\(place)&seen=\(lastPrank)&re=\(isReturning ? 1 : 0)&make=\(mayMake ? 1 : 0)"
+        let url = "\(ws)/v1/rooms/\(address)/ws?rules=\(rulesVersion)&ch=\(chef)&aid=\(ducks ?? 0)&seat=\(place)&seen=\(lastPrank)&re=\(isReturning ? 1 : 0)&make=\(mayMake ? 1 : 0)"
         line = network.connect(url, token: token) { [weak self] e in self?.arrive(id, .line(e)) }
     }
     /// While nobody calls `tick` the mail must not pile up for ever: then the line is given up, and the next one brings the full state.
@@ -251,7 +264,7 @@ public enum LineEvent: Sendable, Equatable {
 
     // MARK: What I say
 
-    private func send(_ u: Wire.Up) { line?.send(u.text); spoke = now }
+    func send(_ u: Wire.Up) { line?.send(u.text); spoke = now }
     private var stamp: Int { Int(now * 1000) }
     /// Heartbeat, measurements of the clock, what the friend sees of my kitchen, repetition of what was not confirmed.
     private func talk(pause: Double) {
@@ -276,6 +289,7 @@ public enum LineEvent: Sendable, Equatable {
         switch m {
         case .pong(let c, let s): clock.measure(sent: Double(c), room: Double(s), received: time * 1000)
         case .pose(let p): friendPose = p
+        case .tease(let k): if isSynced { teased(k) }
         case .room(let r): take(r, at: time)
         case .ack(let n, let no): confirm(n, no); sendQueue()
         default: if isSynced { work(m) }
@@ -285,7 +299,7 @@ public enum LineEvent: Sendable, Equatable {
         let old = room, isFirst = !isSynced
         clock.hint(Double(new.now), at: time * 1000, wait: asked.map { (time - $0) * 1000 } ?? .infinity)
         queue.removeAll { $0.match != new.m || $0.n <= new.n }
-        if old?.m != new.m { uncounted = [:]; lastPrank = 0; lastHit = nil }
+        if old?.m != new.m { uncounted = [:]; lastPrank = 0; planned = [:] }
         if old?.m != new.m || new.seats[new.other] == nil { friendPose = Wire.Pose() }
         room = new; address = new.code; place = new.you
         if isFirst {
@@ -296,18 +310,16 @@ public enum LineEvent: Sendable, Equatable {
         events += Changes.between(old, new, mine: uncounted)
         if let g = new.g { remember(g.air); lastPrank = max(lastPrank, g.air.map(\.p).max() ?? 0); uncounted = uncounted.filter { $0.key == Referee.golden ? g.gold.w == -1 : $0.key >= g.next[new.you] } }
         sendQueue(again: isFirst)
+        agree(isFirst: isFirst)
         if let w = wantsReady { if new.isPlaying || new.seats[new.you]?.rdy == w { wantsReady = nil } else if isFirst { send(.ready(match: new.m, on: w)) } }
     }
 
-    func remember(_ air: [Wire.Flight]) { for f in air where f.from == me.rawValue { lastHit = max(lastHit ?? f.hit, f.hit) } }
+    func remember(_ air: [Wire.Flight]) { for f in air where f.from == me.rawValue { planned[f.p] = f.hit } }
+    /// It met another one in the air: the room does not count its impact either.
+    func forget(_ prank: Int) { planned[prank] = nil }
 
     // MARK: Actions
 
-    /// Changes my cook or my life ring in the room. Takes "ready" back.
-    public func pick(chef: Int, aid: Bool? = nil) {
-        self.chef = chef; self.aid = aid ?? self.aid; wantsReady = false
-        if isSynced { send(.pick(chef: chef, aid: self.aid)) }
-    }
     /// After a match it means "again".
     public func ready(_ on: Bool) { wantsReady = on; if isSynced, let r = room { send(.ready(match: r.m, on: on)) } }
     /// True from the tap on and as long as the match runs, although the room takes everybody's "ready" back at its start.
@@ -326,17 +338,17 @@ public enum LineEvent: Sendable, Equatable {
     public var arePranksOver: Bool {
         guard let g = room?.g, let t = matchTime else { return false }
         var r = Rules.standard; r.match.length = g.dur
-        return t > 0 && Referee.impact(at: Int(t + (roundTrip ?? 100) / 2) + 50, last: lastHit, r) == nil          // the room hears of it a moment later
+        return t > 0 && Referee.impact(at: Int(t + (roundTrip ?? 100) / 2) + 50, last: planned.values.max(), r) == nil          // the room hears of it a moment later
     }
     public func throwPrank(token: Int) { act { .prank(n: $0, match: $1, token: token) } }
     public func answer(_ prank: Int, countered: Bool) { act { .parry(n: $0, match: $1, prank: prank, countered: countered) } }
     /// My final bell rang and everything before it has been sent. Said once per match, however often it is called.
     public func done() { if let m = room?.m, m != lastDone, room?.isPlaying == true { lastDone = m; act { .done(n: $0, match: $1) } } }
     /// What the friend sees of me, in the lobby as well as in the match. Call it as often as you like; it is sent when it changes, at most four times a second.
-    public func pose(act: Int, layers: Int, patties: Int) { myPose = Wire.Pose(a: min(31, max(0, act)), b: min(15, max(0, layers)), g: min(4, max(0, patties))) }
+    public func pose(act: Int, layers: Int, patties: Int) { myPose = Wire.Pose(a: min(31, max(0, act)), b: min(15, max(0, layers)), g: min(15, max(0, patties))) }
 
-    /// Tells the friend in the room that I have the lesson first, or that I am done with it.
-    public func learn(_ on: Bool) { pose(act: on ? Wire.Pose.lesson : 0, layers: 0, patties: 0) }
+    /// Tells the friend in the room that I have the lesson first, at which step of how many I am, or that I am done with it.
+    public func learn(_ on: Bool, step: Int = 0, of all: Int = 0) { pose(act: on ? Wire.Pose.lesson : 0, layers: on ? step : 0, patties: on ? all : 0) }
     public var isFriendLearning: Bool { friendPose.a == Wire.Pose.lesson }
 
     /// The token in this place has been thrown, but the room has not confirmed it yet.

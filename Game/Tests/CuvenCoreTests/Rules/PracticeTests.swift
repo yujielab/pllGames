@@ -60,6 +60,22 @@ import Testing
         #expect(changes > 60 && changes < 60 * 4)                              // lively, but not more than a real phone would send
     }
 
+    @Test(arguments: PracticeNetwork.Skill.allCases, [1, 2, 3] as [UInt32]) func theComputerMakesFacesButNotAllTheTime(skill: PracticeNetwork.Skill, seed: UInt32) {
+        let p = Phone(skill, seed: seed, person: .practice(skill)); p.start(); var begun: [Double] = [], ended: [Double] = [], last = false
+        for _ in 0 ..< 1840 {
+            p.run(0.1); let isFace = p.client.friendPose.a == Act.teases.rawValue
+            if isFace != last { if isFace { begun.append(p.time) } else { ended.append(p.time) }; last = isFace }
+        }
+        #expect(2 ... 20 ~= begun.count && zip(begun, begun.dropFirst()).allSatisfy { $1 - $0 > 8 })
+        #expect(zip(begun, ended).allSatisfy { $1 - $0 < 1.5 })                // shorter only when something comes flying
+    }
+    @Test func whoeverKeepsLosingGetsAnEasierRival() {
+        let p = Phone(.easy); p.start(); #expect(p.network.cook.mercy == 0); p.run(190); #expect(p.network.cook.mercy == 1)
+        p.client.ready(true); p.run(190); #expect(p.network.cook.mercy == 2)
+        var c = ComputerCook(.practice(.easy), seat: 1, seed: 3)
+        for (winner, mercy) in [(1, 1), (-1, 1), (1, 2), (1, 3), (1, 3), (0, 2), (0, 1), (0, 0), (0, 0)] { c.remember(winner: winner); #expect(c.mercy == mercy) }
+    }
+
     // MARK: Pause, going away, coming back
 
     @Test func aPausedMatchStandsStill() {

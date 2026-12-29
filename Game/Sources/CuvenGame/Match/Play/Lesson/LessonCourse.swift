@@ -20,8 +20,8 @@ final class LessonCourse: Course {
 
     weak var match: MatchScreen!
     private var step = Step.hello, since = 0.0, view: LessonView!, skip: SignButton!
-    /// Seconds without the right touch.
-    private var idle = 0.0
+    /// Seconds without the right touch, and wrong ones in this step.
+    private var idle = 0.0, slips = 0
     /// The place on the griddle that the player has chosen.
     private var spot = 0
     /// The sentence that comes when the last action has been seen.
@@ -69,7 +69,7 @@ final class LessonCourse: Course {
     }
     /// The control works at once, the sentence follows a moment later, when the last thing has been seen.
     private func go(_ s: Step, after pause: Double = 0) {
-        step = s; since = 0; idle = 0; isHurried = false; view.hand.hide(); view.speech.hush(); nextWords = words.map { (pause, $0) }
+        step = s; since = 0; idle = 0; slips = 0; isHurried = false; view.hand.hide(); view.speech.hush(); nextWords = words.map { (pause, $0) }
     }
     private func praise(at p: CGPoint) { match.say(.praised); table.fx.burst(.stars, at: p, inFront: true) }
 
@@ -142,11 +142,13 @@ final class LessonCourse: Course {
     // MARK: What the player does
 
     func touched() { idle = 0; isHurried = true; view.hand.hide() }
-    /// Asked once for every touch of a control. The wrong one makes the light jump.
+    /// Asked once for every touch of a control. The wrong one makes the light jump; after the third one the teacher says it in words and then once more what to do.
     func allows(_ p: Place) -> Bool {
         if p == control { return true }
         if step == .smash, case .spot(let i) = p { spot = i; return true }
-        view.nudge(); return false
+        view.nudge(); slips += 1
+        if slips == 3, let words { slips = 0; idle = 5; view.speech.say(Say.Lesson.bright); nextWords = (1.7, words) }
+        return false
     }
     /// Whoever only taps the crate gets the cheese back and sees how it is done.
     func letsGo(_ f: Food) -> Bool { if step == .hold { idle = 5.6 }; return step != .hold }

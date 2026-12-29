@@ -5,12 +5,16 @@ import SpriteKit
 final class BurgerView {
     let node = SKNode()
     var cue: (Cue) -> Void = { _ in }
-    enum Cue { case lid, fliesOff(SKNode, CGPoint), board }
+    enum Cue { case lid, fliesOff(SKNode, CGPoint), board, yolk(CGPoint) }
     /// How something is seen on the hook in the moment it is let go: window points, points per art unit.
     struct Grip { var at = CGPoint.zero, scale: CGFloat = 1, angle: CGFloat = 0 }
 
     private let stand = SKNode(), board = Sprite.board.node(), line = Sprite.layerKetchup.node(z: 3), stream = Sprite.squirtKetchup[0].node(z: 3.5), falling = Sprite.layerLettuce.node(z: 3), lid = Sprite.bunTurn[0].node(z: 4), gleam = Sprite.spark[0].node(z: 0.5)
-    private var tower = Tower(), old: (tower: Tower, size: Double, late: (lid: SKSpriteNode, y: CGFloat)?)?
+    private var tower = Tower(), old: (tower: Tower, size: Double, late: (lid: SKSpriteNode, y: CGFloat)?, mess: Double)?
+    /// The burger in the air: how long, and how much it comes apart on its way.
+    private var flyer: (tower: Tower, age: Double, mess: Double)?
+    /// The finished burger dances until the bell is rung: seconds since the lid fell, and its hops.
+    private var pride = 0.0, hop = Faller(gravity: 2600, bounce: 0.2), kick = Spring(0, frequency: 4, damping: 0.3)
     private var side: CGFloat = 1, unit: CGFloat = 1, home = CGPoint.zero, box = 240.0, room = 300.0
     private var size = Spring(1, frequency: 2.2, damping: 0.9), dip = Spring(0, frequency: 5, damping: 0.3), phase = Phase.away, toss: Double?, grip: Grip?, calm = false
     /// The stream of sauce: from the nozzle to the burger, `flow` = how much of the way it fills. And the light behind a neat landing.
@@ -24,8 +28,9 @@ final class BurgerView {
 
     init() {
         node.addChild(stand); stand.addChild(board); stand.addChild(tower.node); tower.node.zPosition = 1; line.isHidden = true; stand.addChild(line); gleam.isHidden = true; stand.addChild(gleam)
-        for n in [stream, falling, lid] { n.isHidden = true; node.addChild(n) }
+        for n in [stream, falling, lid] { n.isHidden = true; node.addChild(n) }; listen()
     }
+    private func listen() { tower.bursts = { [unowned self] y in cue(.yolk(CGPoint(x: home.x, y: home.y + (stand.position.y + (y + 14) * size.value) * unit))) } }
     func layout(_ p: KitchenPlan) { home = p.board.at; unit = p.board.unit; side = p.side; box = p.burgerRoom; room = p.hookRoom; node.position = home; node.setScale(unit) }
 
     // MARK: What others need to know
@@ -71,17 +76,17 @@ final class BurgerView {
     }
     /// The picture of a floor as a thing of its own, as large as it was in the stack.
     private func free(_ f: Tower.Floor) -> (node: SKSpriteNode, at: CGPoint) {
-        let at = stand.convert(f.sprite.position, from: tower.node), n = f.sprite; n.removeFromParent(); n.removeAllChildren(); n.isHidden = false; n.xScale = scale * f.side; n.yScale = scale
+        let at = stand.convert(f.sprite.position, from: tower.node), n = f.sprite; n.removeFromParent(); f.unmark(); n.isHidden = false; n.xScale = scale * f.side; n.yScale = scale
         return (n, CGPoint(x: home.x + at.x * unit, y: home.y + at.y * unit))
     }
-    /// The bell has rung: the burger ducks, then it leaves; a new board comes up.
-    func serve(_ layers: [Kitchen.Layer]) {
+    /// The bell has rung: the burger ducks, then it leaves; a new board comes up. `mess` 0...1 = how badly it was built.
+    func serve(_ layers: [Kitchen.Layer], mess: Double) {
         for l in layers.dropFirst(count) { tower.put(floor(l)) }
         if let f = tower.floors.last, f.isComing { tower.land(f, power: 1) }
         // rung before it was complete: the lid claps down while it ducks
         var late: (SKSpriteNode, CGFloat)?; if !isClosed { close(); tower.update(0, rock: 0, calm: calm); late = tower.floors.last.map { ($0.sprite, $0.sprite.position.y) } }
-        old = (tower, size.value, late); toss = nil; for n in [lid, falling, line] { n.isHidden = true }; grip = nil
-        tower = Tower(); tower.node.zPosition = 1; tower.node.isHidden = true; stand.addChild(tower.node); phase = .goes(0)
+        old = (tower, size.value, late, mess); toss = nil; pride = 0; hop.height = 0; hop.speed = 0; for n in [lid, falling, line] { n.isHidden = true }; grip = nil
+        tower = Tower(); listen(); tower.node.zPosition = 1; tower.node.isHidden = true; stand.addChild(tower.node); phase = .goes(0)
     }
     /// The first board of a match.
     func begin() { if case .away = phase { phase = .comes(0) } }
@@ -91,11 +96,22 @@ final class BurgerView {
     func update(_ dt: Double, _ k: Kitchen, grip g: Grip, calm: Bool, rock: Double) {
         self.calm = calm; sync(k, flying: false)
         fall(k.load, g); squeeze(dt, k.load, g)
-        shut(dt, k); change(dt); glow(dt)
+        shut(dt, k); change(dt); glow(dt); dance(dt, calm)
         let high = tower.height + (isClosed ? 0 : 92)
         size.goal = min(1, box / max(1, high), isClosed ? 1 : room / max(1, tower.height)); size.step(dt)
         tower.node.setScale(size.value); tower.update(dt, rock: rock, calm: calm)
-        dip.step(dt); board.zRotation = calm ? 0 : rock * 0.6; tower.node.zRotation = calm ? 0 : rock * 0.4
+        dip.step(dt); kick.step(dt); board.zRotation = calm ? 0 : rock * 0.6 + kick.value * 0.1; tower.node.zRotation = calm ? 0 : rock * 0.4; tower.node.position.y = calm ? 0 : hop.height
+        if let f = flyer {
+            let t = (f.age + dt) / 0.34; f.tower.scatter(sin(.pi * min(1, t)) * (0.12 + f.mess) * (calm ? 0 : 1)); flyer = t < 1 ? (f.tower, f.age + dt, f.mess) : nil
+        }
+    }
+    /// The burger is finished and proud of it: it hops twice, then the bell nods twice, until somebody rings.
+    private func dance(_ dt: Double, _ calm: Bool) {
+        guard isClosed, case .here = phase else { pride = 0; return }
+        let beat = 1.15, old = pride.truncatingRemainder(dividingBy: beat), now = old + dt; pride += dt
+        func at(_ t: Double) -> Bool { old < t && now >= t }
+        if at(0.58) { tower.hit(0.45) }; if at(0.66) { hop.speed = 250 }; if at(0.87) { hop.speed = 190 }
+        if hop.step(dt) { tower.hit(0.5) }
     }
     private func floor(_ l: Kitchen.Layer) -> Tower.Floor {
         let f = Tower.Floor(l.food.isSauce ? l.food.line(max(0.1, l.amount)) ?? l.food.layer() : l.food.layer(l.beef?.look), l.food, height: l.food.height(l.beef?.look), offset: l.offset, side: l.food.isSauce ? side : 1)
@@ -178,6 +194,7 @@ final class BurgerView {
         if !calm { o.tower.node.xScale = o.size * (1 + 0.16 * k); o.tower.node.yScale = o.size * (1 - 0.3 * k) }
         guard t >= Self.duck else { return }
         old = nil; let s = unit * o.size, half = 0.5 * o.tower.height * s, carrier = SKNode()
+        o.tower.loosen(); flyer = (o.tower, 0, o.mess); kick.velocity += side * 30
         o.tower.node.removeFromParent(); o.tower.node.setScale(s); o.tower.node.position = CGPoint(x: 0, y: -half); carrier.addChild(o.tower.node)
         dip.velocity += 420; cue(.fliesOff(carrier, CGPoint(x: home.x, y: home.y + half)))
     }

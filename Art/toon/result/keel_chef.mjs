@@ -1,8 +1,10 @@
 // Captain Keel as the rival chef. Drawn facing LEFT on the construction of keel_parts.mjs.
 import { INK, C, cel, Fig, line, dab, shine, ellipse, tube, soft, poly, svg, g, at, flipLight } from './toon.mjs';
 import { headFig, foot, fur, cream, navy, white, FUR } from './keel_parts.mjs';
-import { gl, fist, trophyHand, arcs } from './win_parts.mjs';
-import { drop, littleFish, ladleUp, ladlePuddle, fishSign, floatLine, sunk } from './props.mjs';
+import { gl, trophyHand } from './win_parts.mjs';
+import { drop, littleFish, ladlePuddle, fishSign, floatLine, sunk } from './props.mjs';
+import { grab } from '../../lib/hands.mjs';
+import { ladle } from '../keel/props.mjs';
 import { burger } from './food_burger.mjs';
 const APR = '#FFF1D4', APR_S = '#D9A873', STR = '#D9611F', CRE = '#FFF3DA', TIE = { fill: '#FFE3B0', shade: APR_S, sx: 3, sy: 6, blur: 3, w: 4.5 };
 const apr = (o = {}) => ({ fill: APR, shade: APR_S, shadeOp: .62, glow: '#fff', glowOp: .8, sx: 18, sy: 16, blur: 11, w: 5.5, ...o });
@@ -20,26 +22,29 @@ function pushedSleeve(F, spine, { a = .06, b = .1 } = {}) {
 function foreArm(F, spine) { const t = tube(spine); F.part(t.d, { ...fur, sx: 9, sy: 11, blur: 7, w: 5.5, detail: [.36, .5, .64].map(q => dab(t.band(q, q + .06, 9), STR)).join('') }); return t; }
 const tailTip = (t, from = .8) => Array.from({ length: 12 }, (_, i) => dab(t.band(from + i * (1 - from) / 12, from + (i + 1.7) * (1 - from) / 12, 10), CRE)).join('');
 
-// Four frames of the dance (he faces left here): 0 up on the near toe, far knee high; 1 squash; 2 up on the far toe, near heel kicked out behind; 3 squash
+// He faces left here and is mirrored later. The OUTER arm (near, on the left in the picture) lifts the trophy free against the sky; the inner one is on the hip with the ladle shouldered like a rifle, so that nothing of him reaches over to the score board.
+//   u = the upper body as a whole; cup = trophy hand [x, y, turn] in the finished pose; hip = wrist and turn of the fist, last number = how far the ladle leans outwards in the finished pose
+// Four frames of the dance: 0 up on the near toe, far knee high; 1 squash; 2 up on the far toe, near heel kicked out behind; 3 squash
 const DANCE = [
-  { u: { x: 14, y: -46, rot: 5 }, tail: [[70, -260, 24], [170, -200, 24], [280, -190, 24], [352, -240, 25], [366, -330, 26], [420, -384, 27], [470, -350, 25], [462, -300, 19]],
-    n: [[70, -250, 58], [92, -170, 46], [78, -110, 33]], nf: [82, -50, -25], f: [[-20, -250, 60], [-150, -286, 52], [-216, -246, 42], [-206, -176, 32]], ff: [-206, -92, 12],
-    far: [[-226, -416, 35], [-292, -480, 34], [-306, -580, 32], [-284, -660, 30]], cup: [-286, -676, 8], near: [[276, -392, 35], [338, -446, 34], [342, -540, 32], [318, -606, 30]], fist: [306, -664, -14, -1],
-    skirt: [[-198, -280, 'c'], [-60, -252], [100, -292, 'c'], [124, -220], [146, -160, 'c'], [80, -140], [4, -132], [-66, -132], [-136, -146], [-204, -176], [-292, -226, 'c'], [-280, -280], [-250, -310, 'c']], hem: [[-276, -238], [-200, -194], [-130, -164], [-64, -150], [4, -150], [80, -156], [134, -174]], folds: [[[-160, -262], [-186, -230], [-220, -214]], [[60, -270], [74, -226], [98, -188]]], pk: [-74, -202, 4], head: { x: 56, y: -586, rot: 9 }, act: {} },
-  { u: { x: 10, y: 6, rot: 1 }, tail: [[70, -230, 24], [176, -190, 24], [276, -210, 24], [330, -280, 25], [324, -366, 26], [362, -430, 27], [416, -410, 25], [418, -358, 19]],
+  { u: { x: 4, y: -46, rot: 3 }, tail: [[70, -260, 24], [170, -200, 24], [280, -190, 24], [352, -240, 25], [366, -330, 26], [420, -384, 27], [470, -350, 25], [462, -300, 19]],
+    n: [[70, -250, 58], [92, -170, 46], [78, -110, 33]], nf: [82, -50, -25], f: [[-20, -250, 60], [-138, -284, 52], [-194, -246, 42], [-182, -176, 32]], ff: [-182, -92, 12],
+    cup: [408, -706, -5], hip: [-206, -262, 62, -21],
+    skirt: [[-198, -280, 'c'], [-60, -252], [100, -292, 'c'], [124, -220], [146, -160, 'c'], [80, -140], [4, -132], [-66, -132], [-136, -146], [-196, -176], [-272, -222, 'c'], [-264, -274], [-242, -308, 'c']], hem: [[-258, -234], [-192, -194], [-130, -164], [-64, -150], [4, -150], [80, -156], [134, -174]], folds: [[[-160, -262], [-186, -230], [-220, -214]], [[60, -270], [74, -226], [98, -188]]], pk: [-46, -202, 4], head: { x: -28, y: -588, rot: -6 }, act: {} },
+  { u: { x: 10, y: 6, rot: 1 }, tail: [[70, -230, 24], [182, -170, 24], [290, -158, 24], [366, -200, 25], [382, -278, 26], [432, -326, 27], [478, -292, 25], [470, -244, 19]],
     n: [[74, -220, 62], [150, -146, 48], [116, -88, 34]], nf: [122, -4, 0], f: [[-40, -220, 62], [-158, -160, 48], [-134, -92, 34]], ff: [-134, -2, 3],
-    far: [[-230, -396, 35], [-306, -436, 34], [-344, -526, 32], [-324, -600, 30]], cup: [-326, -616, 3], near: [[280, -374, 35], [350, -416, 34], [370, -506, 32], [352, -574, 30]], fist: [342, -632, -8, 16],
-    skirt: [[-198, -280, 'c'], [-60, -252], [100, -292, 'c'], [150, -240], [206, -194, 'c'], [150, -158], [66, -148], [-10, -128], [-84, -142], [-158, -140], [-256, -172, 'c'], [-240, -232]], hem: [[-240, -186], [-156, -160], [-82, -162], [-8, -148], [68, -168], [148, -178], [190, -198]], folds: [[[-160, -262], [-184, -224], [-204, -198]], [[60, -270], [92, -232], [130, -206]]], pk: [-64, -200, 1], head: { x: 50, y: -572, rot: 2 }, act: { open: 1, ear: [-14, 14], wsk: 16, hat: { y: -14 }, brow: -8 } },
-  { u: { x: 0, y: -46, rot: -6 }, tail: [[70, -270, 24], [190, -276, 24], [300, -276, 24], [372, -326, 25], [384, -410, 26], [434, -462, 27], [484, -432, 25], [478, -382, 19]],
+    cup: [410, -616, 3], hip: [-208, -250, 60, -20],
+    skirt: [[-198, -280, 'c'], [-60, -252], [100, -292, 'c'], [150, -240], [206, -194, 'c'], [150, -158], [66, -148], [-10, -128], [-84, -142], [-158, -140], [-256, -172, 'c'], [-240, -232]], hem: [[-240, -186], [-156, -160], [-82, -162], [-8, -148], [68, -168], [148, -178], [190, -198]], folds: [[[-160, -262], [-184, -224], [-204, -198]], [[60, -270], [92, -232], [130, -206]]], pk: [-34, -200, 1], head: { x: 12, y: -574, rot: -2 }, act: { open: 1, ear: [-14, 14], wsk: 16, hat: { y: -14 }, brow: -8 } },
+  { u: { x: 16, y: -46, rot: -4 }, tail: [[70, -270, 24], [190, -276, 24], [300, -276, 24], [372, -326, 25], [384, -410, 26], [434, -462, 27], [484, -432, 25], [478, -382, 19]],
     n: [[70, -240, 60], [164, -196, 50], [234, -158, 40], [290, -146, 31]], nf: [352, -146, -78], f: [[-52, -250, 62], [-84, -170, 47], [-62, -112, 33]], ff: [-58, -50, -25], swap: 1,
-    far: [[-222, -424, 35], [-270, -496, 34], [-270, -596, 32], [-242, -676, 30]], cup: [-242, -692, 0], near: [[272, -400, 35], [326, -466, 34], [316, -556, 32], [284, -616, 30]], fist: [272, -674, -18, -24],
-    skirt: [[-198, -280, 'c'], [-60, -252], [100, -292, 'c'], [164, -276], [246, -250, 'c'], [214, -196], [130, -168], [50, -140], [-26, -134], [-100, -150], [-172, -146], [-244, -176, 'c'], [-228, -232]], hem: [[-232, -190], [-170, -166], [-98, -170], [-24, -154], [52, -160], [136, -190], [218, -222]], folds: [[[-160, -262], [-178, -224], [-196, -196]], [[60, -270], [102, -238], [150, -222]]], pk: [-60, -200, -2], head: { x: 58, y: -588, rot: -3 }, act: { ear: [6, -5], wsk: -6, hat: { y: 2, rot: -2 } } },
-  { u: { x: 10, y: 6, rot: 3 }, tail: [[70, -230, 24], [170, -180, 24], [276, -176, 24], [350, -230, 25], [364, -316, 26], [414, -376, 27], [466, -346, 25], [462, -296, 19]],
-    far: [[-230, -400, 35], [-302, -446, 34], [-334, -540, 32], [-312, -614, 30]], cup: [-314, -630, 6], near: [[280, -378, 35], [348, -424, 34], [362, -516, 32], [342, -584, 30]], fist: [332, -642, -10, 4],
-    skirt: [[-198, -280, 'c'], [-60, -252], [100, -292, 'c'], [130, -226], [170, -168, 'c'], [92, -148], [16, -130], [-58, -144], [-132, -138], [-206, -164], [-278, -196, 'c'], [-248, -246]], hem: [[-262, -206], [-204, -184], [-132, -158], [-58, -164], [16, -150], [90, -168], [156, -182]], folds: [[[-160, -262], [-190, -228], [-216, -210]], [[60, -270], [80, -228], [108, -194]]], pk: [-70, -200, 3], head: { x: 52, y: -572, rot: 5 }, act: { open: 1, ear: [-10, 10], wsk: 10, hat: { y: -10 }, brow: -6 } }];
+    cup: [392, -724, 5], hip: [-206, -264, 66, -20],
+    skirt: [[-198, -280, 'c'], [-60, -252], [100, -292, 'c'], [164, -276], [246, -250, 'c'], [214, -196], [130, -168], [50, -140], [-26, -134], [-100, -150], [-172, -146], [-244, -176, 'c'], [-228, -232]], hem: [[-232, -190], [-170, -166], [-98, -170], [-24, -154], [52, -160], [136, -190], [218, -222]], folds: [[[-160, -262], [-178, -224], [-196, -196]], [[60, -270], [102, -238], [150, -222]]], pk: [-26, -200, -2], head: { x: 30, y: -590, rot: -3 }, act: { ear: [6, -5], wsk: -6, hat: { y: 2, rot: -2 } } },
+  { u: { x: 10, y: 6, rot: -1 }, tail: [[70, -230, 24], [170, -180, 24], [276, -176, 24], [350, -230, 25], [364, -316, 26], [414, -376, 27], [466, -346, 25], [462, -296, 19]],
+    cup: [408, -626, -3], hip: [-208, -252, 60, -19],
+    skirt: [[-198, -280, 'c'], [-60, -252], [100, -292, 'c'], [130, -226], [170, -168, 'c'], [92, -148], [16, -130], [-58, -144], [-132, -138], [-206, -164], [-278, -196, 'c'], [-248, -246]], hem: [[-262, -206], [-204, -184], [-132, -158], [-58, -164], [16, -150], [90, -168], [156, -182]], folds: [[[-160, -262], [-190, -228], [-216, -210]], [[60, -270], [80, -228], [108, -194]]], pk: [-38, -200, 3], head: { x: 20, y: -574, rot: 0 }, act: { open: 1, ear: [-10, 10], wsk: 10, hat: { y: -10 }, brow: -6 } }];
 for (const k of ['n', 'nf', 'f', 'ff']) DANCE[3][k] = DANCE[1][k];
 export function keelWinFig({ fx = true, f = 0 } = {}) {
   const Z = DANCE[f], G = new Fig({ contour: 4.5 }), U = Z.u; let F = G;
+  const q = -U.rot * Math.PI / 180, un = (x, y) => [(x - U.x) * Math.cos(q) - (y - U.y) * Math.sin(q), (x - U.x) * Math.sin(q) + (y - U.y) * Math.cos(q)], [cx, cy] = un(Z.cup[0], Z.cup[1]);
   const tail = tube(Z.tail, { cap0: 0 }), tip = Z.tail.at(-1);
   F.part(tail.d, { ...fur, sx: 10, sy: 12, blur: 8, w: 5.5, detail: [.22, .34, .46, .58].map(q => dab(tail.band(q, q + .05, 12), STR)).join('') + tailTip(tail, .74) + dab(ellipse(tip[0], tip[1] + 8, 24, 26), CRE) });
   // support leg first, the lifted one comes after the coat
@@ -48,10 +53,8 @@ export function keelWinFig({ fx = true, f = 0 } = {}) {
   if (f % 2) { farLeg(); nearLeg(); } else if (Z.swap) { nearLeg(); farLeg(); } else nearLeg();
   // upper body
   F = new Fig({ contour: 4.5 });
-  // far arm lifts the burger
-  foreArm(F, [[-120, -412, 36], ...Z.far]);
-  F.sub(trophyM(), { x: Z.cup[0], y: Z.cup[1], rot: Z.cup[2] });
-  pushedSleeve(F, [[-52, -424, 40], [-120, -398, 45], [-186, -404, 45]]);
+  // far arm: only the sleeve, forearm and fist lie in front of the coat
+  pushedSleeve(F, [[-52, -424, 40], [-128, -412, 45], [-206, -366, 45]]);
   G.sub(F, U); F = new Fig({ contour: 4.5 });
   const coat = C([[10, -490], [-44, -440], [-112, -372], [-184, -296], [-214, -228], [-206, -172], [-214, -128, 's'], [-100, -112], [20, -116], [150, -140, 's'], [112, -200], [92, -260], [112, -340], [156, -410], [166, -462], [120, -500]]);
   F.part(coat, { ...navy, sx: 26, sy: 20, blur: 14, lx: 14, ly: 14, w: 5.5 });
@@ -67,16 +70,22 @@ export function keelWinFig({ fx = true, f = 0 } = {}) {
   F.part(C([[-104, -386, 'c'], [-40, -376], [34, -392, 'c'], [66, -340], [96, -288, 'c'], [-60, -240], [-200, -276, 'c'], [-152, -326]]), apr({ over: hem([[-96, -370], [-40, -360], [28, -374]]) }));
   F.part(tube([[-206, -284, 10], [-140, -256, 12], [-50, -246, 13], [50, -268, 12], [112, -298, 10]], { cap0: .5, cap1: .5 }).d, TIE);
   F.raw(pocket(...Z.pk, .72));
-  // near arm twirls the ladle
-  foreArm(F, [[190, -392, 36], ...Z.near]);
+  // near arm lifts the burger
+  foreArm(F, [[190, -392, 36], [276, -394, 35], [(276 + cx) / 2 + 34, -430, 34], [cx + 10, -430 + (cy + 430) * .42, 32], [cx, cy + 16, 30]]);
+  F.sub(trophyHand0(), { x: cx, y: cy, rot: Z.cup[2] - U.rot });
   pushedSleeve(F, [[118, -424, 42], [184, -386, 46], [246, -388, 46]]);
-  fist(F, Z.fist[0], Z.fist[1], Z.fist[2], .96, Z.fist[3], ladleUp);
+  // fist on the hip, the ladle over the shoulder
+  const [hx, hy, hr, lean] = Z.hip;
+  foreArm(F, [[-200, -366, 34], [-248, -330, 34], [-262, -286, 33], [-240, -258, 31], [hx, hy, 30]]);
   F.sub(headFig('melting', { hearts: false, ...Z.act }), Z.head);
+  F.sub(grab(back(() => ladle({ len: 172, end: 62, bowl: .74 }).toString()), { tilt: lean + 90 - hr - U.rot, handle: null, k: 1 / HAND }), { x: hx, y: hy, rot: hr, s: HAND });
   G.sub(F, U);
-  return (fx ? arcs(400, -330, [[150, -30, 12, 9], [186, -22, 0, 7]]) + arcs(356, -716, [[262, 222, 246, 9], [316, 228, 242, 7], [262, -66, -42, 9], [316, -62, -48, 7]]) : '') + G.toString();
+  return (fx ? [[-146, -258, -184, -296], [4, -292, 8, -356], [144, -262, 176, -298]].map(([a, b, c, d]) => line([[Z.cup[0] + a, Z.cup[1] + b], [Z.cup[0] + (a + c) / 2 + 2, Z.cup[1] + (b + d) / 2], [Z.cup[0] + c, Z.cup[1] + d]], 9, { taper: [.2, .2] })).join('') : '') + G.toString();
 }
-// the trophy hand with the thumb on the right
-function trophyM() { const load = `<g transform="scale(-1 1)">${burger(236)}</g>`; return mirrored(A => trophyHand(A, 0, 0, 0, 1, load)); }
+// the trophy hand, thumb on the side of the head. back() = turned round once more, because the whole figure is mirrored later: burger and ladle keep their light
+const HAND = 1.08;
+const back = fn => `<g transform="scale(-1 1)">${flipLight(fn)}</g>`;
+function trophyHand0() { const A = new Fig(); trophyHand(A, 0, 0, 0, 1, back(() => burger(236))); return A; }
 export function mirrored(draw) { const A = new Fig(), B = new Fig(); flipLight(() => { draw(A); }); return B.sub(A, { sx: -1, sy: 1 }); }
 
 // Sitting on his own carved shop sign, soaked. Water line at y = 0, about 710 wide and 700 high, faces LEFT.
@@ -134,3 +143,8 @@ export function fingersPeek(F, x, y) {
   F.sub(H, { x, y, rot: 12, s: .9 });
 }
 export default () => svg(2200, 1150, `<rect width="2200" height="1150" fill="#BFE8EA"/>`, g({ x: 560, y: 1080 }, keelWinFig()), g({ x: 1620, y: 980 }, keelLoseFig()));
+// ---------- where a burger topping lies (marks of the sprites, see toon/result/cast.mjs for the sizes): [x, y, tilt, width]
+const spin = ([x, y], a) => { const r = a * Math.PI / 180, c = Math.cos(r), n = Math.sin(r); return [x * c - y * n, x * n + y * c]; };
+const placed = ([x, y], T) => { const [a, b] = spin([x, y], T.rot || 0); return [a + (T.x || 0), b + (T.y || 0)]; };
+export const winCrown = f => { const Z = DANCE[f], [x, y] = placed(placed([5, -114], Z.head), Z.u), s = .86 * .83; return [Math.round(-x * s + 8.3), Math.round(y * s), -(Z.head.rot + Z.u.rot), Math.round(236 * s)]; };
+export const loseCrown = f => { const [x, y] = placed(placed([5, -112], { x: 30, y: -462 + f * 9, rot: -3 - f * 2 }), { y: 6, rot: -1 }), s = .84 * .87; return [Math.round(x * s - 7), Math.round(y * s + 57.4), -4 - f * 2, Math.round(236 * s)]; };

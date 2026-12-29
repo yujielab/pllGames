@@ -31,6 +31,8 @@ public final class Stage: SKScene {
     private var turn = Turn.closed, curtain: Curtain?
     /// The screen that comes next, what follows when it can be used, and whether the pictures of the current one are in memory.
     private var coming: Screen?, after: (() -> Void)?, loads = 0, isLoaded = false, closed = 0.0
+    /// It is built when its pictures are in memory, not earlier: SpriteKit crashes when a picture is used while the background loads it.
+    private var loading: Screen?
     /// So long the first curtain waits for the room in which the player was when the app was closed.
     private var patience = 0.0
     private let tiny = TinyWindow()
@@ -54,7 +56,7 @@ public final class Stage: SKScene {
         tiny.node.zPosition = 9500; addChild(tiny.node); tiny.layout(window, services)
         Textures.shared.prepare(["curtain"]) {}
         if let link { self.link = nil; Game.open(link, self) } else { flow.comeBack(); if flow.isComingBack { patience = 1.5 } }
-        if screen == nil { go { first(self) } }                                                 // whoever comes by a link sees his room at once and not the title
+        if screen == nil, loads == 0 { go { first(self) } }                                                 // whoever comes by a link sees his room at once and not the title
     }
     public override func didChangeSize(_ oldSize: CGSize) { refreshWindow() }
     /// The app calls this too when only the safe area has changed.
@@ -83,13 +85,17 @@ public final class Stage: SKScene {
     }
     /// A screen that is about to come: its pictures are loaded while the last one is still open.
     func foresee(_ s: Screen) { s.stage = self; Textures.shared.prepare(s.pictures) {} }
-    /// Behind the closed curtain: the old screen goes, the new one is built. It stands still until the curtain opens.
+    /// Behind the closed curtain: the pictures are loaded, then the old screen goes and the new one is built. It stands still until the curtain opens.
     private func change() {
         turn = .closed
         guard let s = coming else { return }
         coming = nil; sheets.forEach { $0.disappeared(); $0.removeFromParent() }; sheets = []
-        install(s); s.speed = 0; loads += 1; isLoaded = false; closed = 0; let n = loads
-        load(s) { [weak self] in if let self, n == loads { isLoaded = true } }
+        loads += 1; isLoaded = false; closed = 0; loading = s; let n = loads
+        load(s) { [weak self] in if let self, n == loads { build() } }
+    }
+    private func build() {
+        guard let s = loading else { return }
+        loading = nil; install(s); s.speed = 0; isLoaded = true
     }
     private func load(_ s: Screen, then: @escaping @MainActor () -> Void) {
         #if canImport(UIKit)
@@ -143,7 +149,7 @@ public final class Stage: SKScene {
         flow.tick(dt); reader.tick(dt)
         if turn == .closed {
             closed += dt; if patience > 0 { patience = flow.isComingBack ? patience - dt : 0 }
-            if closed > 3 { isLoaded = true }                                                   // whatever is missing then has to come while the game goes on
+            if closed > 8 { build() }                                                           // whatever is missing then has to come while the game goes on
             return open()
         }
         screen?.update(dt); sheets.forEach { $0.update(dt) }

@@ -11,7 +11,7 @@ const grains = opt('grain') ? new Map() : null
 await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, async () => {
   for (let seed; (seed = jobs.shift()) !== undefined;) {
     const g = await b.open({ device: opt('device', 'duo'), lang: opt('lang', 'zh'), before: [`set seed=${seed}`] }), t0 = Date.now(); await g.step(); if (grains) await g.page.evaluate(() => { game.grain = {} }); await g.page.evaluate((s) => { game.seed = s * 101 }, seed); await g.command('played'); await g.command(opt('do', 'practise normal'))
-    await g.page.evaluate(async ([skill, seed]) => { game.canvas ??= document.querySelector('canvas'); game.bot = (await import('/bot.js')).default(game, { skill, seed }) }, [+opt('skill', .7), seed])
+    await g.page.evaluate(async ([skill, seed]) => { game.bot = (await import('/bot.js')).default(game, { skill, seed }) }, [+opt('skill', .7), seed])
     let end = null, worst = 0, first = null, most = 0, shots = 0
     for (let t = 0; t < 260 && !end; t += every) {
       const r = await g.page.evaluate(async (s) => { let last; const w = await game.play(s, () => { last = game.bot.tick(); if (last?.match && !last.match.running && last.match.clock > 20) game.over = (game.over ?? 0) + 1; return !(game.over > 240) }, 20); return { w, s: game.state(), over: game.over > 240 } }, every)

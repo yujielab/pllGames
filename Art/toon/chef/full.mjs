@@ -1,10 +1,12 @@
 // Minnow from head to foot for the result picture. Chef units (about 950 tall with hat, feet on y = 0), scaled by S to stand beside cuvenWins() / cuvenLoses() of ../result.
-import { INK, C, cel, Fig, line, dab, shine, ellipse, poly, tube, soft, uid, at, bold, flipLight, rotp } from './ink.mjs';
-import { minnowHead, skin, tearDrop } from './minnow.mjs';
-import { boot, fist, openTube, openHand, spatula } from './parts2.mjs';
+import { INK, C, cel, Fig, line, dab, shine, ellipse, poly, tube, soft, uid, at, bold, flipLight, rotp, LW } from './ink.mjs';
+import { minnowHead, skin, tearDrop } from './bighead.mjs';
+import { boot, fist } from './parts2.mjs';
+import { spatula } from './tools.mjs';
+import { grab } from '../../lib/hands.mjs';
 import { trayHand } from './hands3.mjs';
 import { burger } from './food_burger.mjs';
-export const S = .8, HS = .86;   // times .9 (winner) and .765 (loser), the size they have in the 1536 x 1080 result picture
+export const S = .8, HS = .77;   // times .9 (winner) and .765 (loser), the size they have in the 1536 x 1080 result picture
 const TROU = { fill: '#1F3F78', shade: '#0B1A40', shadeOp: .8, glow: '#5C86CC', glowOp: .6, sx: 9, sy: 8, blur: 7, w: 5 }, TEE = { fill: '#FFFDF6', shade: '#8FA6D6', sx: 12, sy: 11, blur: 8, w: 5 }, STR = '#1B3A6B', FOLD = '#C8904C';
 const CLOTH = { fill: '#FFEFCB', shade: '#D9A65E', glow: '#FFFDF2', glowOp: .8, sx: 13, sy: 14, blur: 9, w: 5 }, BOW = { fill: '#FFEFCB', shade: '#D9A65E', sx: 5, sy: 6, blur: 4, w: 5 };
 const pocket = (x, y, r, s) => at(x, y, r, s, cel(C([[-46, -44, 's'], [0, -40], [46, -46, 's'], [44, 20], [28, 40], [0, 46], [-30, 40], [-44, 18]]), { fill: '#FF6B57', shade: '#C23A3A', glow: '#FFB49E', sx: 7, sy: 8, blur: 5, w: 5.4 }) +
@@ -14,7 +16,7 @@ const endOf = t => { const q = t.at(1); return { x: q.p[0], y: q.p[1], rot: Math
 function arm(F, spine, hand, { turn = 0, s = .88 } = {}) {
   const t = tube(spine.map(p => [p[0], p[1], 19])); F.part(t.d, skin());
   const sl = tube([0, .5, 1].map((u, i) => [...t.at(u * .34).p, [26, 30, 31][i]]), { cap0: .8, cap1: 0 }), e = sl.at(1), n = e.tan, r = 31, p = v => [e.p[0] - n[1] * v + n[0] * (1 - (v / r) ** 2) * 6, e.p[1] + n[0] * v + n[1] * (1 - (v / r) ** 2) * 6];
-  F.part(sl.d, { ...TEE, sx: 7, sy: 8, blur: 6, ink: openTube(sl, 7, 0, 1), detail: [[.26, .48], [.74, .94]].map(([a, b]) => dab(sl.band(a, b, 9), STR)).join('') });
+  F.part(sl.d, { ...TEE, sx: 7, sy: 8, blur: 6, detail: [[.26, .48], [.74, .94]].map(([a, b]) => dab(sl.band(a, b, 9), STR)).join('') });
   F.part(tube([[...p(-r), 9.5], [...p(0), 10.5], [...p(r), 9.5]]).d, { ...TEE, sx: 4, sy: 5, blur: 3 });
   const q = endOf(t); if (hand) F.sub(hand, { x: q.x, y: q.y, rot: q.rot + turn, s }); return q;
 }
@@ -38,39 +40,43 @@ function trunk(F, { hem = 0, up = 0, out = 0, str = 0, soaked = 0 } = {}, under)
   F.raw(cel(tube([[-65, -9, 9], [2, 7, 10], [70, 1, 9]], { cap0: 0, cap1: 0 }).d, { ...BOW, w: 4.6 })); { const [px, py] = K([[8, 82]])[0]; F.raw(pocket(px, py, hem * .1, .82)); }
 }
 const swish = l => l.map(p => line(p, 8, { taper: [.05, .4], peak: .7 })).join('');
-const spat = () => fist(at(4, -98, -10, .95, spatula().toString()));
+// the fist on her hip, seen from behind; the spatula hangs in it like a sword
+const hip = tilt => grab(bold(LW.k / .8, () => at(0, 0, 0, .8, spatula().toString())), { tilt, k: LW.k, light: LW.light });
 const tray = (lift = 0, rot = 0) => trayHand(new Fig({ contour: 0 }).raw(at(4, -88 - lift, rot, 1, burger(212))));
 const shadow = (w, op, x = 0) => soft(`<ellipse cx="${x}" cy="4" rx="${w}" ry="${w * .1}" fill="#4B3F6E" opacity="${op}"/><ellipse cx="${x}" cy="7" rx="${w * 1.6}" ry="${w * .14}" fill="#4B3F6E" opacity="${op * .42}"/>`, 7);
 
-// One jump: crouch, take off, the highest point, landing on one foot
+// One jump: crouch, take off, the highest point, landing on one foot. The burger is the trophy: the arm on the outer side (left) lifts it free against the sky, the other fist stays on her hip, because beside it stands the score board
 export const DANCE = [
-  { waist: [-8, -292], rot: 8, sy: .95, legs: [[[-46, -240], [-140, -190], [-112, -97]], [[34, -240], [136, -196], [92, -99]]], toes: [0, 0], trunk: { hem: -8, out: .22, str: -10 }, sh: [170, .5],
-    near: [[-54, -128], [-140, -96], [-206, -150], [-232, -208]], far: [[78, -128], [158, -88], [226, -120], [252, -176]], tray: [0, 4], nt: 0, ft: -14,
-    head: { mood: 'happy', x: 26, y: -152, rot: 4, x2: { swing: 0, fly: -6, jaw: 14, drop: 4, hat: [22, -332, 10] } } },
-  { waist: [4, -452], rot: 5, sy: 1.05, legs: [[[-34, -396], [-56, -286], [-116, -196]], [[40, -396], [66, -266], [34, -149]]], toes: [44, 32], trunk: { hem: -10, out: -.06, up: -14, str: -40 }, sh: [130, .36],
-    near: [[-54, -128], [-132, -150], [-190, -224], [-196, -316]], far: [[78, -128], [156, -140], [214, -212], [212, -304]], tray: [10, -4], nt: -4, ft: 4,
-    head: { mood: 'cheer', x: 30, y: -176, rot: -6, x2: { swing: -4, fly: -22, hat: [22, -330, 9], lock: -16, drop: 10 } }, fx: [[[-128, -96], [-134, -52], [-130, -20]], [[-60, -110], [-62, -60], [-58, -26]], [[96, -100], [100, -56], [96, -22]]] },
-  { waist: [6, -508], rot: -7, sy: 1, legs: [[[-36, -462], [-152, -436], [-196, -330]], [[44, -462], [160, -458], [190, -352]]], toes: [52, -24], trunk: { hem: 16, out: .5, up: 58, str: 40 }, sh: [96, .24],
-    near: [[-54, -128], [-146, -150], [-216, -210], [-240, -300]], far: [[78, -128], [172, -150], [236, -214], [248, -300]], tray: [54, -12], nt: -2, ft: 6,
-    head: { mood: 'laugh', x: 20, y: -176, rot: -10, x2: { swing: 0, fly: 34, hat: [34, -392, 24], lock: 16, drop: 16, tilt: 4 } }, fx: [[[-250, -250], [-262, -210], [-258, -170]], [[262, -262], [272, -222], [268, -184]]] },
-  { waist: [-14, -330], rot: -12, sy: .98, legs: [[[-46, -282], [-66, -190], [-30, -98]], [[40, -286], [146, -262], [228, -214]]], toes: [0, -40], trunk: { hem: 34, out: .16, up: 24, str: 16 }, sh: [140, .46, -10],
-    near: [[-54, -128], [-150, -112], [-214, -164], [-222, -250]], far: [[78, -128], [160, -110], [230, -150], [250, -226]], tray: [0, 10], nt: -10, ft: 8,
-    head: { mood: 'laugh2', x: 24, y: -170, rot: 10, x2: { swing: 12, fly: 8, jaw: 26, drop: 28, tilt: 7, hat: [20, -334, 6], lock: 8 } }, fx: [[[256, -330], [286, -300], [300, -262]]] },
+  { waist: [-8, -292], rot: 6, sy: .95, legs: [[[-46, -240], [-140, -190], [-112, -97]], [[34, -240], [136, -196], [92, -99]]], toes: [0, 0], trunk: { hem: -8, out: .22, str: -10 }, sh: [170, .5],
+    near: [[-54, -128], [-160, -82], [-252, -130], [-268, -222]], far: [[74, -130], [154, -110], [166, -44], [118, -12]], tray: [0, 4], nt: 4, tilt: 12,
+    head: { mood: 'happy', x: 26, y: -152, rot: 5, x2: { swing: 0, fly: -6, jaw: 14, drop: 4, hat: [22, -332, 10] } } },
+  { waist: [4, -452], rot: 3, sy: 1.05, legs: [[[-34, -396], [-56, -286], [-116, -196]], [[40, -396], [66, -266], [34, -149]]], toes: [44, 32], trunk: { hem: -10, out: -.06, up: -14, str: -40 }, sh: [130, .36],
+    near: [[-54, -132], [-150, -128], [-240, -190], [-256, -290]], far: [[74, -134], [152, -120], [164, -50], [116, -16]], tray: [8, -3], nt: -2, tilt: 14,
+    head: { mood: 'cheer', x: 26, y: -168, rot: -5, x2: { look: [-.62, -.62], swing: -4, fly: -22, hat: [22, -330, 9], lock: -16, drop: 10 } }, fx: [[[-356, -964], [-374, -980], [-384, -1002]], [[-238, -1082], [-240, -1102], [-246, -1124]], [[-146, -966], [-130, -982], [-122, -1004]]] },
+  { waist: [6, -508], rot: -5, sy: 1, legs: [[[-36, -462], [-152, -436], [-196, -330]], [[44, -462], [138, -454], [142, -346]]], toes: [52, -24], trunk: { hem: 16, out: .5, up: 58, str: 40 }, sh: [96, .24],
+    near: [[-54, -128], [-158, -132], [-250, -176], [-272, -262]], far: [[74, -130], [154, -142], [172, -68], [120, -20]], tray: [54, -12], nt: 0, tilt: 2,
+    head: { mood: 'laugh', x: 20, y: -170, rot: -8, x2: { swing: 0, fly: 34, hat: [34, -392, 24], lock: 16, drop: 16, tilt: 4 } }, fx: [[[-250, -250], [-262, -210], [-258, -170]], [[196, -262], [206, -222], [202, -184]]] },
+  { waist: [-14, -330], rot: -8, sy: .98, legs: [[[-46, -282], [-66, -190], [-30, -98]], [[40, -286], [120, -258], [166, -188]]], toes: [0, -34], trunk: { hem: 34, out: .16, up: 24, str: 16 }, sh: [140, .46, -10],
+    near: [[-54, -128], [-160, -106], [-248, -142], [-268, -228]], far: [[74, -130], [154, -112], [166, -46], [118, -14]], tray: [0, 10], nt: -4, tilt: 12,
+    head: { mood: 'laugh2', x: 24, y: -164, rot: 8, x2: { swing: 12, fly: 8, jaw: 26, drop: 20, tilt: 5, hat: [20, -334, 6], lock: 8 } }, fx: [[[200, -298], [224, -272], [236, -238]]] },
 ];
+const HX = 2, HY = -290;     // on the head: middle of the line above the eyebrows
+export const crownWin = i => { const p = DANCE[i], h = p.head, a = rotp([HX * HS, HY * HS], h.rot), b = rotp([(h.x + a[0]) / p.sy, (h.y - 8 + a[1]) * p.sy], p.rot), k = S * .9; return [(p.waist[0] + b[0]) * k, (p.waist[1] + b[1]) * k, p.rot + h.rot, 288 * HS * k]; };
 export function minnowWin(i) {
   const p = DANCE[i];
   return `<g transform="scale(${S * .9})">` + shadow(...p.sh) + bold(1, () => {
     const G = new Fig({ contour: 4.4 }), U = () => new Fig({ contour: 4.4 }), T = { x: p.waist[0], y: p.waist[1], rot: p.rot, sx: 1 / p.sy, sy: p.sy };
-    let F = U(); arm(F, p.far, tray(...p.tray), { turn: p.ft }); G.sub(F, T);
     leg(G, p.legs[1], p.toes[1]); leg(G, p.legs[0], p.toes[0]);
-    F = U(); trunk(F, p.trunk); G.sub(F, T);
-    F = U(); arm(F, p.near, spat(), { turn: p.nt }); F.sub(new Fig().part(tube([[18, -150, 28], [22, -186, 26]], { cap0: 0, cap1: 0 }).d, skin()), {});
+    let F = U(); trunk(F, p.trunk); G.sub(F, T);
+    F = U(); arm(F, p.far, hip(p.tilt), { s: .84 }); G.sub(F, T);
+    F = U(); arm(F, p.near, tray(...p.tray), { turn: p.nt, s: .96 }); F.sub(new Fig().part(tube([[18, -150, 28], [22, -186, 26]], { cap0: 0, cap1: 0 }).d, skin()), {});
     F.sub(bold(1 / HS, () => minnowHead(p.head.mood, p.head.x2)), { x: p.head.x, y: p.head.y - 8, rot: p.head.rot, s: HS }); G.sub(F, T);
     return (p.fx ? swish(p.fx) : '') + G.toString();
   }) + `</g>`;
 }
 
 // Soaked and sulking, chin on her fists. Drawn facing right and mirrored: in the picture she looks to the left. Origin = the seat.
+export const crownLose = k => { const a = rotp([HX * HS, HY * HS], 9), q = S * .765; return [-(60 + a[0]) * q, (-236 + (k ? 6 : 0) + a[1]) * q, -9, 288 * HS * q]; };
 export function minnowLose(k = 0) {
   const body = () => bold(1, () => {
     const G = new Fig({ contour: 4.4 }), y = k ? 6 : 0;
@@ -87,7 +93,7 @@ export function minnowLose(k = 0) {
     leg(G, [[-34, -46, 45], [78, -176, 38], [118, -97, 28]], 0);
     // head sunk between the shoulders
     G.sub(new Fig().part(tube([[24, -214 + y, 30], [46, -250 + y, 28]], { cap0: 0, cap1: 0 }).d, skin()), {});
-    G.sub(bold(1 / HS, () => minnowHead('sulk', { wet: 1, droop: 1, water: .76, drop: 4, tideTilt: k ? -5 : 4, lock: k ? 26 : 20, redNose: 1, look: k ? [-.55, .55] : [.5, .1], near: k ? { lid: .3, lidRot: 6 } : { lid: .26, lidRot: 9 }, far: k ? { lid: .3, lidRot: -6 } : { lid: .26, lidRot: -9 }, fish: k ? { x: 6, y: -6, rot: 16, s: 1.1, bend: 6 } : { x: -2, y: 0, rot: -8, s: 1.1 } })), { x: 60, y: -236 + y, rot: 9, s: HS });
+    G.sub(bold(1 / HS, () => minnowHead('sulk', { wet: 1, droop: 1, water: .7, drop: 4, tideTilt: k ? -5 : 4, lock: k ? 26 : 20, redNose: 1, look: k ? [-.5, .5] : [.5, -.2], near: k ? { lid: .3, lidRot: 6 } : { lid: .24, lidRot: 9 }, far: k ? { lid: .3, lidRot: -6 } : { lid: .24, lidRot: -9 }, fish: k ? { x: 6, y: -6, rot: 16, s: 1.1, bend: 6 } : { x: -2, y: 0, rot: -8, s: 1.1 } })), { x: 60, y: -236 + y, rot: 9, s: HS });
     // near arm: elbow on the knee, cheek on the fist
     arm(G, [[-46, -196 + y], [-40, -118 + y * .5], [44, -140 + y * .5], [0, -246 + y]], fist(), { turn: 24, s: .8 });
     return G.toString();

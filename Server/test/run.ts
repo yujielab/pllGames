@@ -1,6 +1,7 @@
 // Plays phones against each other on a simulated mobile network and checks the rules of the room. About a minute.
 // "node test/run.ts" runs everything, "node test/run.ts gold doors" only the scenarios with these words in their names.
 import * as doors from "./doors.ts";
+import * as evenings from "./evenings.ts";
 import { check, failures, lines, phones, srv, table } from "./kit.ts";
 import * as matches from "./matches.ts";
 import { pages } from "./pages.ts";
@@ -14,7 +15,7 @@ try {
     "goldRace +60": () => scenes.goldRace(60), "goldRace -60": () => scenes.goldRace(-60), "deadStart silent": () => scenes.deadStart(true), "deadStart closed": () => scenes.deadStart(false),
     "fullTunnel lost": () => scenes.fullTunnel(false), "fullTunnel saved": () => scenes.fullTunnel(true), goldAlone: scenes.goldAlone, fullTide: scenes.fullTide, goldTurn: scenes.goldTurn, rally: scenes.rally, unseen: scenes.unseen, lastThrow: scenes.lastThrow, noTime: scenes.noTime,
     lost: scenes.lost, bothAway: scenes.bothAway, bothLost: scenes.bothLost, lateResult: scenes.lateResult, deadReady: scenes.deadReady, leaving: scenes.leaving,
-    ...doors, pages, pure: async () => pure(),
+    ...doors, ...evenings, pages, pure: async () => pure(),
   };
   const some = process.argv.slice(2);
   await Promise.all(Object.entries(all).filter(([k]) => !some.length || some.some((w) => k.includes(w))).map(async ([k, f]) => {

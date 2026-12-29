@@ -6,6 +6,7 @@ import { crest, FRAMES } from '../toon/bay/crest.mjs';
 import { splatBurger, splatSmear } from '../toon/bay/splat.mjs';
 import * as G from '../toon/bay/gulper.mjs';
 import * as A from '../toon/bay/gulper_acts.mjs';
+import * as Z from '../toon/bay/gulper_end.mjs';
 import { shopStage, ledgeStage, shopWreck, shopFlood, bubble, SILL } from '../toon/bay/flood.mjs';
 import { sea } from '../toon/rivals/props.mjs';
 import { bold } from '../toon/rivals/ink.mjs';
@@ -13,6 +14,7 @@ import * as M from '../toon/bay/pieces.mjs';
 import { highSea } from '../toon/bay/high.mjs';
 import { surge, SURGES, shutter, signRope, glint } from '../toon/bay/surge.mjs';
 import { paper } from '../toon/bay/paint.mjs';
+import { deck } from '../toon/bay/pier/sprites.mjs';
 const one = body => () => B.defs() + body(), frame = body => one(() => `<g transform="translate(-315 0)">${body()}</g>`), seq = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => f(i)));
 export const sprites = {
   bay_far: { draw: frame(() => far({ drift: false, boats: false, left: -92 }) + paper(-92, 0, 2350, 1080)), box: [-407, 0, 2350, 1080], k: 1.5, opaque: true },
@@ -40,12 +42,15 @@ export const sprites = {
   ...seq(6, i => [`gulper_roll_${i}`, { draw: one(() => A.roll(i)), box: [-600, -345, 1280, 425], k: 1.6 }]),
   ...seq(6, i => [`gulper_lip_${i}`, { draw: one(() => A.lips(i)), box: [-200, -280, 720, 360] }]),
   ...Object.fromEntries(Object.entries({ gape: [375, 65], open: [425, 90], gulp: [285, 75], swallow: [420, 65], bliss: [345, 65], full: [465, 65], hic: [470, 65], grin: [360, 65], pardon: [345, 65] }).map(([k, [up, down]]) => [`gulper_${k}`, { draw: one(A[k]), box: [-600, -up, 1280, up + down], k: 1.6 }])),
-  ...Object.fromEntries(Object.entries({ chew: [340, 65], burp: [420, 65], bleh: [355, 120] }).flatMap(([k, [up, down]]) => [0, 1].map(i => [`gulper_${k}_${i}`, { draw: one(() => A[k](i)), box: [-600, -up, 1280, up + down], k: 1.6 }]))),
+  ...Object.fromEntries(Object.entries({ chew: [340, 65], burp: [446, 65], bleh: [355, 120] }).flatMap(([k, [up, down]]) => [0, 1].map(i => [`gulper_${k}_${i}`, { draw: one(() => A[k](i)), box: [-600, -up, 1280, up + down], k: 1.6 }]))),
   // its face in pieces: eyes 0, 0 = middle of the eye; lids 0 a little, 1 half, 2 nearly shut, 3 shut, 4 sad, 5 cross, 6 joy, 7 pressed shut
   ...seq(2, i => [`gulper_eye_${i}`, { draw: one(() => G.ball(i)), box: [-56, -76, 112, 152], k: 3 }]), gulper_pupil: { draw: one(G.pupil), box: [-24, -33, 48, 66], k: 3 },
   ...seq(8, i => [`gulper_lid_${i}`, { draw: one(() => G.lid(0, i)), box: [-56, -76, 112, 152], k: 3 }]), ...seq(8, i => [`gulper_farlid_${i}`, { draw: one(() => G.lid(1, i)), box: [-56, -76, 112, 152], k: 3 }]),
   gulper_brow: { draw: one(() => G.brow(0, 0, 82, 0, { flip: -1 })), box: [-52, -42, 104, 74], k: 3 },
   ...seq(4, i => [`gulper_tongue_${i}`, { draw: one(() => A.tongue(['tip', 'low', 'out', 'up'][i])), box: [-36, -84, 212, 186] }]),
+  // the end: the great mouth behind and in front of the shop (0, 0 = middle of the sill), a hand on the belly
+  gulper_maw: { draw: one(() => Z.maw()), box: [-660, -566, 1320, 730], k: 1.5 }, gulper_maw_lip: { draw: one(() => Z.mawLip()), box: [-610, -420, 1220, 640], k: 1.5 },
+  ...seq(2, i => [`gulper_pat_${i}`, { draw: one(() => Z.pat(i)), box: [-600, -430, 1280, 495], k: 1.6 }]),
   gulper_lump: { draw: one(A.lump), box: [-96, -76, 192, 150] }, gulper_drool: { draw: one(() => G.drool(0, 0)), box: [-15, -26, 30, 48], k: 3 },
   ...seq(3, i => [`gulper_ring_${i}`, { draw: one(() => G.ring(i)), box: [-200, -190, 320, 380] }]), ...seq(2, i => [`gulper_bubble_${i}`, { draw: one(() => G.burpBubble(i)), box: [-62, -62, 124, 124] }]),
   ...seq(SURGES, i => [`surge_${i}`, { draw: one(() => surge(i)), box: [-380, -170, 760, 220] }]),
@@ -58,4 +63,5 @@ export const sprites = {
   // only planks and rope: the haze that the brushes leave above the rope fades out, or its end would show as a line over the water
   counter: { draw: frame(() => `<linearGradient id="ce" gradientUnits="userSpaceOnUse" x1="0" y1="486" x2="0" y2="498"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="cm" maskUnits="userSpaceOnUse" x="-92" y="480" width="2350" height="680"><rect x="-92" y="480" width="2350" height="680" fill="url(#ce)"/></mask><g mask="url(#cm)">${counter({ foot: true })}</g>`), box: [-407, 480, 2350, 680], k: 1.5 },
   awning: { draw: frame(awningTop), box: [-407, -24, 2350, 100], k: 1.5 },
+  ...deck,                                                                           // light, flood and dressing of our own pier: toon/bay/pier
 };

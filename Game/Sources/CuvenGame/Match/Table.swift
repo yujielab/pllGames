@@ -53,6 +53,8 @@ public enum Moment {
     /// A prank is in the air, for `Rules.pranks.flight`. `slot` = which of my floats it came from. A fish thrown back is a new `thrown` with a higher leg.
     /// Thrown at me: `Table.defence` is there from now on, its `age` counts up to 0 = impact.
     case thrown(Prank, by: Side, slot: Int?, leg: Int)
+    /// Two pranks have met over the water, and both fall into it. Both have been `thrown`, `Table.defence` is empty again; nobody counters and nobody suffers.
+    case crashed(his: Prank, mine: Prank)
     /// It has arrived at my kitchen: from now on I can do something about it.
     case strikes(Prank)
     /// `by` = the one it was thrown at.
@@ -104,6 +106,12 @@ public final class Table {
     /// -1...1 seen from me: 1 = the rival's shop is under water, -1 = mine is. Jumps with every burger; the parts smooth it themselves.
     public var tide = 0.0
     public var serves: (me: Int, rival: Int) = (0, 0)
+    /// Superb burgers in a row; anything less ends it. Counted before `served` (mine) and before `pushed(by: .rival)` (his) are said.
+    public var streak: (me: Int, rival: Int) = (0, 0)
+    /// Lucky ducks that swim along with each of us, 0...3.
+    public var ducks: (me: Int, rival: Int) = (0, 0)
+    /// The burger head: whoever has lost the last match wears it through this one. Letters as in an order, from the bottom up, `^` = the lid.
+    public var pile: (on: Side, of: String)?
     /// The order after the current one, and the number of the current one, counted from 1.
     public var next: Order?, number = 1
     /// The golden order while nobody has won it. `isMine` = it lies on my board right now, otherwise it is my next one.
@@ -116,6 +124,8 @@ public final class Table {
     /// What the rival's kitchen looks like: action (`Act`), layers on the bun, patties on the griddle.
     public var pose = Wire.Pose(a: 0, b: 0, g: 0)
     public var act: Act { Act(rawValue: pose.a) ?? .looks }
+    /// The order he is cooking, as far as one can know: `pose.b` layers of it lie on his bun.
+    public var rivalOrder: Order?
     public var isRivalAway = false, isOffline = false
     /// The friend looks at another app: his line is fine.
     public var isRivalElsewhere = false
@@ -146,6 +156,10 @@ public final class Table {
     /// Middle of a box of the layout, in window points, y up.
     public func middle(_ b: Box) -> CGPoint { window.point(b.midX, b.midY) }
     public func say(_ p: Phrase) -> String { services.say(p) }
+    func count(_ quality: Int, of s: Side) {
+        let isSuperb = Referee.grade(quality) == .superb
+        if s == .me { streak.me = isSuperb ? streak.me + 1 : 0 } else { streak.rival = isSuperb ? streak.rival + 1 : 0 }
+    }
 }
 
 /// One part of the match screen. `node` lies in the coordinates of the window: points, origin bottom left.
