@@ -6,9 +6,11 @@ final class SkySign {
     enum Look { case gold, tide }
     /// The ropes, and the card while it moves, hang behind bar and clock; `front` = above everything that is thrown: as long as the card hangs still, no ink lies on it.
     let node = SKNode(), front = SKNode()
+    /// What a card says: enough to write it again. `scale` = of its picture, as it has come.
+    private struct News { let look: Look, word: Sprite?, text: String, note: String, picture: SKNode, scale: CGFloat, shines: Bool }
     private final class Board {
-        let node: SKNode, ropes: SKNode, rays: SKNode?, head: SKNode, picture: SKNode, size: CGFloat; var age = 0.0, end: Double, swing = Spring(0, frequency: 0.9, damping: 0.16)
-        init(_ n: SKNode, _ o: SKNode, _ e: Double, _ k: CGFloat, _ l: SKNode, _ p: SKNode, _ r: SKNode?) { node = n; ropes = o; end = e; size = k; head = l; picture = p; rays = r }
+        let news: News, node: SKNode, ropes: SKNode, rays: SKNode?, head: SKNode, picture: SKNode, size: CGFloat; var age = 0.0, end: Double, swing = Spring(0, frequency: 0.9, damping: 0.16)
+        init(_ s: News, _ n: SKNode, _ o: SKNode, _ e: Double, _ k: CGFloat, _ l: SKNode, _ p: SKNode, _ r: SKNode?) { news = s; node = n; ropes = o; end = e; size = k; head = l; picture = p; rays = r }
     }
     private var boards: [Board] = [], plan: HudPlan?
     /// The card hits the end of its ropes, then the picture lands on it, then the word is there; at the end it leaves.
@@ -18,20 +20,27 @@ final class SkySign {
     private static let read = 1.35
 
     var isUp: Bool { !boards.isEmpty }
-    func layout(_ p: HudPlan) { plan = p; boards.forEach { $0.node.removeFromParent(); $0.ropes.removeFromParent() }; boards = [] }
+    /// The window has changed: a card that is still being read hangs there again at once.
+    func layout(_ p: HudPlan) {
+        let old = boards; plan = p; boards = []; old.forEach { $0.node.removeFromParent(); $0.ropes.removeFromParent() }
+        if let b = old.last, b.age < b.end - Self.leave { hang(b.news, in: p, for: b.end); boards.last?.age = max(b.age, Self.word.to) }
+    }
     /// `word` = a painted word, `text` = letters in its place when nobody has painted it. `note` = the small line below. `picture` = drawn for the place at the left end of the card. `shines` = golden rays turn behind it.
     func show(_ look: Look, word: Sprite? = nil, text: String = "", note: String, picture: SKNode, shines: Bool = false, for seconds: Double = SkySign.news) {
         guard let p = plan else { return }
-        clear(); let s: Sprite = look == .gold ? .cardGold : .cardTide, k = min(p.news.width / s.width, p.news.height / s.height), n = SKNode(), ropes = SKNode(), head = SKNode(), figure = SKNode(), color = look == .gold ? Palette.hex(0x74300A) : Palette.cream
+        clear(); hang(News(look: look, word: word, text: text, note: note, picture: picture, scale: picture.xScale, shines: shines), in: p, for: seconds)
+    }
+    private func hang(_ news: News, in p: HudPlan, for seconds: Double) {
+        let look = news.look, picture = news.picture, s: Sprite = look == .gold ? .cardGold : .cardTide, k = min(p.news.width / s.width, p.news.height / s.height), n = SKNode(), ropes = SKNode(), head = SKNode(), figure = SKNode(), color = look == .gold ? Palette.hex(0x74300A) : Palette.cream
         n.addChild(s.node(scale: k, z: 1)); func spot(_ name: String) -> Mark { s.mark(name) ?? Mark(0, 0, 0, 360) }
         let a = spot("word"), b = spot("note"), c = spot(look == .gold ? "burger" : "buoy")
-        if let word { head.addChild(word.node(scale: 0.88 * k * min(1, a.width / word.width))) } else { head.addChild(Lettering(text, size: 74 * k, color: color, maxWidth: a.width * k).node) }
-        let line = Lettering(note, size: max(p.isRegular ? 15 : 12, 44 * k), color: color, face: .hand, outline: look == .gold ? nil : (Palette.seaDeep, 1), maxWidth: b.width * k)
-        for (l, m, z) in [(head, a, 3), (line.node, b, 2), (figure, c, 4)] as [(SKNode, Mark, CGFloat)] { l.position = CGPoint(x: m.x * k, y: m.y * k); l.zPosition = z; n.addChild(l) }; picture.setScale(k * picture.xScale); figure.addChild(picture); if word != nil { head.position.y += 6; line.node.position.y += 2 }; if look == .gold { line.node.position.x += 8 * k }
+        if let word = news.word { head.addChild(word.node(scale: 0.88 * k * min(1, a.width / word.width))) } else { head.addChild(Lettering(news.text, size: 74 * k, color: color, maxWidth: a.width * k).node) }
+        let line = Lettering(news.note, size: max(p.isRegular ? 15 : 12, 44 * k), color: color, face: .hand, outline: look == .gold ? nil : (Palette.seaDeep, 1), maxWidth: b.width * k)
+        for (l, m, z) in [(head, a, 3), (line.node, b, 2), (figure, c, 4)] as [(SKNode, Mark, CGFloat)] { l.position = CGPoint(x: m.x * k, y: m.y * k); l.zPosition = z; n.addChild(l) }; picture.removeFromParent(); picture.setScale(k * news.scale); figure.addChild(picture); if news.word != nil { head.position.y += 6; line.node.position.y += 2 }; if look == .gold { line.node.position.x += 8 * k }
         // as many pieces of rope as it needs up to the edge of the window
         for m in [spot("rope_left"), spot("rope_right")] { for i in 0 ... Int((p.window.height - p.news.midY) / (196 * k)) { ropes.addChild(Sprite.rope.node(at: CGPoint(x: m.x * k, y: (m.y + 196 * CGFloat(i + 1)) * k), scale: k, z: 0.5)) } }
-        let rays: SKNode? = shines ? Sprite.rayBurst.node(scale: k * 0.62, z: -1) : nil; if let rays { n.addChild(rays) }
-        n.position = CGPoint(x: p.news.midX, y: p.window.height + 200 * k); ropes.position = n.position; node.addChild(ropes); node.addChild(n); boards.append(Board(n, ropes, seconds, k, head, figure, rays))
+        let rays: SKNode? = news.shines ? Sprite.rayBurst.node(scale: k * 0.62, z: -1) : nil; if let rays { n.addChild(rays) }
+        n.position = CGPoint(x: p.news.midX, y: p.window.height + 200 * k); ropes.position = n.position; node.addChild(ropes); node.addChild(n); boards.append(Board(news, n, ropes, seconds, k, head, figure, rays))
     }
     /// The bay is needed for something else: up with it.
     func clear() { for b in boards { b.end = min(b.end, b.age + Self.leave) } }

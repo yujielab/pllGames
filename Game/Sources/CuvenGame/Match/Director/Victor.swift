@@ -10,7 +10,7 @@ final class Victor {
     /// Name and volume of what one hears of him.
     final var plays: (String, Double) -> Void = { _, _ in }
     private let picture = SKSpriteNode(texture: nil, size: .zero)
-    private var time = 0.0, stares = false, frame = 0, height = Spring(-1, frequency: 1.9, damping: 0.42), stretch = Spring(0, frequency: 3.4, damping: 0.3), bubble: Bubble?
+    private var time = 0.0, stares = false, frame = 0, height = Spring(-1, frequency: 1.9, damping: 0.42), stretch = Spring(0, frequency: 3.4, damping: 0.3), bubble: Bubble?, said: Window?
     init() { node.isHidden = true; node.addChild(picture); hat.zPosition = 0.1; picture.addChild(hat) }
 
     /// He comes up in the lower corner in which the result will show him, stands there with his mouth open and looks at what floats on the water. Then he laughs. The edge of the window hides that he ends at the hip.
@@ -32,7 +32,10 @@ final class Victor {
         if c > 1.58, !stares { stares = true; plays("voice_\(chef)_3", 0.45) }
         let unit = Self.unit(w), x = 10 + 184 * unit + (isLeft ? w.safe.left : w.safe.right)
         stand(dt, chef.endSunk[i], chef, unit, at: CGPoint(x: isLeft ? x : w.width - x, y: surface - (88 + (isCalm ? 0 : 7 * sin(time * 2.1 + 2))) * unit), isLeft: isLeft, isCalm: isCalm, turn: 0.03 * sin(time * 1.9))
-        if time > 0.4, bubble == nil { let b = Bubble(excuse, size: max(16, min(25, w.height * 0.036)), width: w.width * 0.32, up: false, shift: isLeft ? 90 : -90); b.node.zPosition = 6; node.addChild(b.node); bubble = b; b.pop(calm: isCalm); plays("pop", 0.6) }
+        if time > 0.4, said != w {
+            let b = Bubble(excuse, size: max(16, min(25, w.height * 0.036)), width: w.width * 0.32, up: false, shift: isLeft ? 90 : -90); b.node.zPosition = 6; node.addChild(b.node); said = w
+            if let old = bubble { b.follow(old) } else { b.pop(calm: isCalm); plays("pop", 0.6) }; bubble = b
+        }
         bubble?.node.position = CGPoint(x: picture.position.x + (isLeft ? 70 : -70) * unit, y: surface - 24 * unit)
     }
     /// Points per unit of the picture in which he swims.

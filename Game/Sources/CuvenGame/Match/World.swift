@@ -43,7 +43,7 @@ public final class World: MatchPart {
     let lamp = BellyLamp()
     /// Smoke from the pipe of the shop that is in the big mouth.
     private let pipe = Chimney()
-    var gentleman: Gentleman?
+    var gentleman: Gentleman?, complaint: Bubble?
 
     public init(_ t: Table) { table = t; frame = BayFrame(t.window, t.layout); shop = BayShop(t.rival); acting = Acting(shop.cook); edge = BayEdge(t.services); sea.wave.table = t; edge.light.wash(.shop, shop.walls); edge.light.wash(.shore, [sky.shore]); light.wash(sky: sky.heaven, sea: sky.water + sea.water, deep: sea.deep) }
 
@@ -61,6 +61,8 @@ public final class World: MatchPart {
     public func layout() {
         frame = BayFrame(table.window, table.layout); for l in layers { l.home = frame.sill }
         shop.cook.wind = frame.isMirrored ? -1 : 1; shop.shutter.aside = aside(frame); sky.layout(frame); light.layout(frame); sea.layout(frame); edge.layout(frame, table.window, table.layout)
+        // what is being said is written again as soon as everything stands in its new place
+        gentleman?.fit(frame.unit * 1.32); if complaint != nil { after(0.05) { [unowned self] in complain() } }
         for (i, p) in [CGPoint(x: -0.75, y: -0.62), CGPoint(x: 0.5, y: -0.95), CGPoint(x: -0.1, y: 0.9)].prefix(haze.count).enumerated() { haze[i].home = Opening(bay: frame).beneath(p, depth: haze[i].depth) }
     }
 

@@ -1,2 +1,2 @@
 # A changed line here makes a new .ipa (see workflows/ipa.yml).
-29 December 13:36: balloons follow a phone that is folded on the result screen; the file has a name of its own, so that anybody may sign it
+29 December 13:49: everything that is written over the match follows a phone that is folded, too; the file has a name of its own, so that anybody may sign it

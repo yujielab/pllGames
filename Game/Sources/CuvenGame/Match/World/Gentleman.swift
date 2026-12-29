@@ -14,8 +14,10 @@ final class Gentleman {
     init(_ c: Chef, words w: String, unit: CGFloat, isMirrored: Bool, play p: @escaping (String) -> Void) {
         // the narrow paper hat of Minnow sits a little further to the side
         hat = c.endHat.node(z: 0.2); shift = c == .cook || c == .cuven ? -14 : 0; play = p; words = Bubble(w, size: 17, width: 200, shift: isMirrored ? -70 : 70)
-        node.addChild(fish); node.addChild(hat); node.addChild(words.node); fish.isHidden = true; words.node.zPosition = 1; words.node.setScale(1 / unit); node.xScale = isMirrored ? -1 : 1; if isMirrored { words.node.xScale *= -1 }
+        node.addChild(fish); node.addChild(hat); node.addChild(words.node); fish.isHidden = true; words.node.zPosition = 1; node.xScale = isMirrored ? -1 : 1; fit(unit)
     }
+    /// The letters keep their size, also when the window changes.
+    func fit(_ unit: CGFloat) { words.node.xScale = node.xScale / unit; words.node.yScale = 1 / unit }
     func update(_ dt: Double, isCalm: Bool) {
         let old = time, k = Self.scale, m = Sprite.goldfishHat.mark("hat") ?? Mark(-26, 238, -15); time += dt; func now(_ t: Double) -> Bool { old < t && time >= t }
         let rise = isCalm ? 1 : Ease.back(Ease.ramp(time, 0.5, 0.74), 1.3), alone = Ease.out(Ease.ramp(time, 0.28, 0.48)), rock = (1 - alone) * 0.09 * sin(time * 6)
