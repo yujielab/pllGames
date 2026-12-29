@@ -153,40 +153,44 @@ private final class GameSKView: SKView {
     var changed: (() -> Void)?
     /// While somebody plays nothing may jump, and no finger may be lost: a new place for the upper row waits until he is done.
     var isPlaying: () -> Bool = { false }
-    private var controls: CGFloat = 0, measured = CGSize.zero, since = 0.0, asking: Task<Void, Never>?
+    /// Where the upper row begins on an iPad; nil = a phone, or an iPad before iPadOS 26.
+    private var top: CGFloat?, measured = CGSize.zero, since = 0.0, asking: Task<Void, Never>?
     override func layoutSubviews() {
         super.layoutSubviews(); let isNew = measured != bounds.size; measure(); changed?()
         if isNew { settle("size") }
     }
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); measure(); changed?(); settle("safe area") }
     override func didMoveToWindow() { super.didMoveToWindow(); settle("window") }
-    /// On the iPad the three window buttons lie in the upper left corner. What the game shows there begins below them.
-    override var safeAreaInsets: UIEdgeInsets { var e = super.safeAreaInsets; e.top = max(e.top, controls); return e }
-    /// The system hears only after a while where the window buttons of a new window lie, and it tells nobody when it knows: one start in seven was laid out as if there were none.
-    /// So it is asked a few times more after everything that can change them: a new window, another size, the return to the front, the end of a match. And then every other second,
-    /// because after a slow start it has needed longer than those four.
+    /// In a window on the iPad three buttons lie in the upper left corner. What the game shows there begins below them.
+    override var safeAreaInsets: UIEdgeInsets { var e = super.safeAreaInsets; if let top { e.top = top }; return e }
+    /// The system hears only after a while where the buttons of a new window lie, and it tells nobody when it knows.
+    /// So it is asked a few times more after everything that can change them: a new window, another size, the return to the front, the end of a match. Then it is quiet again.
     func settle(_ why: String) {
         guard #available(iOS 26, *), traitCollection.userInterfaceIdiom == .pad else { return }
         asking?.cancel()
         asking = Task { [weak self] in
-            var pauses = [0.05, 0.15, 0.3, 0.5, 1, 2][...]
-            while true {
-                let pause = pauses.popFirst()
-                try? await Task.sleep(for: .seconds(pause ?? 2)); guard !Task.isCancelled, let self, window != nil else { return }
-                let old = controls; measure(); let isNew = controls != old
-                if isNew { changed?() }
+            for pause in [0.05, 0.15, 0.3, 0.5, 1, 2] {
+                try? await Task.sleep(for: .seconds(pause)); guard !Task.isCancelled, let self, window != nil else { return }
+                let old = top; measure(); guard top != old else { continue }
+                changed?()
                 #if DEBUG
-                if isNew { print("ROW the system knew it late: window buttons down to \(old), now to \(controls), \(((CACurrentMediaTime() - since) * 100).rounded() / 100) s after the window had its size") }
-                if pause == nil ? isNew : pauses.isEmpty { print("ROW \(why): the upper row begins at \(safeAreaInsets.top), window buttons down to \(controls), window \(Int(bounds.width)) x \(Int(bounds.height))"); fflush(nil) }
+                print("ROW the system knew it late: the upper row began at \(old ?? -1), now at \(top ?? -1), \(((CACurrentMediaTime() - since) * 100).rounded() / 100) s after the window had its size")
                 #endif
             }
+            #if DEBUG
+            if let self { print("ROW \(why): the upper row begins at \(safeAreaInsets.top), the system says \(plain) and with buttons \(said), window \(Int(bounds.width)) x \(Int(bounds.height))"); fflush(nil) }
+            #endif
         }
     }
+    private var plain: CGFloat = 0, said: CGFloat = 0
+    /// A game that fills the screen shows no buttons, they come with the menu bar and only while somebody pulls it down. There the system is not listened to: to the same game in the same place it says 53
+    /// at four starts and 5.5 at the fifth, and stays with it. 5.5 is what the round corner of the display needs. In a smaller window the buttons are always there, also as long as the system does not know them.
     private func measure() {
-        guard #available(iOS 26, *), traitCollection.userInterfaceIdiom == .pad else { return }
+        guard #available(iOS 26, *), traitCollection.userInterfaceIdiom == .pad, let window, let screen = window.windowScene?.screen.bounds.size else { return }
         let now = CACurrentMediaTime(); if measured != bounds.size { measured = bounds.size; since = now }       // whoever pulls at his window is not cooking at that moment
-        let old = controls; controls = 0
-        let new = edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top; controls = isPlaying() && now - since > 5 ? old : new
+        let w = window.bounds.size, isWhole = min(w.width, w.height) > min(screen.width, screen.height) - 1 && max(w.width, w.height) > max(screen.width, screen.height) - 1
+        let old = top; top = nil; plain = super.safeAreaInsets.top; said = edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top
+        top = old != nil && isPlaying() && now - since > 5 ? old : isWhole ? 5.5 : max(53, plain, said)
     }
     // What VoiceOver, Voice Control, Switch Control and the tests find on the glass is the list of the game (`Reader`). SpriteKit would answer with all its nodes, and those have no wheel in a match.
     private var parts: [Any]?

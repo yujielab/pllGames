@@ -1,2 +1,2 @@
 # A changed line here makes a new .ipa (see workflows/ipa.yml).
-29 December 12:32: the final version, the upper row of the iPad after a slow start
+29 December 12:54: the final version, the upper row of the iPad stands still

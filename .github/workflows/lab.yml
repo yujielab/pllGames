@@ -25,7 +25,7 @@ jobs:
     name: ${{ matrix.question }}
     needs: build
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 65   # on a slow day thirteen of them pass before the app has arrived and is unpacked
     strategy:
       fail-fast: false
       matrix:
