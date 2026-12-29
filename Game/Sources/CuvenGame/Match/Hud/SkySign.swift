@@ -15,6 +15,7 @@ final class SkySign {
     private static let fall = 0.25, figure = (from: 0.25, to: 0.4), word = (from: 0.34, to: 0.5), leave = 0.15
     /// How long a card hangs there from its first to its last frame.
     static let news = 1.5, notice = 2.0
+    private static let read = 1.35
 
     func layout(_ p: HudPlan) { plan = p; boards.forEach { $0.node.removeFromParent(); $0.ropes.removeFromParent() }; boards = [] }
     /// `word` = a painted word, `text` = letters in its place when nobody has painted it. `note` = the small line below. `picture` = drawn for the place at the left end of the card. `shines` = golden rays turn behind it.
@@ -25,7 +26,7 @@ final class SkySign {
         let a = spot("word"), b = spot("note"), c = spot(look == .gold ? "burger" : "buoy")
         if let word { head.addChild(word.node(scale: 0.88 * k * min(1, a.width / word.width))) } else { head.addChild(Lettering(text, size: 74 * k, color: color, maxWidth: a.width * k).node) }
         let line = Lettering(note, size: max(p.isRegular ? 15 : 12, 44 * k), color: color, face: .hand, outline: look == .gold ? nil : (Palette.seaDeep, 1), maxWidth: b.width * k)
-        for (l, m, z) in [(head, a, 3), (line.node, b, 2), (figure, c, 4)] as [(SKNode, Mark, CGFloat)] { l.position = CGPoint(x: m.x * k, y: m.y * k); l.zPosition = z; n.addChild(l) }; picture.setScale(k * picture.xScale); figure.addChild(picture); if word != nil { head.position.y += 5; line.node.position.y -= 5 }
+        for (l, m, z) in [(head, a, 3), (line.node, b, 2), (figure, c, 4)] as [(SKNode, Mark, CGFloat)] { l.position = CGPoint(x: m.x * k, y: m.y * k); l.zPosition = z; n.addChild(l) }; picture.setScale(k * picture.xScale); figure.addChild(picture); if word != nil { head.position.y += 6; line.node.position.y += 2 }; if look == .gold { line.node.position.x += 8 * k }
         // as many pieces of rope as it needs up to the edge of the window
         for m in [spot("rope_left"), spot("rope_right")] { for i in 0 ... Int((p.window.height - p.news.midY) / (196 * k)) { ropes.addChild(Sprite.rope.node(at: CGPoint(x: m.x * k, y: (m.y + 196 * CGFloat(i + 1)) * k), scale: k, z: 0.5)) } }
         let rays: SKNode? = shines ? Sprite.rayBurst.node(scale: k * 0.62, z: -1) : nil; if let rays { n.addChild(rays) }
@@ -33,6 +34,8 @@ final class SkySign {
     }
     /// The bay is needed for something else: up with it.
     func clear() { for b in boards { b.end = min(b.end, b.age + Self.leave) } }
+    /// Something has taken off over there and needs the bay when it arrives, in 1.8 seconds: whoever is just reading may finish.
+    func yields() { for b in boards { b.end = min(b.end, max(b.age, Self.read) + Self.leave) } }
 
     func update(_ dt: Double, isCalm: Bool) {
         guard let p = plan, !boards.isEmpty else { return }

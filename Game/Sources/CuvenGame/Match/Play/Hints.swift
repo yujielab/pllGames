@@ -4,7 +4,7 @@ import CuvenCore
 /// The first ones replace the lesson for players who have skipped it.
 enum Hint: String, CaseIterable {
     case smash, flip, lift, hold, drop, bell, send, gull
-    case ink, wave, fish, undo, shield, keep, flame
+    case ink, wave, fish, undo, shield, keep, flame, toss
     static let basics: [Hint] = [.smash, .flip, .lift, .hold, .drop, .bell, .send, .gull]
 
     private static let crate = Phrase("按住箱子，吊车会送过去", "Press and hold a crate. The crane takes over"), tapCrate = Phrase("点一下箱子，吊车会送过去", "Tap a crate. The crane takes it over")
@@ -13,6 +13,9 @@ enum Hint: String, CaseIterable {
     private static let back = Phrase("飞鱼来了，点一下甩回去！", "A flying fish! Tap it to throw it back!"), anyTap = Phrase("巨浪来了，一直点别停！", "Big wave! Keep tapping!")
     /// What the blue fire under the griddle means.
     private static let blue = Phrase("蓝火！连着三个“神了”！", "Blue flame! Three Superbs in a row!")
+
+    /// A ruined patty lies on the tray or on the burger.
+    private static let ruined = Phrase("煎坏了？点一下它，扔掉！", "Ruined patty? Tap it to toss it!")
 
     func text(tapsTwice: Bool) -> Phrase {
         switch self {
@@ -31,6 +34,7 @@ enum Hint: String, CaseIterable {
         case .shield: Say.Lesson.shield
         case .keep: tapsTwice ? LessonCourse.tapAgain : Self.stay
         case .flame: Self.blue
+        case .toss: Self.ruined
         }
     }
     init(_ p: Prank) { self = switch p { case .gull: .gull; case .ink: .ink; case .wave: .wave; case .fish: .fish } }
@@ -83,7 +87,9 @@ final class Hints {
     func comes(_ p: Prank) { if p != .ink { show(Hint(p)) } }
     func strikes() { if table.defence?.kind == .ink { show(.ink) } }
     /// Two pranks have met: nobody would guess that it can be done on purpose.
-    func crashed() { show(.shield) }
+    func crashed() { if isNew(.shield) { later = (.shield, 1.1) } }                                  // the bang has the stage first
+    /// The big sign comes down into the bay: what can wait gives way to it.
+    func yields() { if let c = current, [.shield, .flame, .undo].contains(c) { leave() } }
     /// The third superb burger in a row has turned the fire blue; the word for the burger comes first.
     func served() { if table.streak.me == 3 { later = (.flame, 1.6) } }
     func hears(_ e: Kitchen.Event) {
@@ -91,7 +97,9 @@ final class Hints {
         switch e {
         case .pressed: knows(.smash)
         case .flipped: knows(.flip)
-        case .lifted: knows(.lift)
+        case .lifted(_, let b, _):
+            knows(.lift); if table.kitchen.isRuined(b), table.defence == nil { if current == nil { show(.toss) } else { later = (.toss, 0) } }
+        case .binned: knows(.toss)
         case .landed(_, let f, .neat, _) where f != .patty, .landed(_, let f, .fine, _) where f != .patty: for h in [Hint.hold, .drop, .keep] { knows(h) }
         case .landed(_, let f, .crooked, _) where f != .patty: if taps < 3, table.defence == nil, isNew(.keep) { taps += 1; show(.keep, onlyOnce: false); stuck = Self.glove; hasAsked = true }
         case .sauced: knows(.hold)
@@ -112,7 +120,8 @@ final class Hints {
         case .send: table.floats.contains(where: \.isFull) && !table.arePranksOver
         case .gull, .fish, .wave: table.defence.map { Hint($0.kind) == h && $0.age < 0 } ?? false
         case .ink: table.defence.map { $0.kind == .ink && $0.progress == 0 } ?? false
-        case .undo: k.layers.contains { !$0.isRight }
+        case .undo: k.layers.last?.isRight == false                                               // a right one on top: the tap would take that one
+        case .toss: k.tray.contains(where: k.isRuined) || k.layers.last?.beef.map(k.isRuined) == true
         case .keep, .shield, .flame: true
         }
     }
@@ -126,7 +135,7 @@ final class Hints {
         }
     }
     func update(_ dt: Double, isRunning: Bool) {
-        let isRunning = isRunning && !table.isOver; speech.update(dt); if !speech.isOpen { current = nil; told = nil }
+        let isRunning = isRunning && !table.isOver; speech.update(dt); table.words = speech.frame; if !speech.isOpen { current = nil; told = nil }
         if table.isOver { if speech.isOpen { leave() }; hand.hide() }
         if !isPosing, let c = current, !isOpen(c) { leave() }
         if let t = told, !isOpen(t) { leave() }

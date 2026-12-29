@@ -23,7 +23,7 @@ public final class Hud: MatchPart {
         for (n, z) in [(rack.node, 2), (tickets.node, 12), (loose.node, 44)] as [(SKNode, CGFloat)] { n.zPosition = z; counter.addChild(n) }
         for (n, z) in [(bar.node, 50), (clock.node, 57), (cooks[0].node, 60), (cooks[1].node, 60), (star.node, 71)] as [(SKNode, CGFloat)] { n.zPosition = z; roof.addChild(n) }
         for (n, z) in [(counter, 0), (sign.node, 48), (missing.node, 47), (roof, 0), (wheel.node, 72), (fire.node, 84), (bell.node, 86)] as [(SKNode, CGFloat)] { n.zPosition = z; node.addChild(n) }
-        table.fx.front.addChild(card.node); card.node.zPosition = 76; table.fx.front.addChild(sign.front); sign.front.zPosition = 74
+        table.fx.front.addChild(card.node); card.node.zPosition = 76; table.fx.front.addChild(sign.front); sign.front.zPosition = 74; table.fx.front.addChild(bell.front); bell.front.zPosition = 86
         bar.starts = { [weak self] in self?.starts($0, $1) }; bar.hits = { [weak self] in self?.hits($0, $1) }; star.lands = { [weak self] in self?.takesLead($0) }
         for c in cooks { c.drips = { [weak self] p in guard let self, bell.gone <= 0 else { return }; table.fx.drip(Sprite.dripWater, at: p, size: 0.7, inFront: true) } }
         tickets.lands = { [weak self] in self?.play("ticket", 0.45, rate: 1.12) }; fire.slams = { [weak self] in self?.slam(at: $0) }; bell.slams = { [weak self] in self?.boom(at: $0) }
@@ -32,7 +32,7 @@ public final class Hud: MatchPart {
         plan = HudPlan(table.layout, table.window); bar.node.position = plan.bar.at; bar.layout(plan); clock.layout(plan); tickets.layout(plan); rack.layout(plan); sign.layout(plan); missing.layout(); card.clear(); wheel.layout(plan); bell.layout(plan)
         let names = [Say.Room.me, table.isPractice ? table.rival.name : Say.Room.friend]
         for (i, c) in cooks.enumerated() { c.node.position = plan.portholes[i].at; c.layout(plan, name: table.say(names[i]), slow: i == 0 ? "" : table.say(Say.Match.slow)) }
-        fire.layout(plan, word(.wordGoZh, .wordGoEn), clock: table.clock)
+        fire.layout(plan, word(.wordGoZh, .wordGoEn), clock: table.isLesson ? 1 : table.clock)          // the lesson begins quietly
     }
 
     // MARK: Every frame
@@ -72,7 +72,7 @@ public final class Hud: MatchPart {
         case .order(let o, let gold): tickets.begin(o, gold: gold); if table.clock > 0.1 { play("ticket", 0.8) }; if gold { table.services.feel(.golden) }
         case .missing(let row): tickets.miss(row); missing.show(word(.wordMissingZh, .wordMissingEn), over: CGPoint(x: plan.ticket.midX, y: plan.ticket.maxY), width: plan.ticket.width)
         case .posted: rang = now
-        case .served(let s): rang = now; missing.layout(); tickets.serve(); card.show(s, plan: plan, in: table); if lostUntil > now + 0.4 { sign.clear(); lostUntil = -9; after(ServedCard.slip) { $0.tellLost() } }
+        case .served(let s): rang = now; missing.layout(); tickets.serve(); card.show(s, plan: plan, name: cooks[1].reach, in: table); if lostUntil > now + 0.4 { sign.clear(); lostUntil = -9; after(ServedCard.slip) { $0.tellLost() } }
         case .pushed(let s, let q, let a, _): push(s, q, a)
         case .goldenSoon: goldIsNear()
         case .goldenCalls: goldCalls()
@@ -86,7 +86,7 @@ public final class Hud: MatchPart {
         case .refused(_, .float(let i)): if table.arePranksOver { rack.knock(i) } else { rack.rattle(i) }
         case .poked(let p): poked(p)
         case .teased(let s): cook(s).tease(); if s == .me { play("voice_\(table.me)_0", 0.7) }
-        case .thrown(_, let by, let slot, let leg): if by == .rival { sign.clear() } else if leg == 0, let slot { rack.empty(slot); feel(.me, .happy, 1) }
+        case .thrown(_, let by, let slot, let leg): if by == .rival { sign.yields() } else if leg == 0, let slot { rack.empty(slot); feel(.me, .happy, 1) }
         case .countered(_, let s): feel(s, .happy, 0.9)
         case .struck(let s, _, _): feel(s, .panic, 1.3); cook(s).hurt(0.8); feel(s.other, .happy, 1.3); if s == .me { tickets.shake(1.6); rack.shake(6) }
         case .knockOut(let w): drown(winner: w)

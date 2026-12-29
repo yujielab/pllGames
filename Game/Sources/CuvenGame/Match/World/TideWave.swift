@@ -7,7 +7,6 @@ final class TideWave {
     let node = SKNode()
     /// How near it is, for the camera.
     private(set) var depth = 1.1
-    var edge: CGFloat = 0 { didSet { layout() } }
     /// Its window, its voice, its words and whether the player wants it calm.
     weak var table: Table? { didSet { acting.table = table } }
     private var path: WavePath?
@@ -110,7 +109,7 @@ final class TideWave {
     }
     /// What it can see from where it is.
     private func view(_ tide: Double, _ scale: CGFloat) -> WaveMind.View {
-        var v = WaveMind.View(eyes: eyes, scale: scale, sides: sides, tide: tide); guard let t = table, let p = path else { return v }
+        var v = WaveMind.View(eyes: eyes, scale: scale, sides: sides, tide: tide); guard let t = table, let p = path else { return v }; mind.count.isMute = t.isLesson
         v.isHighTide = t.isHighTide; v.isCalm = t.isCalm; v.clock = t.clock; v.left = t.left; v.isAgain = t.matchNumber > 1; v.toRival = p.toRival; v.fate = t.tide; v.board = p.bay(t.point(.burgerTop))
         v.gold = t.golden.map { p.bay(t.point($0.isMine ? .ticket : .nextTicket)) }
         if let o = t.kitchen.order { v.mine = min(1, Double(t.kitchen.done) / Double(o.size)) }
@@ -122,12 +121,14 @@ final class TideWave {
         if limit != .none, let t = table, let p = path {
             // the window as the camera shows it now, in units of the bay
             let o = node.convert(CGPoint.zero, from: t.fx.front), a = node.convert(CGPoint(x: 100, y: 0), from: t.fx.front), k = (a.x - o.x) / 100, high = max(0, -tide)
-            let hangs = limit == .window ? p.signs.prefix(1) : p.signs.dropLast(finale.isOn ? 1 : 0)                      // after the last bell the clock is gone
-            let signs = hangs.map { CGRect(x: o.x + $0.minX * k, y: o.y + $0.minY * k, width: $0.width * k, height: $0.height * k) }
+            var hangs = limit == .window ? Array(p.signs.prefix(1)) : p.signs.dropLast(finale.isOn ? 1 : 0)                      // after the last bell the clock is gone
+            if limit == .all, !finale.isOn { hangs += [t.words].compactMap { $0 } }                    // what my cook says
+            func here(_ r: CGRect) -> CGRect { CGRect(x: o.x + r.minX * k, y: o.y + r.minY * k, width: r.width * k, height: r.height * k) }
+            let signs = hangs.map(here), plate = limit == .all && !finale.isOn ? t.fx.shouts.order.map(here) : nil                    // the red plate that wants something
             sides = signs[0].minX + 20 * k ... signs[0].maxX - 20 * k
             // the same water as in `BaySea`: it follows the tide and stands higher in the high tide
             let water = limit == .all ? shore(-58 + 90 * high * high.squareRoot() + 45 * max(0, rush.value)) : -999
-            fit.update(dt, body.head, foot: spot.at, size: spot.scale, side: body.side, signs: signs, gap: 4 * k, water: water, pace: pace)
+            fit.update(dt, body.head, foot: spot.at, size: spot.scale, side: body.side, signs: signs, plate: plate, gap: 4 * k, water: water, pace: pace)
         } else { fit.release(dt, pace: pace) }
         place.position = CGPoint(x: spot.at.x + fit.x, y: spot.at.y + fit.y); place.setScale(spot.scale * fit.scale); body.room = fit.tall
     }

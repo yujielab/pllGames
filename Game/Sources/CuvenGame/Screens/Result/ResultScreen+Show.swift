@@ -19,28 +19,28 @@ extension ResultScreen {
     func write() {
         var list: [Cue] = []
         func cue(_ t: Double, _ f: @escaping @MainActor () -> Void) { list.append((t, f)) }
-        cue(0) { [self] in playMusic() }
+        cue(0) { [unowned self] in playMusic() }
         if let dancer, let soaked {
             dancer.landed = { [weak self] in self?.thud() }; soaked.landed = { [weak self] in self?.splash() }; soaked.dropped = { [weak self] in self?.drip($0, from: self?.soaked?.node) }
             dancer.dropped = { [weak self] in self?.drip($0, from: self?.dancer?.node) }; soaked.sprayed = { [weak self] in self?.spray($0) }; gull.landed = { [weak self] in self?.perch() }; gull.bitten = { [weak self] in self?.munch($0) }
             // the wave has had him for a while, or the bell has just thrown him out
-            if story.isSunk { soaked.sit() } else { cue(0.1) { [self] in soaked.plop(calm: calm) } }
-            cue(0.35) { [self] in dancer.jumpIn(from: (plan.winner.x - plan.edge) / plan.winnerScale, calm: calm); sound("ui_whoosh", 0.6, 1.25, pan: Self.winner) }
-            cue(0.72) { [self] in isCrowning = true }
-            cue(1.75) { [self] in heads?.show(calm: calm) }
-            cue(2.6) { [self] in if !gull.isThere { gull.come(calm: calm); if !calm { sound("gull_flap", 0.7, 1.1) } } }
+            if story.isSunk { soaked.sit() } else { cue(0.1) { [unowned self] in soaked.plop(calm: calm) } }
+            cue(0.35) { [unowned self] in dancer.jumpIn(from: (plan.winner.x - plan.edge) / plan.winnerScale, calm: calm); sound("ui_whoosh", 0.6, 1.25, pan: Self.winner) }
+            cue(0.72) { [unowned self] in isCrowning = true }
+            cue(1.75) { [unowned self] in heads?.show(calm: calm) }
+            cue(2.6) { [unowned self] in if !gull.isThere { gull.come(calm: calm); if !calm { sound("gull_flap", 0.7, 1.1) } } }
         } else {
             nabs.bitten = { [weak self] in self?.nibble() }
-            cue(0.2) { [self] in duel.forEach { $0.distance = plan.apart }; sound("ui_whoosh", 0.6, 1.2) }
-            cue(0.6) { [self] in duel.forEach { $0.hit(0.8) }; backdrop.punch(0.7); sound("clash", 0.8, 1); services.feel(.heavy); land() }
-            cue(3.6) { [self] in nabs.eat() }
+            cue(0.2) { [unowned self] in duel.forEach { $0.distance = plan.apart }; sound("ui_whoosh", 0.6, 1.2) }
+            cue(0.6) { [unowned self] in duel.forEach { $0.hit(0.8) }; backdrop.punch(0.7); sound("clash", 0.8, 1); services.feel(.heavy); land() }
+            cue(3.6) { [unowned self] in nabs.eat() }
         }
-        cue(0.66) { [self] in isOver = true; refresh() }
-        cue(0.95) { [self] in if let ducks, !ducks.isAboard { ducks.hint(); sound("duck_1", isLoserMe ? 0.7 : 0.45, 1, pan: Self.loser) } }
+        cue(0.66) { [unowned self] in isOver = true; refresh() }
+        cue(0.95) { [unowned self] in if let ducks, !ducks.isAboard { ducks.hint(); sound("duck_1", isLoserMe ? 0.7 : 0.45, 1, pan: Self.loser) } }
         ribbon.landed = { [weak self] in self?.unfurl() }
-        cue(1.2) { [self] in ribbon.fall(calm: calm); sound("ui_whoosh", 0.6, 0.85); dancer?.isStill = false }
-        for (i, r) in rows.enumerated() { cue(2 + Double(i) * 0.17) { [self] in r.open(calm: calm); sound("ui_page", 0.8, 0.94 + Double(i) * 0.06) } }
-        cue(3.05) { [self] in ticket?.punch(calm: calm); if ticket != nil, story.outcome != .draw { sound("ticket", 0.8, 1) } }
+        cue(1.2) { [unowned self] in ribbon.fall(calm: calm); sound("ui_whoosh", 0.6, 0.85); dancer?.isStill = false }
+        for (i, r) in rows.enumerated() { cue(2 + Double(i) * 0.17) { [unowned self] in r.open(calm: calm); sound("ui_page", 0.8, 0.94 + Double(i) * 0.06) } }
+        cue(3.05) { [unowned self] in ticket?.punch(calm: calm); if ticket != nil, story.outcome != .draw { sound("ticket", 0.8, 1) } }
         cues = list.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
     }
     /// Winner and loser hear the same two bars before the trumpet of one of them slips. So both phones on the table begin on the same beat of the room's clock, counted from a moment that the room has told both: when the time for the hat is over.

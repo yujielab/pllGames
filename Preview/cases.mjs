@@ -167,6 +167,18 @@ const cases = {
   async leaves(t) {
     const { A, B, code } = await t.pair({ start: false }); await t.run(0.5); await A.heard(); await B.press(/^Leave$/); await B.until('the title', (s) => s.screen === 'TitleScreen', 5); await t.run(1); await A.shoot('left'); await t.said(A, '朋友走了'); await A.until('the button for the link', can(/发给朋友/), 6); await B.command(`link ${LINK(code)}`); await A.until('B again', can(READY), 8)
   },
+  /** The host has sent his link, looks at the title and asks for a room again: it is the one his friend has the link of, and he alone says when it begins. */
+  async again(t) {
+    const { A, code } = await t.host(); await t.run(0.5); await A.press(/^离开$/); await A.until('the title', (s) => s.screen === 'TitleScreen', 5)
+    const B = await t.w.on({ name: 'B', device: 'iphone', lang: 'en', profile: known(1), server: t.tuned(), link: LINK(code) }); await B.until('the room', (s) => inRoom(s) && codeOf(s) === code, 12); await t.run(1); await A.press(HOST)
+    const s = await A.until('his own room', (s) => inRoom(s) && codeOf(s), 10); t.ok(codeOf(s) === code, `another room: ${codeOf(s)} instead of ${code}`); await A.until('his friend', isTwo, 6); await t.run(4); t.ok(inRoom(await A.state()), 'the match has begun by itself'); await A.shoot('met'); await B.shoot('met')
+    await t.ready(A); await A.until('the match', isPlaying); await B.until('the match', isPlaying)
+  },
+  /** They have met, and the host leaves by mistake: the ticket on the title leads back to his friend. */
+  async mistake(t) {
+    const { A, B, code } = await t.pair({ start: false }); await t.run(0.5); await A.press(/^离开$/); await A.until('the title', (s) => s.screen === 'TitleScreen', 5); await t.run(2.5); await A.shoot('title'); await A.press(/上次的房间/)
+    const s = await A.until('the room', (s) => inRoom(s) && isTwo(s) || isPlaying(s), 10); t.ok(isPlaying(s) || codeOf(s) === code, `another room: ${codeOf(s)} instead of ${code}`); await B.until('his friend', (s) => isTwo(s) || isPlaying(s), 6)
+  },
   /** Everybody has gone and the room has closed; hours later one of them taps the old link: the same digits are open again. */
   async old(t) {
     const { A, code } = await t.host({ times: { idle: 1500 } }); await A.press(/^离开$/); await t.run(3.5); const B = await t.w.on({ name: 'B', device: 'iphone', lang: 'en', profile: known(1), server: t.tuned(), link: LINK(code) }); const s = await B.until('the room', (s) => inRoom(s) && codeOf(s), 8); t.ok(codeOf(s) === code, 'the old link leads to other digits')

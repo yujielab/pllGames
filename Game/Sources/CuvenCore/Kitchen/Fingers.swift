@@ -58,8 +58,15 @@ extension Kitchen {
         }
         guard time >= busyUntil else { return .busy }
         guard let top = takeTop() else { return .nothing }
-        if let b = top.beef { hop = -0.7; if tray.count < rules.griddle.tray { tray.insert(b, at: 0) } }         // rests for a moment before it hops back; a full tray has no place for it
+        if let b = top.beef { hop = -0.7; if !isRuined(b), tray.count < rules.griddle.tray { tray.insert(b, at: 0) } }      // rests for a moment before it hops back; a full tray has no place for it
         busyUntil = time + sec(rules.crane.undo); events.append(.undone(top.food)); return nil
+    }
+    /// One whole side is raw or burnt: it gets the red cross on the slip above the bell, and whoever takes it off does not want it back.
+    public func isRuined(_ b: Beef) -> Bool { 2 * b.loss >= rules.quality.donenessLoss }
+    /// A tap on the tray throws away the first ruined patty that lies there. False = there is none.
+    @discardableResult public mutating func toss() -> Bool {
+        guard !isStunned, let i = tray.firstIndex(where: isRuined) else { return false }
+        events.append(.binned(tray.remove(at: i))); return true
     }
     /// The bell. An unfinished burger needs a second ring, but nobody can read what the first one has told in less than half a second. What is just falling still counts.
     public mutating func ring() -> Ring {
@@ -94,7 +101,7 @@ extension Kitchen {
         let neatness = crooked > 0 ? max(1, Int(crooked.rounded())) : 0
         let missing = order?.layers.dropFirst(done).first, mistakes = layers.count { !$0.isRight } + ((order?.size ?? done) - done)
         let quality = max(0, 100 - min(q.donenessLoss, doneness) - neatness - mistakes * q.mistake)
-        let worst = layers.max { cost($0) < cost($1) }.flatMap { cost($0) > 0 ? Reason(mark: mark($0), food: $0.food) : nil }
+        let worst = layers.max { (mark($0).rawValue, cost($0)) < (mark($1).rawValue, cost($1)) }.flatMap { cost($0) > 0 ? Reason(mark: mark($0), food: $0.food) : nil }
         return Served(quality: quality, grade: Referee.grade(quality, rules), doneness: doneness, neatness: neatness, mistakes: mistakes, layers: layers,
                       marks: layers.map(mark), reason: missing.map { Reason(mark: .wrong, food: $0) } ?? worst)
     }

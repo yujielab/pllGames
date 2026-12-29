@@ -215,7 +215,7 @@ public final class RoomScreen: Screen {
         }
         if let n = notice { return n.head }
         guard let f = state.friend else { return state.door == .hisIsOld ? RoomWords.holdOld : RoomWords.wait }
-        return !f.isHere ? RoomWords.hold : state.isStarting ? RoomWords.start : state.me.isReady ? RoomWords.hisTurn : f.isReady ? RoomWords.myTurn : Say.Title.name
+        return !f.isHere ? RoomWords.hold : state.isStarting ? state.battleCry : state.me.isReady ? RoomWords.hisTurn : f.isReady ? RoomWords.myTurn : Say.Title.name
     }
     /// The same as a full sentence, for VoiceOver.
     private var sentence: Phrase { notice?.text ?? (state.line == .lost ? RoomWords.lostLong : state.line == .fine && state.friend == nil ? Say.Room.wait : headline) }
@@ -311,7 +311,7 @@ public final class RoomScreen: Screen {
         Textures.shared.prepare(Chef.allCases.flatMap(\.duel.all).map(\.name)) {}
     }
     public override func update(_ dt: Double) {
-        flow.client?.stand(.room); clock += dt; playMusic(dt); teasing.step(dt); alone = isApart && notice == nil ? alone + dt : 0
+        if !flow.isLearning { flow.client?.stand(.room) }; clock += dt; playMusic(dt); teasing.step(dt); alone = isApart && notice == nil ? alone + dt : 0
         let now = newest; if now != state { change(from: state, to: now) }
         let wasApart = isApart; absent = state.friend?.isHere == false ? absent + dt : 0
         if isApart != wasApart { placeTicket(); arrange(first: false); speak() }

@@ -88,6 +88,7 @@ public final class Flow {
     /// Opens a room and shows it at once; the code appears when the server has answered.
     public func openRoom() {
         guard !stage.services.isTrial else { return noFriends() }
+        if let o = own, stage.now < o.until { own = nil; enter(o.code); isWilling = false; return }
         meet { $0.open(chef: self.profile.chefNumber) }; stage.go { RoomScreen() }
     }
     /// The trial version has no line to anybody.
@@ -140,8 +141,15 @@ public final class Flow {
     /// Leaves whatever is going on. Practice while waiting for a friend leads back to the room, everything else to the title.
     public func leave() {
         if practice != nil || isLearning, client != nil { return backToRoom() }
-        endPractice(); giveUpPlace(); client = nil; title()
+        endPractice(); remember(); giveUpPlace(); client = nil; title()
     }
+    /// The room I leave has not seen a match yet. If my friend is in it, its ticket hangs on the title. If not, the link may be on its way to him:
+    /// whoever asks for a room again while the server keeps the old one gets the same digits, else each of us would wait in a room of his own.
+    private func remember() {
+        guard let c = client, let code = c.code, !c.isGone, profile.lastRoom != code else { return }
+        if isFriendHere { profile.lastRoom = code; profile.lastWins = nil } else { own = (code, stage.now + 900) }
+    }
+    private var own: (code: String, until: Double)?
 
     // MARK: My place in the room, also after the app was closed
 

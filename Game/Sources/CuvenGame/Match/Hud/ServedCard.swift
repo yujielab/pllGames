@@ -15,15 +15,16 @@ final class ServedCard {
     /// How long the slip stays; the word makes room for the burp of the wave a moment earlier.
     static let slip = 1.1
     private static let starAt = [0.1, 0.18, 0.26]
+    private static let passable = Phrase("还行！", "Not bad!")
     /// What a superb burger is called: the first three without a worse one in between have a word each, then they are counted, and exactly the sixth gets the highest praise of all.
     private static func praise(_ n: Int) -> Phrase {
         switch n { case ...1: Say.Match.superb; case 2: Phrase("绝了！", "Amazing!"); case 3: Phrase("香哭了！", "Mouth-watering!"); case 6: Phrase("鲜掉眉毛！", "Eye-popping!"); default: Phrase("连着 \(n) 个！", "\(n) in a row!") }
     }
 
-    func show(_ s: Kitchen.Served, plan p: HudPlan, in t: Table) {
+    func show(_ s: Kitchen.Served, plan p: HudPlan, name reach: CGFloat, in t: Table) {
         clear()
-        let (praise, look): (Phrase, Effects.Shout) = switch s.grade { case .superb: (Self.praise(t.streak.me), .great); case .good: (Say.Match.good, .good); case .fair: (Say.Match.fair, .good); case .oops: (Say.Match.oops, .bad) }
-        let (n, wide) = paper(s, t.kitchen.rules.quality), text = t.say(praise), high: CGFloat = 92, beside = p.praise[0], over = p.praise[1]
+        let (praise, look): (Phrase, Effects.Shout) = switch s.grade { case .superb: (Self.praise(t.streak.me), .great); case .good: (s.quality < 85 ? Self.passable : Say.Match.good, .good); case .fair: (Say.Match.fair, .good); case .oops: (Say.Match.oops, .bad) }
+        let (n, wide) = paper(s, t.kitchen.rules.quality), text = t.say(praise), high: CGFloat = 92, beside = Self.after(reach, p.praise[0], p), over = t.isLesson ? Self.trim(p.praise[1], p) : p.praise[1]
         // beside his shop or beside the bar, and the slip may also hang beside the bar when the word stands beside the shop: the largest word wins
         var best: (word: Praise, room: CGRect, shelf: CGRect, unit: CGFloat)?
         for (room, shelf) in [(beside, beside), (beside, over), (over, over)] {
@@ -38,13 +39,24 @@ final class ServedCard {
 
     // MARK: The slip
 
+    /// A long name reaches further than his shop: the word begins behind it.
+    private static func after(_ reach: CGFloat, _ r: CGRect, _ p: HudPlan) -> CGRect {
+        let end = p.portholes[1].at.x + p.side * (reach + 5); guard p.side > 0 ? end > r.minX : end < r.maxX, r.width > 130 else { return r }
+        return p.side > 0 ? CGRect(x: end, y: r.minY, width: max(110, r.maxX - end), height: r.height) : CGRect(x: r.minX, y: r.minY, width: max(110, end - r.minX), height: r.height)
+    }
+    /// In the lesson the sign "Skip" hangs in the upper corner: word and slip end in front of it.
+    private static func trim(_ r: CGRect, _ p: HudPlan) -> CGRect {
+        let w = p.window, wide: CGFloat = p.isRegular ? 116 : 96
+        if p.side < 0 { let x = max(r.minX, w.free.minX + wide); return CGRect(x: x, y: r.minY, width: max(40, r.maxX - x), height: r.height) }
+        return CGRect(x: r.minX, y: r.minY, width: max(40, min(r.maxX, w.free.maxX - wide) - r.minX), height: r.height)
+    }
     /// What was not right with one layer. `share` = how much of its own points it has lost, 0...1: from half of them on it was bad.
     private struct Fault { let picture: Sprite, label: Sprite?, share: Double, cost: Double }
     private static func faults(_ s: Kitchen.Served, _ q: Rules.Quality) -> [Fault] {
         let beefs = Double(max(1, s.layers.count { $0.food == .patty })), rest = Double(max(1, s.layers.count { $0.food != .patty })), wrong = s.layers.count { !$0.isRight }
         var all = s.layers.map { l -> Fault in
             guard l.isRight else { return Fault(picture: l.food.mini, label: l.food.label, share: 1, cost: Double(q.mistake)) }
-            if let b = l.beef { let share = Double(b.loss) / Double(max(1, q.donenessLoss)); return Fault(picture: share < 0.25 ? .miniPatty : b.look == .pale ? .costPale : b.look == .dark ? .costDark : .miniPatty, label: nil, share: share, cost: Double(b.loss) / beefs) }
+            if let b = l.beef { let share = Double(b.loss) / Double(max(1, q.donenessLoss)); return Fault(picture: b.look == .pale ? .costPale : b.look == .dark ? .costDark : .miniPatty, label: nil, share: share, cost: Double(b.loss) / beefs) }
             let share = l.food.isSauce ? 1 - l.amount : min(1, max(0, (abs(l.offset) - Double(q.neatFree)) / Double(max(1, q.neatZero - q.neatFree)))); return Fault(picture: l.food.mini, label: l.food.label, share: share, cost: share * Double(q.neatLoss) / rest)
         }
         if s.mistakes > wrong, let r = s.reason { all.append(Fault(picture: r.food.mini, label: r.food.label, share: 1, cost: Double(q.mistake * (s.mistakes - wrong)))) }

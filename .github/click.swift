@@ -1,6 +1,6 @@
 import AppKit
 
-// A finger for the inner display of the folding phone. The test tool never reaches it, so the mouse of the Mac presses into the window of the Simulator, and the game tells where it has come down.
+// A finger for the inner display of the folding phone. The test tool never reaches it, so the mouse of the Mac presses into the window that shows the phone (since Xcode 27 that is the Device Hub, before it was the Simulator), and the game tells where it has come down.
 // click <file of -probe>: three presses anywhere show how the window lies over the game; then a practice match is started, cooked for a moment and left again.
 struct Glass: Decodable {
     struct Sign: Decodable { var label: String, box: [Double], on: Bool }
@@ -28,20 +28,21 @@ func short(_ p: CGPoint) -> String { "\(Int(p.x)) \(Int(p.y))" }
 func stop(_ why: String) -> Never { print("STOPPED: \(why)"); exit(1) }
 
 print("the Mac lets this program press: \(CGPreflightPostEventAccess()), trusted: \(AXIsProcessTrusted())")
-NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.iphonesimulator").first?.activate(options: [.activateAllWindows]); sleep(2)
+func shows(_ name: String?) -> Bool { name.map { $0.contains("Simulator") || $0.contains("Hub") } ?? false }
+NSWorkspace.shared.runningApplications.first { $0.activationPolicy == .regular && shows($0.localizedName) }?.activate(options: [.activateAllWindows]); sleep(2)
 let all = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
 var windows: [CGRect] = []
-for w in all where w[kCGWindowOwnerName as String] as? String == "Simulator" {
+for w in all where shows(w[kCGWindowOwnerName as String] as? String) {
     guard let d = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: d as CFDictionary) else { continue }
     print("window \(r), layer \(w[kCGWindowLayer as String] ?? "?")"); windows.append(r)
 }
-guard let window = windows.max(by: { $0.width * $0.height < $1.width * $1.height }), window.width > 100 else { stop("no window of the Simulator") }
+guard let window = windows.max(by: { $0.width * $0.height < $1.width * $1.height }), window.width > 100 else { stop("no window shows the phone; there are \(Set(all.compactMap { $0[kCGWindowOwnerName as String] as? String }).sorted())") }
 guard let first = glass() else { stop("the game tells nothing") }
 print("the game: \(first.screen), \(first.size), fingers so far \(first.touch)")
 
-// three places that do not lie on one line, felt well inside of the display
+// three places that do not lie on one line, felt well inside of the display. On the left the hub has its list of phones, there nothing is pressed
 var here: [CGPoint] = [], there: [CGPoint] = []
-for (u, v) in [(0.5, 0.5), (0.35, 0.5), (0.45, 0.68), (0.6, 0.4), (0.3, 0.35), (0.5, 0.8), (0.7, 0.6), (0.2, 0.6)] where here.count < 3 {
+for (u, v) in [(0.6, 0.5), (0.7, 0.55), (0.62, 0.66), (0.5, 0.42), (0.75, 0.4), (0.55, 0.6), (0.65, 0.35), (0.8, 0.6), (0.45, 0.5), (0.6, 0.75), (0.7, 0.28)] where here.count < 3 {
     let p = CGPoint(x: window.minX + window.width * u, y: window.minY + window.height * v)
     guard let l = feel(p) else { print("pressed \(short(p)): not felt"); continue }
     print("pressed \(short(p)): came down at \(short(l))")

@@ -24,8 +24,8 @@ final class SoundBox: NSObject {
         Task {
             sounds = await Self.read()
             for (name, l) in loops { loops[name] = nil; loop(name, volume: l.volume, rate: l.rate) }
+            for name in Self.ready { await load(name) }
         }
-        for name in Self.ready { fetch(name) }
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: nil)
         center.addObserver(self, selector: #selector(rerouted), name: AVAudioSession.routeChangeNotification, object: nil)
@@ -111,8 +111,8 @@ final class SoundBox: NSObject {
     private nonisolated static let pieces = ["music_title", "music_win", "music_lose", "music_draw", "music_room", "music_match", "music_rush", "music_win_loop", "music_lose_loop"]
     /// Without a follower these play once all the same: the rush ends with the match.
     private static let once: Set<String> = ["music_rush"]
-    /// Fanfares are always unpacked: nobody knows long before who wins.
-    private static let ready: Set<String> = ["music_win", "music_lose", "music_draw"]
+    /// What has to be there on the bell or in the moment of the end is unpacked once, one after the other behind the effects, and stays: a busy phone may need seconds for a file.
+    private static let ready = ["music_match", "music_rush", "music_win", "music_lose", "music_draw"]
     /// What the game wants to hear. `zero` = when its first note sounds or would have sounded, by `CACurrentMediaTime`; nil = as soon as it is there.
     private var plan: (name: String?, next: String?, zero: Double?, fade: Double) = (nil, nil, nil, 0.2)
     private var before: [String] = [], isLoading: Set<String> = [], isLoaded: Set<String> = []
@@ -132,13 +132,15 @@ final class SoundBox: NSObject {
         mixer.play(piece(plan.name, isLast: plan.next == nil), then: piece(plan.next, isLast: true), zero: plan.zero, fade: plan.fade)
         after(plan.fade + 2) { self.tidy() }
     }
-    private func fetch(_ name: String) {
+    private func fetch(_ name: String) { if !isLoaded.contains(name) { Task { await load(name) } } }
+    private func load(_ name: String) async {
         guard let k = Self.pieces.firstIndex(of: name), !isLoaded.contains(name), isLoading.insert(name).inserted else { return }
-        Task { if await Self.unpack(k, onto: mixer) { isLoaded.insert(name) }; isLoading.remove(name) }
+        for pause in [0.2, 1, 3, 0] { if await Self.unpack(k, onto: mixer) { isLoaded.insert(name); break }; try? await Task.sleep(for: .seconds(pause)) }
+        isLoading.remove(name)
     }
-    /// Ten seconds of music are more than a megabyte: only what plays, what follows and what played before stays in memory (the menu of the practice goes back and forth).
+    /// Ten seconds of music are more than a megabyte: of the title, the room and the endless ends only what plays, what follows and what played before stays in memory.
     private func tidy() {
-        let stay = Self.ready.union(before).union([plan.name, plan.next].compactMap(\.self))
+        let stay = Set(Self.ready + before + [plan.name, plan.next].compactMap(\.self))
         for name in isLoaded.subtracting(stay) { if let k = Self.pieces.firstIndex(of: name), let t = mixer.takeBack(k) { isLoaded.remove(name); Task.detached { t.samples?.deallocate() } } }
     }
 

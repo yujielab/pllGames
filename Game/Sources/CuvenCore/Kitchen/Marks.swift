@@ -7,7 +7,7 @@ extension Kitchen {
 
     /// One for every row of the order that lies on the bun, from the bottom up; and `wrong` for the next row as long as something lies there that does not belong.
     public var marks: [Mark] { layers.filter(\.isRight).map(mark) + (layers.last?.isRight == false ? [.wrong] : []) }
-    public func mark(_ l: Layer) -> Mark { l.isRight ? mark(costs: cost(l)) : .wrong }
+    public func mark(_ l: Layer) -> Mark { !l.isRight ? .wrong : l.beef.map { mark(loss: $0.loss) } ?? mark(costs: cost(l)) }
     /// Of one side of a patty, or of a whole one: `loss` as it stands in the events.
     public func mark(loss: Int) -> Mark { mark(costs: Double(loss)) }
     private func mark(costs c: Double) -> Mark { c <= 0 ? .gold : c <= Double(rules.quality.flaw) ? .good : .flaw }

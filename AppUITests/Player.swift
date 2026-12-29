@@ -33,13 +33,15 @@ nonisolated struct Glass: Decodable {
     /// `name` = first word of the pictures of this test.
     init(_ name: String) { self.name = name }
 
-    private var glassFile: String { "\(folder)/\(device)-glass.json" }
+    /// Another one for every start: the last game still writes while it is being ended.
+    private var glassFile: String { "\(folder)/\(device)-glass-\(Self.starts).json" }
+    private static var starts = 0
     private var gameFile: String { "\(folder)/\(device)-game.txt" }
 
     // MARK: Beginning and end
 
     func start(_ flags: [String] = [], debug: String? = nil, chinese: Bool = Player.speaksChinese) {
-        zh = chinese; heard = said.count; try? FileManager.default.removeItem(atPath: glassFile)
+        zh = chinese; heard = said.count; try? FileManager.default.removeItem(atPath: glassFile); Self.starts += 1
         app.launchArguments = ["-AppleLanguages", zh ? "(zh-Hans)" : "(en)", "-AppleLocale", zh ? "zh_CN" : "en_US", "-log", gameFile, "-probe", glassFile] + flags + (debug.map { ["-debug", $0] } ?? [])
         if device != "duo" { XCUIDevice.shared.orientation = .landscapeLeft }                    // the closed folding phone lies on its side by itself
         app.launch(); way = .straight; isDeaf = false; note("started \(debug ?? "") \(flags.joined(separator: " ")) in \(zh ? "Chinese" : "English")")
@@ -47,7 +49,7 @@ nonisolated struct Glass: Decodable {
     /// Pictures that were read from the disk in the middle of the game are a mistake too.
     func end() {
         for l in said.dropFirst(heard).split(separator: "\n") where l.hasPrefix("LATE") || l.hasPrefix("STILL") && l.contains("while active") { fail(String(l)) }
-        app.terminate(); note("end")
+        note("end")                                                                             // the next start ends this game by itself
     }
     private var said: String { (try? String(contentsOfFile: gameFile, encoding: .utf8)) ?? "" }
 
@@ -147,21 +149,19 @@ nonisolated struct Glass: Decodable {
     func touch(_ box: [Double]) { let (x, y) = Self.middle(box); tap(x, y) }
     func hold(_ box: [Double], _ seconds: Double) { let (x, y) = Self.middle(box); point(x, y).press(forDuration: seconds) }
 
-    /// A finger on the thing with this name. The game says where its buttons are; whether VoiceOver knows them at the same place is asked once at every step (`checkNames`). What the game does not tell is looked for in VoiceOver's list.
+    /// A finger on the thing with this name. The game says where its buttons are; whether VoiceOver knows them at the same place is asked once at every step (`checkNames`). The system's own places are no use here: after the home screen they are turned.
     @discardableResult func press(_ chinese: String, _ english: String, whole: Bool = false, within s: Double = 10) -> Bool {
         let word = zh ? chinese : english, isIt = { (l: String) in whole ? l == word : l.contains(word) }
         func finger(_ x: Double, _ y: Double) -> Bool { note("press \(word) at \(Int(x)) \(Int(y))"); return tap(x, y) }
-        for _ in 0 ..< (word == "菜单" || word == "Menu" ? 1 : 30) {
+        for _ in 0 ..< 30 {
             if let b = glass?.buttons.first(where: { $0.on && isIt($0.label) }) { let (x, y) = Self.middle(b.box); return finger(x, y) }
-            pause(0.1)
+            if word == "菜单" || word == "Menu", let m = match, m.running, let b = m.boxes.menu {                                    // the wheel is painted by the kitchen
+                if !app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", word)).firstMatch.waitForExistence(timeout: 4) { fail("VoiceOver does not find the wheel"); tree() }
+                let (x, y) = Self.middle(b); return finger(x, y)
+            }
+            pause(s / 30)
         }
-        let e = app.descendants(matching: .any).matching(NSPredicate(format: whole ? "label == %@" : "label CONTAINS %@", word)).firstMatch
-        guard e.waitForExistence(timeout: s) else {
-            fail("nothing here is called \(word)"); picture("missing"); tree()
-            if word == "菜单" || word == "Menu", let b = match?.boxes.menu { let (x, y) = Self.middle(b); return finger(x, y) }                // the name is missing, but the wheel is there
-            return false
-        }
-        let f = e.frame; return finger(Double(f.midX), Double(f.midY))
+        fail("nothing here is called \(word)"); picture("missing"); tree(); return false
     }
     /// What VoiceOver says behind the name: on or off.
     func value(_ chinese: String, _ english: String) -> String? {

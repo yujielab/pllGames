@@ -45,7 +45,7 @@ final class Chase {
         isTall = tall
         let wide = zone.upperBound - zone.lowerBound, k = isTall ? min(0.62, (wide - 64) / 1070) : min(1.04, (wide - 90) / 1070), slack = wide / k - 1070, middle = (zone.lowerBound + zone.upperBound) / 2 / k
         room = min(130, slack * 0.45); cuvenHome = middle + 220 - 434 - min(60, slack * 0.12); gullHome = middle + 220 + 98 + min(90, slack * 0.12)
-        node.setScale(k); node.position.y = (k - 1) * 464 - (isTall ? 24 : 0)
+        node.setScale(k); node.position.y = (k - 1) * 464 - (isTall ? 42 : 0)
         guest.node.position = CGPoint(x: k * (gullHome + 58), y: -240); guest.node.setScale(1.04 * k)
         leftExit = edge.lowerBound / k - 420; rightExit = edge.upperBound / k + 420
         // The window has changed: whatever was going on is over.

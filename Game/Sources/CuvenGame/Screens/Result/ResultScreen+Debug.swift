@@ -40,6 +40,6 @@ extension ResultScreen {
         else { room.offer = .init(isMine: hasWon, of: "LTE") }
         if words.contains("ducks") { room.me.pond = hasWon ? 0 : 3; room.friend?.pond = hasWon ? 3 : 0 }
         lastWorn = before
-        let r = ResultScreen(s, tally: isPractice ? nil : (room.wins[0], room.wins[1]), preview: room); r.isNovice = words.contains("hint"); stage.put(r); r.appeared()
+        let r = Textures.shared.naming { ResultScreen(s, tally: isPractice ? nil : (room.wins[0], room.wins[1]), preview: room) }; r.isNovice = words.contains("hint"); stage.put(r); r.appeared()
     }
 }

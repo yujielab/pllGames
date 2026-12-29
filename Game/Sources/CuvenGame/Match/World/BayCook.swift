@@ -72,6 +72,8 @@ final class BayCook {
         case .serves: show(looks.serve); turn += 0.035 * sin(time * 19)
         case .cheers: if loop(looks.cheer, 6, dt) { stretch.velocity += 1.6 }
         case .gloats:
+            // Two of them point at whom they laugh at. While they cook that is my kitchen; after the end I swim on the other side of his shop.
+            side = left == .infinity && [Chef.keel, .granny].contains(chef) ? -1 : 1
             // Minnow giggles behind her hand before she laughs out loud
             if chef == .cook, frame < 6 { frame += dt * 8; show(Sprite.cookGiggle[Int(frame) % 2]) } else if loop(looks.gloat, 5.5, dt) { stretch.velocity += 1.3 }
         case .teases:

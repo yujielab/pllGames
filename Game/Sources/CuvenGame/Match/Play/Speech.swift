@@ -5,6 +5,8 @@ import SpriteKit
 final class Speech {
     let node = SKNode()
     private let table: Table, side: Side
+    /// Where the balloon hangs in the window. The wave makes room for it.
+    private(set) var frame: CGRect?
     private var bubble: Bubble?, phrase: Phrase?, left = 0.0, sinceHush = 9.0, clear: Box?, isAside = false
 
     init(_ t: Table, _ s: Side) { table = t; side = s }
@@ -20,7 +22,7 @@ final class Speech {
     }
     func hush() {
         guard let b = bubble else { return }
-        sinceHush = 0; bubble = nil; phrase = nil; b.node.removeAllActions(); b.hide(calm: table.isCalm); if table.speaker == side { table.speaker = nil }
+        sinceHush = 0; bubble = nil; phrase = nil; frame = nil; b.node.removeAllActions(); b.hide(calm: table.isCalm); if table.speaker == side { table.speaker = nil }
         b.node.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()]))
     }
     func update(_ dt: Double) { sinceHush += dt; if isOpen { left -= dt; if left <= 0 { hush() } } }
@@ -64,7 +66,9 @@ final class Speech {
     private func his(_ text: String) -> Bubble {
         let l = table.layout, w = table.window, big = l.isRegular, ring = table.point(.porthole(.rival)), high = CGFloat(l.bar.h)
         let lo = l.isMirrored ? ring.x - 34 : CGFloat(l.rival.maxX) + 8, hi = w.free.maxX - 8, c = card(text, line: hi - lo), half = c.size.width / 2
-        let tip = CGPoint(x: ring.x + (big ? 25 : 20), y: ring.y - high * 0.62), x = max(lo + half, min(hi - half, tip.x)), below = high * 1.04 + 4
+        // on the largest iPads the cook leans further out of the window: the balloon stays off that face
+        let aside = l.isMirrored ? 0 : max(0, w.width - 1200) * 0.34
+        let tip = CGPoint(x: ring.x + (big ? 25 : 20), y: ring.y - high * 0.62), x = max(lo + half, min(hi - half, max(tip.x, lo + half + aside))), below = high * 1.04 + 4
         guard let clear, x + half > CGFloat(clear.x), x - half < CGFloat(clear.maxX), tip.y - below - c.size.height < w.point(0, clear.y - 46).y else { return balloon(text, c, at: tip, middle: x, below: below) }
         // On a low window that would hide what he talks about: he says it from his shop, and the balloon lies between him and the burger.
         let from = w.point(l.rival.midX, l.rival.maxY - 6), d = card(text, line: 230)
@@ -85,6 +89,7 @@ final class Speech {
     }
     /// `middle` = where the balloon lies in the window, `below` = how far under the mouth it begins.
     private func balloon(_ text: String, _ c: Card, at tip: CGPoint, middle: CGFloat, below: CGFloat) -> Bubble {
-        let b = Bubble(text, size: c.font, width: c.wrap, up: false, shift: middle - tip.x, reach: c.size.height + below); b.node.position = tip; return b
+        let b = Bubble(text, size: c.font, width: c.wrap, up: false, shift: middle - tip.x, reach: c.size.height + below); b.node.position = tip
+        frame = CGRect(x: middle - c.size.width / 2, y: tip.y - below - c.size.height, width: c.size.width, height: c.size.height); return b
     }
 }

@@ -112,6 +112,8 @@ public final class Table {
     public var help: Place?
     /// Who talks out of his porthole right now. His name plate makes room for the words.
     public var speaker: Side?
+    /// Where the words of my own cook hang, in window points: the wave does not put its face behind them.
+    public var words: CGRect?
     /// My griddle, crane and board.
     public var kitchen = Kitchen()
     /// Places on the griddle with a finger resting on them: no gull takes that patty.

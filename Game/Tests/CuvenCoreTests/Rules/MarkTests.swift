@@ -33,6 +33,11 @@ import Testing
         #expect(k.mark(loss: 0) == .gold && k.mark(loss: q.flaw) == .good && k.mark(loss: q.flaw + 1) == .flaw)
         #expect(k.mark(Kitchen.Layer(food: .pickles, offset: 0, amount: 1, isRight: false)) == .wrong)
     }
+    /// The same pink patty never gets an orange scribble on one ticket and a green tick on the next.
+    @Test func aPattyHasOneMarkHoweverManyThereAre() {
+        let pink = Kitchen.Layer(food: .patty, offset: 0, amount: 1, beef: .init(loss: 8, look: .pale), isRight: true)
+        #expect(kitchen("BLk").mark(pink) == .flaw && kitchen("BBLk").mark(pink) == .flaw)
+    }
     @Test func theTicketTicksRowAfterRow() {
         var k = kitchen("BLTk"); #expect(k.marks.isEmpty)
         k.ready(); k.step(0.4); #expect(k.marks == [.gold])

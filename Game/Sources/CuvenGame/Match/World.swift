@@ -60,7 +60,7 @@ public final class World: MatchPart {
     }
     public func layout() {
         frame = BayFrame(table.window, table.layout); for l in layers { l.home = frame.sill }
-        shop.cook.wind = frame.isMirrored ? -1 : 1; shop.shutter.aside = min(0, frame.half.width - frame.sill.x - BayShutter.reach - 34 / frame.unit); sky.layout(frame); light.layout(frame); sea.layout(frame); edge.layout(frame, table.window, table.layout)
+        shop.cook.wind = frame.isMirrored ? -1 : 1; shop.shutter.aside = aside(frame); sky.layout(frame); light.layout(frame); sea.layout(frame); edge.layout(frame, table.window, table.layout)
         for (i, p) in [CGPoint(x: -0.75, y: -0.62), CGPoint(x: 0.5, y: -0.95), CGPoint(x: -0.1, y: 0.9)].prefix(haze.count).enumerated() { haze[i].home = Opening(bay: frame).beneath(p, depth: haze[i].depth) }
     }
 
@@ -85,6 +85,7 @@ public final class World: MatchPart {
         guard dt > 0 else { return }
         for i in soon.indices { soon[i].left -= dt }; let due = soon.filter { $0.left <= 0 }; soon.removeAll { $0.left <= 0 }; for d in due { d.run() }
     }
+    /// Whoever leaves the match in between leaves these undone. So they must not own me (`unowned self`, here and in every closure that a burger, the wave or the flotsam keeps): the whole bay with its pictures would stay in memory for ever.
     func after(_ s: Double, _ run: @escaping () -> Void) { soon.append((s, run)) }
     /// He has lost the last match and wears it on his head.
     private func crown() { if let p = table.pile, p.on == .rival, p.of != worn { worn = p.of; shop.cook.hat.fetch(p.of) } }
@@ -110,18 +111,18 @@ public final class World: MatchPart {
         case .poked(.bigWave): wave.poked(at: wave.mouth)
         case .praised: acting.play(.praises)
         case .goldenSoon: isGoldNear = true
-        case .goldenCalls: isGoldNear = false; light.breakThrough(); after(Self.read) { [self] in wave.feel(.curious); acting.play(.wants) }
+        case .goldenCalls: isGoldNear = false; light.breakThrough(); after(Self.read) { [unowned self] in wave.feel(.curious); acting.play(.wants) }
         case .seconds(let n) where n <= 10: light.throb()
-        case .highTide: after(0.7) { [self] in surges() }; after(Self.read) { wave.feel(.hungry) }
+        case .highTide: after(0.7) { [unowned self] in surges() }; after(Self.read) { wave.feel(.hungry) }
         case .lead(let s): leader = s
         case .teased(.rival): if !isShut { acting.play(.teases) }
-        case .thrown(_, .rival, _, _): acting.play(.calls); play("call", 0.75); after(0.55) { [self] in play("whistle_0", 0.5) }
+        case .thrown(_, .rival, _, _): acting.play(.calls); play("call", 0.75); after(0.55) { [unowned self] in play("whistle_0", 0.5) }
         case .thrown(let p, .me, _, let leg): comes(p, leg)
         case .struck(.me, _, _): acting.play(.laughs); wave.feel(.startled)
-        case .struck(.rival, let p, _): sights += 1; cook.mark(p); acting.play(.struck(by: p)); shop.hit(2); speak(3); wave.feel(.startled); after(0.4) { [self] in laugh(0.8) }
+        case .struck(.rival, let p, _): sights += 1; cook.mark(p); acting.play(.struck(by: p)); shop.hit(2); speak(3); wave.feel(.startled); after(0.4) { [unowned self] in laugh(0.8) }
         case .crashed: sights += 1; acting.play(.startled); wave.feel(.startled)
         case .countered(_, .rival): sights += 1; acting.play(.escapes)
-        case .countered(let p, .me) where p != .fish: after(p == .wave ? 0.7 : 0.55) { [self] in acting.play(.beaten) }
+        case .countered(let p, .me) where p != .fish: after(p == .wave ? 0.7 : 0.55) { [unowned self] in acting.play(.beaten) }
         case .knockOut(let w): knockOut(w)
         case .zero: timeIsUp()
         case .timeUp(let w): timeUp(w)
@@ -139,7 +140,7 @@ public final class World: MatchPart {
     /// One of my pranks is on its way to him.
     private func comes(_ p: Prank, _ leg: Int) {
         let n = Number.sees(p, isKnown: known.contains(p) || leg > 1); known.insert(p); sights += 1; let id = sights
-        after(max(0, Double(Referee.flight(leg: leg)) / 1000 + Number.sight(of: p))) { [self] in if id == sights { acting.play(n) } }
+        after(max(0, Double(Referee.flight(leg: leg)) / 1000 + Number.sight(of: p))) { [unowned self] in if id == sights { acting.play(n) } }
     }
 
     // MARK: High tide
@@ -192,6 +193,12 @@ public final class World: MatchPart {
         case .bigWave: window(x: sea.wave.mouth.x, y: sea.wave.mouth.y)
         default: nil
         }
+    }
+    /// How far the sign on the shutter hangs aside: whole in the window, and clear of the place where my burger gets its points and its word.
+    private func aside(_ f: BayFrame) -> CGFloat {
+        let words = HudPlan(table.layout, table.window).praise[0], gap: CGFloat = 5
+        if f.isMirrored { return max(0, bay(CGPoint(x: words.maxX + gap, y: 0)).x + BayShutter.back) }
+        let whole = f.half.width - f.sill.x - 34 / f.unit, free = bay(CGPoint(x: words.minX - gap, y: 0)).x; return min(0, min(whole, free) - BayShutter.reach)
     }
     /// A point of the window at rest in units from the sill.
     func bay(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - table.window.width / 2) / frame.unit - frame.sill.x, y: (p.y - table.window.height / 2) / frame.unit - frame.sill.y) }

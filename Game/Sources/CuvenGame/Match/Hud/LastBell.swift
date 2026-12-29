@@ -3,7 +3,8 @@ import SpriteKit
 
 /// The end of a match: one big painted word. 时间到！ stands under the ringing clock for half a second. 淹了！ waits until the mouth of the wave is shut and it has been quiet for a moment, and the burp blows it out of the picture.
 final class LastBell {
-    let node = SKNode()
+    /// `front` = 时间到！ stands in front of the last burger, its plate and its slip, which fly away just then.
+    let node = SKNode(), front = SKNode()
     /// The word has hit the picture, at this place.
     var slams: (CGPoint) -> Void = { _ in }
     /// Seconds since the end. nil = the match still runs.
@@ -13,7 +14,7 @@ final class LastBell {
     private var leaves: (from: Double, to: Double)?
     private var word: SKNode?, winner: Side?, isDown = false, squash = Spring(0, frequency: 3.4, damping: 0.26), plan: HudPlan?, drops: [(node: SKSpriteNode, at: Double, speed: Double)] = []
     /// Counted from the knock-out, the same on both phones, see `World`: the bite is at 1.25, the burp at 2.1.
-    private static let drowned = (from: 1.55, to: 2.1), over = (from: 0.05, to: 0.42)
+    private static let drowned = (from: 1.55, to: 2.1), over = (from: 0.05, to: 0.6)
 
     /// Bar, portraits and clock have left the picture, 0...1. They go as soon as it is decided: at a knock-out at once, after a full match behind the water that covers everything while the wave falls. From then on the picture belongs to its face.
     var gone: Double { guard let time, let leaves else { return 0 }; return Ease.ramp(time, leaves.from, leaves.to) }
@@ -30,7 +31,7 @@ final class LastBell {
     func strike(isKnockOut k: Bool, winner v: Side?, word s: Sprite, isWide: Bool) {
         guard time == nil, let p = plan else { return }
         time = 0; isKnockOut = k; winner = v; leaves = k ? (0.15, 0.5) : nil; let w = p.window, wide = !k ? min(w.width * 0.36, w.height * 0.24 * s.width / s.height) : isWide ? w.width * 0.33 : min(0.31 * w.width, 0.54 * w.height)
-        let n = SKNode(), size = wide / s.width; n.addChild(s.node(scale: size)); n.isHidden = true; n.position = place(p); node.addChild(n); word = n; guard k else { return }
+        let n = SKNode(), size = wide / s.width; n.addChild(s.node(scale: size)); n.isHidden = true; n.position = place(p); (k ? node : front).addChild(n); word = n; guard k else { return }
         for (i, d) in Sprite.wordDrop.enumerated() { let o = d.node(at: CGPoint(x: (CGFloat(i) - 1) * wide * 0.3, y: -s.height * size * 0.42), scale: size, z: -1); o.isHidden = true; n.addChild(o); drops.append((o, 0.06 + 0.09 * Double(i), 0)) }
     }
     func update(_ dt: Double, isCalm: Bool) {

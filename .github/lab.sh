@@ -17,7 +17,7 @@ devices() { case $1 in flow|film|click) echo "iPhone Duo";; friends) printf 'iPa
 boot() { devices "$2" | while read -r d; do limit 100 xcrun simctl boot "$(find_device "$d")" </dev/null; done; }
 prepare() {                                                              # question: its simulators are awake and have the app
   devices "$1" | while read -r d; do id=$(find_device "$d"); limit 100 xcrun simctl boot "$id" >/dev/null 2>&1 </dev/null; done
-  [ -s app.tar ] || build; mkdir -p build/Build/Products; tar -C build/Build/Products -xf app.tar
+  [ -s app.tar ] || build; mkdir -p build/Build/Products; tar -C build/Build/Products -xf app.tar || { echo "the app came broken, start this question again"; exit 1; }
   devices "$1" | while read -r d; do id=$(find_device "$d"); limit 500 xcrun simctl bootstatus "$id" >/dev/null 2>&1 </dev/null; echo "$d is awake after $SECONDS s"; limit 180 xcrun simctl install "$id" $app </dev/null || echo "$d does not take the app"; done
   echo "ready after $SECONDS s, $(sysctl -n machdep.cpu.brand_string hw.ncpu | tr '\n' ' ')cores"
 }
@@ -48,7 +48,8 @@ fingers() {                                                              # quest
 # The same finger on the inner display of the folding phone: the test tool does not reach it, so the mouse of the Mac presses into the window of the Simulator (.github/click.swift).
 click() {
   prepare click; id=$(find_device "iPhone Duo"); .github/hinge.sh build; xcrun swiftc -O -swift-version 5 .github/click.swift -o build-click 2>&1 | grep -E "error" ; [ -x build-click ] || exit 1
-  .github/hinge.sh "$id" 180; open -a "$DEVELOPER_DIR/Applications/Simulator.app" --args -CurrentDeviceUDID "$id" || open -a Simulator; sleep 20
+  .github/hinge.sh "$id" 180; hub=$(ls -d "${DEVELOPER_DIR%/Developer}"/Applications/Device*Hub.app "$DEVELOPER_DIR"/Applications/Simulator.app 2>/dev/null | head -1); echo "the phone is shown by ${hub:-nobody}"
+  open -a "${hub:-DeviceHub}" --args -CurrentDeviceUDID "$id"; sleep 15; open "devices://device/open?id=$id"; sleep 10
   limit 60 xcrun simctl launch --terminate-running-process --stdout="$PWD/lab/click-game.txt" "$id" $bundle -AppleLanguages "(zh-Hans)" -net -probe "$PWD/lab/click-glass.json" -debug played; sleep 12
   (for n in 01 02 03 04 05 06 07 08 09 10 11 12; do limit 20 screencapture -x -t jpg "lab/click-desk-$n.jpg" 2>&1 | head -2; sleep 6; done) & eyes=$!
   limit 200 ./build-click "$PWD/lab/click-glass.json"; said=$?; echo "the mouse says $said after $SECONDS s"
@@ -116,15 +117,16 @@ friends() {
   for w in pad phone; do grep -aE "^(LATE|HITCH)" lab/$w.txt | sed "s/^/$w /" | head -20; done; crashes; echo "done after $SECONDS s"
   grep -aq "^LATE" lab/pad.txt lab/phone.txt && wrong=1; [ $wrong = 0 ] || exit 1
 }
-# Does the picture stand still while the pictures of the next screen are loaded? From the title into a match and back, with the four ways of Textures.way; -frames writes down every late picture.
+# Does the picture stand still while the pictures of the next screen are loaded? From the title into a match and back; -frames writes down every late picture. (It did, 1.5 s here, as long as the main thread opened the atlases.)
 smooth() {
-  prepare smooth; id=$(find_device "iPhone 17e"); n=0
-  for way in 0 1 2 3 0 1; do
-    n=$((n + 1)); f=$PWD/lab/smooth-$n-way$way.txt; limit 60 xcrun simctl launch --terminate-running-process --stdout="$f" "$id" $bundle -AppleLanguages "(zh-Hans)" -way $way -frames -debug "played;wait 6;practise normal;wait 8;leave" >/dev/null; sleep 25
-    echo "== $n, way $way: on the main thread $(awk '/^MAIN/ { s += $3; if ($3 > m) { m = $3; g = $2 } } END { printf "%d ms, longest %d (%s)", s, m, g }' "$f")"
+  prepare smooth; id=$(find_device "iPhone 17e"); worst=0
+  for n in 1 2 3; do
+    f=$PWD/lab/smooth-$n.txt; limit 60 xcrun simctl launch --terminate-running-process --stdout="$f" "$id" $bundle -AppleLanguages "(zh-Hans)" -frames -debug "played;wait 6;practise normal;wait 8;leave" >/dev/null; sleep 25
+    echo "== $n: late pictures (ms) in every part"
     awk '/^SCENE wave comes/ { on = 1 } on && /^(SCENE|HITCH|LATE)/' "$f" | tr -d '\r' | sed -E 's/^SCENE (.*) at (.*)$/\n  \2 \1:/; s/^HITCH ([0-9]+) ms.*$/ \1/' | tr '\n' '~' | sed 's/~~/\n/g; s/~//g' | cut -c1-200; echo
+    m=$(awk '/^HITCH.*wave comes/ && $2 > m { m = $2 } END { print m + 0 }' "$f"); [ "$m" -gt "$worst" ] && worst=$m
   done
-  crashes; echo "done after $SECONDS s"
+  crashes; echo "longest stop while the wave comes: $worst ms; done after $SECONDS s"; [ "$worst" -lt 200 ] || exit 1
 }
 # What goes to the App Store: the finished game for a real device, and the same game on a simulator in a start without any arguments. Whom does it talk to?
 release() {
@@ -252,8 +254,8 @@ X
     codesign -s - -f $app 2>&1 | tail -1
   }
   one -O; wait; echo "built after $SECONDS s"; limit 120 xcrun simctl install "$id" $app || exit 1
-  (sleep 135; p=$(pgrep -f 'SoundTest.app/SoundTest' | head -1); [ -n "$p" ] && { sudo -n sample "$p" 2 -file lab/sound-stands.txt >/dev/null 2>&1; sudo -n chmod a+r lab/sound-stands.txt; echo "it stands still: lab/sound-stands.txt says where"; }) & w=$!
-  limit 165 xcrun simctl launch --console-pty --terminate-running-process "$id" com.example.soundtest 2>&1 | tr -d '\r' | tee lab/sound-all.txt | grep SOUND
+  (sleep 150; p=$(pgrep -f 'SoundTest.app/SoundTest' | head -1); [ -n "$p" ] && { sudo -n sample "$p" 2 -file lab/sound-stands.txt >/dev/null 2>&1; sudo -n chmod a+r lab/sound-stands.txt; echo "it stands still: lab/sound-stands.txt says where"; }) & w=$!
+  limit 180 xcrun simctl launch --console-pty --terminate-running-process "$id" com.example.soundtest 2>&1 | tr -d '\r' | tee lab/sound-all.txt | grep SOUND
   kill $w 2>/dev/null
   find ~/Library/Logs/DiagnosticReports -name "SoundTest*" -newer .github/lab.sh -exec cp {} lab/ \; 2>/dev/null
   one -Onone; limit 120 xcrun simctl install "$id" $app && limit 60 xcrun simctl launch --console-pty --terminate-running-process "$id" com.example.soundtest load 2>&1 | tr -d '\r' | tee -a lab/sound-all.txt | grep SOUND

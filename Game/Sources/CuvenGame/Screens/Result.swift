@@ -187,8 +187,6 @@ public final class ResultScreen: Screen {
         rematch.turn(to: state.line == .lost ? .lost : !state.me.isReady || story.isPractice ? .ask : isNextDoor && state.friend?.isHere == true ? .changing : .waiting, calm: calm); showFriend(); buildDucks(); showDucks()
     }
     static let changing = Phrase("朋友在换厨师", "Friend is changing chef")
-    /// Two layers lie on somebody's head: everybody knows what comes next.
-    private static let stake = Phrase("谁输谁戴面包盖！", "Loser wears the bun!")
     /// He has said yes and waits for me.
     func wants(_ s: RoomState) -> Bool { !story.isPractice && s.line == .fine && s.friend?.isReady == true && s.friend?.isHere == true && !s.me.isReady }
     /// What VoiceOver hears then: the words of the board he has just pressed if he has lost, else he dares me.
@@ -200,6 +198,7 @@ public final class ResultScreen: Screen {
         dancer?.isAway = isAway && story.outcome != .win; soaked?.isAway = isAway && story.outcome == .win; if let d = duel.last { d.isAsleep = isAway; d.become(story.rival, isShape: isAway) }
         // whoever is away says nothing, and nobody chooses for him
         if isAway || hasLeft { if hasWon { hush() } else { closeBoast(); if hasLeft { choice.clear() } } }
+        if hasWon, wants(state) { hush() }                                                              // he asks: the strip below his chin has the place to itself
         let strip: Phrase? = !isFine ? nil : isAway ? f?.isElsewhere == true ? Say.Room.friendAway : Say.Net.friendLost : wants(state) && (hasWon || isNextDoor) ? Say.Result.friendWants : isNextDoor && !state.me.isReady ? Self.changing : nil
         if let strip {
             let words = services.say(strip); if props["tag"]?.isIn == true, words != tag.text { tag.hop() }
@@ -238,8 +237,7 @@ public final class ResultScreen: Screen {
             [rematch.again, rematch.waiting, second, home].forEach { $0?.isListening = false }
             services.play("ui_stamp", volume: 1, rate: 1, pan: 0); services.feel(.heavy); dancer?.isStill = false; dancer?.isOffering = false; dancer?.cheer(); soaked?.poke(); hush()
             clearStage()
-            // a choice that is still open makes one layer more: both phones say the same, whichever message comes first
-            let last = services.say((new.pile?.of.count ?? 0) + (new.offer == nil ? 0 : 1) == 2 ? Self.stake : RoomWords.start)
+            let last = services.say(new.battleCry)
             // it stands where the numbers have been: below the card, between the two cooks
             let x = plan.post.x * plan.unit + window.width / 2, half = 300 * plan.boards * plan.unit, low = plan.again.y + plan.againSize.height / 2, top = convert(CGPoint(x: 0, y: -card.size.height), from: card.node).y - 4
             fx.hush(.good); fx.shout(last, at: CGPoint(x: x, y: window.height * 0.46), .great, hold: 1, room: CGRect(x: x - half, y: low, width: half * 2, height: max(80, top - low))); services.announce(last)

@@ -41,6 +41,8 @@ final class Shouts {
     }
     /// Somebody has to do something at once: a praise would stand in the way.
     var isOrdering: Bool { words.contains { $0.look == .prank && $0.age < $0.hold } }
+    /// Where that plate stands.
+    var order: CGRect? { words.first { $0.look == .prank && $0.age < $0.hold }.map { CGRect(x: $0.home.x - $0.half.width, y: $0.home.y - $0.half.height, width: 2 * $0.half.width, height: 2 * $0.half.height) } }
     func hush(_ look: Effects.Shout) { for n in words where n.look == look { n.age = max(n.age, n.hold) } }
     func hushNotes() { for n in notes { n.age = max(n.age, n.hold - 0.2) } }
     func note(_ text: String, at p: CGPoint, color: SKColor, hold: Double, in fx: Effects) {

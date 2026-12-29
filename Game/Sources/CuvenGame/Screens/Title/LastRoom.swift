@@ -17,10 +17,10 @@ final class LastRoom: Button {
     /// `wins` = the score of the evening, mine first.
     init(_ code: String, wins: [Int]?, services s: any Services, action: @escaping @MainActor () -> Void) {
         services = s
-        let head = Lettering(s.say(Say.Title.last), size: 44, color: Palette.foam, face: .hand, outline: (Palette.coralDeep, 2.5), maxWidth: 240)
+        let head = Lettering(s.say(Say.Title.last), size: 40, color: Palette.foam, face: .hand, outline: (Palette.coralDeep, 2.5), maxWidth: 240)
         let number = Lettering(code.prefix(3) + " " + code.suffix(3), size: 78, color: Palette.ink, face: .digit, maxWidth: 252)
         let hint = Lettering(s.say(Say.Title.meet), size: 31, color: Palette.navy, face: .text, wrap: 256)
-        head.node.position.y = -42; number.node.position.y = -114; hint.node.position.y = -194 + hint.height / 2
+        head.node.position.y = -37; number.node.position.y = -114; hint.node.position.y = -194 + hint.height / 2
         paper.addChild(Sprite.titleTicket.node()); for l in [head, number, hint] { l.node.zPosition = 1; paper.addChild(l.node) }
         cord.zPosition = -1; hang.addChild(cord); hang.addChild(paper)
         // The numbers are shown while they are close, a clear defeat is nobody's reason to come back: then the label only counts the matches.

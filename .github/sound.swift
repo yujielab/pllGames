@@ -61,8 +61,8 @@ struct SoundTest {
             while i < n { let place = ((t + Double(i) / 48000 - d) - zero) * p.rate; var k = Int(place.rounded(.down)); let u = place - Double(k); if k >= p.count || k < 0 { k = ((k % p.count) + p.count) % p.count }; let j = (k + 1) % p.count; let y = (Double(s[k * p.channels]) * (1 - u) + Double(s[j * p.channels]) * u) / 32768, a = Double(x[i]); xy += a * y; xx += a * a; yy += y * y; i += 3 }
             return (xy / max(1e-12, (xx * yy).squareRoot()), xy / max(1e-12, yy))
         }
-        for w in stride(from: -0.060, through: 0.060, by: 0.0001) { let c = score(w); if c.0 > best.like { best = (w, c.0, c.1) } }
-        let m = best.d; for w in stride(from: m - 0.0001, through: m + 0.0001, by: 0.00001) { let c = score(w); if c.0 > best.like { best = (w, c.0, c.1) } }
+        let all = stride(from: -0.060, through: 0.060, by: 0.0001).map { ($0, score($0).0) }, top = all.reduce(-1) { max($0, $1.1) }
+        for (m, like) in all where like > top - 0.004 { for w in stride(from: m - 0.00005, through: m + 0.00005, by: 0.00001) { let c = score(w); if c.0 > best.like { best = (w, c.0, c.1) } } }         // a long low note looks alike one swing further on
         say("\(what): \(name) \(f(best.d * 1000, 2)) ms behind the clock, level \(f(best.gain, 3)) of \(f(level, 3)), likeness \(f(best.like, 4))")
     }
     static func loud(_ x: [Float]) -> String { let m = x.reduce(0) { max($0, abs($1)) }; return m < 1e-6 ? "silence" : f(20 * log10(Double(m)), 1) + " dB" }
@@ -81,6 +81,10 @@ struct SoundTest {
         let s = AVAudioSession.sharedInstance()
         say("all \(box.sounds.count) names, \(box.sounds.values.reduce(0) { $0 + $1.count }) takes read after \(f(t1 - t0)) s, loudspeaker asks after \(f(CACurrentMediaTime() - t0)) s; hardware \(s.sampleRate) Hz, buffer \(f(s.ioBufferDuration * 1000, 1)) ms, way out \(f(s.outputLatency * 1000, 1)) ms; other sound wants ours silent: \(s.secondaryAudioShouldBeSilencedHint)")
         #endif
+        // what has to be there on the bell and in the moment of the end is unpacked long before
+        var there: [String: Double] = [:]
+        while there.count < SoundBox.ready.count, CACurrentMediaTime() - t0 < 12 { for n in SoundBox.ready where there[n] == nil && box.isLoaded.contains(n) { there[n] = CACurrentMediaTime() - t0 }; await wait(0.005) }
+        say("in memory after the start: " + SoundBox.ready.map { "\($0) \(there[$0].map { f($0, 2) + " s" } ?? "NEVER")" }.joined(separator: ", "))
         let ear = Ear(); await hear(ear, box); await wait(0.6); if ear.engine == nil { return say("NO ENGINE") }
         var ahead: [Double] = []; for _ in 0 ..< 100 { ahead.append((box.mixer.heard - CACurrentMediaTime()) * 1000); await wait(0.004) }; ahead.sort(); say("the engine asks \(f(ahead[50], 1)) ms before the sound is due (\(f(ahead[2], 1)) to \(f(ahead[97], 1)))")
 
@@ -95,15 +99,23 @@ struct SoundTest {
         // the room says its time again and again
         t = CACurrentMediaTime(); music(box, "room", 0.3, nil, 10); await wait(0.6); for k in 0 ..< 12 { music(box, "room", 0.3, nil, CACurrentMediaTime() - t + 10 + (k % 2 == 0 ? 0.03 : -0.03)); await wait(0.2) }
         check(ear, "the room after 12 repeats", "music_room", CACurrentMediaTime() - 0.5, zero: t - 10, level: 0.58)
-        // in the middle of a piece that is not in memory any more: three times, while nobody else looks at the app
+        // in the middle of the match, straight from another piece
         var zero = 0.0
         for k in 0 ..< 3 {
-            music(box, "win", 0.05, "win_loop", 0); music(box, "room", 0.05, nil, 3); await wait(2.6); let wasGone = !box.isLoaded.contains("music_match")
-            t = CACurrentMediaTime(); music(box, "match", 0.15, "rush", 40 + Double(k) * 40); zero = t - 40 - Double(k) * 40; var there = -1.0
-            while CACurrentMediaTime() - t < 1.6 { if there < 0, box.isLoaded.contains("music_match") { there = CACurrentMediaTime() - t }; await wait(0.005) }
-            say("in the middle \(k): gone before \(wasGone), unpacked \(f(there * 1000, 0)) ms after the call, longest hole \(f(ear.hole(t, t + 1.4) * 1000, 2)) ms")
-            check(ear, "in the middle \(k), 0.4 s after the call", "music_match", t + 0.4, zero: zero, level: 0.55); check(ear, "in the middle \(k), 1 s after the call", "music_match", t + 1, zero: zero, level: 0.55)
+            music(box, "win", 0.05, "win_loop", 0); music(box, "room", 0.05, nil, 3); await wait(2.4); let isThere = box.isLoaded.contains("music_match")
+            t = CACurrentMediaTime(); music(box, "match", 0.15, "rush", 40 + Double(k) * 40); zero = t - 40 - Double(k) * 40; await wait(1.4)
+            say("in the middle \(k): in memory \(isThere), longest hole \(f(ear.hole(t, t + 1.3) * 1000, 2)) ms")
+            check(ear, "in the middle \(k), 0.2 s after the call", "music_match", t + 0.2, zero: zero, level: 0.55); check(ear, "in the middle \(k), 1 s after the call", "music_match", t + 1, zero: zero, level: 0.55)
         }
+        // a piece that was thrown away and is needed again: how long does this machine need, and how long for the same file by hand at the same time?
+        let file = Bundle.main.url(forResource: "music_room", withExtension: "flac")!
+        for k in 0 ..< 4 {
+            music(box, "win", 0.05, "win_loop", 0); music(box, "title", 0.05, nil, 3); await wait(2.3); let wasGone = !box.isLoaded.contains("music_room"); t = CACurrentMediaTime(); music(box, "room", 0.05, nil, 5); var came = -1.0
+            let hand = Task.detached { () -> (Double, Bool) in let a = CACurrentMediaTime(), x = SoundBox.tape(file); x?.samples?.deallocate(); return (CACurrentMediaTime() - a, x != nil) }
+            while came < 0, CACurrentMediaTime() - t < 5 { if box.isLoaded.contains("music_room") { came = CACurrentMediaTime() - t }; await wait(0.002) }
+            let h = await hand.value; await wait(0.5); say("thrown away and fetched \(k): gone before \(wasGone), there after \(f(came * 1000, 0)) ms, by hand \(h.1) after \(f(h.0 * 1000, 0)) ms"); check(ear, "thrown away and fetched \(k)", "music_room", t + max(came, 0) + 0.2, zero: t - 5, level: 0.58)
+        }
+        music(box, "match", 0.15, "rush", 60); zero = CACurrentMediaTime() - 60; await wait(0.5)
         // the app goes away for two seconds
         t = CACurrentMediaTime(); timed("active()") { box.active(false) }; await wait(2); say("away: \(loud(ear.line(t + 0.5, t + 1.9)))"); let back = CACurrentMediaTime(); timed("active()") { box.active(true) }; await wait(2)
         let again = ear.line(back, back + 1.9).firstIndex { abs($0) > 1e-5 } ?? -1; check(ear, "back after two seconds", "music_match", back + 1.2, zero: zero, level: 0.55); say("first sound \(f(Double(again) / 48, 0)) ms after coming back")

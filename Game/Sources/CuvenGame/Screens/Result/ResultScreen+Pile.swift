@@ -124,7 +124,7 @@ extension ResultScreen {
     func buildDucks() {
         if isFriendGone || isNextDoor && !isLoserMe { ducks?.remove(); ducks = nil; sag.goal = 0; return }
         guard ducks == nil, let soaked, let n = luckless?.pond, n > 0 else { return }
-        let d = RaftDucks(n, on: self, board: rematch.node, label: services.say(Self.duckWords)) { [weak self] in self?.tapDucks() }
+        let d = RaftDucks(n, on: self, board: rematch.node, label: services.say(duckWords)) { [weak self] in self?.tapDucks() }
         soaked.carry(d.nest, z: 15); ducks = d; placeDucks()
         d.hit = { [weak self] i in
             guard let self else { return }
@@ -149,15 +149,17 @@ extension ResultScreen {
         if !isExplaining { explainDucks(isAsked: true) }
         guard isLoserMe, state.line == .fine, !state.isStarting, !isFriendGone else { return }
         hasTakenDucks = true; if preview != nil { preview?.me.ducks = state.me.pond } else { flow.arena?.wear(ducks: state.me.pond) }
-        showDucks(); services.announce(services.say(Self.duckWords))
+        showDucks(); services.announce(services.say(duckWords))
     }
     /// The first ducks this phone has ever seen: whoever sits beside them says once what they are for. When somebody interrupts him he says it again, until it has stood there for three seconds.
     func explainDucks(isAsked: Bool = false) {
         guard preview != nil ? isNovice : !flow.profile.hints.contains("ducks") else { return }
         if explained >= 3 { isNovice = false; flow.profile.hints.insert("ducks"); return }
         guard isAsked || excuse == nil && clock >= 3.2, let d = ducks, !state.isStarting, isLoserMe || canFriendTalk else { return }
-        let who = story.loser; hush(); isExplaining = true; if !isAsked { d.quack(); services.announce(services.say(Self.duckWords)) }
-        excuse = (speak(Self.duckWords, at: plan.mumble, width: 136) { [weak self] in self?.services.play("voice_\(who)_2", volume: 0.5, rate: 0.95, pan: Self.loser) }, 6)
+        let who = story.loser; hush(); isExplaining = true; if !isAsked { d.quack(); services.announce(services.say(duckWords)) }
+        excuse = (speak(duckWords, at: plan.mumble, width: 136) { [weak self] in self?.services.play("voice_\(who)_2", volume: 0.5, rate: 0.95, pan: Self.loser) }, 6)
     }
-    private static let duckWords = Phrase("幸运小鸭：|带上它，出餐更有劲", "Lucky duck:|bring it along for a stronger push")
+    /// What they are for. On the winner's phone his friend says it: they help nobody but him.
+    private var duckWords: Phrase { isLoserMe ? Self.myDucks : Self.hisDucks }
+    private static let myDucks = Phrase("幸运小鸭：|带上它，出餐更有劲", "Lucky duck:|bring it along for a stronger push"), hisDucks = Phrase("我的幸运小鸭！|下一局我更有劲", "My lucky duck!|Stronger pushes for me")
 }

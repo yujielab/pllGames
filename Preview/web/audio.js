@@ -64,8 +64,12 @@ export default function sound(state, { ctx = new AudioContext(), bank = null, ur
     l.volume = volume; l.rate = rate; if (!l.node) return
     if (volume <= 0) { stop(l.node, .06); loops.delete(name) } else { l.node.g.gain.setTargetAtTime(volume, ctx.currentTime, .05); l.node.s.playbackRate.setTargetAtTime(rate, ctx.currentTime, .05) }
   }
+  // A phone needs up to a second to unpack the match: in the room and in the lesson, where people wait and read, everything is unpacked that has to be there on the bell or in the moment of the end.
+  let isAhead = false
+  const ahead = async () => { if (isAhead) return; isAhead = true; for (const n of ['match', 'rush', 'win', 'lose', 'draw']) await buffer('music_' + n) }
   // One piece, and to the sample behind it the one that follows. `at` = how far it has got by now.
   async function change(name, fade, then, at) {
+    if (name === 'music_room' || name === 'music_win_loop') setTimeout(ahead, 1000)
     const zero = at === null ? null : ctx.currentTime - at
     if (track && next && ctx.currentTime >= track.end) { track = next; next = null; want = track.name }
     if (next && name === next.name && track.end - ctx.currentTime < .25) return

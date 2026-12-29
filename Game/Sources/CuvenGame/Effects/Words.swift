@@ -96,7 +96,9 @@ final class ShoutedWord {
     init(_ s: String, _ l: Effects.Shout, hold h: Double, hasRoom r: Bool, free: CGSize, _ fx: Effects) {
         text = s; look = l; hold = h; hasRoom = r; isCalm = fx.isCalm
         if let d = DrawnWord.of(s) {
-            let p = d.plate.pictures[0], w = d.picture, wide = max(p.width, w.width), high = max(p.height, w.height), k = min(max(d.size * fx.unit, d.least), free.width / wide, free.height / high)
+            let p = d.plate.pictures[0], w = d.picture, wide = max(p.width, w.width), high = max(p.height, w.height)
+            // on a low window a broad plate leaves room beside it for the face of the big wave
+            let least = l == .prank && wide > 1.5 * high && fx.window.width > fx.window.height ? min(d.least, 0.2 * fx.window.width / wide) : d.least, k = min(max(d.size * fx.unit, least), free.width / wide, free.height / high)
             size = w.height * k * 0.7; pictures = d.plate.pictures; plateSize = CGSize(width: k, height: k); half = CGSize(width: wide * k / 2, height: high * k / 2); plate = p.node(); drop = 30 * k
             let n = w.node(z: 1); letters = [(n, CGPoint(x: 0, y: d.plate.middle.y * k), k)]
         } else {

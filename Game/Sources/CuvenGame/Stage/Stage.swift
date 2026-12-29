@@ -76,12 +76,7 @@ public final class Stage: SKScene {
 
     /// Changes the screen behind a wave that rolls across the picture. A second call during the wave replaces the first. `then` runs when the new screen can be used.
     public func go(_ make: () -> Screen, then: (() -> Void)? = nil) {
-        let s = Textures.shared.naming(make); coming = s; after = then
-        #if DEBUG
-        if Textures.way != 3 { foresee(s) }
-        #else
-        foresee(s)
-        #endif
+        let s = Textures.shared.naming(make); foresee(s); coming = s; after = then
         switch turn {
         case .rest:
             cancelFingers(); turn = .closing; screen?.swept(); services.play("ui_whoosh", volume: 0.8, rate: 1, pan: 0)

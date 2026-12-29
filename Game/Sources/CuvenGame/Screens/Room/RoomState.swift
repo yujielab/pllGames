@@ -44,6 +44,8 @@ public struct RoomState: Equatable, Sendable {
     /// This time the lid has landed on the gull, and neither of us wears anything.
     public var isLidOnGull = false
     public var isStarting: Bool { me.isReady && friend?.isReady == true }
+    /// Two layers lie on somebody's head: everybody knows what comes next. A choice that is still open makes one layer more: both phones say the same, whichever message comes first.
+    var battleCry: Phrase { (pile?.of.count ?? 0) + (offer == nil ? 0 : 1) == 2 ? RoomWords.stake : RoomWords.start }
 
     public init(line: Line = .opening, code: String? = nil, me: Cook, friend: Cook? = nil) { self.line = line; self.code = code; self.me = me; self.friend = friend }
 

@@ -57,7 +57,7 @@ public final class KitchenView: MatchPart {
         griddle.update(dt, k, calm: calm, rock: u.rock(0)); tray.update(dt, k.tray, calm: calm, rock: u.loose(1.1))
         burger.update(dt, k, grip: crane.grip, isQuiet: griddle.isCalling, calm: calm, rock: u.rock(2.3)); crane.update(dt, k, top: burger.top, width: burger.width, calm: calm, rock: u.rock(3))
         crane.update(dt, ducks: lift.isUp ? table.ducks.me : 0, isAfraid: table.defence != nil, calm: calm, rock: u.rock(3.6))
-        let isQuiet = hint == nil && table.defence == nil && table.clock > 1 && !isOver && !k.isStunned && !griddle.isCalling
+        let isQuiet = hint == nil && table.help == nil && table.defence == nil && table.clock > 1 && !isOver && !k.isStunned && !griddle.isCalling
         chain.update(dt); surprises.update(dt); for i in reminder.places(dt, k, next: table.next, left: table.left, isFree: isQuiet) { griddle.spots[i].breathe() }
         if let l = k.load, l.stage == .falling { isQuick = l.age < 0.86 }
         larder.update(dt, calm: calm, in: u)
@@ -113,6 +113,7 @@ public final class KitchenView: MatchPart {
         case .wrong(let i, _): burger.mark(wrong: i); voice.climb(.wrong, at: .board); chain.stop(); voice.play("ui_error", 0.9, rate: 0.75, at: .board); voice.feel(.wrong)
         case .waitsForBeef: waits()
         case .undone(let f): undone(f)
+        case .binned(let b): bin(b)
         case .stolen(let l): robbed(l)
         case .slipped(let f): slipped(f)
         default: break
@@ -199,6 +200,10 @@ public final class KitchenView: MatchPart {
     /// Over the edge of the counter and out of the picture.
     private func away(_ n: SKNode, _ at: CGPoint) {
         table.fx.fly(n, from: at, to: CGPoint(x: at.x - 170 * plan.side * plan.board.unit, y: -90 * plan.board.unit), height: 260 * plan.board.unit, duration: 0.5, turns: plan.side, shrink: 1.2)
+    }
+    /// A ruined patty leaves the tray the same way.
+    private func bin(_ b: Kitchen.Beef) {
+        tray.pull(); voice.play("undo", at: .tray); voice.feel(.tap); away(Food.patty.loose(b.look, scale: plan.tray.unit * tray.size), CGPoint(x: plan.tray.at.x, y: plan.tray.at.y + 14 * plan.tray.unit))
     }
     private func lidOff() { if let (n, at) = burger.open() { away(n, at) } }
     /// The gull has it in his claws in this very picture.

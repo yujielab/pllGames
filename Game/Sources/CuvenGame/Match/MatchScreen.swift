@@ -60,6 +60,7 @@ public final class MatchScreen: Screen {
         case .thrown(let k, _, _, leg: 0) where !(course is RoomCourse): table.flown[k, default: 0] += 1                       // a room gives every flight its number
         case .opening: table.isOver = false
         case .zero, .timeUp, .knockOut: table.isOver = true
+        case .goldenSoon, .goldenCalls, .highTide: (course as? RoomCourse)?.hints?.yields()
         default: break
         }
         table.parts.forEach { $0.moment(m) }
@@ -96,7 +97,7 @@ public final class MatchScreen: Screen {
     }
     /// Not a control. Perhaps it is something that can be tickled, and in any case a little dust, water or cloud flies up, so that nobody thinks the glass is dead.
     func nothing(at p: CGPoint) {
-        if let thing = thing(at: p) { say(.poked(thing)); if thing == .rivalChef { course.tease() } }
+        if let thing = thing(at: p) { if thing == .tray, table.kitchen.toss() { return flush() }; say(.poked(thing)); if thing == .rivalChef { course.tease() } }
         let l = table.layout, y = Double(window.height - p.y), isOnWood = y >= l.counterTop, isWet = !isOnWood && y > l.rival.maxY - l.rival.h * 0.12
         table.fx.burst(isOnWood ? .dust : isWet ? .water : .puff, at: p, power: 0.35, inFront: true)
         services.play(isOnWood ? "tock" : isWet ? "drop_wet" : "puff", volume: isOnWood ? 0.6 : 0.25, rate: isOnWood ? 0.7 : 1.4, pan: 0)

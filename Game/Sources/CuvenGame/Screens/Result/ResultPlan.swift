@@ -63,7 +63,8 @@ struct ResultPlan {
         noteWidth = max(row, 192 * g); note = CGPoint(x: start + row - noteWidth / 2, y: y); leave = CGPoint(x: start + row + gap + againSize.width / 2, y: y)
         post = Backdrop.at(middle, min(isDraw ? 700 : 646, art(y + high / 2) - 12 - (first + 192) * size))
         sparks = [-1, 1].map { Backdrop.at(middle + $0 * 104, 470) }
-        mumble = points(seat, 779 - Soaked.chin(loser)); boast = points(feet, 1022 - Dancer.chin(champion) * winnerScale)
+        mumble = points(seat, 779 - Soaked.chin(loser) - (loser == .keel ? 14 : 0));          // his mouth sits lowest: the balloon stays off the button below
+         boast = points(feet, 1022 - Dancer.chin(champion) * winnerScale)
         chin = isDraw ? points(768 + back + 210, 610 + down) : story.outcome == .win ? mumble : boast
 
         homeSize = CGSize(width: (isLatin ? 158 : 116) * g, height: 46 * min(g, 1.3)); home = CGPoint(x: f.minX + 10 + homeSize.width / 2, y: w.height - f.minY - 10 - homeSize.height / 2)

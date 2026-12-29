@@ -21,10 +21,12 @@ final class BarCook {
         for n in [sun, port, tag, name.node, badge, slow.node] + armed { node.addChild(n) }
         badge.isHidden = true; armed.forEach { $0.isHidden = true }; port.zPosition = 1
     }
+    /// From the middle of the porthole to the end of the name plate, in points: the praise beside it begins behind that.
+    private(set) var reach: CGFloat = 0
     func layout(_ p: HudPlan, name text: String, slow remark: String) {
         unit = p.portholes[0].unit; node.setScale(unit)
         name.set(text); let letters = (p.isRegular ? 16 : 12.5) / unit / 30, k: CGFloat = p.isRegular ? 0.84 : 0.92; name.node.setScale(letters); let wide = max(100, name.width / k + 62)
-        tag.resize(width: wide); plate = (k, letters, (wide / 2 + 22) * k); hang()
+        tag.resize(width: wide); plate = (k, letters, (wide / 2 + 22) * k); reach = wide / 2 * k * unit; hang()
         for (i, n) in armed.enumerated() { n.position = CGPoint(x: (wide / 2 + 22) * k + 36 * CGFloat(i), y: -70) }
         badge.position = CGPoint(x: side == .me ? -34 : 34, y: -30); slow.set(remark); slow.node.setScale((p.isRegular ? 14 : 11.5) / unit / 28); slow.node.position = CGPoint(x: 0, y: -114)
     }

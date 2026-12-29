@@ -60,9 +60,10 @@ final class Hands {
     init(_ m: MatchScreen) { match = m }
 
     func layout() {
-        let l = table.layout
+        // the drawn bell reaches higher than its box: every bit of the brass rings
+        let l = table.layout, b = l.bell, up = 0.42 * b.h + (l.isRegular ? 2 : 14), bell = Box(b.x, b.y - up, b.w, b.h + up)
         controls = l.spots.enumerated().map { (.spot($0.offset), $0.element) } + l.tokens.enumerated().map { (.float($0.offset), $0.element) }
-            + zip(Food.crates, l.crates).map { (.crate($0), $1) } + [(.bell, l.bell), (.burgerTop, l.burger), (.menu, l.menu)]
+            + zip(Food.crates, l.crates).map { (.crate($0), $1) } + [(.bell, bell), (.burgerTop, l.burger), (.menu, l.menu)]
     }
     /// Fingers that hold on when the big wave comes. A tap is enough for players who do not want to hold.
     var holding: Int { touches.count + (match.flow.profile.tapsTwice && (latched != nil || sinceTap < 0.7) ? 1 : 0) }

@@ -4,7 +4,7 @@ import SpriteKit
 /// Words that only the room needs.
 enum RoomWords {
     /// On the big board: one or two words, dots follow while something is awaited. VoiceOver says the long sentences of `Say`.
-    static let opening = Phrase("正在开门", "Opening"), wait = Phrase("等朋友来", "Waiting"), hold = Phrase("等朋友回来", "Hold on"), lost = Phrase("正在重连", "Reconnecting"), start = Phrase("开打！", "Here we go!")
+    static let opening = Phrase("正在开门", "Opening"), wait = Phrase("等朋友来", "Waiting"), hold = Phrase("等朋友回来", "Hold on"), lost = Phrase("正在重连", "Reconnecting"), start = Phrase("开打！", "Here we go!"), stake = Phrase("谁输谁戴面包盖！", "Loser wears the bun!")
     static let lostLong = Phrase("掉线了，正在连回来。", "Offline. Reconnecting.")
     /// My friend is at the door with an older game.
     static let holdOld = Phrase("等朋友更新", "Hold on")

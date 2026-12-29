@@ -116,6 +116,14 @@ import Testing
         #expect(k.tray.count == 1 && k.layers.isEmpty); k.step(0.9); #expect(k.layers.isEmpty)
         k.step(0.2); #expect(k.burger == "B")                                  // it belongs there after all
     }
+    @Test func aRuinedPattyIsThrownAwayAndDoesNotComeBack() {
+        let raw = Kitchen.Beef(loss: 20, look: .pale), nearly = Kitchen.Beef(loss: 19, look: .dark)
+        var k = kitchen("BLk"); k.tray = [raw]; k.step(0.4); #expect(k.burger == "B")
+        #expect(k.undo() == nil && k.tray.isEmpty); k.step(2); #expect(k.burger == "")                      // off the burger
+        k = kitchen("LBk"); k.tray = [nearly, raw]; k.events = []
+        #expect(k.toss() && k.tray == [nearly] && k.has(.binned(raw)))                                      // off the tray, and only the one that nobody wants
+        #expect(!k.toss() && k.tray == [nearly])
+    }
     @Test func undoOfAWrongLayerMakesTheBurgerPerfectAgain() {
         var k = kitchen("LBk"); k.stack(.egg); k.undo(); k.step(0.35); k.stack(.lettuce); k.ready(); k.step(0.3); k.stack(.ketchup)
         #expect(k.serve()?.mistakes == 0)

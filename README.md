@@ -22,7 +22,7 @@ iPhone / iPad 上的双人对战游戏。两家汉堡店隔着海湾做同样的
 ### 不用 Mac：IPA 和 TestFlight
 
 GitHub 上的编译机会打出 `.ipa`：仓库页面 → Actions → IPA → Run workflow，跑完在页面底部的 Artifacts 里下载 `CuvenHamburger-unsigned`。
-这个包没有签名，iPhone 不会直接接受。有付费的 Apple Developer 账号时，在仓库的 Settings → Secrets and variables → Actions 里填好四项（名字写在 `.github/workflows/ipa.yml` 开头），同一个流程就会签名并送上 TestFlight。
+这个包没有签名，iPhone 不会直接接受。有付费的 Apple Developer 账号时，同一个流程还能签名并送上 TestFlight，要准备什么写在 [docs/release.md](docs/release.md)。
 
 ## 仓库里有什么
 
@@ -43,7 +43,7 @@ GitHub 上的编译机会打出 `.ipa`：仓库页面 → Actions → IPA → Ru
 cd Game && swift test                     # 规则、协议、文字、版面
 cd Server && npm ci && npm run check && npm test
 python3 Art/fonts.py --check && python3 Art/texts.py   # 字体里有没有缺字，文字有没有毛病
-cd Preview && ./build.sh && node cases.mjs             # 两台手机的 30 种情形：断线、来电、同时按、版本不同……
+cd Preview && ./build.sh && node cases.mjs             # 两台手机的三十多种情形：断线、来电、同时按、版本不同……
 ```
 
 每次推送后，GitHub Actions 会在 Mac 上编译，并在 iPhone、iPhone Duo、iPad 模拟器里跑一遍。

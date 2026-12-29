@@ -1,13 +1,13 @@
 import CuvenCore
 import SpriteKit
 
-/// 开火！ One painted word that slams onto the bay when the match begins and is gone half a second later. The numbers before it stand in the soap bubble of the sleeping wave; the word leaves it the moment in which it is startled awake.
+/// 开火！ One painted word that slams onto the bay when the match begins and is gone half a second later. The numbers before it stand in the soap bubble of the sleeping wave; the wave is startled awake first, and its face is seen before the word covers it.
 final class FireWord {
     let node = SKNode()
     /// It has hit the picture, at this place.
     var slams: (CGPoint) -> Void = { _ in }
     private var word: SKNode?, isDown = false, squash = Spring(0, frequency: 3.4, damping: 0.24)
-    private static let lands = 0.3, falls = 0.11, stays = 0.4, leaves = 0.15
+    private static let lands = 0.55, falls = 0.11, stays = 0.4, leaves = 0.15
 
     /// Hung up before the curtain opens; later there is no time for it. `clock` = seconds since the start.
     func layout(_ p: HudPlan, _ s: Sprite, clock: Double) {

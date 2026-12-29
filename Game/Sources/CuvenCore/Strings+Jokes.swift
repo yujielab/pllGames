@@ -46,8 +46,6 @@ public extension Say {
         public static let nice = Phrase("房子不错。", "Nice place."), moves = Phrase("我搬进来了！", "I’m moving in!"), leaves = Phrase("退房！", "Checking out!")
         /// A finger that came too early.
         public static let early = Phrase("还早呢。", "Too early.")
-        /// A layer hangs on the hook and will drop by itself behind the beef: that is clever.
-        public static let waits = Phrase("聪明！", "Clever!")
     }
     /// The end of a match.
     enum Curtain {

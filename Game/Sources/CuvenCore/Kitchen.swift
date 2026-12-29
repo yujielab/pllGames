@@ -86,6 +86,8 @@ public struct Kitchen: Sendable {
         case complete
         /// Taken off the burger or the hook by the player.
         case undone(Food)
+        /// A ruined patty has been thrown off the tray.
+        case binned(Beef)
         /// The gull has got something.
         case stolen(Loot)
         /// The wave has washed this off the burger or the hook.

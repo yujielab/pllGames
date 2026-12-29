@@ -7,8 +7,8 @@ final class BayShutter {
     let node = SKNode(), front = SKNode(), hung = SKNode()
     /// How far the sign has to hang aside to be whole in this window, in units.
     var aside: CGFloat = 0
-    /// Half of the sign with its life ring, on the side of the ring.
-    static let reach: CGFloat = 226
+    /// Half of the sign with its life ring, on the side of the ring, and on the other side.
+    static let reach: CGFloat = 226, back: CGFloat = 180
     /// 0 = up, 1 = closed.
     var closed: Double { max(0, fall) }
     private let slats: [SKSpriteNode], hem = SKSpriteNode(texture: nil, size: .zero), sign = SKNode(), board = Slices.sign(.signCream, width: 340)

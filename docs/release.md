@@ -17,6 +17,26 @@
 - TestFlight 内部测试：不用审核；把朋友加进自己的 App Store Connect 团队即可，个人账号最多再加 50 位（[说明](https://developer.apple.com/help/app-store-connect/manage-your-team/overview-of-accounts-and-roles/)）。
 - TestFlight 外部测试：最多 10,000 人，第一个版本要过一次简单审核，每个版本 90 天有效（[说明](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/)）。
 
+## 没有 Mac，也能送上 TestFlight
+
+编译、签名、上传都在 GitHub 的编译机上完成。需要付费的开发者账号，只准备一次：
+
+1. App Store Connect → 我的 App → 新建 App：平台 iOS，名称 Cuven Hamburger，包名 `com.cuven.hamburger`（列表里没有时，先在开发者网站的 Identifiers 里登记，并勾上 Associated Domains）。
+2. App Store Connect → 用户和访问 → 集成 → App Store Connect API → 团队密钥，生成一把密钥，角色选 Admin（权限低的密钥不能在编译机上签发布证书，[论坛里的记录](https://developer.apple.com/forums/thread/698117)）。`.p8` 文件只能下载一次。
+3. GitHub 仓库 → Settings → Secrets and variables → Actions → New repository secret，填四项。这四项只填在这里，不要发给任何人，也不要写进代码：
+
+   | 名字 | 内容 |
+   |---|---|
+   | `APPLE_TEAM_ID` | 十位的 Team ID |
+   | `ASC_KEY_ID` | 密钥列表里那把密钥的 ID |
+   | `ASC_ISSUER_ID` | 密钥列表上方的 Issuer ID |
+   | `ASC_KEY_P8` | `.p8` 文件的全部文字 |
+
+4. 把 `Server/wrangler.jsonc` 的 `TEAM_ID` 改成同一个 Team ID 并重新发布服务器（不一致时，签名那一步会停下来提醒）。
+5. 仓库 → Actions → IPA → Run workflow。跑完后几分钟到半小时，版本会出现在 App Store Connect 的 TestFlight 页面。
+
+签名和上传这一步要用你的账号才能真正跑通，目前只验证过不签名的打包。
+
 ## App Store Connect 里的答案
 
 **年龄分级：13+。** 笑点是大浪吃汉堡打嗝、汉堡糊脸、靴子砸头，按苹果的定义属于「频繁的卡通暴力」和「频繁的粗俗幽默」，如实填写就是 13+（[定义](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/)）。
@@ -46,12 +66,12 @@ Cuven Hamburger is a free cooking battle for two friends, for iPhone and iPad. T
 
 TEST IT ALONE WITH ONE DEVICE
 1. Title screen, tap "Practice" and pick a rival: a complete match against the computer with every rule, every prank and the result screen. It works without internet.
-2. Title screen, tap "Play a friend" and choose a chef: a six-digit code appears. Tap "Play the computer" on that screen to try a match while the room waits.
+2. Title screen, tap "Play a friend": a six-digit code appears. Tap "Play the computer" on that screen to try a match while the room waits.
 
 TEST A MATCH BETWEEN TWO DEVICES
-1. Device A: tap "Play a friend" and choose a chef.
+1. Device A: tap "Play a friend". The arrows beside the portrait choose another chef.
 2. Device B: tap "Join a room" and type the six digits shown on device A. "Send to a friend" on device A shares a link to the same room.
-3. Tap "Ready" on both devices. The match starts after a short countdown.
+3. Device A: tap "Ready" (whoever joins is ready at once). The match starts after a short countdown.
 A room can only be reached with its code. There is no matchmaking and no list of players.
 
 WHAT PLAYERS CAN SEND EACH OTHER
