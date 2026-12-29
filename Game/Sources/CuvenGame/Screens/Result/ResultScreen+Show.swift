@@ -152,7 +152,7 @@ extension ResultScreen {
         services.play("drop_wet", volume: 0.7, rate: .random(in: 1.1 ... 1.5), pan: Self.loser); if isLoserMe { services.feel(.soft) }
         guard side < 0, clock - soakedAt > 0.6 else { return }
         soakedAt = clock; services.play("splat_cloth", volume: 0.8, rate: 1.1, pan: Self.loser); services.feel(.thud)
-        if shakes == 1, !state.isStarting { fx.shout(services.say(Say.Loser.shake), at: belly, .good, hold: 0.7, room: around) }
+        if shakes == 1, !state.isStarting, props["tag"]?.isIn != true { fx.shout(services.say(Say.Loser.shake), at: belly, .good, hold: 0.7, room: around) }
         run(.sequence([.wait(forDuration: 0.16), .call { [weak self] in self?.soakAll() }]))
     }
     /// The gull with his fries and the winner: both stop in the middle of what they are doing, and drip.
@@ -168,11 +168,13 @@ extension ResultScreen {
 
     /// Whose turn it is to say something.
     func stepWords(_ dt: Double) {
-        if let e = excuse { excuse?.left = e.left - dt; if e.left <= dt { hush() } }
-        if !hasAsked, choice.isOpen, clock > 1.65, choice.age > 0.7 { hasAsked = true; askForTopping() }
+        if let e = excuse { excuse?.left = e.left - dt; if isExplaining { explained += dt }; if e.left <= dt { hush() } }
+        if !hasAsked, choice.isOpen, clock > 1.65, choice.age > 0.7, story.outcome == .win || state.friend?.isHere == true && !isNextDoor { hasAsked = true; askForTopping() }
         if boast != nil, !choice.isOpen { closeBoast() }
         guard busy <= 0 else { return }
-        if shakes == 0, clock >= Self.patience, !story.outcome.isDraw { shakeDry(by: .itself) }
+        explainDucks()
+        // a friend who is away, or who only waits for my yes, keeps still: a strip of paper lies across him
+        if shakes == 0, !isExplaining, clock >= Self.patience, !story.outcome.isDraw, isLoserMe || canFriendTalk { shakeDry(by: .itself) }
         if let t = excuseAt, clock >= t { excuseAt = nil; if excuse == nil { mumble(first: true) } }
     }
     /// The winner holds his burger up: he asks me, or he makes his friend wait for it.
@@ -185,11 +187,13 @@ extension ResultScreen {
 
     /// The loser mumbles into his wet collar. The first one goes by the number of the match, every tap brings the next.
     func mumble(first: Bool = false) {
-        guard !story.outcome.isDraw, !state.isStarting, story.outcome != .win || state.friend?.isHere == true && !wants(state), let p = isChallenge && mumbled == 0 ? story.farewell : story.excuse(number + mumbled) else { return }
+        guard !story.outcome.isDraw, !state.isStarting, story.outcome != .win || canFriendTalk, let p = isChampion && mumbled == 0 ? story.farewell : story.excuse(number + mumbled) else { return }
         hush(); mumbled += 1; excuseAt = nil; if !first { services.announce(services.say(p)) }
         let who = story.loser; excuse = (speak(p, at: plan.mumble, width: 124) { [weak self] in self?.services.play("voice_\(who)_2", volume: 0.5, rate: 0.86, pan: Self.loser) }, 5)
     }
-    func hush() { if let e = excuse { excuse = nil; burst(e.bubble) } }
+    func hush() { isExplaining = false; if let e = excuse { excuse = nil; burst(e.bubble) } }
+    /// His cook opens his mouth as long as my friend is here and wants nothing.
+    var canFriendTalk: Bool { state.friend?.isHere == true && !isNextDoor && !wants(state) }
 
     // MARK: Leaving
 

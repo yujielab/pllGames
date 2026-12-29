@@ -1,0 +1,2 @@
+# A changed line here makes a new .ipa (see workflows/ipa.yml).
+29 December 08:14: first try of the packing

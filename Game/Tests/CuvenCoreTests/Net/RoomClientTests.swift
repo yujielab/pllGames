@@ -209,7 +209,6 @@ import Testing
         b.isAsleep = true; room.run(1); #expect(!a.client.tease(0), "nobody is there to see it"); b.isAsleep = false; room.run(2)
         a.client.ready(true); b.client.ready(true); room.run(1); let m = a.events.count; #expect(!a.client.tease(0)); room.say(Wire.Down.tease(1).text, to: 0); room.run(0.5); #expect(a.events.count == m)
     }
-    /// Two pranks meet in the air, and nobody has to answer them. Afterwards both phones still know exactly how long something can be thrown: for the one who has saved himself
     /// I ask for another match while my friend is in another app: my wish waits for him, he hears of it as soon as he is back, and one tap of his starts the match.
     @Test func wishWaits() {
         let (a, b) = match(); b.client.giveUp(); room.run(2); b.isAsleep = true; room.run(1); a.client.ready(true); room.run(90)
@@ -238,6 +237,21 @@ import Testing
         room.run(2); let at = room.heard.compactMap { if case .serve(_, _, _, _, let at) = $0.up { at } else { nil } }
         #expect(at == [end, end] && a.client.room?.g?.res?.serves == [1, 1] && a.client.room?.g?.res == b.client.room?.g?.res)
     }
+    /// A full state names again what is still in the air, after a break even with a later impact. The screens hear of a prank once, and once how it went.
+    @Test func fullStates() {
+        let (a, b) = match(); room.run(3); for i in 0 ..< 5 { a.client.serve(order: i, quality: 95); room.run(1.3) }
+        a.client.throwPrank(token: 0); room.run(0.5); let p = a.client.room?.g?.air.first?.p ?? -1; #expect(p > 0)
+        for i in 0 ..< 16 {
+            if i == 8 { room.dress { r in if var g = r.g { for k in g.air.indices { g.air[k].hit += 1500 }; r.g = g } } }
+            room.tellState(); room.run(0.2)
+        }
+        #expect(a.client.room?.g?.air.map(\.p) == [p] && b.client.room?.g?.air.map(\.p) == [p])
+        b.client.answer(p, countered: true); room.run(0.5); room.tellState(); room.run(0.5)
+        for x in [a, b] {
+            #expect(x.events.compactMap { if case .prank(let f) = $0 { f.p } else { nil } } == [p] && x.events.compactMap { if case .answered(let o, _) = $0 { [o.p, o.r] } else { nil } } == [[p, 1]])
+        }
+    }
+    /// Two pranks meet in the air, and nobody has to answer them. Afterwards both phones still know exactly how long something can be thrown: for the one who has saved himself
     /// the planned impact counts, for the other one nothing was planned.
     @Test func crash() {
         let (a, b) = match(); room.run(3); for i in 0 ..< 5 { a.client.serve(order: i, quality: 95); b.client.serve(order: i, quality: 95); room.run(1.3) }

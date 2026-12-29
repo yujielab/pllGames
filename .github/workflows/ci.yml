@@ -2,7 +2,7 @@ name: CI
 on:
   push:
     branches-ignore: ['dependabot/**']
-    paths-ignore: ['.github/lab.sh', '.github/film.swift', '.github/workflows/lab.yml', 'AppUITests/**', 'docs/**', '*.md']
+    paths-ignore: ['.github/lab.sh', '.github/film.swift', '.github/workflows/lab.yml', '.github/sound.swift', '.github/looks.txt', '.github/workflows/looks.yml', '.github/safari.mjs', '.github/ipa.txt', '.github/workflows/ipa.yml', 'AppUITests/**', 'docs/**', '*.md']
   pull_request:
   workflow_dispatch:
 # The newest push counts: an older run that is still busy gives its Mac back.

@@ -1,27 +1,30 @@
 import CuvenCore
 import SpriteKit
 
-/// A board with a whole sentence on it, in two lines where that keeps the letters larger: coral for the big one, cream for the one beside it.
+/// A board with a whole sentence on it, in two lines where that keeps the letters larger: coral for the big one, cream for the one beside it. `icon` = what the board does, whatever the sentence says.
 final class BoastSign: Button {
-    private let board: Slices, words = SKNode(), text: String, isCream: Bool
+    private let board: Slices, words = SKNode(), text: String, isCream: Bool, icon: Sprite?, picture: SKSpriteNode?
     private var high: CGFloat = 58
-    init(_ text: String, label: String, isCream c: Bool = false, action: @escaping @MainActor () -> Void) {
-        self.text = text; isCream = c; board = Slices.sign(c ? .signCream : .signCoral, width: 420); super.init(SKNode(), area: .zero, label: label, action: action)
+    init(_ text: String, label: String, icon i: Sprite? = nil, isCream c: Bool = false, action: @escaping @MainActor () -> Void) {
+        self.text = text; isCream = c; icon = i; picture = i?.node(); board = Slices.sign(c ? .signCream : .signCoral, width: 420); super.init(SKNode(), area: .zero, label: label, action: action)
         words.zPosition = 1; face.addChild(board); face.addChild(words)
     }
     required init?(coder aDecoder: NSCoder) { nil }
     func resize(width: CGFloat, height h: CGFloat) {
         high = h; area = CGRect(x: -width / 2, y: -h / 2, width: width, height: h); board.setScale(h / 130); board.resize(width: width / (h / 130)); words.removeAllChildren()
-        func line(_ share: CGFloat, wrap: CGFloat?) -> Lettering { Lettering(text, size: h * share, color: isCream ? Palette.navy : Palette.foam, outline: isCream ? nil : (Palette.coralDeep, h * share * 0.12), maxWidth: width - h * 0.7, wrap: wrap) }
-        var l = line(0.42, wrap: nil); if l.node.xScale < 0.8 { l = line(0.32, wrap: width - h * 0.7); l.node.position.y = l.height / 2 }
+        let side = icon == nil ? 0 : h * 0.56, gap = icon == nil ? 0 : h * 0.1, room = width - h * (icon == nil ? 0.7 : 0.62) - side - gap
+        func line(_ share: CGFloat, wrap: CGFloat?) -> Lettering { Lettering(text, size: h * share, color: isCream ? Palette.navy : Palette.foam, outline: isCream ? nil : (Palette.coralDeep, h * share * 0.12), maxWidth: room, wrap: wrap) }
+        var l = line(0.42, wrap: nil); if l.node.xScale < 0.8 { l = line(0.32, wrap: room); l.node.position.y = l.height / 2 }
+        let all = side + gap + l.width; l.node.position.x = all / 2 - l.width / 2
+        if let picture, let icon { picture.setScale(side / max(icon.width, icon.height)); picture.position.x = -all / 2 + side / 2; words.addChild(picture) }
         words.addChild(l.node); pressed(isDown)
     }
     override func pressed(_ on: Bool) { let k = high / 130; board.show(isCream ? on ? .signCreamDown : .signCream : on ? .signCoralDown : .signCoral); words.position = on ? CGPoint(x: 5 * k, y: -5 * k) : CGPoint(x: 0, y: 7 * k) }
 }
 
-/// "Rematch" and its back: one board that turns over when I have said yes, and back when I take it back. While my own line is down the back says so.
+/// "Rematch" and its back: one board that turns over when I have said yes, and back when I take it back. While my own line is down, or my friend is in the room already, the back says so.
 final class RematchSign {
-    enum Side { case ask, waiting, lost }
+    enum Side { case ask, waiting, changing, lost }
     let node = SKNode(), waiting: Button
     /// The plain board, or the one with the excuse of somebody who has just lost.
     private let plain: SignButton?, boast: BoastSign?
@@ -29,10 +32,10 @@ final class RematchSign {
     private let back = SKNode(), board = Slices.sign(.signCream, width: 420), glass = Sprite.iconWait[0].node(z: 2), services: any Services
     private var word: Lettering?, side = Side.ask, size = CGSize(width: 176, height: 58), clock = 0.0
 
-    /// `boast` = what I say instead of "Rematch"; if it is a question to the friend VoiceOver adds what the board is for.
-    init(_ screen: Screen, boast b: Phrase?, isQuestion: Bool = true, ask: @escaping @MainActor (Bool) -> Void) {
+    /// `boast` = what I say instead of "Rematch"; the arrow stays beside it, and VoiceOver adds what the board is for.
+    init(_ screen: Screen, boast b: Phrase?, ask: @escaping @MainActor (Bool) -> Void) {
         services = screen.services; back.addChild(board); back.addChild(glass); let usual = screen.services.say(Say.Result.again), words = b.map(screen.services.say)
-        boast = words.map { BoastSign($0, label: isQuestion ? "\($0) \(usual)" : $0) { ask(true) } }; plain = words == nil ? SignButton(usual, .coral, icon: .iconAgain) { ask(true) } : nil
+        boast = words.map { BoastSign($0, label: "\($0) \(usual)", icon: .iconAgain) { ask(true) } }; plain = words == nil ? SignButton(usual, .coral, icon: .iconAgain) { ask(true) } : nil
         waiting = Button(back, area: .zero, label: "") { ask(false) }; waiting.isHidden = true; waiting.sound = "ui_back"
         screen.add(again, to: node); screen.add(waiting, to: node)
     }
@@ -42,7 +45,7 @@ final class RematchSign {
     }
     /// The hourglass and the words beside it. Long words take two lines if their letters stay larger that way.
     private func write() {
-        let h = size.height, text = services.say(side == .lost ? RoomWords.lost : Say.Result.waiting), wide = h * 0.46, gap = h * 0.12, room = size.width - h * 0.86 - wide - gap
+        let h = size.height, text = services.say(side == .lost ? RoomWords.lost : side == .changing ? ResultScreen.changing : Say.Result.waiting), wide = h * 0.46, gap = h * 0.12, room = size.width - h * 0.86 - wide - gap
         func words(_ share: CGFloat, wrap: CGFloat?) -> Lettering { Lettering(text, size: h * share, color: Palette.navy, maxWidth: room, wrap: wrap) }
         var l = words(0.42, wrap: nil), y: CGFloat = 0; if l.node.xScale * 0.42 < 0.3 { l = words(0.3, wrap: room); y = l.height / 2 }
         word?.node.removeFromParent(); word = l; waiting.label = text; l.node.zPosition = 1; back.addChild(l.node)

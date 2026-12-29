@@ -23,6 +23,8 @@ public struct ResultStory: Equatable, Sendable {
     var isSunk: Bool { why == .tide }
     /// The rarest thing that is true about this match; nil after a match that somebody has given up, or from a newer server that knows more of them.
     public let headline: Phrase?
+    /// It counts the burgers and says that the wave is still hungry.
+    private let isHungry: Bool
     /// The cook of whom the headline tells, with the face he makes about it; nil = both of them.
     let hero: Sprite?
     private let why: Wire.Why, percent: Int
@@ -32,7 +34,7 @@ public struct ResultStory: Equatable, Sendable {
         served = mineFirst(r.serves); best = mineFirst(r.best); pranks = mineFirst(r.landed)
         self.me = me; self.rival = rival; self.isPractice = isPractice; why = r.why; percent = max(1, abs(r.tide) / 10)
         outcome = r.w < 0 ? .draw : r.w == seat.rawValue ? .win : r.why == .time && abs(r.tide) < 100 ? .close : .lose
-        headline = r.head.flatMap(Self.words)
+        headline = r.head.flatMap(Self.words); isHungry = r.head?.k == "total"
         // a fact about somebody carries his face: proud of what he has done, shocked at what the gull has done to him
         hero = r.head.flatMap { h in h.s.map { let c = $0 == seat.rawValue ? me : rival; return h.k == "nabs" ? c.looks.panic : c.looks.happy } }
     }
@@ -91,7 +93,8 @@ public struct ResultStory: Equatable, Sendable {
         case (.lose, _): Say.Story.behind
         case (.draw, _): Say.Story.draw
         }
-        let p = (all.isEmpty ? title : all[number % all.count]).with(["n": String(percent)])
+        // no stuffed wave below a headline that says how hungry it is
+        let fit = isHungry ? all.filter { !$0.zh.contains("撑") } : all, p = (fit.isEmpty ? title : fit[number % fit.count]).with(["n": String(percent)])
         return isPractice ? Phrase(p.zh.replacing("朋友", with: rival.name.zh), p.en.replacing("Your friend", with: rival.name.en)) : p
     }
     /// What the loser mumbles; every tap on him brings the next one.

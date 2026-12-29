@@ -27,6 +27,8 @@ struct ResultPlan {
     let sink: CGFloat, sparks: [CGPoint]
     /// In the stage: where the three toppings hang from which the winner chooses, above the burger in his hand, and how wide each of them is.
     let toppings: [CGPoint], topping: CGFloat
+    /// Fingers that reach for a topping end here, below the board in the corner.
+    let ceiling: CGFloat
     /// On the loser's sign, in the coordinates of its middle: the lucky duck, and how wide it is.
     let duck: CGPoint, duckWidth: CGFloat
 
@@ -44,7 +46,7 @@ struct ResultPlan {
         let left = art(x: 0), end = art(x: w.width); edge = left - 768
 
         // the winner's burger and the loser's elbow stay inside the window
-        winnerScale = (champion == .granny ? 0.86 : 0.93) + 0.07 * wide
+        winnerScale = champion == .granny ? 0.86 : 0.93 + 0.07 * wide
         let feet = max(left + 10 + Dancer.reach(champion) * winnerScale, 336 - 130 * wide), seat = min(1312 + 130 * wide, end - 12 - Soaked.reach(loser).right), middle = 812 + 4 * wide
         let back = 176 + 60 * wide, down: CGFloat = 60
         winner = Backdrop.at(feet, 1022); wreck = Backdrop.at(seat, 779); apart = back; bust = 0.8; sink = down; right = f.maxX - 8
@@ -70,11 +72,11 @@ struct ResultPlan {
         let isUpright = small < 1, large = isUpright ? min(2, 1 / small) : 1, banner = isUpright ? 768 : min(middle, art(x: ticket.x - 67 * g - 12) - 296), top = isUpright ? 170 - 236 * large : 152 - 24 * wide, pole = isUpright ? x(730) : x(banner - 283)
         ribbon = Backdrop.at(banner, top); ribbonScale = large; card = CGPoint(x: 0, y: -84); cardSize = max(16.5, min(30, 36 * u * large))
 
-        // a row above his hand, clear of the board in the corner, of his hat and of the banner
+        // a row above the burger and his hat, each piece beside the next one, left of the banner. Granny holds her burger right below the board in the corner: there the row begins farther to the right
         let bun = Dancer.bun(champion), hand = points(feet + bun.x * winnerScale, 1022 - bun.y * winnerScale), crest = 1022 - Dancer.crest(champion) * winnerScale, roof = home.y - homeSize.height / 2 - 3
-        let from = f.minX + 4, free = pole - 6 - from, wish = (0.62 + 0.05 * wide) * 250 * u, piece = min(wish, (free - 8) / 3), half = piece * 0.33, a = max(hand.x, from + piece / 2), step = min(piece * 1.08, (pole - 6 - piece / 2 - a) / 2)
-        let level = points(0, crest).y + half + 8 * g, over = max(level - 8, hand.y + half + 2)
-        toppings = [over, level, level + 5].enumerated().map { i, h in CGPoint(x: (a + CGFloat(i) * step - w.width / 2) / u, y: 540 - art(min(h, roof - half))) }; topping = piece / u
+        let from = f.minX + 4, free = pole - 6 - from, wish = (0.62 + 0.05 * wide) * 250 * u, piece = min(wish, free / 3.32), half = piece * 0.33, step = piece * 1.12, least = hand.y + half + piece * 0.4, most = roof - 4 - half
+        let a = max(from + piece * 0.54, min(hand.x + (least > most ? piece * 0.45 : 0), pole - 6 - piece * 2.78)), level = points(0, crest).y + half + 8 * g, over = min(most, max(level - 8, least)), next1 = max(level, over - piece * 0.06), next2 = max(level + 5, next1 - piece * 0.06)
+        toppings = [over, next1, next2].enumerated().map { i, h in CGPoint(x: (a + CGFloat(i) * step - w.width / 2) / u, y: 540 - art(min(h, most))) }; topping = piece / u; ceiling = 540 - art(roof)
         cardWidth = isUpright ? min(w.width - 40, 520 * u * large) : min(2 * (x(banner) - (a + 2 * step + piece / 2) - 6), 300 * g, (500 + 190 * wide) * u)
 
         // the duck sits at the left end of his sign, right beside the boards

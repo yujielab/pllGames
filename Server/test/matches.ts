@@ -13,18 +13,18 @@ async function agree(name: string, a: Bot, b: Bot, i: number): Promise<number> {
     const [thrower, victim] = f.from === a.you ? [a, b] : [b, a], shown = (x: Bot) => x.matches[i]!.shown.get(f.p)?.length ?? 0;
     const outs = of("out").filter((o) => o.p === f.p), back = of("connect").find((e) => e.seat === f.from && e.at > f.at);
     if (shown(victim) !== 1 && outs[0]?.r === 0) wrong.push(`${f.p} shown ${shown(victim)} times to its victim`);
-    if (shown(victim) > 1) wrong.push(`${f.p} shown twice`);
+    if (shown(victim) > 1 || shown(thrower) > 1) wrong.push(`${f.p} shown twice`);
     if (outs.length !== 1) wrong.push(`${f.p} counted ${outs.length} times`);
     // The thrower sees it land too, unless all was over while he was in the tunnel himself.
     if (!shown(thrower) && !(back && outs[0]?.at < back.at) && outs[0]?.r === 0) wrong.push(`${f.p} not seen by its thrower`);
   }
   const met = of("out").filter((o) => o.r === 2).length;
-  check(name, say + "every prank was shown once to its victim and counted once, none lost, none doubled", !wrong.length && met % 2 === 0, wrong.length ? wrong : `${flown.length} pranks${met ? `, ${met / 2} crashes in mid-air` : ""}`);
+  check(name, say + "every prank was shown once and counted once, none lost, none doubled", !wrong.length && met % 2 === 0, wrong.length ? wrong : `${flown.length} pranks${met ? `, ${met / 2} crashes in mid-air` : ""}`);
   // Whoever hears late of a prank (a slow message, a busy computer) sees at least 0.6 s of its flight, so only then may the two moments differ.
-  // If the victim was in the tunnel it flies once more, and the thrower sees that too: the last time counts.
-  const seen = flown.map((f) => ({ f, victim: f.from === a.you ? db : da, times: [da, db].map((d) => d.shown.get(f.p)?.at(-1)) })).filter((x) => x.times.every(Boolean));
+  // If the victim was in the tunnel it lands later, and the thrower hears of that too: the last time counts.
+  const seen = flown.map((f) => ({ f, victim: f.from === a.you ? db : da, times: [da, db].map((d) => d.impact.get(f.p)) })).filter((x) => x.times.every(Boolean));
   const early = seen.filter((x) => x.victim.warned.get(x.f.p)! > 601), gap = Math.max(0, ...early.map((x) => Math.abs(x.times[0]! - x.times[1]!))), warned = Math.min(9_999, ...seen.map((x) => x.victim.warned.get(x.f.p)!));
-  check(name, say + "both phones show the impact of a prank at the same moment", gap <= Math.max(50, a.o.line.rtt * 0.35), `largest difference ${gap.toFixed(0)} ms, ${seen.length - early.length} of ${seen.length} held up on the way`);
+  check(name, say + "a prank lands at the same moment on both phones", gap <= Math.max(50, a.o.line.rtt * 0.35), `largest difference ${gap.toFixed(0)} ms, ${seen.length - early.length} of ${seen.length} held up on the way`);
   check(name, say + "the victim sees every prank coming for at least 0.6 s", warned >= 599, `shortest ${(warned / 1000).toFixed(2)} s`);
   check(name, say + "both count the same hits", same(da.res?.landed, [0, 1].map((s) => of("out").filter((o) => o.r === 0 && flown.find((f) => f.p === o.p)?.from === s).length)), da.res?.landed);
   const wait = log[to].at - (log[from].at + 950 + 3_500 + da.g.dur);

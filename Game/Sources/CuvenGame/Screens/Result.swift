@@ -30,11 +30,15 @@ public final class ResultScreen: Screen {
     private(set) var rematch: RematchSign!, home: SignButton!, leave: SignButton!, ticket: TallyTicket?
     private(set) var props: [String: Prop] = [:]
     /// The ducks of the loser, on my phone or on that of my friend. `sag` = how far the big board hangs askew under their weight.
-    var ducks: RaftDucks?, isDuckProud = false, sag = Spring(0, frequency: 2.6, damping: 0.3), leapsUntil = -1.0
+    var ducks: RaftDucks?, isDuckProud = false, sag = Spring(0, frequency: 2.6, damping: 0.3)
     /// What the friend says who wants to go on, what the winner says while he chooses, and what the loser mumbles.
     private var call: (bubble: Bubble, words: Phrase)?
     var boast: Bubble?, hasAsked = false
     var excuse: (bubble: Bubble, left: Double)?, mumbled = 0, excuseAt: Double?
+    /// The first ducks of his life: the loser says what they are for, `explained` = seconds for which it has stood there. `isNovice` = in pictures.
+    var isExplaining = false, explained = 0.0, isNovice = false, hasTakenDucks = false
+    /// The friend is in the room already and may be another cook by now: he has left this picture. `deadline` = for pictures, the end of the choice.
+    var isNextDoor = false, deadline: Double?
     /// What is still to come, in order. A touch plays everything up to the next stop at once.
     var cues: [(at: Double, play: @MainActor () -> Void)] = [], isHurried = false
     var clock = 0.0, isOver = false
@@ -82,7 +86,7 @@ public final class ResultScreen: Screen {
         buildRows()
 
         let score = tally.map { [$0.me, $0.friend] } ?? state.wins
-        rematch = RematchSign(self, boast: isChallenge ? Self.challenge : isLoserMe && score[1] > 0 ? Say.Loser.again(mine: score[0], his: score[1]) : nil, isQuestion: !isChallenge) { [weak self] in self?.ask($0) }
+        rematch = RematchSign(self, boast: isLoserMe && score[1] > 0 ? Say.Loser.again(mine: score[0], his: score[1]) : nil) { [weak self] in self?.ask($0) }
         makeSecond(hasIcon: true)
         home = SignButton(services.say(homeWord), .cream, icon: .iconBack) { [weak self] in self?.flow.leave() }; home.sound = "ui_back"; add(home)
         leave = SignButton(services.say(Say.Net.toRoom), .coral) { [weak self] in self?.flow.backToRoom() }; add(leave)
@@ -104,8 +108,8 @@ public final class ResultScreen: Screen {
     private var wordNeed: CGFloat { (short?.need ?? 0) + (hasIcon ? 0 : 0.72) }
     private func makeSecond(hasIcon on: Bool) {
         let isIn = props["second"]?.isIn == true; if let second { remove(second) }; short = nil; long = nil; hasIcon = on; let word = services.say(secondWord)
-        if isAlone, !isChallenge, services.language == .en { long = BoastSign(word, label: word, isCream: true) { [weak self] in self?.goOn() } } else {
-            short = SignButton(word, .cream, icon: on ? isChallenge ? .iconAgain : isAlone ? .iconShare : story.isPractice ? .iconRobot : .iconCap : nil) { [weak self] in self?.goOn() }
+        if isAlone, services.language == .en { long = BoastSign(word, label: word, isCream: true) { [weak self] in self?.goOn() } } else {
+            short = SignButton(word, .cream, icon: on ? isAlone ? .iconShare : story.isPractice ? .iconRobot : .iconCap : nil) { [weak self] in self?.goOn() }
         }
         guard let second else { return }
         second.zPosition = 221; add(second); props["second"] = Prop(second); props["second"]?.show(isIn)
@@ -140,7 +144,7 @@ public final class ResultScreen: Screen {
         leave.resize(width: p.againSize.width, height: p.againSize.height); set("leave", p.leave, from: CGPoint(x: p.leave.x, y: low))
         set("ticket", p.ticket, from: CGPoint(x: w.width + 200 * p.grow, y: p.ticket.y), scale: p.ticketScale, tilt: -0.05)
         card.write(headline: story.headline.map(services.say), face: story.hero, joke: (flow.advice ?? story.joke(number)).map(services.say), size: p.cardSize, width: p.cardWidth); ribbon.hang(card.node, at: p.card, scale: 1 / (p.unit * p.ribbonScale), z: 150)
-        choice.move(to: p.toppings, width: p.topping); placeDucks()
+        choice.move(to: p.toppings, width: p.topping, ceiling: p.ceiling); placeDucks()
         writeNote(); if let c = call { call = nil; c.bubble.node.removeFromParent() }; showFriend()
         if clock > 1 { props.values.forEach { if $0.isIn { $0.settle() } } }
     }
@@ -156,21 +160,23 @@ public final class ResultScreen: Screen {
     // MARK: Rematch
 
     var isFriendGone: Bool { if case .closed = state.line { return true }; return state.friend == nil }
-    /// Practice, and no friend has been asked yet: after a victory the big board says where to go with it, after a defeat the second one.
+    /// The friend is not in this picture: he has gone for good, or he is in the room already.
+    var hasLeft: Bool { state.friend == nil || isNextDoor }
+    /// Practice, and no friend has been asked yet: the second board leads to one. The big one is always "again".
     private var isAlone: Bool { story.isPractice && flow.client == nil }
-    private(set) lazy var isChallenge = isAlone && story.outcome == .win
+    /// He has beaten the computer: its cook sends him to a friend.
+    private(set) lazy var isChampion = isAlone && story.outcome == .win
     private static let challenge = Phrase("叫朋友来打！", "Challenge a friend!")
-    private var secondWord: Phrase { isChallenge ? Say.Result.again : isAlone ? Self.challenge : story.isPractice ? Say.Practice.title : Say.Result.chef }
+    private var secondWord: Phrase { isAlone ? Self.challenge : story.isPractice ? Say.Practice.title : Say.Result.chef }
     /// Practice while my own room waits for a friend: the way back leads there.
     private var homeWord: Phrase { story.isPractice && flow.client != nil ? Say.Net.toRoom : Say.Result.home }
-    private func goOn() { if isChallenge { flow.ready(true) } else if isAlone { flow.openRoom() } else if story.isPractice { flow.choosePractice() } else { flow.backToRoom() } }
+    private func goOn() { if isAlone { flow.openRoom() } else if story.isPractice { flow.choosePractice() } else { flow.backToRoom() } }
     private func ask(_ on: Bool) {
-        if isChallenge { return flow.openRoom() }
         guard state.line == .fine else { return rematch.waiting.face.run(.wiggle(0.03, times: 2)) }
         if preview != nil { preview?.me.isReady = on } else { flow.ready(on) }
     }
     /// The thumb was faster than the board: it counts all the same.
-    func askEarly() { guard isOver, !isChallenge, rematch.again.isListening, !rematch.again.isHidden else { return }; services.play("ui_tap", volume: 0.8, rate: 1, pan: 0); ask(true) }
+    func askEarly() { guard isOver, rematch.again.isListening, !rematch.again.isHidden else { return }; services.play("ui_tap", volume: 0.8, rate: 1, pan: 0); ask(true) }
 
     /// Boards and words that depend on the friend and on the line.
     func refresh() {
@@ -178,50 +184,62 @@ public final class ResultScreen: Screen {
         let isOpen = !isFriendGone && !state.isStarting                                              // when the next match starts the boards leave first
         props["again"]?.show(isOpen); props["second"]?.show(isOpen, after: 0.06); props["ticket"]?.show(true, after: 0.05); props["home"]?.show(!state.isStarting, after: 0.1); props["note"]?.show(isFriendGone); props["leave"]?.show(isFriendGone, after: 0.08)
         short?.set(services.say(secondWord)); home.set(services.say(homeWord))
-        rematch.turn(to: state.line == .lost ? .lost : state.me.isReady && !story.isPractice ? .waiting : .ask, calm: calm); showFriend(); buildDucks(); showDucks()
+        rematch.turn(to: state.line == .lost ? .lost : !state.me.isReady || story.isPractice ? .ask : isNextDoor && state.friend?.isHere == true ? .changing : .waiting, calm: calm); showFriend(); buildDucks(); showDucks()
     }
+    static let changing = Phrase("朋友在换厨师", "Friend is changing chef")
     /// Two layers lie on somebody's head: everybody knows what comes next.
     private static let stake = Phrase("谁输谁戴面包盖！", "Loser wears the bun!")
     /// He has said yes and waits for me.
     func wants(_ s: RoomState) -> Bool { !story.isPractice && s.line == .fine && s.friend?.isReady == true && s.friend?.isHere == true && !s.me.isReady }
-    /// What his cook says then: the bare words of the board he has just pressed if he has lost, else he dares me.
+    /// What VoiceOver hears then: the words of the board he has just pressed if he has lost, else he dares me.
     private var words: Phrase { story.outcome == .win && state.wins[0] > 0 ? Say.Loser.again(mine: state.wins[1], his: state.wins[0]) : story.call }
-    /// Next to the friend's figure: his question in a balloon, or a strip of paper that says where he is.
+    /// At the place of the friend: his question in a balloon, or a strip of paper that says where he is and what he wants.
     private func showFriend() {
-        let f = state.friend, isAway = isOver && state.line == .fine && f?.isHere == false, g = plan.grow
-        if isOver { if story.outcome == .win { soaked?.leave(f == nil, calm: calm) } else if let dancer { dancer.leave(f == nil, from: (plan.winner.x - plan.edge) / plan.winnerScale, calm: calm) } else { duel.last?.distance = f == nil ? 1000 : plan.apart } }
+        let f = state.friend, isFine = isOver && state.line == .fine && f != nil, isAway = isFine && f?.isHere == false, hasWon = story.outcome == .win, g = plan.grow
+        if isOver { if story.outcome == .win { soaked?.leave(hasLeft, calm: calm) } else if let dancer { dancer.leave(hasLeft, from: (plan.winner.x - plan.edge) / plan.winnerScale, calm: calm) } else { duel.last?.distance = hasLeft ? 1000 : plan.apart } }
         dancer?.isAway = isAway && story.outcome != .win; soaked?.isAway = isAway && story.outcome == .win; if let d = duel.last { d.isAsleep = isAway; d.become(story.rival, isShape: isAway) }
-        if isAway {
-            tag.write(services.say(f?.isElsewhere == true ? Say.Room.friendAway : Say.Net.friendLost), size: max(12, 13 * g), width: plan.chin.x > window.width / 2 ? min(168 * g, plan.right - plan.fence - 6) : 168 * g, isTall: true)
-            let q = props["tag"], x = min(plan.chin.x, plan.right - tag.size.width / 2); q?.home = CGPoint(x: x, y: plan.chin.y - 44 * g); q?.outside = CGPoint(x: x, y: -60 * g)
+        // whoever is away says nothing, and nobody chooses for him
+        if isAway || hasLeft { if hasWon { hush() } else { closeBoast(); if hasLeft { choice.clear() } } }
+        let strip: Phrase? = !isFine ? nil : isAway ? f?.isElsewhere == true ? Say.Room.friendAway : Say.Net.friendLost : wants(state) && (hasWon || isNextDoor) ? Say.Result.friendWants : isNextDoor && !state.me.isReady ? Self.changing : nil
+        if let strip {
+            let words = services.say(strip); if props["tag"]?.isIn == true, words != tag.text { tag.hop() }
+            tag.write(words, size: max(12, 13 * g), width: plan.chin.x > window.width / 2 ? min(168 * g, plan.right - plan.fence - 6) : 168 * g, isTall: true)
+            let q = props["tag"], half = tag.size.width / 2, x = plan.chin.x > window.width / 2 ? max(plan.fence + 6 + half, min(plan.chin.x, plan.right - half)) : plan.chin.x; q?.home = CGPoint(x: x, y: plan.chin.y - 44 * g); q?.outside = CGPoint(x: x, y: -60 * g)
         }
-        props["tag"]?.show(isAway)
-        let next = isOver && wants(state) ? words : nil
+        props["tag"]?.show(strip != nil)
+        let next = isOver && wants(state) && !hasWon && !isNextDoor ? story.call : nil
         guard next != call?.words else { return }
         if let c = call { call = nil; burst(c.bubble) }
         guard let next else { return }
         // he has one mouth only
-        if story.outcome == .win { hush() } else { closeBoast() }
-        call = (speak(next, at: plan.chin, width: story.outcome == .win ? 124 : 104), next)
+        closeBoast(); call = (speak(next, at: plan.chin, width: 104), next)
     }
     /// A balloon that hangs from a chin. `width` = its longest line for a window of normal size; `voice` = what is heard with the punch line.
     func speak(_ p: Phrase, at chin: CGPoint, width: CGFloat, voice: (@MainActor () -> Void)? = nil) -> Bubble {
         // his ducks wait for a finger: he speaks beside them, and where that leaves little room in smaller letters and shorter lines, in the middle of the gap
         let g = plan.grow, left = duckEdge(right: chin.x), free = plan.right - left, isTight = free < (width + 40) * g
-        let size = isTight ? max(14, 12 * g) : max(13, 15 * g), wide = isTight ? max(size * 5.1, free - size * 2.2) : width * g, half = wide / 2
-        let b = Bubble(beats: services.beats(p), size: size, width: wide, up: false, shift: isTight ? -0.01 : min(max(0, left + half + 14 * g - chin.x), plan.right - half - 22 * g - chin.x))
-        b.node.position = chin; if isTight { let k = min(size / 28, b.size.width / 236); b.node.position.x = (left + plan.right) / 2 + max(0, 56 * k - max(0, b.size.width / 2 - 108 * k)) }
+        let size = isTight ? max(14, 12 * g) : max(13, 15 * g), wide = isTight ? max(size * 5.1, free - size * 2.2) : width * g
+        func make(_ wide: CGFloat) -> Bubble { let half = wide / 2; return Bubble(beats: services.beats(p), size: size, width: wide, up: false, shift: isTight ? -0.01 : min(max(0, left + half + 14 * g - chin.x), plan.right - half - 22 * g - chin.x)) }
+        var b = make(wide)
+        // it ends above the boards: a wider one needs a line less, and the last points it moves up
+        let ground = plan.second.y + plan.secondSize.height / 2 + 4, isAbove = chin.x + wide / 2 > plan.again.x - plan.againSize.width / 2
+        if isAbove, !isTight { for k in [1.25, 1.5] where chin.y - b.size.height < ground && width * k * g < free - 40 * g { let n = make(width * k * g); if n.size.height < b.size.height - 1 { b = n } } }
+        b.node.position = chin; if isAbove { b.node.position.y += min(12 * g, max(0, ground - chin.y + b.size.height)) }
+        if isTight { let k = min(size / 28, b.size.width / 236); b.node.position.x = (left + plan.right) / 2 + max(0, 56 * k - max(0, b.size.width / 2 - 108 * k)) }
         b.node.zPosition = 230; addChild(b.node); b.pop(calm: calm, punch: voice); return b
     }
     func burst(_ b: Bubble) { b.hide(calm: calm); b.node.run(.sequence([.wait(forDuration: 0.3), .removeFromParent()])) }
     private func change(from old: RoomState, to new: RoomState) {
-        state = new; if isFriendGone { writeNote() }; refresh()
+        state = new; if isFriendGone { writeNote() }; if let a = old.friend, let b = new.friend, b.ducks > a.ducks { hasTakenDucks = true }
+        refresh()
         if isFriendGone || new.isStarting { choice.clear(); closeBoast() }
         guard isOver else { return }
         if new.isStarting, !old.isStarting {
             [rematch.again, rematch.waiting, second, home].forEach { $0?.isListening = false }
             services.play("ui_stamp", volume: 1, rate: 1, pan: 0); services.feel(.heavy); dancer?.isStill = false; dancer?.isOffering = false; dancer?.cheer(); soaked?.poke(); hush()
-            clearStage(); let last = services.say(new.pile?.of.count == 2 ? Self.stake : RoomWords.start); 
+            clearStage()
+            // a choice that is still open makes one layer more: both phones say the same, whichever message comes first
+            let last = services.say((new.pile?.of.count ?? 0) + (new.offer == nil ? 0 : 1) == 2 ? Self.stake : RoomWords.start)
             // it stands where the numbers have been: below the card, between the two cooks
             let x = plan.post.x * plan.unit + window.width / 2, half = 300 * plan.boards * plan.unit, low = plan.again.y + plan.againSize.height / 2, top = convert(CGPoint(x: 0, y: -card.size.height), from: card.node).y - 4
             fx.hush(.good); fx.shout(last, at: CGPoint(x: x, y: window.height * 0.46), .great, hold: 1, room: CGRect(x: x - half, y: low, width: half * 2, height: max(80, top - low))); services.announce(last)
@@ -246,9 +264,14 @@ public final class ResultScreen: Screen {
         clock += dt
         while let c = cues.first, clock >= c.at { cues.removeFirst(); c.play() }
         if let now = newest, now != state { change(from: state, to: now) }
+        // each phone tells the other one where its player is: whoever says that he is back in the room leaves this picture, and stays away until the next match
+        if preview == nil, !story.isPractice, let c = flow.client {
+            c.stand(.result)
+            if !isNextDoor, !state.isStarting, Wire.Place(rawValue: c.friendPose.a) == .room { isNextDoor = true; refresh(); if state.friend?.isHere == true { services.announce(services.say(Self.changing)) } }
+        }
         stepPile(dt); stepWords(dt); sag.step(dt); props["again"]?.tilt = calm ? 0 : CGFloat(sag.value)
         backdrop.update(dt); ribbon.step(dt, calm: calm); dancer?.step(dt, calm: calm); soaked?.step(dt, calm: calm); gull.step(dt, calm: calm)
-        rows.forEach { $0.step(dt, calm: calm) }; heads?.step(dt, calm: calm); rematch.step(dt, calm: calm); choice.step(dt, calm: calm)
+        rows.forEach { $0.step(dt, calm: calm) }; heads?.step(dt, calm: calm); rematch.step(dt, calm: calm); choice.step(dt, calm: calm, left: deadline.map { $0 - clock } ?? flow.client?.choiceTime)
         stepDuel(dt); props.values.forEach { $0.step(dt, calm: calm) }; ducks?.step(dt, calm: calm); fx.update(dt); rain.update(dt); glass.step(dt, calm: calm)
         nudge -= dt; if nudge <= 0 { nudge = 7; if isOver, !state.me.isReady, !calm, !choice.isOpen { rematch.beckon() } }
         // Nobody can decide: after three minutes both go back to the room.

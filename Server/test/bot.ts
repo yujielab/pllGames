@@ -48,7 +48,9 @@ export class Match {
   served: { n: number; q: number }[] = [];
   refusals: { n: number; no: string }[] = [];
   tides: { tide: number; gold: number; seat: Seat; push: number; q: number }[] = [];
-  shown = new Map<number, number[]>(); // prank -> true times at which this phone showed the impact
+  shown = new Map<number, number[]>(); // prank -> true times at which this phone showed it: when it hits me, or, like the app, when the room tells how mine went
+  impact = new Map<number, number>(); // prank -> true time at which it lands by the clock of this phone; the last one that the room has planned
+  mine = new Set<number>(); // pranks that I have thrown
   warned = new Map<number, number>(); // prank -> visible flight in ms
   outs = new Map<number, number[]>();
   res: Result | null = null;
@@ -246,6 +248,7 @@ export class Bot {
         this.d.outs.set(m.p, [...(this.d.outs.get(m.p) ?? []), m.r]);
         g!.landed = m.landed;
         if (m.r === 2) { clearTimeout(this.d.air.get(m.p)?.timer); this.d.air.delete(m.p); } // it has fallen into the sea
+        else if (this.d.mine.has(m.p)) this.d.shown.set(m.p, [...(this.d.shown.get(m.p) ?? []), Bot.real()]);
         return;
       case "tease": this.faces.push(m.k); return;
     }
@@ -289,12 +292,12 @@ export class Bot {
     setTimeout(() => { if (!this.stopped && this.d === d && !d.over) this.act({ t: "done" }); }, g.at + g.dur - this.server() + 1);
     if (this.o.auto) void this.cook(d);
   }
-  /** Shows a prank at the right moment. The victim shows each one once, whatever is repeated or changed,
-   *  and always sees at least 0.6 s of its flight, even if the message was held up. */
+  /** Shows a prank at the right moment. Both show each one once, whatever is repeated or changed: a full state names again what is still in the air.
+   *  The victim always sees at least 0.6 s of its flight, even if the message was held up. */
   private fly(f: Flight): void {
-    const d = this.d, isMine = f.from !== this.you; // it flies towards me
-    if (isMine && d.shown.has(f.p)) return;
-    const soonest = d.air.get(f.p)?.soonest ?? (isMine ? this.server() + 600 : 0);
+    const d = this.d, isMine = f.from === this.you;
+    if (isMine) d.mine.add(f.p); else if (d.shown.has(f.p)) return;
+    const soonest = d.air.get(f.p)?.soonest ?? (isMine ? 0 : this.server() + 600);
     if (!d.warned.has(f.p)) d.warned.set(f.p, Math.max(d.g.at + f.hit, soonest) - this.server());
     clearTimeout(d.air.get(f.p)?.timer);
     d.air.set(f.p, { f, soonest });
@@ -305,8 +308,10 @@ export class Bot {
     clearTimeout(x.timer);
     x.timer = setTimeout(() => {
       d.air.delete(p);
-      d.shown.set(p, [...(d.shown.get(p) ?? []), Bot.real() - (this.server() - at)]); // exact moment, without the slack of Node's timers
-      if (x.f.from !== this.you && this.o.auto) setTimeout(() => { if (this.d === d && !d.over && !this.stopped) this.act({ t: "parry", p, r: Math.random() < 0.5 ? 1 : 0 }); }, 300 + Math.random() * 1200);
+      d.impact.set(p, Bot.real() - (this.server() - at)); // exact moment, without the slack of Node's timers
+      if (d.mine.has(p)) return;
+      d.shown.set(p, [...(d.shown.get(p) ?? []), d.impact.get(p)!]);
+      if (this.o.auto) setTimeout(() => { if (this.d === d && !d.over && !this.stopped) this.act({ t: "parry", p, r: Math.random() < 0.5 ? 1 : 0 }); }, 300 + Math.random() * 1200);
     }, at - this.server());
   }
   private floats(hand: [Pair, Pair], fill: [Pair, Pair]): void {

@@ -22,7 +22,7 @@ final class ScoreRow {
         self.values = values; self.tilt = tilt; self.hasStar = hasStar
         digits = [-Self.side, Self.side].map { x in let l = Lettering("0", size: 60, color: Palette.cream, face: .digit, outline: ((x < 0) == isMineLeft ? Palette.tealDeep : Palette.seaDeep, 4), maxWidth: 92); l.node.position = CGPoint(x: x, y: 0); l.node.zPosition = 2; return l }
         turn.addChild(Sprite.scoreRow[isMineLeft ? 0 : 1].node()); turn.isHidden = true; node.addChild(turn); node.zRotation = tilt
-        let l = Lettering(word, size: 46, color: Palette.navy, face: .hand, maxWidth: 178); l.node.position = CGPoint(x: 0, y: 1); l.node.zPosition = 1; turn.addChild(l.node)
+        let l = Lettering(word, size: 46, color: Palette.navy, face: .hand, maxWidth: 188); l.node.position = CGPoint(x: 0, y: 1); l.node.zPosition = 1; turn.addChild(l.node)
         digits.forEach { turn.addChild($0.node) }
     }
     func open(calm: Bool) {

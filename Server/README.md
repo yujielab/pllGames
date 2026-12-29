@@ -18,8 +18,8 @@ Online: https://burger.cuven.us
    room refuses what cannot be true: too early, too fast after the last one, wrong order, prank not loaded.
 6. **Sleep.** There is no clockwork. What is due is worked off when a message arrives or when the one alarm rings. Between two messages the room may sleep and costs
    nothing. Its state sits in a copy at each open connection; only one small row (digits, score of the evening, times) is ever written to disk.
-7. **Away.** During a match a friend has 25 s to come back, then the match is called off and nobody loses. Outside of a match his place is kept for 3 minutes. 15 minutes
-   after both have left the room is deleted.
+7. **Away.** During a match a friend has 25 s to come back, then the match is called off and nobody loses. Outside of a match his place is kept for 3 minutes, his
+   "ready" only for 10 seconds. Whoever is still there keeps his own, so his friend finds the wish when he comes back. 15 minutes after both have left the room is deleted.
 
 | File | What it does |
 | --- | --- |

@@ -34,7 +34,7 @@ try {
   const all: Record<string, () => Promise<void>> = {
     "duel 40": () => matches.duel(40), "duel 150": () => matches.duel(150), "duel 300": () => matches.duel(300), crash: matches.crash, lastBell: matches.lastBell, lastBite: matches.lastBite,
     "goldRace +60": () => scenes.goldRace(60), "goldRace -60": () => scenes.goldRace(-60), "deadStart silent": () => scenes.deadStart(true), "deadStart closed": () => scenes.deadStart(false),
-    "fullTunnel lost": () => scenes.fullTunnel(false), "fullTunnel saved": () => scenes.fullTunnel(true), goldAlone: scenes.goldAlone, fullTide: scenes.fullTide, goldTurn: scenes.goldTurn, rally: scenes.rally, unseen: scenes.unseen, lastThrow: scenes.lastThrow, noTime: scenes.noTime,
+    "fullTunnel lost": () => scenes.fullTunnel(false), "fullTunnel saved": () => scenes.fullTunnel(true), goldAlone: scenes.goldAlone, fullTide: scenes.fullTide, goldTurn: scenes.goldTurn, rally: scenes.rally, unseen: scenes.unseen, breakAfterHit: scenes.breakAfterHit, lastThrow: scenes.lastThrow, noTime: scenes.noTime,
     lost: scenes.lost, bothAway: scenes.bothAway, bothLost: scenes.bothLost, lateResult: scenes.lateResult, deadReady: scenes.deadReady, leaving: scenes.leaving, quitting: scenes.quitting,
     ...doors, ...evenings, pages, pure: async () => pure(),
   };

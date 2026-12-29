@@ -34,7 +34,7 @@ try {
 a.stop(); b.stop();
 
 /** A hundred pings, a tunnel of six seconds for one phone, a broken socket for the other one, a last bite for both; at the end they have to agree on everything.
- *  In a second match one of them gives up, and both stay in the room. */
+ *  In a second match one of them gives up, and both stay in the room. Then he looks at another app, and the wish for a third match has to wait for him. */
 async function wholeMatch(): Promise<void> {
   a.rtts = [];
   for (let i = 0; i < 100; i++) { a.push({ t: "ping", c: Math.round(a.now()) }); await sleep(100); }
@@ -53,7 +53,7 @@ async function wholeMatch(): Promise<void> {
   say("both have the same result", r && JSON.stringify(r) === JSON.stringify(ends[1].res), r);
   say("every burger was counted once", JSON.stringify(eaten) === JSON.stringify(r?.serves), eaten);
   if (isWhole) say("what lies on both boards at the final bell counts", ends.every((d) => !d.refusals.some((x) => x.n === d.served.at(-1)!.n)) && r?.why === "time", ends.map((d) => d.served.at(-1)));
-  say("no prank was shown twice", ends.every((d) => [...d.shown.values()].every((x) => x.length === 1)), `${ends.map((d) => d.shown.size).join(" and ")} seen, landed ${r?.landed}`);
+  say("no prank was shown twice", ends.every((d) => [...d.shown.values()].every((x) => x.length === 1)), `${ends.map((d) => d.shown.size).join(" and ")} seen, landed ${r?.landed}${ends.map((d) => [...d.shown].filter(([, x]) => x.length > 1).map(([p, x]) => ` ${p}: ${x.length} times`)).join("")}`);
   say("the room answers what a phone does", a.acks.length > 5, `half of it within ${part([...a.acks, ...b.acks], 0.5)}, the slowest ${part([...a.acks, ...b.acks], 1)}`);
   a.ready(); b.ready();
   const isOn = await a.until(() => a.matches.length === 2 && b.matches.length === 2 && a.isPlaying && b.isPlaying, 8_000), wins = [...a.room!.wins];
@@ -62,6 +62,15 @@ async function wholeMatch(): Promise<void> {
   await a.until(() => a.over && b.over, 5_000);
   const q = a.d.res;
   say("in a second match one gives up, and both stay in the room", isOn && q?.why === "left" && q.gone === b.you && q.w === a.you && a.friend?.on && b.friend?.on && a.room!.wins[a.you] === wins[a.you]! + 1, [q, a.room!.wins]);
+  b.background();
+  await a.until(() => !a.friend?.on, 3_000);
+  a.ready();
+  await sleep(16_000);
+  const isKept = a.room!.seats[a.you]?.rdy;
+  b.foreground();
+  await b.until(() => b.friend?.on && b.friend.rdy && b.room!.seats[b.you]?.on, 5_000);
+  b.ready();
+  say("a wish for another match waits for a friend who looks at another app", isKept && (await a.until(() => a.matches.length === 3 && b.matches.length === 3, 5_000)), `16 s, then one tap`);
 }
 console.log(bad ? `\n${bad} things are wrong at ${base}` : `\nEverything is fine at ${base}`);
 process.exit(bad ? 1 : 0);

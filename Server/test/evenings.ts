@@ -182,8 +182,8 @@ export async function collide(): Promise<void> {
   await a.until(() => a.d.air.size, 1_000);
   await sleep(1_350);
   a.act({ t: "prank", i: 1 }); // too late to meet it: it flies on, and mine sets off
-  await a.until(() => a.d.outs.size === 2 && a.d.shown.size === 2 && b.d.shown.size === 2, 8_000);
-  check("collide", "with less than 0.6 s to go it is too late: both arrive", same([...a.d.shown.keys()].sort(), [3, 4]) && same([...b.d.shown.keys()].sort(), [3, 4]) && a.d.outs.size === 2, [...a.d.shown.keys()]);
+  await a.until(() => a.d.outs.size === 2 && a.d.impact.size === 2 && b.d.impact.size === 2, 8_000);
+  check("collide", "with less than 0.6 s to go it is too late: both arrive", same([...a.d.impact.keys()].sort(), [3, 4]) && same([...b.d.impact.keys()].sort(), [3, 4]) && a.d.outs.size === 2, [...a.d.impact.keys()]);
   await sound("collide", a.code);
   a.stop(); b.stop();
 }

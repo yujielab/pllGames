@@ -118,6 +118,26 @@ export async function unseen(): Promise<void> {
   check("tunnel", "the second one waits longer, so they do not come together, and both phones know when", later >= 5_900 && here === there, { later: Math.round(later), here, there });
   a.stop(); b.stop();
 }
+/** A line breaks right after the impact, before the victim has answered. The full state that follows names the prank again, but nobody sees it twice. */
+export async function breakAfterHit(): Promise<void> {
+  const [a, b] = await pair(tune({}, { only: 1 }));
+  await waitFor(a, 600);
+  for (const o of [0, 1]) { serve(a, o); await sleep(400); }
+  await a.until(() => a.d.isFull(a.you, 0), 1_000);
+  a.act({ t: "prank", i: 0 });
+  await b.until(() => b.d.shown.has(1), 5_000);
+  await sleep(150);
+  const before = a.rooms.length;
+  b.ws!.terminate();
+  await b.until(() => b.outages.length && together(a, b), 5_000);
+  const again = a.rooms.slice(before).filter((r) => r.g?.air.some((f) => f.p === 1)).length;
+  b.act({ t: "parry", p: 1, r: 1 });
+  await a.until(() => a.d.outs.size && b.d.outs.size, 3_000);
+  await sleep(300);
+  check("tunnel", "a line breaks between the impact and the answer: the prank stays the same one, and both see it once", again > 0 && [a, b].every((x) => x.d.shown.get(1)?.length === 1 && same(x.d.outs.get(1), [1]) && x.heardLast.get("prank")?.length === 1),
+    { "full states that name it": again, shown: [a, b].map((x) => x.d.shown.get(1)?.length) });
+  a.stop(); b.stop();
+}
 /** The thrower enters the tunnel right after his throw: it counts once, though he never sees it land. */
 export async function lastThrow(): Promise<void> {
   const [a, b] = await pair(tune({}, { only: 1 }), new Line(40), new Line(300, 10));

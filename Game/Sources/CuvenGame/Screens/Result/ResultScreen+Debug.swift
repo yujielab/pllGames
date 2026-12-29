@@ -4,8 +4,8 @@ import CuvenCore
 extension ResultScreen {
     /// result <name> [practice] [pile]: shows a result of `ResultStory.sample`. `pile` = none (a match that changes nothing), first (nobody wears anything yet, the default), second (the loser has one layer),
     /// lid (he has two, the lid follows), gull (the lid lands on the gull), pass (the winner has two, they jump over), eat (the loser has worn the whole burger). head:<kind> = another headline.
-    /// `ducks` = three lucky ducks swim beside the loser.
-    /// A second command `result state <name>` changes the friend on the same screen: here, wants, asked, start, away, gone, lost; `result shake` = the phone is shaken, `result shake friend` = his.
+    /// `ducks` = three lucky ducks swim beside the loser, `hint` = the first ones ever.
+    /// A second command `result state <name>` changes the friend on the same screen: here, wants, asked, start, away, gone, lost, room (he is in the room already; also `room asked`, `room wants`), hurry (the choice ends in three seconds); `result shake` = the phone is shaken, `result shake friend` = his.
     public static func debug(_ words: [String], _ stage: Stage) {
         if words.first == "shake", let r = stage.screen as? ResultScreen { return words.last == "friend" ? r.shakeDry(by: .friend) : stage.shaken() }
         if words.first == "state", let r = stage.screen as? ResultScreen {
@@ -13,6 +13,7 @@ extension ResultScreen {
             switch words.last {
             case "wants": s.friend?.isReady = true
             case "ducks": r.tapDucks(); return
+            case "hurry": r.deadline = r.clock + 3; return
             case "asked": s.me.isReady = true
             case "start": s.me.isReady = true; s.friend?.isReady = true
             case "away": s.friend?.isHere = false; s.friend?.isElsewhere = true
@@ -20,7 +21,8 @@ extension ResultScreen {
             case "lost": s.line = .lost
             default: break
             }
-            return r.preview = s
+            r.preview = s; if r.isNextDoor != words.contains("room") { r.isNextDoor.toggle(); r.refresh() }
+            return
         }
         let isPractice = words.contains("practice"), kind = words.first { $0.hasPrefix("head:") }.map { String($0.dropFirst(5)) }
         let s = ResultStory.sample(words.first ?? "win", head: kind, me: stage.flow.profile.chef, isPractice: isPractice), hasWon = s.outcome == .win
@@ -37,6 +39,6 @@ extension ResultScreen {
         else { room.offer = .init(isMine: hasWon, of: "LTE") }
         if words.contains("ducks") { room.me.pond = hasWon ? 0 : 3; room.friend?.pond = hasWon ? 3 : 0 }
         lastWorn = before
-        stage.put(ResultScreen(s, tally: isPractice ? nil : (room.wins[0], room.wins[1]), preview: room)); stage.screen?.appeared()
+        let r = ResultScreen(s, tally: isPractice ? nil : (room.wins[0], room.wins[1]), preview: room); r.isNovice = words.contains("hint"); stage.put(r); r.appeared()
     }
 }

@@ -19,6 +19,11 @@ iPhone / iPad 上的双人对战游戏。两家汉堡店隔着海湾做同样的
 
 两台手机各装一次就能对战：一边点「约朋友」，另一边点「进房间」输入六位数字。
 
+### 不用 Mac：IPA 和 TestFlight
+
+GitHub 上的编译机会打出 `.ipa`：仓库页面 → Actions → IPA → Run workflow，跑完在页面底部的 Artifacts 里下载 `CuvenHamburger-unsigned`。
+这个包没有签名，iPhone 不会直接接受。有付费的 Apple Developer 账号时，在仓库的 Settings → Secrets and variables → Actions 里填好四项（名字写在 `.github/workflows/ipa.yml` 开头），同一个流程就会签名并送上 TestFlight。
+
 ## 仓库里有什么
 
 | 目录 | 内容 |
