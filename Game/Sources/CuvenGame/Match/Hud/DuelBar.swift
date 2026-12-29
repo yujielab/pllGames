@@ -11,8 +11,8 @@ final class DuelBar {
     /// The tide as far as it has arrived here.
     private(set) var tide = 0.0
 
-    /// A burger on its way. `share` = what it adds to the tide.
-    private struct Shove { let side: Side, amount: Double, delay: Double, long: Double, picture: Int; var age = 0.0; var share: Double { side == .me ? amount : -amount } }
+    /// A burger on its way. `share` = what it really adds to the tide: at the edge that is less than it weighs, and the crest must not run back first.
+    private struct Shove { let side: Side, amount: Double, share: Double, delay: Double, long: Double, picture: Int; var age = 0.0 }
     private var shoves: [Shove] = []
     private let mine = Sprite.barLeft.node(), his = Sprite.barRight.node(), glass = Sprite.barGlass.node(z: 2), wave = Sprite.barWave[0].node(z: 4), notch = Sprite.barNotch.node(z: 8.5)
     private let rows = TideRows(), life = [TideLife(.me), TideLife(.rival)], collars = (0 ..< 2).map { _ in Sprite.barCollar.node(z: 5) }
@@ -30,9 +30,9 @@ final class DuelBar {
     }
 
     /// The room has counted a burger. Its small wave reaches the crest in the moment in which the swell hits the shop over there, `lands` seconds from now.
-    func push(by s: Side, amount a: Double, lands: Double) {
+    func push(by s: Side, amount a: Double, share: Double, lands: Double) {
         let used = Set(shoves.map(\.picture)), own = s == .me ? [0, 1] : [2, 3], i = own.first { !used.contains($0) } ?? own[0], long = min(max(0.3, lands), 0.95), delay = max(0, lands - long)
-        shoves.removeAll { $0.picture == i }; shoves.append(Shove(side: s, amount: a, delay: delay, long: long, picture: i))
+        shoves.removeAll { $0.picture == i }; shoves.append(Shove(side: s, amount: a, share: share, delay: delay, long: long, picture: i))
     }
     /// The match is over: nothing that is still on its way counts any more.
     func settle() { shoves = []; runners.forEach { $0.isHidden = true } }

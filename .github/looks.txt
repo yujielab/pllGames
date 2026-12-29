@@ -4,7 +4,7 @@
 # films <names of Preview/films.json> [--devices …] [--langs …]
 # phones <names of Preview/cases.mjs>: two or three phones against the real server code
 # safari <simulator> <language>: the packed browser version in Safari on a simulator (iPhone 17e, iPhone Duo, iPad Air 11-inch (M4)), with pictures and all errors of the page
-# round 7: 29 December 10:20, everything of the second round repaired, first half of the third as well: this state is judged again
+# round 8: 29 December 11:02, way to the four cooks, burning meat, the bar at the last burger
 pictures duo zh
 pictures duo en
 pictures duoc zh

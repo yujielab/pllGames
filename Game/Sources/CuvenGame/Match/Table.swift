@@ -125,7 +125,9 @@ public final class Table {
     /// The last bell has rung or a shop is under water: nobody shows anybody what to touch any more.
     public internal(set) var isOver = false
     /// -1...1 seen from me: 1 = the rival's shop is under water, -1 = mine is. Jumps with every burger; the parts smooth it themselves.
-    public var tide = 0.0
+    public var tide = 0.0 { didSet { moved = tide - oldValue } }
+    /// By how much the tide has really changed when it was set last. A burger can weigh more than that: the water stops at the door before the first knock-out counts, and at the edge.
+    public private(set) var moved = 0.0
     public var serves: (me: Int, rival: Int) = (0, 0)
     /// Superb burgers in a row; anything less ends it. Counted before `served` (mine) and before `pushed(by: .rival)` (his) are said.
     public var streak: (me: Int, rival: Int) = (0, 0)

@@ -18,12 +18,13 @@ nonisolated final class FlowTests: XCTestCase {
         p.step("lesson-patty", after: 0.6)
         p.press("跳过", "Skip"); guard p.wait("the first match", 25, until: { p.match.map { $0.running && ($0.clock ?? 0) > 0 } == true && !isLesson(p) }) else { return p.end() }
         p.step("match", after: 0)
-        p.cook("the first burger", seconds: 75) { $0.serves[0] >= 1 }
+        p.cook(1, seconds: 75) { again(p) }
         p.step("served", after: 0.2)
 
+        guard runs(p) else { return p.end() }
         p.press("菜单", "Menu"); p.opens("MatchMenu"); p.step("break")
         let a = p.match?.clock ?? -1; p.pause(1.5); if let b = p.match?.clock, abs(b - a) > 0.05 { p.fail("the match goes on behind the menu: \(a) \(b)") }
-        p.press("接着打", "Keep playing"); p.wait("the match goes on", 6) { p.glass?.sheets.isEmpty == true && (p.match?.clock ?? 0) > a + 0.5 }
+        p.press("接着打", "Keep playing"); goesOn(p, after: a)
         home(p)
         p.end()
     }
@@ -33,17 +34,19 @@ nonisolated final class FlowTests: XCTestCase {
         guard p.arrives("TitleScreen", 30) else { return p.end() }
         p.pause(2.5); p.press("练习", "Practice"); p.opens("PracticeSheet"); p.step("rivals", after: 1.4)
         p.press("新手", "Beginner"); guard p.wait("the match", 25, until: { p.match?.running == true }) else { return p.end() }
-        p.cook("two burgers", seconds: 80) { $0.serves[0] >= 2 }
+        p.cook(2, seconds: 80) { again(p) }
         p.step("cooking", after: 0)
 
-        XCUIDevice.shared.press(.home); p.pause(5); p.picture("home")
+        // away in the middle of the match: the game takes a break by itself and waits for whoever comes back
+        guard runs(p), p.leave() else { return p.end() }
+        p.pause(5); p.picture("home")
         p.comeBack()
         p.step("back-from-home", after: 1.2); p.note("   on top: \(p.glass?.sheets ?? []), clock \(p.match?.clock ?? -1)")
-        if p.glass?.sheets.last == "MatchMenu" { p.press("接着打", "Keep playing") }
-        let a = p.match?.clock ?? 0; p.wait("the match goes on", 8) { p.glass?.sheets.isEmpty == true && (p.match?.clock ?? 0) > a + 0.5 }
+        p.opens("MatchMenu"); let a = p.match?.clock ?? 0
+        p.press("接着打", "Keep playing"); goesOn(p, after: a)
 
-        guard Player.isWhole else { p.cook("one more burger", seconds: 60) { $0.serves[0] >= 3 }; home(p); return p.end() }
-        p.cook("the end of the match", seconds: 210, toTheEnd: true)
+        guard Player.isWhole else { p.cook(1, seconds: 60) { again(p) }; home(p); return p.end() }
+        p.cookToTheEnd(210)
         p.step("ending", after: 1, names: false)
         guard p.arrives("ResultScreen", 30) else { return p.end() }
         p.step("result-early", after: 1.5, names: false); p.step("result", after: 8)
@@ -106,8 +109,27 @@ nonisolated final class FlowTests: XCTestCase {
 
     /// The button "Skip" is only there in the lesson.
     @MainActor private func isLesson(_ p: Player) -> Bool { p.glass?.buttons.contains { $0.label == (p.zh ? "跳过" : "Skip") } == true }
+    /// The match runs again: its clock has moved. Eight seconds from the moment on when the Mac answers.
+    @MainActor private func goesOn(_ p: Player, after clock: Double) { p.settle(); p.wait("the match goes on", 8) { p.glass?.sheets.isEmpty == true && (p.match?.clock ?? 0) > clock + 0.5 } }
+    /// What comes next needs a match that runs. On a slow Mac the last one may be lost by now, then a fresh one has to do.
+    @MainActor private func runs(_ p: Player) -> Bool { p.match?.running == true || again(p) }
+    /// Out of the old match, wherever it stands (running, on its break, or over), and from the title into a fresh one against the beginner.
+    @MainActor private func again(_ p: Player) -> Bool {
+        func on(_ zh: String, _ en: String) -> [Double]? { p.glass?.buttons.first { $0.on && $0.label.contains(p.zh ? zh : en) }?.box }
+        let isHome = { p.glass?.screen == "TitleScreen" && p.glass?.sheets.isEmpty == true }
+        for _ in 0 ..< 12 where !isHome() {
+            if p.glass?.sheets.last == "MatchMenu" { if let b = on("不练了", "End practice") { p.touch(b); _ = p.sees(12, isHome) } }
+            else if p.match?.running == true, let b = p.match?.boxes.menu { p.touch(b); _ = p.sees(6) { p.glass?.sheets.last == "MatchMenu" } }
+            else if let b = on("回首页", "Main menu") { p.touch(b); _ = p.sees(12, isHome) }
+            p.pause(1)
+        }
+        guard p.arrives("TitleScreen") else { return false }
+        p.note("   a fresh match"); p.pause(1.5); p.press("练习", "Practice"); guard p.opens("PracticeSheet") else { return false }
+        p.pause(1.2); p.press("新手", "Beginner"); return p.wait("the match", 25) { p.match?.running == true }
+    }
     /// Out of a practice match by its menu.
     @MainActor private func home(_ p: Player) {
+        guard runs(p) else { return }
         p.press("菜单", "Menu"); p.opens("MatchMenu"); p.pause(0.8)
         p.press("不练了", "End practice"); p.arrives("TitleScreen"); p.step("home-again", after: 2)
     }

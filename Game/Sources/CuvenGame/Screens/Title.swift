@@ -9,11 +9,16 @@ public final class TitleScreen: Screen {
     private let front = SKNode()
     /// The big entrance belongs to the first title after the start of the app. Later the breaker of the curtain has just gone over everything: it hangs there and swings.
     private static var isFirst = true
+    /// Back from the four cooks: the practice sheet hangs over the title from the first moment, as it was left.
+    private let isPractising: Bool
     /// How far the wheel has left its corner to the cross of a sheet, 0 to 1.
-    private var shade = 0.0
+    private var shade: Double
     public override var music: String? { "music_title" }
-    public override var pictures: [String] { Backdrop.pictures(.title) + ["hud", "fx", "title_gags", "splash"] }
+    public override var pictures: [String] { Backdrop.pictures(.title) + ["hud", "fx", "title_gags", "splash"] + (isPractising ? nextPictures : []) }
     public override var nextPictures: [String] { PracticeSheet().pictures }
+
+    public init(practising: Bool = false) { isPractising = practising; shade = practising ? 1 : 0; super.init() }
+    public required init?(coder aDecoder: NSCoder) { nil }
 
     public override func build() {
         backdrop = Backdrop(.title, services: services); addChild(backdrop.node); addChild(front); front.zPosition = 20
@@ -27,6 +32,7 @@ public final class TitleScreen: Screen {
         logo = Logo(services); front.addChild(logo.node)
         gear = IconButton(.cog, size: 50, label: services.say(Say.Settings.title)) { [weak self] in self?.flow.settings() }; gear.zPosition = 110; add(gear)
         if let code = flow.profile.lastRoom { let t = LastRoom(code, wins: flow.profile.lastWins, services: services) { [weak self] in self?.flow.visit(code) }; t.zPosition = 24; add(t); ticket = t }
+        if isPractising { flow.choosePractice() }
         guard Self.isFirst else { logo.stand(); post.stand(); ticket?.stand(); chase.enter(after: 0.55); return drip() }
         Self.isFirst = false; logo.enter(after: 0.12); chase.enter(after: 0.45); post.enter(after: 0.75)
         gear.setScale(0.001); gear.run(.sequence([.wait(forDuration: 1.15), .pop()]))
@@ -101,4 +107,9 @@ public final class TitleScreen: Screen {
         let q = logo.node.convert(f.point, from: self)
         if logo.area.contains(q) { logo.poke(at: q.x) } else if !chase.poke(front.convert(f.point, from: self)) { toys.touch(at: f.point) }
     }
+}
+
+public extension Flow {
+    /// The title with the choice of the strength over it: there hangs the board that leads to the four cooks.
+    func titleWithPractice() { stage.go { TitleScreen(practising: true) } }
 }

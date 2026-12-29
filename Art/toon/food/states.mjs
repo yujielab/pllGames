@@ -45,6 +45,8 @@ export const STATES = {
   },
   // ready: caramel glaze, big shine, twinkles, calm golden juice
   done: () => dark(98, 52, .5) + fat(16, 104, 55, { bub: 5 }) + ready() + twinkle(66, -54, 22) + twinkle(90, -26, 11) + twinkle(-82, -44, 10),
+  // late: the same a moment too long on the iron, nothing twinkles any more; black shows through it (Kitchen/GriddleSpot.swift)
+  late: () => dark(98, 52, .5) + fat(16, 104, 55, { bub: 5 }) + ready(),
   // a little too long: shrunk, dark, dull, first cracks
   dark: () => {
     const cy = -13, F = new Fig({ contour: 3.4 });

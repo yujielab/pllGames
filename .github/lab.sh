@@ -26,7 +26,13 @@ memory() {
   footprint "$1" 2>/dev/null | perl -ne 'sub mb { $_[0] * ({ KB => 1 / 1024, MB => 1, GB => 1024 }->{$_[1]} // 1 / 1048576) }
     $now = mb($1, $2) if !defined $now && /Footprint: ([\d.]+) (\w+)/; $top = mb($1, $2) if /phys_footprint_peak: ([\d.]+) (\w+)/; END { printf "%.0f %.0f\n", $now // 0, $top // 0 }'
 }
-weigh() { while sleep 3; do local p; p=$(pgrep -f 'CuvenHamburger.app/CuvenHamburger' | head -1); [ -n "$p" ] && echo "$(date +%H:%M:%S) $p $(memory "$p")"; done; }
+weigh() { while sleep 3; do local p; echo "$(date +%H:%M:%S) $(sysctl -n vm.swapusage vm.loadavg | tr '\n' ' ')" >> lab/mac.txt; p=$(pgrep -f 'CuvenHamburger.app/CuvenHamburger' | head -1); [ -n "$p" ] && echo "$(date +%H:%M:%S) $p $(memory "$p")"; done; }
+# When the whole Mac stood still: its clock, looked at every three seconds by `weigh`, has jumped. Next to it how much memory it had to put away on its disk, and how many programs wanted its three cores.
+stood() {
+  awk '{ split($1, t, ":"); s = t[1] * 3600 + t[2] * 60 + t[3]; if (p && s - p > 12) { n++; if (n < 15) printf "%s for %d s, ", q, s - p }; p = s; q = $1
+    for (i = 2; i < NF; i++) { if ($i == "used") { u = $(i + 2) + 0; if (u > swap) swap = u }; if ($i == "{") { l = $(i + 1) + 0; if (l > load) load = l } } }
+    END { printf "THE MAC stood still %d times; at most %d MB on its disk instead of in its memory, at most %.0f programs waiting for its cores\n", n, swap, load }' lab/mac.txt
+}
 crashes() { find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer .github/lab.sh -exec cp {} lab/ \; 2>/dev/null; ls lab | grep -i "ips$" | sed 's/^/CRASH /'; }
 
 # The real app with a real finger: AppUITests on one simulator. The list of what was done, the picture of every step and what the game printed lie in lab.
@@ -36,11 +42,11 @@ fingers() {                                                              # quest
   id=$(find_device "$(devices "$1")")                                    # the iPhone Duo starts closed and stays so: no finger of the test tool ever reaches its inner display (that is what `click` is for)
   prepare "$1"; run=$(ls build/Build/Products/*.xctestrun 2>/dev/null | head -1); [ -n "$run" ] || { echo "the tests were not built"; exit 1; }
   weigh > "lab/$2-memory.txt" 2>/dev/null & eyes=$!
-  TEST_RUNNER_LAB="$PWD/lab" TEST_RUNNER_DEVICE=$2 TEST_RUNNER_SPEAK=$3 TEST_RUNNER_WHOLE=$4 limit $((1380 - SECONDS)) xcodebuild test-without-building -xctestrun "$run" -destination "id=$id" -resultBundlePath fingers.xcresult \
-    -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 > lab/xcodebuild.txt 2>&1
-  echo "xcodebuild says $?, after $SECONDS s"; kill $eyes 2>/dev/null
+  TEST_RUNNER_LAB="$PWD/lab" TEST_RUNNER_DEVICE=$2 TEST_RUNNER_SPEAK=$3 TEST_RUNNER_WHOLE=$4 limit $((1830 - SECONDS)) xcodebuild test-without-building -xctestrun "$run" -destination "id=$id" -resultBundlePath fingers.xcresult \
+    -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 > lab/xcodebuild.txt 2>&1
+  echo "xcodebuild says $?, after $SECONDS s"; kill $eyes 2>/dev/null; stood
   echo "memory of every start, MB: $(awk '$2 != p { if (p) printf "(highest %d)  ", top; p = $2 } { printf "%s ", $3; top = $4 } END { printf "(highest %d)", top }' "lab/$2-memory.txt" | cut -c1-1800)"
-  grep -hE "STEP|FAILED|started|closes|displays|on top|back in the game|LOST|ASTRAY" "lab/$2-steps.txt" | cut -c1-240; echo "fingers that came down: $(grep -ac "^TOUCH" "lab/$2-game.txt")"; grep -aE "^TOUCH" "lab/$2-game.txt" | head -4; grep -aE "^(PHASE|STILL)" "lab/$2-game.txt" | cut -c1-160 | tail -40
+  grep -hE "STEP|FAILED|started|closes|displays|on top|back in the game|LOST|ASTRAY|   (try|away|the (home button|settings|order|Mac)|a fresh match)" "lab/$2-steps.txt" | cut -c1-240; echo "fingers that came down: $(grep -ac "^TOUCH" "lab/$2-game.txt")"; grep -aE "^TOUCH" "lab/$2-game.txt" | head -4; grep -aE "^(PHASE|STILL)" "lab/$2-game.txt" | cut -c1-160 | tail -40
   grep -hE "^Test Case.*(passed|failed)|error: -|crashed" lab/xcodebuild.txt | cut -c1-260 | sort -u | tail -40
   crashes; [ -s "lab/$2-steps.txt" ] || tail -60 lab/xcodebuild.txt
   ! grep -q FAILED "lab/$2-steps.txt" && grep -q "TEST.* SUCCEEDED" lab/xcodebuild.txt || exit 1

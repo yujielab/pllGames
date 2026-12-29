@@ -137,7 +137,7 @@ public enum Say {
         /// wave countered
         public static let steady = Phrase("稳！", "Steady!")
         /// banner 1.5 s
-        public static let golden = Phrase("金单！先出先赚", "Golden order! First one wins it")
+        public static let golden = Phrase("金单！抢先出餐，推得更远", "Golden order! Win a huge push")
         /// banner 1.5 s
         public static let hightide = Phrase("涨大潮！最后 30 秒", "High tide! Last 30 seconds")
         /// after the final bell, at most 5 s, only if a burger of an offline player is still missing

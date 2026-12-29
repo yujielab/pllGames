@@ -4,7 +4,7 @@ import SpriteKit
 /// Everything that is heard and felt from my kitchen. Sounds come from the side where the thing is; repeated ones vary a little in pitch and choice.
 final class KitchenVoice {
     private let table: Table
-    private var sizzle = 0.0, hum = 0.0, jet = 0.0, last: [String: Int] = [:], isOver = false, sinceNote = 1.0
+    private var sizzle = 0.0, hum = 0.0, jet = 0.0, last: [String: Int] = [:], isOver = false, sinceNote = 1.0, sinceFlare = 1.0
     /// One burger is one melody: everything that has been done perfectly, with either thumb, sounds one rung higher than the last. A good one repeats its rung softly, a flaw goes one down,
     /// a slip begins again from the bottom. The bell is the last note; after superb burgers in a row the next melody begins higher (`ground`).
     private(set) var rung = -1
@@ -52,12 +52,14 @@ final class KitchenVoice {
         case .crooked: play("slip", rate: 1.15, at: .board); feel(mark: .wrong)
         }
     }
+    /// The star is over and the cloth of this place catches fire: a small flame, far below the ting of the star. What catches fire together is heard once.
+    func flare(at p: Place) { guard sinceFlare > 0.5 else { return }; sinceFlare = 0; play("flame", 0.25, rate: 1.2, at: p) }
     /// Not a thumb but the burger itself is ready: the ladder answers two rungs above where it stands.
     func chord(_ volume: Double = 0.5) { play("rung_\(min(9, max(0, rung) + 2))", volume, vary: 0, at: .board) }
 
     /// The endless sounds: fat on the iron, louder with every patty, the winch of the crane, and the bottle for as long as it is squeezed.
     func update(_ dt: Double, _ k: Kitchen) {
-        sinceNote += dt
+        sinceNote += dt; sinceFlare += dt
         let n = isOver || k.isStunned ? 0 : k.spots.count { $0.map { $0.stage != .charcoal } ?? false }, l = isOver ? nil : k.load?.stage
         fade("sizzle_loop", &sizzle, to: n == 0 ? 0 : 0.35 + 0.15 * Double(n), dt, over: k.isStunned ? 0.08 : 0.35)
         if l == .squeezing { table.services.hold(.sauce, strength: k.load?.amount ?? 0) } else if jet >= 1 { table.services.release() }

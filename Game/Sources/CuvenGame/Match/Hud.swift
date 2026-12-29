@@ -104,7 +104,7 @@ public final class Hud: MatchPart {
 
     /// A burger counts: its small wave runs through the tube, and whoever gets the full burp of a superb one is blown against the ring of his porthole.
     private func push(_ s: Side, _ quality: Int, _ amount: Double) {
-        let t = World.lands(by: s, quality: quality); bar.push(by: s, amount: amount, lands: t); landing[s == .me ? 0 : 1] = now + t
+        let t = World.lands(by: s, quality: quality); bar.push(by: s, amount: amount, share: table.moved, lands: t); landing[s == .me ? 0 : 1] = now + t
         // at the edge the wave has made up its mind and makes no jokes any more
         if Referee.grade(quality) == .superb, table.brink == nil { after(t - 0.5) { $0.cook(s.other).blow() } }
     }

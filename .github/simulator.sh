@@ -27,6 +27,17 @@ if [ "$short" = duo ]; then                                             # it sta
   displays=("--display=3" "--display=1"); "$(dirname "$0")/hinge.sh" build && folds=1 || echo "no hinge: only the outer display will show the game"
 fi
 heavy=""
+# A picture that is missing or black proves nothing. On a slow Mac the hinge or the camera needs more than its minute: three tries, and if there is still nothing to see the job is red.
+snap() {                                                                 # display, file
+  local angle
+  for _ in 1 2 3; do
+    [ -n "$folds" ] && { case $1 in *3) angle=180;; *) angle=0;; esac; "$(dirname "$0")/hinge.sh" "$id" $angle </dev/null | tail -1; sleep 2; }
+    limit 90 xcrun simctl io "$id" screenshot $1 "$2" </dev/null 2>&1 | tail -1
+    [ -s "$2" ] && [ "$(wc -c < "$2")" -gt 250000 ] && return
+    echo "  $2 is missing or black, once more"
+  done
+  heavy+="$2: nothing to see in three tries"$'\n'
+}
 look() {                                                                 # takes the pictures of the lines it reads; $1 stands before their names
 while IFS='|' read -r shot args wait most; do
   [ -z "$shot" ] && continue
@@ -36,10 +47,7 @@ while IFS='|' read -r shot args wait most; do
   said="$PWD/shots/$short$1$shot.log"; started=$(limit 90 xcrun simctl launch --stdout="$said" "$id" $bundle $args </dev/null || { sleep 5; limit 90 xcrun simctl launch --stdout="$said" "$id" $bundle $args </dev/null; }) || { echo "launch failed: $shot"; continue; }; shot=$1$shot
   pid=${started##* }; follow "$pid" > "shots/$short$shot.mem" & follower=$!
   sleep "${wait:-5}"
-  for d in "${displays[@]}"; do
-    [ -n "$folds" ] && { case $d in *3) angle=180;; *) angle=0;; esac; "$(dirname "$0")/hinge.sh" "$id" $angle | tail -1; sleep 2; }
-    limit 60 xcrun simctl io "$id" screenshot $d "shots/$short${d#--display=}_$shot.png" 2>&1 | tail -1
-  done
+  for d in "${displays[@]}"; do snap "$d" "shots/$short${d#--display=}_$shot.png"; done
   kill $follower 2>/dev/null; wait $follower 2>/dev/null
   read -r now top <<< "$(memory "$pid")"; busy=$(ps -o %cpu= -p "$pid"); line="$shot: memory $now MB"
   [ "${top:-0}" -gt 0 ] || top=$(awk '$2 > m { m = $2 } END { print m + 0 }' "shots/$short$shot.mem")
@@ -58,11 +66,8 @@ done
 look "" < .github/screens.txt
 [ "$short" = ipad ] && limit 120 xcrun simctl install "$id" "$app" && look up < <(grep -E '^(title|roster|room|match|result)[|]' .github/screens.txt)
 xcrun simctl terminate "$id" $bundle >/dev/null 2>&1; sleep 2                                  # the icon and the name below it on the home screen
-for d in "${displays[@]}"; do
-  [ -n "$folds" ] && { case $d in *3) angle=180;; *) angle=0;; esac; "$(dirname "$0")/hinge.sh" "$id" $angle >/dev/null; sleep 2; }
-  limit 60 xcrun simctl io "$id" screenshot $d "shots/$short${d#--display=}_home.png" >/dev/null 2>&1
-done
+for d in "${displays[@]}"; do snap "$d" "shots/$short${d#--display=}_home.png"; done
 crash=$(find ~/Library/Logs/DiagnosticReports -name "CuvenHamburger*" -newer .github/screens.txt 2>/dev/null | head -1)
 [ -n "$crash" ] && { cp "$crash" shots/; echo "CRASHED: $crash"; head -c 3000 "$crash"; }
-ls -la shots; [ -z "$heavy" ] || printf 'TOO MUCH MEMORY\n%s' "$heavy"
+ls -la shots; [ -z "$heavy" ] || printf 'TOO MUCH MEMORY, OR NOTHING TO SEE\n%s' "$heavy"
 [ "$(ls shots/*.png | wc -l)" -ge 1 ] && [ -z "$crash" ] && [ -z "$heavy" ]

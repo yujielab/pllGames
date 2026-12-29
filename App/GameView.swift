@@ -118,8 +118,16 @@ final class GameController: UIViewController {
     // MARK: Orientation
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { traitCollection.userInterfaceIdiom == .pad ? .all : .landscape }
-    /// During a match an iPad does not turn the picture when somebody tilts it.
-    @available(iOS 26, *) override var prefersInterfaceOrientationLocked: Bool { services.screen.attention == .playing }
+    /// During a match the picture does not turn when somebody tilts the device. But whoever folds or unfolds his phone in the middle of it takes it into his hands anew:
+    /// for a few seconds the picture may follow him, otherwise it would stand on its head until the end of the match.
+    @available(iOS 26, *) override var prefersInterfaceOrientationLocked: Bool { services.screen.attention == .playing && !isTakenAnew }
+    private var isTakenAnew = false, hold: Task<Void, Never>?
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        guard size != view.bounds.size else { return }
+        isTakenAnew = true; attentionChanged(); hold?.cancel()
+        hold = Task { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { isTakenAnew = false; attentionChanged() } }
+    }
     func attentionChanged() { if #available(iOS 26, *) { setNeedsUpdateOfPrefersInterfaceOrientationLocked(); parent?.setNeedsUpdateOfPrefersInterfaceOrientationLocked() } }
 
     // MARK: Keys, shaking

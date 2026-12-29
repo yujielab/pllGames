@@ -77,11 +77,11 @@ final class ToppingChoice {
         let rest = isOpen ? max(0, left ?? 9) : 9, haste = rest < 3 ? 0.3 + 0.7 * (1 - rest / 3) : 0, now3 = min(3, Int(rest))
         if now3 < second { if now3 < 3 { for p in pieces { p.swell.velocity += 6 }; if isMine { screen?.services.feel(.tick) } }; second = now3 }
         // mine: they nod one after the other and say "take me"; his: his finger wanders to and fro
-        let now = Int(age / (isMine ? 0.62 : 0.4)); if isOpen, now != turn, age > 1.2 { turn = now; let i = [0, 1, 2, 1][now % 4]; if i < pieces.count { pieces[i].swell.velocity += isMine ? 5 : 8 } }
+        let now = Int(age / (isMine ? 0.62 : 0.4)); if isOpen, now != turn, age > 1.2 { turn = now; let i = [0, 1, 2, 1][now % 4]; if i < pieces.count { pieces[i].swell.velocity += isMine ? 20 : 8 } }
         for (i, p) in pieces.enumerated() {
             p.time += dt; guard p.time >= 0 || !p.node.isHidden else { continue }
             let t = Ease.clamp(p.time / p.span), k = CGFloat(t), isHanging = isOpen && t >= 1; p.swell.step(dt)
-            p.node.isHidden = false; p.node.position = CGPoint(x: p.from.x + (p.to.x - p.from.x) * k, y: p.from.y + (p.to.y - p.from.y) * k + 4 * p.high * k * (1 - k) + (isHanging && !calm ? CGFloat(sin(age * 2.6 + Double(i) * 1.1)) * 6 : 0))
+            p.node.isHidden = false; p.node.position = CGPoint(x: p.from.x + (p.to.x - p.from.x) * k, y: p.from.y + (p.to.y - p.from.y) * k + 4 * p.high * k * (1 - k) + (isHanging && !calm ? CGFloat(sin(age * 2.6 + Double(i) * 1.1) * 6 + (isMine ? max(0, p.swell.value) * 16 : 0)) : 0))
             p.node.zRotation = p.turns * 2 * .pi * (1 - k) + (isHanging && !calm ? CGFloat(sin(age * 1.9 + Double(i)) * 0.05 + sin(age * 27 + Double(i) * 2) * 0.13 * haste) : 0)
             p.node.setScale(size * (p.small + (p.large - p.small) * k) * (1 + (calm ? 0 : CGFloat(p.swell.value) * 0.14)))
             if t >= 1, let f = p.then { p.then = nil; f() }

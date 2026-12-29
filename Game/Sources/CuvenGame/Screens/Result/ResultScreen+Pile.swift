@@ -161,5 +161,5 @@ extension ResultScreen {
     }
     /// What they are for. On the winner's phone his friend says it: they help nobody but him.
     private var duckWords: Phrase { isLoserMe ? Self.myDucks : Self.hisDucks }
-    private static let myDucks = Phrase("幸运小鸭：|带上它，出餐更有劲", "Lucky duck:|bring it along for a stronger push"), hisDucks = Phrase("我的幸运小鸭！|下一局我更有劲", "My lucky duck!|Stronger pushes for me")
+    private static let myDucks = Phrase("幸运小鸭：|带上它，出餐更有劲", "Lucky duck!|Tap it for stronger pushes"), hisDucks = Phrase("我的幸运小鸭！|下一局我更有劲", "My lucky duck!|Stronger pushes for me")
 }

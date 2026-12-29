@@ -121,7 +121,8 @@ public final class RosterScreen: Screen {
         for p in posters { if p.chef == chosen { p.cheer(); p.speak(0.9); voice(chosen, 1) } else { p.slump() } }
         if !services.reduceMotion { services.play("ting_0", volume: 0.25, rate: 1.25, pan: 0.3); services.play("ui_page", volume: 0.7, rate: 0.8, pan: 0) }
     }
-    private func leave() { if flow.client != nil { flow.backToRoom() } else { flow.title() } }
+    /// To where I came from: the practice sheet over the title, or my room if it is still open.
+    private func leave() { if flow.client != nil { flow.backToRoom() } else { flow.titleWithPractice() } }
     public override func back() -> Bool { leave(); return true }
     /// Development only: pick <n> · friend <n>, as if somebody else were in the room · hurry: somebody loses patience.
     public override func command(_ w: [String]) {

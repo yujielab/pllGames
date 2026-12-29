@@ -102,6 +102,7 @@ public final class KitchenView: MatchPart {
     private func event(_ e: Kitchen.Event) {
         switch e {
         case .star(let i, let side): call(i, side)
+        case .smoking(let i): voice.flare(at: .spot(i))
         case .burnt(let i): voice.play("burn", at: .spot(i)); table.fx.burst(.smoke, at: table.point(.spot(i))); voice.feel(.flaw)
         case .lifted(let i, let b, let toTray): lift(i, b, toTray)
         case .hopped(let b): hop(b)

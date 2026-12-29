@@ -34,7 +34,7 @@ extension World {
     /// The room has counted a burger. The water of the picture waits until its swell is there. With the water at somebody's edge nothing rolls any more: the burger disappears, and the last bit of water comes by itself.
     func push(by side: Side, quality: Int, amount: Double, golden: Bool) {
         guard !isOver else { return }
-        let id = counted; counted += 1; rolling[id] = side == .me ? amount : -amount
+        let id = counted; counted += 1; rolling[id] = table.moved
         let land = { [weak self] in guard let self, rolling.removeValue(forKey: id) != nil, !sea.wave.isSilent else { return }; side == .me ? hits(amount) : arrives(amount) }
         side == .me ? feedMine(quality, amount, golden, land) : feedHis(quality, amount, golden, land)
         after(3, land)                                                             // whatever happens on the way, the water must not wait for ever

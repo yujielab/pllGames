@@ -37,12 +37,13 @@ nonisolated struct Glass: Decodable {
     private var glassFile: String { "\(folder)/\(device)-glass-\(Self.starts).json" }
     private static var starts = 0
     private var gameFile: String { "\(folder)/\(device)-game.txt" }
+    private var orderFile: String { "\(folder)/\(device)-orders-\(Self.starts).txt" }
 
     // MARK: Beginning and end
 
     func start(_ flags: [String] = [], debug: String? = nil, chinese: Bool = Player.speaksChinese) {
         zh = chinese; heard = said.count; try? FileManager.default.removeItem(atPath: glassFile); Self.starts += 1
-        app.launchArguments = ["-AppleLanguages", zh ? "(zh-Hans)" : "(en)", "-AppleLocale", zh ? "zh_CN" : "en_US", "-log", gameFile, "-probe", glassFile] + flags + (debug.map { ["-debug", $0] } ?? [])
+        app.launchArguments = ["-AppleLanguages", zh ? "(zh-Hans)" : "(en)", "-AppleLocale", zh ? "zh_CN" : "en_US", "-log", gameFile, "-probe", glassFile, "-orders", orderFile] + flags + (debug.map { ["-debug", $0] } ?? [])
         if device != "duo" { XCUIDevice.shared.orientation = .landscapeLeft }                    // the closed folding phone lies on its side by itself
         app.launch(); way = .straight; isDeaf = false; note("started \(debug ?? "") \(flags.joined(separator: " ")) in \(zh ? "Chinese" : "English")")
     }
@@ -60,10 +61,14 @@ nonisolated struct Glass: Decodable {
 
     func pause(_ s: Double) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
     @discardableResult func wait(_ what: String, _ seconds: Double = 15, until on: () -> Bool) -> Bool {
+        if sees(seconds, on) { return true }
+        fail("waited \(Int(seconds)) s in vain for: \(what)"); picture("in-vain"); tree(); return false
+    }
+    /// The same without a red mark: whoever asks decides what it means.
+    func sees(_ seconds: Double, _ on: () -> Bool) -> Bool {
         let end = Date().addingTimeInterval(seconds)
         while Date() < end { if on() { return true }; pause(0.1) }
-        if on() { return true }
-        fail("waited \(Int(seconds)) s in vain for: \(what)"); picture("in-vain"); tree(); return false
+        return on()
     }
     /// The screen of this class is there and nothing lies on it.
     @discardableResult func arrives(_ screen: String, _ seconds: Double = 20) -> Bool { wait(screen, seconds) { glass.map { $0.screen == screen && $0.sheets.isEmpty } ?? false } }
@@ -127,7 +132,7 @@ nonisolated struct Glass: Decodable {
     }
     @discardableResult private func tap(_ x: Double, _ y: Double) -> Bool {
         for _ in 0 ..< 3 {
-            let before = glass?.touch?.first ?? 0, sent = aim(x, y); point(x, y).tap()
+            let before = glass?.touch?.first ?? 0, sent = aim(x, y); clocked(3) { point(x, y).tap() }
             for _ in 0 ..< 20 { if let t = glass?.touch, t[0] > before { break }; pause(0.05) }
             let how = "the finger for \(Int(x)) \(Int(y)), sent to \(Int(sent.0)) \(Int(sent.1)),"
             guard let t = glass?.touch, t[0] > before else { note("   LOST: \(how) never came down in the game, the tool sees \(app.frame.size)"); continue }
@@ -138,16 +143,42 @@ nonisolated struct Glass: Decodable {
         }
         isDeaf = true; fail("no finger reaches \(Int(x)) \(Int(y))"); return false
     }
+    /// Away from the game. The game itself has to say that it sleeps: on the folding phone the home button of the test tool does nothing at all, and a test that never left has proven nothing.
+    @discardableResult func leave() -> Bool {
+        let before = naps, ways: [(String, () -> Void)] = [
+            ("the home button", { XCUIDevice.shared.press(.home) }),
+            ("the settings of the system in front of it", { XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate() }),
+            ("the order to go home", { [orderFile] in try? "home\n".write(toFile: orderFile, atomically: true, encoding: .utf8) })]
+        for (what, go) in ways {
+            go(); if sees(8, { naps > before }) { note("   away by \(what)"); return true }
+            note("   \(what): the game does not go away")
+        }
+        fail("nothing takes the game away from the glass"); return false
+    }
+    /// How often the game has gone to sleep so far, in its own words.
+    private var naps: Int { said.components(separatedBy: " asleep,").count - 1 }
     /// From the home screen, or another app, back into the game.
     func comeBack() {
         app.activate(); wait("the game is in front again", 12) { app.state == .runningForeground }
-        pause(1); note("   back in the game, the tool sees \(app.frame.size)")
+        settle(); pause(1); note("   back in the game, the tool sees \(app.frame.size)")
+    }
+
+    // MARK: A Mac that stands still
+
+    /// So many seconds the Mac has kept this finger waiting: whatever a touch or a picture took beyond the time it needs. Some days nothing at all happens on it for a minute, and then nobody can cook.
+    private var stuck = 0.0, counted = 0.0
+    private func clocked(_ time: Double, _ work: () -> Void) { let t = Date(); work(); stuck += max(0, Date().timeIntervalSince(t) - time) }
+    /// Waits until the Mac answers again: three looks at the game in a row, none longer than three seconds. At most a minute.
+    func settle() {
+        let began = Date(); var quick = 0
+        while quick < 3, Date().timeIntervalSince(began) < 60 { let t = Date(); _ = app.frame; _ = glass; quick = Date().timeIntervalSince(t) < 3 ? quick + 1 : 0; pause(0.1) }
+        let s = Int(Date().timeIntervalSince(began)); if s > 4 { note("   the Mac \(quick < 3 ? "does not answer" : "answers") after \(s) s") }
     }
     private static func middle(_ b: [Double]) -> (Double, Double) { (b[0] + b[2] / 2, b[1] + b[3] / 2) }
     /// Beside something of the system that lies on the game: the game never hears of it.
     func poke(_ x: Double, _ y: Double) { point(x, y).tap() }
     func touch(_ box: [Double]) { let (x, y) = Self.middle(box); tap(x, y) }
-    func hold(_ box: [Double], _ seconds: Double) { let (x, y) = Self.middle(box); point(x, y).press(forDuration: seconds) }
+    func hold(_ box: [Double], _ seconds: Double) { let (x, y) = Self.middle(box); clocked(seconds + 3) { point(x, y).press(forDuration: seconds) } }
 
     /// A finger on the thing with this name. The game says where its buttons are; whether VoiceOver knows them at the same place is asked once at every step (`checkNames`). The system's own places are no use here: after the home screen they are turned.
     @discardableResult func press(_ chinese: String, _ english: String, whole: Bool = false, within s: Double = 10) -> Bool {
@@ -170,9 +201,28 @@ nonisolated struct Glass: Decodable {
 
     // MARK: Cooking
 
+    /// So many burgers more have to be served. When it comes to nothing while the Mac stood still, `again` begins a fresh match as soon as the Mac answers, at most twice. Nothing but served burgers makes it green.
+    @discardableResult func cook(_ burgers: Int, seconds: Double, again: () -> Bool) -> Bool {
+        var waits: [Int] = []
+        while true {
+            let goal = (match?.serves[0] ?? 0) + burgers
+            if fry(seconds, until: { $0.serves[0] >= goal }) { counted = stuck; return true }
+            let w = Int(stuck - counted); counted = stuck; waits.append(w)
+            guard w >= 10, waits.count < 3, !isDeaf else { break }
+            note("   try \(waits.count): \(goal) burgers are not served, but the Mac has kept the finger waiting \(w) s"); settle()
+            guard again() else { break }
+        }
+        let held = waits.max() ?? 0 >= 10 ? ", nothing proven: the Mac kept the finger waiting \(waits.map { "\($0) s" }.joined(separator: ", "))" : ""
+        fail("\(burgers) more served in \(Int(seconds)) s: not in \(waits.count) \(waits.count == 1 ? "try" : "tries")\(held)"); picture("not-served"); return false
+    }
+    /// The match has to come to its end, however it ends.
+    @discardableResult func cookToTheEnd(_ seconds: Double) -> Bool {
+        if fry(seconds, toTheEnd: true) { return true }
+        fail("the match has not come to its end in \(Int(seconds)) s, the Mac kept the finger waiting \(Int(stuck - counted)) s"); return false
+    }
     /// Cooks with the finger until `enough`, or `toTheEnd` until the match is over. Taps patties at the star, holds crates until they hang still over the plate, rings the bell, drives the gull away.
-    @discardableResult func cook(_ what: String, seconds: Double, toTheEnd: Bool = false, until enough: (Glass.Match) -> Bool = { _ in false }) -> Bool {
-        let end = Date().addingTimeInterval(seconds), before = glass?.touch?.first ?? 0; var count = -1
+    private func fry(_ seconds: Double, toTheEnd: Bool = false, until enough: (Glass.Match) -> Bool = { _ in false }) -> Bool {
+        let end = Date().addingTimeInterval(seconds); var count = -1
         while Date() < end, !isDeaf {
             guard let g = glass, let m = g.match else { if let s = glass?.screen, s != "MatchScreen" { if toTheEnd { return true }; break }; pause(0.1); continue }
             if m.serves[0] != count { count = m.serves[0]; note("   \(count) served, he \(m.serves[1]), \(Int(m.clock ?? 0)) s of the match, tide \(m.tide ?? 0)") }
@@ -195,14 +245,11 @@ nonisolated struct Glass: Decodable {
             }
             pause(0.08)
         }
-        if let m = match, enough(m) { return true }
-        // a Mac with too much to do needs ten seconds for one finger: then every one of them has been felt, but nobody can cook like that
-        let felt = (glass?.touch?.first ?? 0) - before; if !isDeaf, felt > 0, felt < seconds / 5 { note("   the Mac is too slow to cook: \(Int(felt)) fingers in \(Int(seconds)) s, all of them felt"); return false }
-        fail("cooked \(Int(seconds)) s in vain for: \(what)"); return false
+        return match.map(enough) ?? false
     }
     private func wipe() {
         guard let s = glass?.size else { return }; let w = s[0], h = s[1]
-        for y in [0.35, 0.6] { point(w * 0.2, h * y).press(forDuration: 0.02, thenDragTo: point(w * 0.8, h * (y + 0.1))) }
+        for y in [0.35, 0.6] { clocked(4) { point(w * 0.2, h * y).press(forDuration: 0.02, thenDragTo: point(w * 0.8, h * (y + 0.1))) } }
     }
 
     // MARK: Notes and pictures
@@ -211,7 +258,7 @@ nonisolated struct Glass: Decodable {
     func step(_ what: String, after s: Double = 0.8, names: Bool = true) {
         pause(s); note("STEP \(what)")
         if app.state != .runningForeground { fail("the game is not in front any more, state \(app.state.rawValue)") }
-        picture(what); if names { checkNames() }
+        clocked(10) { picture(what); if names { checkNames() } }
     }
     func picture(_ what: String) {
         steps += 1

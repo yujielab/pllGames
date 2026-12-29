@@ -13,7 +13,7 @@ final class GriddleSpot {
     private let shadow = Sprite.meatShadow.node(z: 1), halo = Sprite.glowSun.node(z: 0.5), meat = Sprite.meatRaw.node(z: 2), crust = Sprite.meatSear.node(z: 2.1), fat = Sprite.sizzle[0].node(z: 2.2)
     private let steam = Sprite.steam[0].node(at: CGPoint(x: 0, y: 36), z: 8), fume = Sprite.smoke[0].node(at: CGPoint(x: 0, y: 30), z: 8.1)
     private var time: Double, squash = Spring(1, frequency: 4.4, damping: 0.26), lean = Spring(0, frequency: 6, damping: 0.18), hop = Faller(gravity: 2600, bounce: 0.3), nextHop = 0.0
-    private var hot = Spring(0, frequency: 1.2, damping: 1), sooty = Spring(0, frequency: 1.2, damping: 1), bright = Spring(0, frequency: 2, damping: 0.8)
+    private var hot = Spring(0, frequency: 1.2, damping: 1), sooty = Spring(0, frequency: 1.2, damping: 1), isBurning = false, bright = Spring(0, frequency: 2, damping: 0.8)
     /// The lesson wants the player to look here.
     var isWanted = false
     /// Nothing cooks here: the fire is out, or time stands still.
@@ -67,7 +67,7 @@ final class GriddleSpot {
         if patty?.stage != stage { stage = patty?.stage; last = -1; calls = 0; if stage == .pressing { work(.press, slow: Double(g.press) / 450); hop = Faller(gravity: 2600, bounce: 0.3) }; if stage == .flipping { work(.flip, slow: Double(g.flip) / 450); cue(.scrape) } }
         age = patty?.age ?? 0
         for n in [shadow, meat, crust, fat] { n.isHidden = true }
-        meat.position = .zero; meat.zRotation = 0; meat.alpha = 1; hot.goal = 0; sooty.goal = 0
+        meat.position = .zero; meat.zRotation = 0; meat.alpha = 1; hot.goal = 0; sooty.goal = 0; isBurning = false
         meat.zPosition = high(patty, g); crust.zPosition = meat.zPosition + 0.1
         if let p = patty {
             shadow.isHidden = false; shadow.setScale(1); shadow.alpha = 1; meat.isHidden = false
@@ -129,17 +129,19 @@ final class GriddleSpot {
         } else { meat.show(.meatTurned) }
         tint(p)
     }
-    /// It sizzles. Brown creeps over it until the star, then it gets darker the longer it is forgotten.
+    /// It sizzles. Brown creeps over it until the star. In the moment the star is over it shudders, a good third of the black that lies below shows through at once, and it smokes grey; from there on it gets darker the longer it is forgotten.
     private func cook(_ p: Kitchen.Patty, _ g: Rules.Griddle, _ dt: Double, _ calm: Bool) {
         let side = Double(g.side) / 1000, f = age / side, isFirst = p.stage == .first
-        let free = side + Double(g.perfect + (isFirst ? 0 : g.rest)) / 1000, late = Ease.ramp(age, free, side + Double(isFirst ? g.dark : g.burnt) / 1000)
-        let base: Sprite = late > 0 ? (isFirst ? .meatSear : .meatDone) : isFirst ? .meatRaw : .meatTurned, over: Sprite = late > 0 ? .meatDark : isFirst ? .meatSear : .meatDone
-        let shake = calm || isCold ? 0 : 0.7 + 1.9 * late, brown = Ease.ramp(f, 0.3, 0.84)
-        meat.show(base); meat.position = CGPoint(x: shake * sin(time * 41), y: hop.height + shake * 0.6 * sin(time * 53))
+        let free = side + Double(g.perfect + (isFirst ? 0 : g.rest)) / 1000, late = Ease.ramp(age, free, side + Double(isFirst ? g.dark : g.burnt) / 1000), over = age - free; isBurning = late > 0
+        let below: Sprite = late > 0 ? .meatDark : isFirst ? .meatRaw : .meatTurned, brown: Sprite = isFirst ? .meatSear : late > 0 ? .meatLate : .meatDone
+        let isStill = calm || isCold, shake: Double = isStill ? 0 : 0.7 + 1.9 * late, fright: Double = isStill || over < 0 ? 0 : max(0, 1 - over / 0.4), done = Ease.ramp(f, 0.3, 0.84)
+        let shiver: Double = shake * sin(time * 41) + 13 * fright * fright * sin(over * 75)
+        if hits(free), !calm { squash.velocity -= 4.5; flag.jolt(1) }
+        meat.show(below); meat.position = CGPoint(x: shiver, y: hop.height + shake * 0.6 * sin(time * 53))
         meat.xScale = 1.03 - 0.05 * min(1, f); meat.yScale = 0.97 + 0.06 * min(1, f); shadow.setScale(1 - hop.height / 200)
-        crust.isHidden = false; crust.show(over); crust.alpha = late > 0 ? min(1, late * 1.5) : brown * brown * (3 - 2 * brown)
+        crust.isHidden = false; crust.show(brown); crust.alpha = late > 0 ? 1 - Ease.ramp(over, 0, 0.15) * (0.38 + 0.62 * min(1, late * 1.5)) : done * done * (3 - 2 * done)
         fat.isHidden = hop.height > 3; fat.show(Sprite.sizzle[Int(time * 12) % 4]); fat.alpha = 0.5 + 0.5 * Ease.ramp(f, 0.05, 0.6)
-        hot.goal = late > 0.3 ? 0 : Ease.ramp(f, 0.42, 0.75) * 0.9; sooty.goal = late > 0 ? 0.45 + 0.55 * late : 0
+        hot.goal = late > 0 ? 0 : Ease.ramp(f, 0.42, 0.75) * 0.9; sooty.goal = late > 0 ? 0.75 + 0.25 * late : 0
         // on time: an invitation every now and then
         if f >= 1, late == 0, !isCold { nextHop -= dt; if nextHop <= 0, !calm { hop.speed = 240; nextHop = 0.95 } }
         if isFirst || late > 0 { meat.colorBlendFactor = 0 } else { tint(p) }
@@ -183,7 +185,8 @@ final class GriddleSpot {
     }
     private func vapour(_ dt: Double) {
         if isCold { hot.goal = 0; sooty.goal = 0; fat.isHidden = true }
-        hot.step(dt); sooty.step(dt)
+        // white steam makes way for grey smoke at once; when the meat has gone both fade slowly
+        hot.frequency = isBurning ? 5 : 1.2; sooty.frequency = hot.frequency; hot.step(dt); sooty.step(dt)
         steam.isHidden = hot.value < 0.02; steam.alpha = hot.value; steam.show(Sprite.steam[Int(time * 6) % 4]); steam.position.y = 36 + hop.height
         fume.isHidden = sooty.value < 0.02; fume.alpha = min(1, sooty.value); fume.show(Sprite.smoke[Int(time * 8) % 4]); fume.setScale(0.62 + 0.38 * sooty.value)
     }

@@ -11,7 +11,9 @@ public final class Plate: SKNode {
         /// White letters have a rim in the dark shade of their board; dark letters on the cream board need none.
         var rim: SKColor? { self == .coral ? Palette.coralDeep : self == .sea ? Palette.seaDeep : nil }
     }
-    private let board: Slices, words = SKNode(), icon: Sprite?, picture: SKSpriteNode?
+    private let board: Slices, words = SKNode()
+    /// The picture before the word: how large it is in its own units, and which part of the height it takes.
+    private let picture: SKNode?, extent: CGFloat, part: CGFloat
     private var word: Lettering?, look: Look
     public private(set) var text: String, size: CGSize
     /// Size of the letters as a part of the height.
@@ -19,9 +21,10 @@ public final class Plate: SKNode {
     /// Flat against the wall under a finger; the word goes with it.
     public var isDown = false { didSet { if isDown != oldValue { board.show(isDown ? look.down : look.up); place() } } }
 
-    public init(_ text: String, _ look: Look, width: CGFloat, height: CGFloat, icon: Sprite? = nil, share: CGFloat = 0.42) {
-        self.text = text; self.look = look; self.icon = icon; self.share = share; size = CGSize(width: width, height: height)
-        board = Slices.sign(look.up, width: 420); picture = icon?.node()
+    /// `portrait` = the head of a cook in its porthole instead of an icon.
+    public init(_ text: String, _ look: Look, width: CGFloat, height: CGFloat, icon: Sprite? = nil, portrait: Porthole? = nil, share: CGFloat = 0.42) {
+        self.text = text; self.look = look; self.share = share; size = CGSize(width: width, height: height)
+        board = Slices.sign(look.up, width: 420); picture = portrait?.node ?? icon?.node(); extent = portrait == nil ? icon.map { max($0.width, $0.height) } ?? 1 : Porthole.width; part = portrait == nil ? 0.6 : 0.78
         super.init()
         addChild(board); addChild(words); words.zPosition = 1; if let picture { words.addChild(picture) }
         resize(width: width, height: height)
@@ -38,16 +41,16 @@ public final class Plate: SKNode {
         board.show(isDown ? self.look.down : self.look.up); write(); run(.squash(), withKey: "hop")
     }
     /// Width that this word needs without being made smaller, as a multiple of the height.
-    public var need: CGFloat { Lettering(text, size: share).width + 0.8 + (icon == nil ? 0 : 0.72) }
+    public var need: CGFloat { Lettering(text, size: share).width + 0.8 + (picture == nil ? 0 : part + 0.12) }
 
     private func write() {
         word?.node.removeFromParent()
-        let h = size.height, room = size.width - h * 0.8 - (picture == nil ? 0 : h * 0.62)
+        let h = size.height, room = size.width - h * 0.8 - (picture == nil ? 0 : h * (part + 0.02))
         let l = Lettering(text, size: h * share, color: look == .cream ? Palette.navy : Palette.foam, outline: look.rim.map { ($0, h * 0.05) }, maxWidth: room)
         words.addChild(l.node); word = l
-        if let picture, let icon {
-            let side = h * 0.6, gap = h * 0.12, all = side + gap + l.width
-            picture.setScale(side / max(icon.width, icon.height)); picture.position.x = -all / 2 + side / 2; l.node.position.x = all / 2 - l.width / 2
+        if let picture {
+            let side = h * part, gap = h * 0.12, all = side + gap + l.width
+            picture.setScale(side / extent); picture.position.x = -all / 2 + side / 2; l.node.position.x = all / 2 - l.width / 2
         }
         place()
     }

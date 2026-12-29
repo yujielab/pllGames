@@ -4,6 +4,7 @@ import SpriteKit
 /// The brass porthole with the head of a cook, the sign of a player everywhere in the game. The head looks out a little over the ring, always to the right.
 /// Units: art units, origin = middle of the hole; the ring is 114 wide.
 public final class Porthole {
+    public static let width: CGFloat = 114
     public let node = SKNode()
     private let face: SKSpriteNode, holder = SKNode(), ring = SKNode()
     private var head: Sprite, lids: Sprite?, clock = Double.random(in: 0 ... 3), untilBlink = Double.random(in: 1 ... 2.6), blink = 0.0
