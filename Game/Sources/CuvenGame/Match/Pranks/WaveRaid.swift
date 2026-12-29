@@ -51,7 +51,8 @@ final class WaveRaid: Caper {
     private func shadow() {
         let t = air.now, w = s.table.window, p = Ease.ramp(t, -0.7, window), back = tail.map { Ease.ramp($0.now, 0, 0.25) } ?? 0, isGone = tail.map { ending == .suffered ? $0.now >= fall : $0.now > 0.25 } ?? false
         shade.isHidden = t < -0.7 || isGone; guard !shade.isHidden else { return }
-        dark.position = foot; dark.xScale = w.width / 1600; dark.yScale = foot.y / 372 * CGFloat(s.isCalm ? 1 : (0.18 + 0.82 * p * p) * (1 - back)); dark.alpha = CGFloat((s.isCalm ? 0.35 : 0.6) * (s.table.isHighTide ? 0.75 : 1) * Ease.ramp(t, -0.7, -0.45) * (s.isCalm ? 1 - back : 1))
+        let gone: Double = 1 - back, reach: Double = s.isCalm ? 1 : (0.18 + 0.82 * p * p) * gone, depth: Double = (s.isCalm ? 0.35 : 0.6) * (s.table.isHighTide ? 0.75 : 1), comes: Double = Ease.ramp(t, -0.7, -0.45), fades: Double = s.isCalm ? gone : 1
+        dark.position = foot; dark.xScale = w.width / 1600; dark.yScale = foot.y / 372 * CGFloat(reach); dark.alpha = CGFloat(depth * comes * fades)
         sun.position = knot; sun.setScale(1.75 * s.unit); sun.alpha = 0.45 * CGFloat(p * (1 - back))
     }
     /// The wall of water: small at the other shop, then it towers behind my counter and trembles.

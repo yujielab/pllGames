@@ -19,7 +19,8 @@ final class BayDucks {
             n.isHidden = i >= count; guard i < count else { continue }
             let k = Double(i), isLoud = quack > 0 && Int(quack * 9 + k) % 2 == 0, sleeps = (time + k * 1.7).truncatingRemainder(dividingBy: 3.4) < 0.13
             n.show(Sprite.duck[isLoud ? 1 : scare > 0 || sleeps ? 2 : 0]); let up = isCalm ? 0 : max(0, jumps[i].step(dt)), sea = water.map { $0 + 6 + (isCalm ? 0 : 3 * sin(time * 2.1 + k)) } ?? 0
-            n.position = CGPoint(x: side * seats[i], y: -4 + CGFloat(up + (isCalm ? 0 : quack > 0 ? 7 * abs(sin(quack * 14 + k)) : 0)) + sea); n.xScale = -side * 0.42; n.zRotation = water == nil || isCalm ? 0 : 0.09 * sin(time * 1.8 + k)
+            let hop: Double = isCalm || quack <= 0 ? 0 : 7 * abs(sin(quack * 14 + k)), sway: Double = water == nil || isCalm ? 0 : 0.09 * sin(time * 1.8 + k), high = CGFloat(up + hop) - 4
+            n.position = CGPoint(x: side * seats[i], y: high + sea); n.xScale = -side * 0.42; n.zRotation = CGFloat(sway)
         }
     }
 }
